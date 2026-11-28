@@ -170,10 +170,10 @@ void main() {
   test('the checklist names screens the persona sweep actually opens', () {
     final doc = File('docs/visual-acceptance.md').readAsStringSync();
     final sweep = File('test/widget/persona_sweep.dart').readAsStringSync();
-    final headings = RegExp(r'^### (.+)$', multiLine: true)
-        .allMatches(doc)
-        .map((match) => match.group(1)!)
-        .toList();
+    final headings = RegExp(
+      r'^### (.+)$',
+      multiLine: true,
+    ).allMatches(doc).map((match) => match.group(1)!).toList();
     // The box this closes asks for "at least four core screens"; a document
     // that dropped below it would be a decision, so it fails rather than
     // quietly shrinks.
@@ -220,8 +220,7 @@ void main() {
     expect(
       broken,
       isEmpty,
-      reason:
-          'these read like evidence but are not:\n${broken.join('\n')}',
+      reason: 'these read like evidence but are not:\n${broken.join('\n')}',
     );
   });
 
