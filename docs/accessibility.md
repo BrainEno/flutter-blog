@@ -53,6 +53,7 @@
 | 无封面文章的可区分与稳定性 | `test/unit/design/cover_plate_test.dart`、`test/unit/core/stable_hash_test.dart`、`test/widget/no_wave_design_test.dart` |
 | 文档不指向不存在的组件或测试 | `test/unit/core/docs_contract_test.dart` |
 | 控件的播报名与「没有 handler 即禁用」 | `test/widget/taxonomy_admin_page_test.dart`、`test/widget/featured_shelf_page_test.dart` |
+| 核心屏的视觉验收（哪条断言在替哪一格站岗） | [visual-acceptance.md](visual-acceptance.md) |
 
 `test/widget/a11y_text_scale_test.dart` 在中文与英文下各跑一遍 2.0 字体缩放，
 并断言 `takeException()` 为空：溢出条（`BOTTOM OVERFLOWED BY …`）在 widget

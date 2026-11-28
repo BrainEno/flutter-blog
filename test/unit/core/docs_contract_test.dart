@@ -2,22 +2,38 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// Keeps the three living documents honest about the code they describe.
+/// Keeps the living documents honest about the code they describe.
 ///
 /// `docs/design-system.md`, `docs/accessibility.md` and `docs/startup.md` are
 /// the only place that says how the UI is supposed to behave, and every phase
 /// so far has changed both. A path in prose that points at a deleted file, a
 /// component nobody catalogued or a token nobody wrote down is how a design
 /// system starts lying: the rule stays readable while the code moves on.
+/// `docs/visual-acceptance.md` joined for #366, with one duty more: a line of
+/// that checklist that cites a test has to keep citing one.
 ///
 /// Historical documents (`code-audit`, `issue-errata`, the dated review
 /// snapshots) are deliberately out of scope - they record what was true on a
 /// day, and rewriting them would destroy the record.
+
+/// The one shape in `docs/visual-acceptance.md` that counts as a claim: a test
+/// path, an arrow, then a `testWidgets` title in corner brackets. A bare path
+/// in prose is a pointer rather than evidence, and the file scan below already
+/// covers whether it resolves.
+final RegExp _checklistCitations = RegExp(
+  r'`(test/[^`]+\.dart)`\s*→\s*「([^」]+)」',
+);
+
+String _collapsed(String text) => text.replaceAll(RegExp(r'\s+'), ' ');
+
 void main() {
   const living = [
     'docs/design-system.md',
     'docs/accessibility.md',
     'docs/startup.md',
+    // #366: this one is only worth having because its citations are checked,
+    // so it belongs to the same scan as the other three.
+    'docs/visual-acceptance.md',
   ];
 
   /// Directories whose contents are generated or vendored, not authored here.
@@ -145,5 +161,101 @@ void main() {
       expect(File(doc).existsSync(), isTrue, reason: '$doc is missing');
     }
     expect(files, isNotEmpty);
+  });
+
+  /// The visual-acceptance checklist is only evidence while it stays pointed at
+  /// real tests, so the three things that would silently turn it back into
+  /// prose are checked here: the screens it names, the tests it cites, and the
+  /// pixel-golden claim it makes about this repository.
+  test('the checklist names screens the persona sweep actually opens', () {
+    final doc = File('docs/visual-acceptance.md').readAsStringSync();
+    final sweep = File('test/widget/persona_sweep.dart').readAsStringSync();
+    final headings = RegExp(
+      r'^### (.+)$',
+      multiLine: true,
+    ).allMatches(doc).map((match) => match.group(1)!).toList();
+    // The box this closes asks for "at least four core screens"; a document
+    // that dropped below it would be a decision, so it fails rather than
+    // quietly shrinks.
+    expect(headings.length, greaterThanOrEqualTo(4));
+    final names = [
+      for (final heading in headings)
+        for (final quoted in RegExp(r'`([^`]+)`').allMatches(heading))
+          quoted.group(1)!,
+    ];
+    expect(
+      names.length,
+      greaterThanOrEqualTo(4),
+      reason: 'no screen names found',
+    );
+    for (final name in names) {
+      expect(
+        sweep.contains("'$name'"),
+        isTrue,
+        reason:
+            "'$name' is not a screen persona_sweep opens, so the checklist "
+            "claims a reproducibility nothing provides",
+      );
+    }
+  });
+
+  test('every checklist citation names a test that is really there', () {
+    final doc = File('docs/visual-acceptance.md').readAsStringSync();
+    final broken = <String>[];
+    var seen = 0;
+    for (final match in _checklistCitations.allMatches(doc)) {
+      seen++;
+      final path = match.group(1)!;
+      final title = _collapsed(match.group(2)!);
+      if (!File(path).existsSync()) {
+        broken.add('$path (no such file)');
+        continue;
+      }
+      // Titles wrap in Dart source, so both sides are compared collapsed.
+      if (!_collapsed(File(path).readAsStringSync()).contains("'$title'")) {
+        broken.add('$path :: "$title"');
+      }
+    }
+    expect(seen, greaterThanOrEqualTo(5), reason: 'found only $seen citations');
+    expect(
+      broken,
+      isEmpty,
+      reason: 'these read like evidence but are not:\n${broken.join('\n')}',
+    );
+  });
+
+  test('the pixel-golden statement matches whether goldens exist', () {
+    final doc = File('docs/visual-acceptance.md').readAsStringSync();
+    final goldenFiles = <String>[];
+    for (final entity in Directory('test').listSync(recursive: true)) {
+      if (entity is! File || !entity.path.endsWith('.dart')) continue;
+      // This file is the scanner, so it names the API without calling it; the
+      // call shape is what counts, and the self-skip keeps the guard from
+      // tripping over its own source.
+      if (entity.path.endsWith('docs_contract_test.dart')) continue;
+      if (entity.readAsStringSync().contains('matchesGoldenFile(')) {
+        goldenFiles.add(entity.path);
+      }
+    }
+    // Two directions on purpose: adding a golden test without editing the doc
+    // is as wrong as promising goldens the tree does not have.
+    if (doc.contains('当前状态：未启用')) {
+      expect(
+        goldenFiles,
+        isEmpty,
+        reason: 'the doc says none exist; ${goldenFiles.join(', ')} do',
+      );
+      // The enabling recipe must stay spelled out, or the section rots into
+      // an excuse.
+      expect(doc, contains('--update-goldens'));
+    } else {
+      expect(
+        goldenFiles,
+        isNotEmpty,
+        reason:
+            'the doc stopped saying goldens are unenabled, so say what '
+            'replaced them and where they are generated',
+      );
+    }
   });
 }
