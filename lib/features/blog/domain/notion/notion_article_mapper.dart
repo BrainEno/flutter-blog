@@ -3,6 +3,7 @@ import 'package:belog/features/blog/domain/entities/article.dart';
 import 'package:belog/features/blog/domain/notion/notion_blocks.dart';
 import 'package:belog/features/blog/domain/notion/notion_schema.dart';
 import 'package:belog/features/blog/domain/sources/article_source.dart';
+import 'package:belog/features/blog/domain/sources/article_source_port.dart';
 
 /// Maps a Notion page onto the canonical [Article], and an [ArticleDraft] back
 /// onto Notion properties.

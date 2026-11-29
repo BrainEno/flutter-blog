@@ -14,7 +14,6 @@ import 'package:belog/core/nowave/sqlite_nowave_session_store.dart';
 import 'package:belog/core/secrets/app_secrets.dart';
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/core/utils/app_logger.dart';
-import 'package:belog/di/api_base_url_setting.dart';
 import 'package:belog/di/app_modules.dart';
 import 'package:belog/di/dependency_context.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;

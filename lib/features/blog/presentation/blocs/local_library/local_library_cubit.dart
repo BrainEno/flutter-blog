@@ -5,6 +5,7 @@ import 'package:belog/features/blog/domain/entities/article.dart';
 import 'package:belog/features/blog/domain/files/article_file_format.dart';
 import 'package:belog/features/blog/domain/sources/article_publisher.dart';
 import 'package:belog/features/blog/domain/sources/article_source_port.dart';
+import 'package:belog/features/blog/domain/sources/article_source.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 

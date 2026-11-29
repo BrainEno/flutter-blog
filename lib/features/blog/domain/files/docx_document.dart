@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:belog/features/blog/domain/entities/article.dart';
 import 'package:belog/features/blog/domain/files/docx_archive.dart';
+import 'package:belog/features/blog/domain/files/article_file_format.dart';
 
 /// One paragraph recovered from a Word document.
 class DocxParagraph {

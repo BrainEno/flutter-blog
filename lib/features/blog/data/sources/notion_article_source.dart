@@ -1,9 +1,9 @@
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/features/blog/data/notion/notion_api_client.dart';
 import 'package:belog/features/blog/data/notion/notion_connection_manager.dart';
-import 'package:belog/features/blog/data/notion/notion_token_store.dart';
 import 'package:belog/features/blog/domain/entities/article.dart';
 import 'package:belog/features/blog/domain/notion/notion_article_mapper.dart';
+import 'package:belog/features/blog/domain/notion/notion_connection_port.dart';
 import 'package:belog/features/blog/domain/notion/notion_blocks.dart';
 import 'package:belog/features/blog/domain/notion/notion_schema.dart';
 import 'package:belog/features/blog/domain/sources/article_source.dart';

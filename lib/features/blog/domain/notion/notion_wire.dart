@@ -1,6 +1,55 @@
 import 'package:belog/features/blog/domain/entities/article.dart';
 import 'package:belog/features/blog/domain/sources/article_source.dart';
 
+// The exception and the stable codes are here rather than in the HTTP client
+// because the settings cubit catches them (`on NotionApiException`) and the
+// failure mapper turns them into messages; both are domain code.
+/// Raised for every Notion transport or protocol problem, already classified.
+///
+/// The adapter turns this into one `Failure` with the stable codes below;
+/// nothing above this layer parses a Notion error body.
+class NotionApiException implements Exception {
+  const NotionApiException(
+    this.code,
+    this.message, {
+    this.httpStatus,
+    this.retryAfter,
+    this.cause,
+  });
+
+  /// One of the `notion.*` codes this app keys on.
+  final String code;
+  final String message;
+  final int? httpStatus;
+
+  /// The server's `Retry-After` for a 429/529.
+  final Duration? retryAfter;
+
+  /// Diagnostic only; never shown.
+  final Object? cause;
+
+  @override
+  String toString() =>
+      'NotionApiException($code${httpStatus == null ? '' : ', $httpStatus'})';
+}
+
+/// Stable codes shared with the UI and the tests.
+abstract final class NotionErrorCode {
+  static const unauthorized = 'notion.unauthorized';
+  static const notFound = 'notion.not_found';
+  static const rateLimited = 'notion.rate_limited';
+  static const invalidRequest = 'notion.invalid_request';
+  static const conflict = 'notion.conflict';
+  static const server = 'notion.server';
+  static const network = 'notion.network';
+  static const timeout = 'notion.timeout';
+  static const offline = 'notion.offline';
+
+  /// The database has more rows than Notion returns in one page and the answer
+  /// may be incomplete.
+  static const incomplete = 'notion.incomplete';
+}
+
 /// The shapes a Notion response is parsed into.
 ///
 /// They live in `domain/` although they mirror a wire format, because the

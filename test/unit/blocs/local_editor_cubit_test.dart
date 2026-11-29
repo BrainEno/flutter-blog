@@ -1,6 +1,8 @@
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/features/blog/data/local/sqlite_local_article_store.dart';
 import 'package:belog/features/blog/presentation/blocs/local_editor/local_editor_cubit.dart';
+import 'package:belog/features/blog/domain/entities/article.dart';
+import 'package:belog/features/blog/domain/sources/article_source_port.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
