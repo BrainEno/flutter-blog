@@ -52,7 +52,8 @@ void main() {
       articleId: articleId,
       debounce: debounce,
     );
-    addTearDown(cubit.close);
+    // 幂等：需要提前收尾的用例自己 close，避免同一个 Cubit 被释放两次。
+    addTearDown(() => cubit.isClosed ? null : cubit.close());
     await cubit.load();
     return cubit;
   }
@@ -244,7 +245,8 @@ void main() {
         articleId: null,
         debounce: const Duration(minutes: 5),
       );
-      addTearDown(cubit.close);
+      // 幂等：本用例在关句柄前先自己收尾，避免同一个 Cubit 被释放两次。
+      addTearDown(() => cubit.isClosed ? null : cubit.close());
       await cubit.load();
 
       cubit.edit(title: '刚起的头', body: '只打了这一句');
@@ -254,6 +256,9 @@ void main() {
       // a brand-new article has no row and no buffer can exist for an id it
       // does not have yet, so the sentence would be gone. With it, the row is
       // already on disk and the buffer keeps the newer text.
+      // 收尾顺序与真实页面一致：编辑器先结束，句柄再释放；反过来等于让
+      // `close()` 去等一个已经没人推进的写请求。
+      await cubit.close();
       await harness.closeAll();
       final reopened = await harness.open();
       final store = SqliteLocalArticleStore(reopened);
@@ -285,6 +290,7 @@ void main() {
       // Not every exit runs `flush`; a page can be torn down with text still
       // debouncing. `bufferOnExit` is that path, and it must not touch the row.
       await cubit.bufferOnExit();
+      await cubit.close();
       await harness.closeAll();
       db = await harness.open();
       final reopened = SqliteLocalArticleStore(db);

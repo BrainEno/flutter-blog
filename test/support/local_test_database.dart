@@ -43,16 +43,37 @@ class LocalTestDatabase {
   Future<AppDatabase> open() async {
     final db = AppDatabase(NativeDatabase(file));
     _open.add(db);
-    await db.customSelect('SELECT 1').get();
+    await _bounded(
+      db.customSelect('SELECT 1').get(),
+      'the migration on this handle did not reach a queryable state',
+    );
     return db;
   }
 
   Future<void> closeAll() async {
-    for (final db in _open) {
-      await db.close();
+    // Last opened, first closed: a case that reopened the file leaves the
+    // newer handle in front, and closing an older handle underneath it is the
+    // one thing that can block on the newer one's lock.
+    for (final db in _open.reversed.toList()) {
+      await _bounded(
+        db.close(),
+        'a statement was still pending on this handle, so drift never released it',
+      );
     }
     _open.clear();
   }
+
+  /// Why a bound instead of a plain await: every case in the suite carries its
+  /// own timeout, but a teardown that waits on a handle does not - and CI runs
+  /// these files with `--concurrency=1`, so one stuck close would take the
+  /// whole suite down with it and report nothing but a cancelled job. Failing
+  /// loudly here costs one test and names the handle that is stuck.
+  Future<T> _bounded<T>(Future<T> work, String why) => work.timeout(
+    const Duration(seconds: 30),
+    onTimeout: () => throw StateError(
+      'LocalTestDatabase: $why (gave up after 30 s)',
+    ),
+  );
 
   Future<void> dispose() async {
     await closeAll();
