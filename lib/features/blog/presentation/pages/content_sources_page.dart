@@ -48,10 +48,7 @@ class _ContentSourcesPageState extends State<ContentSourcesPage> {
     if (!mounted) return;
     final state = _cubit.state;
     if (state.failure != null) return;
-    showSnackBar(
-      context,
-      context.l10n.sourceSwitched(id.label(context)),
-    );
+    showSnackBar(context, context.l10n.sourceSwitched(id.label(context)));
   }
 
   @override
@@ -126,9 +123,8 @@ class _ContentSourcesPageState extends State<ContentSourcesPage> {
                     NoWaveStatus(
                       message: l10n.localLibraryLoadFailed,
                       actionLabel: l10n.actionRetry,
-                      onAction: () => unawaited(
-                        _cubit.load(keepArticles: true),
-                      ),
+                      onAction: () =>
+                          unawaited(_cubit.load(keepArticles: true)),
                     ),
                 ],
               ),
@@ -156,9 +152,9 @@ class _ContentSourcesPageState extends State<ContentSourcesPage> {
         decoration: BoxDecoration(
           border: Border(
             top: BorderSide(
-              color: Theme.of(context).colorScheme.onSurface.withAlpha(
-                NoWaveOpacity.dividerAlpha,
-              ),
+              color: Theme.of(
+                context,
+              ).colorScheme.onSurface.withAlpha(NoWaveOpacity.dividerAlpha),
               width: NoWaveStroke.hairline,
             ),
           ),
@@ -188,7 +184,9 @@ class _ContentSourcesPageState extends State<ContentSourcesPage> {
                             context,
                             color: isActive
                                 ? Theme.of(context).colorScheme.primary
-                                : Theme.of(context).colorScheme.onSurfaceVariant,
+                                : Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ],

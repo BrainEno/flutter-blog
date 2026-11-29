@@ -170,14 +170,13 @@ abstract final class RoutePaths {
       '$searchContentSources/${RouteSegments.notionSettings}';
 
   /// The local editor for a new device article.
-  static const newLocalArticle = '$localLibrary/${RouteSegments.localEditorNew}';
+  static const newLocalArticle =
+      '$localLibrary/${RouteSegments.localEditorNew}';
 
   /// The local editor for device article [id]. The id is percent-encoded: a
   /// restored backup may carry an id with characters a path cannot hold raw.
   static String localEditor(String id) =>
       '$localLibrary/${Uri.encodeComponent(id)}';
-
-
 
   /// The category catalog relative to a branch; resolve it with
   /// `shellBranchLocation`. Only the search branch defines it.

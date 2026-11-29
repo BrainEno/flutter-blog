@@ -392,7 +392,8 @@ AppRouterHandle createAppRouter({
                         GoRoute(
                           path: RouteSegments.notionSettings,
                           builder: (context, state) => BlocProvider(
-                            create: (_) => serviceLocator<NotionSettingsCubit>(),
+                            create: (_) =>
+                                serviceLocator<NotionSettingsCubit>(),
                             child: const NotionSettingsPage(),
                           ),
                         ),
@@ -417,9 +418,8 @@ AppRouterHandle createAppRouter({
                             GoRoute(
                               path: RouteSegments.localArticleId,
                               builder: (context, state) {
-                                final id = state.pathParameters[
-                                    RouteSegments.idParam
-                                ];
+                                final id =
+                                    state.pathParameters[RouteSegments.idParam];
                                 return BlocProvider(
                                   create: (_) =>
                                       serviceLocator<LocalEditorCubit>(),
@@ -532,7 +532,8 @@ AppRouterHandle createAppRouter({
                     ),
                     GoRoute(
                       path: RouteSegments.notifications,
-                      builder: (context, state) => const NotificationInboxPage(),
+                      builder: (context, state) =>
+                          const NotificationInboxPage(),
                     ),
                     // Private conversations. `?to=<userId>` comes from an
                     // author page's "发私信": the inbox opens the conversation

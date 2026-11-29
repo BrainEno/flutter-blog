@@ -96,10 +96,10 @@ void main() {
     await hub.load();
     expect(hub.state.activeSourceId, ArticleSourceId.local);
     expect(hub.state.failure, isNull);
-    expect(
-      hub.state.statuses.map((status) => status.source),
-      [ArticleSourceId.local, ArticleSourceId.notion],
-    );
+    expect(hub.state.statuses.map((status) => status.source), [
+      ArticleSourceId.local,
+      ArticleSourceId.notion,
+    ]);
   });
 
   test('no no-wave type is registered in a local-only boot', () {

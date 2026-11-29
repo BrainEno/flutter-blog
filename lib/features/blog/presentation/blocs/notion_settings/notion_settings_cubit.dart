@@ -12,10 +12,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 /// checked with one `GET /v1/users/me`, and stored in secure storage by
 /// [NotionConnections]. Disconnecting clears only the Notion slot.
 class NotionSettingsCubit extends Cubit<NotionSettingsState> {
-  NotionSettingsCubit({
-    required this.connections,
-    required this.clientBuilder,
-  }) : super(const NotionSettingsState());
+  NotionSettingsCubit({required this.connections, required this.clientBuilder})
+    : super(const NotionSettingsState());
 
   final NotionConnections connections;
 
@@ -46,10 +44,7 @@ class NotionSettingsCubit extends Cubit<NotionSettingsState> {
   /// Verifies and stores [token].
   Future<bool> connect(String token) async {
     emit(state.copyWith(isBusy: true, clearFailure: true));
-    final result = await connections.connect(
-      token,
-      buildClient: clientBuilder,
-    );
+    final result = await connections.connect(token, buildClient: clientBuilder);
     if (isClosed) return false;
     final failure = result.fold((failure) => failure, (_) => null);
     final connection = result.getRight().toNullable();
@@ -76,7 +71,8 @@ class NotionSettingsCubit extends Cubit<NotionSettingsState> {
       state.copyWith(
         isBusy: false,
         state: connections.state,
-        workspaceName: result.getRight().toNullable()?.workspaceName ??
+        workspaceName:
+            result.getRight().toNullable()?.workspaceName ??
             state.workspaceName,
         failure: failure,
       ),
@@ -94,12 +90,7 @@ class NotionSettingsCubit extends Cubit<NotionSettingsState> {
     try {
       final databases = await client.searchDataSources();
       if (isClosed) return;
-      emit(
-        state.copyWith(
-          isLoadingDatabases: false,
-          databases: databases,
-        ),
-      );
+      emit(state.copyWith(isLoadingDatabases: false, databases: databases));
       final selected = state.dataSourceId;
       if (selected != null && selected.isNotEmpty) {
         await loadSchema(selected);
@@ -144,12 +135,14 @@ class NotionSettingsCubit extends Cubit<NotionSettingsState> {
       // The mapping the author chose before, re-resolved against the schema just
       // read: a renamed property keeps its role, a changed type loses it and is
       // reported, and nothing is silently written to the wrong field.
-      final mapping = previous == null ||
+      final mapping =
+          previous == null ||
               previous.dataSourceId != dataSourceId ||
               !previous.isUsable
           ? NotionFieldMapping.suggest(schema)
           : previous.remap(schema);
-      final drifted = connection.schemaSignature != null &&
+      final drifted =
+          connection.schemaSignature != null &&
           connection.schemaSignature != schema.signature;
       emit(
         state.copyWith(
@@ -223,7 +216,9 @@ class NotionSettingsCubit extends Cubit<NotionSettingsState> {
     final schema = state.schema;
     final mapping = state.mapping;
     final dataSourceId = state.dataSourceId;
-    if (schema == null || mapping == null || !mapping.isUsable ||
+    if (schema == null ||
+        mapping == null ||
+        !mapping.isUsable ||
         dataSourceId == null) {
       emit(
         state.copyWith(
@@ -261,9 +256,7 @@ class NotionSettingsCubit extends Cubit<NotionSettingsState> {
   Future<void> disconnect() async {
     await connections.disconnect();
     if (isClosed) return;
-    emit(
-      const NotionSettingsState(),
-    );
+    emit(const NotionSettingsState());
   }
 
   void clearFailure() => emit(state.copyWith(clearFailure: true));

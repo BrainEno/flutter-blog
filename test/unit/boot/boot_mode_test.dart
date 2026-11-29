@@ -1,4 +1,5 @@
 import 'package:belog/boot/boot_mode.dart';
+import 'package:belog/di/api_base_url_setting.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The boot gate: what counts as "no backend" (local-only) and what counts as

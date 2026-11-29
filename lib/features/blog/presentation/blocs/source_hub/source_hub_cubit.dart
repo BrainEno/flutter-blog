@@ -118,8 +118,7 @@ class SourceHubCubit extends Cubit<SourceHubState> {
     await load();
   }
 
-  bool _belongsToOpen(ArticleSourceId id) =>
-      state.openArticleRef?.source == id;
+  bool _belongsToOpen(ArticleSourceId id) => state.openArticleRef?.source == id;
 
   /// Remembers the article being edited, so a source switch can restore it.
   void rememberOpenArticle(ArticleRef? ref) {
@@ -203,8 +202,7 @@ class SourceHubState extends Equatable {
     openArticleRef: clearOpenArticleRef
         ? null
         : (openArticleRef ?? this.openArticleRef),
-    canRestoreOpenArticle:
-        canRestoreOpenArticle ?? this.canRestoreOpenArticle,
+    canRestoreOpenArticle: canRestoreOpenArticle ?? this.canRestoreOpenArticle,
   );
 
   @override

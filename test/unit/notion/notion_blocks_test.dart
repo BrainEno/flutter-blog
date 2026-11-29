@@ -10,13 +10,11 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   const converter = NotionBlockConverter();
 
-  NotionBlock block(String type, Map<String, Object?> data, {bool children = false}) =>
-      NotionBlock(
-        id: 'b',
-        type: type,
-        data: data,
-        hasChildren: children,
-      );
+  NotionBlock block(
+    String type,
+    Map<String, Object?> data, {
+    bool children = false,
+  }) => NotionBlock(id: 'b', type: type, data: data, hasChildren: children);
 
   Map<String, Object?> text(String value) => {
     'rich_text': [
@@ -89,9 +87,7 @@ void main() {
       final result = converter.toMarkdown(
         NotionChildBlocks(
           blocks: [
-            block('table', {
-              'table_width': 2,
-            }, children: true),
+            block('table', {'table_width': 2}, children: true),
             block('table_row', {
               'cells': [
                 [
@@ -173,8 +169,7 @@ void main() {
         final payload = block.values.first as Map;
         final rich = payload['rich_text'] as List;
         for (final part in rich) {
-          final content =
-              ((part as Map)['text'] as Map)['content'] as String;
+          final content = ((part as Map)['text'] as Map)['content'] as String;
           expect(content.length, lessThanOrEqualTo(2000));
         }
       }

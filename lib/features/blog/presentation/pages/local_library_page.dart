@@ -90,7 +90,10 @@ class _LocalLibraryPageState extends State<LocalLibraryPage> {
           icon: const Icon(Icons.add),
           label: Text(context.l10n.localLibraryNew),
         ),
-        body: NoWaveRefresh(onRefresh: _cubit.load, child: _body(context, state)),
+        body: NoWaveRefresh(
+          onRefresh: _cubit.load,
+          child: _body(context, state),
+        ),
       ),
     );
   }
@@ -248,13 +251,17 @@ class _LocalLibraryPageState extends State<LocalLibraryPage> {
         if (!state.isComplete)
           SliverToBoxAdapter(
             child: NoWaveColumn(
-              child: NoWaveListNote(message: l10n.localLibrarySubtitle(
-                '${state.articles.length}',
-                l10n.sourceLocalOnlyHint,
-              )),
+              child: NoWaveListNote(
+                message: l10n.localLibrarySubtitle(
+                  '${state.articles.length}',
+                  l10n.sourceLocalOnlyHint,
+                ),
+              ),
             ),
           ),
-        const SliverToBoxAdapter(child: SizedBox(height: NoWaveSpacing.section)),
+        const SliverToBoxAdapter(
+          child: SizedBox(height: NoWaveSpacing.section),
+        ),
       ],
     );
   }
@@ -293,11 +300,7 @@ class _LocalLibraryPageState extends State<LocalLibraryPage> {
     ArticleSourceId target,
     bool copyOnly,
   ) async {
-    final result = await _cubit.publish(
-      article,
-      target,
-      copyOnly: copyOnly,
-    );
+    final result = await _cubit.publish(article, target, copyOnly: copyOnly);
     if (!mounted || result != null) return;
     final failure = _cubit.state.failure;
     if (failure == null) return;

@@ -148,9 +148,7 @@ class _NotionSettingsPageState extends State<NotionSettingsPage> {
         NoWaveButton(
           label: l10n.actionConnect,
           isLoading: state.isBusy,
-          onPressed: state.isBusy
-              ? null
-              : () => unawaited(_connect(context)),
+          onPressed: state.isBusy ? null : () => unawaited(_connect(context)),
         ),
       ],
     );
@@ -291,10 +289,7 @@ class _NotionSettingsPageState extends State<NotionSettingsPage> {
         children: [
           Expanded(
             flex: 2,
-            child: Text(
-              label,
-              style: NoWaveTypography.metaLabel(context),
-            ),
+            child: Text(label, style: NoWaveTypography.metaLabel(context)),
           ),
           const SizedBox(width: NoWaveSpacing.small),
           Expanded(
@@ -351,9 +346,7 @@ class _NotionSettingsPageState extends State<NotionSettingsPage> {
     if (ok) {
       showSnackBar(
         context,
-        context.l10n.notionDatabaseSelected(
-          _cubit.state.dataSourceName ?? '',
-        ),
+        context.l10n.notionDatabaseSelected(_cubit.state.dataSourceName ?? ''),
       );
     }
   }

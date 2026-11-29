@@ -7,7 +7,6 @@ import 'package:belog/core/l10n/locale_preference_store.dart';
 import 'package:belog/core/network/connection_checker.dart';
 import 'package:belog/core/nowave/nowave_api_client.dart';
 import 'package:belog/core/nowave/nowave_session.dart';
-import 'package:belog/core/nowave/session/session_identity.dart';
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/core/theme/theme_bloc.dart';
 import 'package:belog/core/theme/theme_preference_store.dart';
@@ -477,7 +476,7 @@ void main() {
     // is where the gating is checked against the table instead of a comment.
     final local = GetIt.asNewInstance();
     containers.add(local);
-    const offline = _Offline();
+    final offline = _Offline();
     local.registerSingleton<ConnectionChecker>(offline);
     registerAppModules(
       local,

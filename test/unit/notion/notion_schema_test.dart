@@ -11,11 +11,7 @@ void main() {
     dataSourceId: 'ds-1',
     title: 'Articles',
     properties: [
-      NotionProperty(
-        name: 'Name',
-        id: 'title',
-        type: NotionPropertyType.title,
-      ),
+      NotionProperty(name: 'Name', id: 'title', type: NotionPropertyType.title),
       NotionProperty(
         name: 'Summary',
         id: 'p2',
@@ -33,11 +29,7 @@ void main() {
         type: NotionPropertyType.status,
         options: ['Draft', 'Published'],
       ),
-      NotionProperty(
-        name: 'Words',
-        id: 'p5',
-        type: NotionPropertyType.number,
-      ),
+      NotionProperty(name: 'Words', id: 'p5', type: NotionPropertyType.number),
       NotionProperty(
         name: 'Formula',
         id: 'p6',
@@ -130,11 +122,7 @@ void main() {
       properties: [
         for (final property in schema.properties)
           if (property.name == 'Summary')
-            NotionProperty(
-              name: 'Blurb',
-              id: property.id,
-              type: property.type,
-            )
+            NotionProperty(name: 'Blurb', id: property.id, type: property.type)
           else
             property,
       ],

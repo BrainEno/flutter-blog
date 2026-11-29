@@ -130,10 +130,7 @@ class ArticleStatusStrip extends StatelessWidget {
     ];
     return Semantics(
       container: true,
-      child: Text(
-        parts.join(' · '),
-        style: NoWaveTypography.meta(context),
-      ),
+      child: Text(parts.join(' · '), style: NoWaveTypography.meta(context)),
     );
   }
 }

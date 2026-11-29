@@ -68,20 +68,23 @@ void main() {
     expect(link?.id, 'remote-1');
   });
 
-  test('a second publish updates the same article instead of duplicating', () async {
-    final article = await localArticle();
-    await publisher.publishLocal(
-      article: article,
-      target: ArticleSourceId.notion,
-    );
-    final second = await publisher.publishLocal(
-      article: (await store.read(article.ref.id)).getRight().toNullable()!,
-      target: ArticleSourceId.notion,
-    );
-    expect(second.getRight().toNullable()?.updatedExisting, isTrue);
-    expect(remote.created, 1);
-    expect(remote.updated, 1);
-  });
+  test(
+    'a second publish updates the same article instead of duplicating',
+    () async {
+      final article = await localArticle();
+      await publisher.publishLocal(
+        article: article,
+        target: ArticleSourceId.notion,
+      );
+      final second = await publisher.publishLocal(
+        article: (await store.read(article.ref.id)).getRight().toNullable()!,
+        target: ArticleSourceId.notion,
+      );
+      expect(second.getRight().toNullable()?.updatedExisting, isTrue);
+      expect(remote.created, 1);
+      expect(remote.updated, 1);
+    },
+  );
 
   test('a copy creates a second remote article and records no link', () async {
     final article = await localArticle();
@@ -102,22 +105,25 @@ void main() {
     );
   });
 
-  test('a failed publish leaves the device article byte-for-byte intact', () async {
-    final article = await localArticle(body: 'Original text');
-    remote.failNext = true;
-    final result = await publisher.publishLocal(
-      article: article,
-      target: ArticleSourceId.notion,
-    );
-    expect(result.isLeft(), isTrue);
-    final after = (await store.read(article.ref.id)).getRight().toNullable()!;
-    expect(after.body, 'Original text');
-    expect(after.updatedAt, article.updatedAt);
-    expect(
-      await store.publication(article.ref.id, ArticleSourceId.notion),
-      isNull,
-    );
-  });
+  test(
+    'a failed publish leaves the device article byte-for-byte intact',
+    () async {
+      final article = await localArticle(body: 'Original text');
+      remote.failNext = true;
+      final result = await publisher.publishLocal(
+        article: article,
+        target: ArticleSourceId.notion,
+      );
+      expect(result.isLeft(), isTrue);
+      final after = (await store.read(article.ref.id)).getRight().toNullable()!;
+      expect(after.body, 'Original text');
+      expect(after.updatedAt, article.updatedAt);
+      expect(
+        await store.publication(article.ref.id, ArticleSourceId.notion),
+        isNull,
+      );
+    },
+  );
 
   test('a remote edit is a conflict until it is confirmed', () async {
     final article = await localArticle();
@@ -165,20 +171,23 @@ void main() {
     );
   });
 
-  test('a deleted remote copy is republished rather than treated as a conflict', () async {
-    final article = await localArticle();
-    await publisher.publishLocal(
-      article: article,
-      target: ArticleSourceId.notion,
-    );
-    remote.removeRemote();
-    final again = await publisher.publishLocal(
-      article: (await store.read(article.ref.id)).getRight().toNullable()!,
-      target: ArticleSourceId.notion,
-    );
-    expect(again.isRight(), isTrue);
-    expect(remote.created, 2);
-  });
+  test(
+    'a deleted remote copy is republished rather than treated as a conflict',
+    () async {
+      final article = await localArticle();
+      await publisher.publishLocal(
+        article: article,
+        target: ArticleSourceId.notion,
+      );
+      remote.removeRemote();
+      final again = await publisher.publishLocal(
+        article: (await store.read(article.ref.id)).getRight().toNullable()!,
+        target: ArticleSourceId.notion,
+      );
+      expect(again.isRight(), isTrue);
+      expect(remote.created, 2);
+    },
+  );
 
   test('publishing an article that is not the device refuses', () async {
     final article = await localArticle();
@@ -269,7 +278,8 @@ class LocalSourceFor implements ArticleSource {
   Future<Either<Failure, bool>> delete(ArticleRef ref) => store.delete(ref.id);
 
   @override
-  Future<Either<Failure, Article>> refresh(ArticleRef ref) => store.read(ref.id);
+  Future<Either<Failure, Article>> refresh(ArticleRef ref) =>
+      store.read(ref.id);
 }
 
 /// An in-memory remote that behaves like the Notion source's contract:
@@ -286,7 +296,8 @@ class _Remote implements ArticleSource {
   ArticleSourceId get id => ArticleSourceId.notion;
 
   @override
-  ArticleSourceCapabilities get capabilities => ArticleSourceCapabilities.notion;
+  ArticleSourceCapabilities get capabilities =>
+      ArticleSourceCapabilities.notion;
 
   @override
   Future<ArticleSourceStatus> status() async => const ArticleSourceStatus(
@@ -342,7 +353,11 @@ class _Remote implements ArticleSource {
     if (failNext) {
       failNext = false;
       return left(
-        const Failure('offline', kind: FailureKind.network, code: 'notion.offline'),
+        const Failure(
+          'offline',
+          kind: FailureKind.network,
+          code: 'notion.offline',
+        ),
       );
     }
     created += 1;

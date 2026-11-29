@@ -41,7 +41,9 @@ void main() {
   group('Markdown', () {
     test('round-trips the body and the metadata through front matter', () {
       final bytes = codec.write(
-        article(body: '# Heading\n\nSome *emphasis* and a [link](https://x.y).'),
+        article(
+          body: '# Heading\n\nSome *emphasis* and a [link](https://x.y).',
+        ),
         ArticleFileFormat.markdown,
         includeMetadata: true,
       );
@@ -207,16 +209,19 @@ void main() {
       expect(imported.format, ArticleFileFormat.json);
     });
 
-    test('an unrelated JSON object is refused rather than imported as text', () {
-      expect(
-        () => codec.read(
-          ArticleFileFormat.json,
-          '{"hello":"world"}'.codeUnits,
-          fileName: 'x.json',
-        ),
-        throwsA(isA<ArticleFileException>()),
-      );
-    });
+    test(
+      'an unrelated JSON object is refused rather than imported as text',
+      () {
+        expect(
+          () => codec.read(
+            ArticleFileFormat.json,
+            '{"hello":"world"}'.codeUnits,
+            fileName: 'x.json',
+          ),
+          throwsA(isA<ArticleFileException>()),
+        );
+      },
+    );
   });
 
   group('loss reporting', () {

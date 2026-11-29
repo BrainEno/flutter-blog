@@ -51,9 +51,7 @@ void main() {
         'id': 'u1',
         'name': 'Bot',
         'type': 'bot',
-        'bot': {
-          'workspace_name': 'My workspace',
-        },
+        'bot': {'workspace_name': 'My workspace'},
       }),
     );
     final identity = await client.me();
@@ -113,67 +111,66 @@ void main() {
     expect(schema.property('Computed')?.isWritable, isFalse);
   });
 
-  test('a query asks for a bounded page and reports whether it is complete', () async {
-    client = build(
-      (_) async => json({
-        'results': [
-          {'id': 'page-1', 'last_edited_time': '2026-01-01T00:00:00.000Z'},
-        ],
-        'has_more': true,
-        'next_cursor': 'cursor-2',
-      }),
-    );
-    final page = await client.queryDataSource('ds-1', pageSize: 100);
-    expect(page.pages.single.id, 'page-1');
-    expect(page.hasMore, isTrue);
-    expect(page.nextCursor, 'cursor-2');
-    expect(page.isComplete, isFalse);
-    final body = jsonDecode(requests.single.body) as Map;
-    expect(body['page_size'], 100);
-  });
+  test(
+    'a query asks for a bounded page and reports whether it is complete',
+    () async {
+      client = build(
+        (_) async => json({
+          'results': [
+            {'id': 'page-1', 'last_edited_time': '2026-01-01T00:00:00.000Z'},
+          ],
+          'has_more': true,
+          'next_cursor': 'cursor-2',
+        }),
+      );
+      final page = await client.queryDataSource('ds-1', pageSize: 100);
+      expect(page.pages.single.id, 'page-1');
+      expect(page.hasMore, isTrue);
+      expect(page.nextCursor, 'cursor-2');
+      expect(page.isComplete, isFalse);
+      final body = jsonDecode(requests.single.body) as Map;
+      expect(body['page_size'], 100);
+    },
+  );
 
   test('a page size above the documented cap is clamped', () async {
-    client = build(
-      (_) async => json({
-        'results': [],
-        'has_more': false,
-      }),
-    );
+    client = build((_) async => json({'results': [], 'has_more': false}));
     await client.queryDataSource('ds-1', pageSize: 500);
     final body = jsonDecode(requests.single.body) as Map;
     expect(body['page_size'], lessThanOrEqualTo(100));
   });
 
-  test('a 401 is classified as authorization, not as a generic failure', () async {
-    client = build(
-      (_) async => json({
-        'object': 'error',
-        'code': 'unauthorized',
-        'message': 'API token is invalid.',
-      }, status: 401),
-    );
-    await expectLater(
-      client.me(),
-      throwsA(
-        isA<NotionApiException>().having(
-          (error) => error.code,
-          'code',
-          NotionErrorCode.unauthorized,
+  test(
+    'a 401 is classified as authorization, not as a generic failure',
+    () async {
+      client = build(
+        (_) async => json({
+          'object': 'error',
+          'code': 'unauthorized',
+          'message': 'API token is invalid.',
+        }, status: 401),
+      );
+      await expectLater(
+        client.me(),
+        throwsA(
+          isA<NotionApiException>().having(
+            (error) => error.code,
+            'code',
+            NotionErrorCode.unauthorized,
+          ),
         ),
-      ),
-    );
-    final failure = NotionConnectionManager.notionFailure(
-      const NotionApiException(NotionErrorCode.unauthorized, 'nope'),
-    );
-    expect(failure.kind, FailureKind.auth);
-  });
+      );
+      final failure = NotionConnectionManager.notionFailure(
+        const NotionApiException(NotionErrorCode.unauthorized, 'nope'),
+      );
+      expect(failure.kind, FailureKind.auth);
+    },
+  );
 
   test('a 404 is "not found", which the sync treats as deleted', () async {
     client = build(
-      (_) async => json({
-        'object': 'error',
-        'code': 'object_not_found',
-      }, status: 404),
+      (_) async =>
+          json({'object': 'error', 'code': 'object_not_found'}, status: 404),
     );
     await expectLater(
       client.getPage('page-9'),
@@ -212,10 +209,7 @@ void main() {
 
   test('an empty token fails before any request is sent', () async {
     client = build((_) async => json({}), token: '');
-    await expectLater(
-      client.me(),
-      throwsA(isA<NotionApiException>()),
-    );
+    await expectLater(client.me(), throwsA(isA<NotionApiException>()));
     expect(requests, isEmpty);
   });
 
@@ -253,26 +247,24 @@ void main() {
 
   test('block children are paginated and bounded', () async {
     var page = 0;
-    client = build(
-      (_) async {
-        page += 1;
-        return json({
-          'results': [
-            {
-              'id': 'b-$page',
-              'type': 'paragraph',
-              'paragraph': {
-                'rich_text': [
-                  {'plain_text': 'text $page'},
-                ],
-              },
+    client = build((_) async {
+      page += 1;
+      return json({
+        'results': [
+          {
+            'id': 'b-$page',
+            'type': 'paragraph',
+            'paragraph': {
+              'rich_text': [
+                {'plain_text': 'text $page'},
+              ],
             },
-          ],
-          'has_more': page < 3,
-          'next_cursor': page < 3 ? 'c$page' : null,
-        });
-      },
-    );
+          },
+        ],
+        'has_more': page < 3,
+        'next_cursor': page < 3 ? 'c$page' : null,
+      });
+    });
     final children = await client.blockChildren('page-1');
     expect(children.blocks, hasLength(3));
     expect(children.complete, isTrue);
@@ -285,12 +277,17 @@ void main() {
   });
 
   group('the connection manager', () {
-    test('restores nothing and stays disconnected with an empty store', () async {
-      final manager = NotionConnectionManager(store: MemoryNotionTokenStore());
-      await manager.restore();
-      expect(manager.state, NotionConnectionState.disconnected);
-      expect(manager.hasToken, isFalse);
-    });
+    test(
+      'restores nothing and stays disconnected with an empty store',
+      () async {
+        final manager = NotionConnectionManager(
+          store: MemoryNotionTokenStore(),
+        );
+        await manager.restore();
+        expect(manager.state, NotionConnectionState.disconnected);
+        expect(manager.hasToken, isFalse);
+      },
+    );
 
     test('a stored connection is restored without any request', () async {
       final store = MemoryNotionTokenStore(
@@ -302,19 +299,26 @@ void main() {
       expect(manager.connection?.workspaceName, 'Workspace');
     });
 
-    test('a rejected token keeps the connection but blocks the source', () async {
-      final manager = NotionConnectionManager(
-        store: MemoryNotionTokenStore(
-          const NotionConnection(token: 'ntn_abc'),
-        ),
-      );
-      await manager.restore();
-      manager.markRejected(
-        const NotionApiException(NotionErrorCode.unauthorized, '401'),
-      );
-      expect(manager.state, NotionConnectionState.rejected);
-      expect(manager.hasToken, isTrue, reason: 'the author can see what died');
-    });
+    test(
+      'a rejected token keeps the connection but blocks the source',
+      () async {
+        final manager = NotionConnectionManager(
+          store: MemoryNotionTokenStore(
+            const NotionConnection(token: 'ntn_abc'),
+          ),
+        );
+        await manager.restore();
+        manager.markRejected(
+          const NotionApiException(NotionErrorCode.unauthorized, '401'),
+        );
+        expect(manager.state, NotionConnectionState.rejected);
+        expect(
+          manager.hasToken,
+          isTrue,
+          reason: 'the author can see what died',
+        );
+      },
+    );
 
     test('disconnecting clears only the Notion slot', () async {
       final store = MemoryNotionTokenStore(
@@ -329,7 +333,10 @@ void main() {
 
     test('a token shape check rejects obvious non-tokens', () {
       expect(NotionConnectionManager.looksLikeNotionToken('ntn_abc'), isTrue);
-      expect(NotionConnectionManager.looksLikeNotionToken('secret_abc'), isTrue);
+      expect(
+        NotionConnectionManager.looksLikeNotionToken('secret_abc'),
+        isTrue,
+      );
       expect(NotionConnectionManager.looksLikeNotionToken('hello'), isFalse);
       expect(NotionConnectionManager.looksLikeNotionToken(''), isFalse);
     });

@@ -39,8 +39,8 @@ class LocalLibraryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final subtitle = [
-      if (article.folder != null && article.folder!.isNotEmpty) article.folder!,
-      formatDate(context, article.updatedAt),
+      if (article.folder.isNotEmpty) article.folder,
+      formatDate(Localizations.localeOf(context), article.updatedAt),
       if (article.sync != ArticleSyncState.localOnly)
         article.sync.label(context),
     ].join(' · ');

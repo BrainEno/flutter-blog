@@ -71,7 +71,9 @@ class LocalLibraryCubit extends Cubit<LocalLibraryState> {
             isLoading: false,
             clearPublishingKey: true,
             articles: filtered,
-            nextCursor: page.nextCursor?.isEmpty ?? true ? null : page.nextCursor,
+            nextCursor: page.nextCursor?.isEmpty ?? true
+                ? null
+                : page.nextCursor,
             isComplete: page.isComplete,
             folders: folders.getRight().toNullable() ?? state.folders,
             publishTargets: targets,
@@ -318,8 +320,7 @@ class LocalLibraryState extends Equatable {
   final String? exportedPath;
   final Failure? failure;
 
-  bool get isBusy =>
-      isLoading || isImporting || isExporting || isRestoring;
+  bool get isBusy => isLoading || isImporting || isExporting || isRestoring;
 
   bool get isEmpty => !isBusy && failure == null && articles.isEmpty;
 

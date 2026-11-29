@@ -74,7 +74,11 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
     if (isClosed) return;
     loaded.match(
       (failure) => emit(
-        state.copyWith(isLoading: false, failure: failure, hasUnsavedChanges: false),
+        state.copyWith(
+          isLoading: false,
+          failure: failure,
+          hasUnsavedChanges: false,
+        ),
       ),
       (article) => emit(
         LocalEditorState(
@@ -100,7 +104,8 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
 
   void summaryChanged(String value) => _edited(summary: value);
 
-  void folderChanged(String value) => _edited(folder: value.replaceAll('\u0000', ''));
+  void folderChanged(String value) =>
+      _edited(folder: value.replaceAll('\u0000', ''));
 
   void tagsChanged(List<String> tags) => _edited(
     tagsList: tags
@@ -166,11 +171,7 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
     }
     final generation = ++_generation;
     emit(
-      state.copyWith(
-        isSaving: true,
-        isAutoSaving: isAuto,
-        clearFailure: true,
-      ),
+      state.copyWith(isSaving: true, isAutoSaving: isAuto, clearFailure: true),
     );
     final draft = ArticleDraft(
       title: state.title.trim(),
@@ -242,13 +243,16 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
     if (id == null) return true;
     _timer?.cancel();
     final result = await store.delete(id);
-    return result.match((failure) {
-      emit(state.copyWith(failure: failure));
-      return false;
-    }, (_) {
-      if (!_disposed) emit(LocalEditorState(source: _source));
-      return true;
-    });
+    return result.match(
+      (failure) {
+        emit(state.copyWith(failure: failure));
+        return false;
+      },
+      (_) {
+        if (!_disposed) emit(LocalEditorState(source: _source));
+        return true;
+      },
+    );
   }
 
   @override

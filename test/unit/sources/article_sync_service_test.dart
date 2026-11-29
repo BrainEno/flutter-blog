@@ -87,10 +87,7 @@ void main() {
   });
 
   test('a local-only change is a push, not a conflict', () async {
-    final article = await editLocal(
-      await publishedArticle(),
-      'Local text',
-    );
+    final article = await editLocal(await publishedArticle(), 'Local text');
     final report = (await sync.inspect(article)).getRight().toNullable()!;
     expect(report.finding, SyncFinding.localOnly);
   });
@@ -104,21 +101,24 @@ void main() {
     expect(report.target, ArticleSourceId.notion);
   });
 
-  test('keeping the device version changes no text and marks a pending push', () async {
-    final article = await publishedArticle();
-    remote.edit('remote-1', body: 'Remote text');
-    final local = await editLocal(article, 'Local text');
-    final report = (await sync.inspect(local)).getRight().toNullable()!;
+  test(
+    'keeping the device version changes no text and marks a pending push',
+    () async {
+      final article = await publishedArticle();
+      remote.edit('remote-1', body: 'Remote text');
+      final local = await editLocal(article, 'Local text');
+      final report = (await sync.inspect(local)).getRight().toNullable()!;
 
-    final resolved = await sync.resolve(
-      report: report,
-      resolution: ConflictResolution.keepLocal,
-    );
-    final after = resolved.getRight().toNullable()!;
-    expect(after.body, 'Local text');
-    expect(after.sync, ArticleSyncState.pending);
-    expect(remote.bodyOf('remote-1'), 'Remote text');
-  });
+      final resolved = await sync.resolve(
+        report: report,
+        resolution: ConflictResolution.keepLocal,
+      );
+      final after = resolved.getRight().toNullable()!;
+      expect(after.body, 'Local text');
+      expect(after.sync, ArticleSyncState.pending);
+      expect(remote.bodyOf('remote-1'), 'Remote text');
+    },
+  );
 
   test('keeping the remote version replaces the text and the link', () async {
     final article = await publishedArticle();
@@ -150,9 +150,14 @@ void main() {
     expect(resolved.isRight(), isTrue);
     final all = (await store.list()).getRight().toNullable()!.items;
     expect(all, hasLength(2));
-    expect(all.map((item) => item.body), containsAll(['Local text', 'Remote text']));
+    expect(
+      all.map((item) => item.body),
+      containsAll(['Local text', 'Remote text']),
+    );
     // The original keeps its link and is marked as needing a push.
-    final original = (await store.read(article.ref.id)).getRight().toNullable()!;
+    final original = (await store.read(
+      article.ref.id,
+    )).getRight().toNullable()!;
     expect(original.remote?.id, 'remote-1');
     expect(original.sync, ArticleSyncState.pending);
   });
@@ -169,12 +174,15 @@ void main() {
     expect(report.finding, SyncFinding.localOnly);
   });
 
-  test('a remote copy that disappeared reads as local-only, not an error', () async {
-    final article = await publishedArticle();
-    remote.remove('remote-1');
-    final report = (await sync.inspect(article)).getRight().toNullable()!;
-    expect(report.finding, SyncFinding.localOnly);
-  });
+  test(
+    'a remote copy that disappeared reads as local-only, not an error',
+    () async {
+      final article = await publishedArticle();
+      remote.remove('remote-1');
+      final report = (await sync.inspect(article)).getRight().toNullable()!;
+      expect(report.finding, SyncFinding.localOnly);
+    },
+  );
 }
 
 /// The real store behind the port.
@@ -215,7 +223,8 @@ class LocalStoreSource implements ArticleSource {
   Future<Either<Failure, bool>> delete(ArticleRef ref) => store.delete(ref.id);
 
   @override
-  Future<Either<Failure, Article>> refresh(ArticleRef ref) => store.read(ref.id);
+  Future<Either<Failure, Article>> refresh(ArticleRef ref) =>
+      store.read(ref.id);
 }
 
 /// A remote whose revision advances whenever its text does - the same shape the
@@ -231,7 +240,8 @@ class _Remote implements ArticleSource {
   ArticleSourceId get id => ArticleSourceId.notion;
 
   @override
-  ArticleSourceCapabilities get capabilities => ArticleSourceCapabilities.notion;
+  ArticleSourceCapabilities get capabilities =>
+      ArticleSourceCapabilities.notion;
 
   @override
   Future<ArticleSourceStatus> status() async => const ArticleSourceStatus(

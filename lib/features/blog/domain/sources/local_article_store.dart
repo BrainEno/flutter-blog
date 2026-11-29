@@ -37,10 +37,7 @@ abstract interface class LocalArticleStore {
   Future<Either<Failure, Article>> read(String id);
 
   /// The device's articles, filtered and bounded by [query].
-  Future<Either<Failure, ArticlePage>> list({
-    ArticleQuery query,
-    int maxLimit,
-  });
+  Future<Either<Failure, ArticlePage>> list({ArticleQuery query, int maxLimit});
 
   /// The distinct folders the device's articles use, for the filter menu.
   Future<Either<Failure, List<String>>> folders();

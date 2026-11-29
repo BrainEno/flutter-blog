@@ -44,10 +44,7 @@ void main() {
     final manager = build(nowave: _FakeSource(ArticleSourceId.nowave));
     await manager.restore();
     expect(manager.activeId, ArticleSourceId.local);
-    expect(manager.available, [
-      ArticleSourceId.local,
-      ArticleSourceId.nowave,
-    ]);
+    expect(manager.available, [ArticleSourceId.local, ArticleSourceId.nowave]);
   });
 
   test('a choice is written and restored by a new manager', () async {
@@ -62,21 +59,27 @@ void main() {
     expect(second.activeId, ArticleSourceId.nowave);
   });
 
-  test('selecting a source this build lacks fails without changing state', () async {
-    final manager = build();
-    await manager.restore();
-    final result = await manager.select(ArticleSourceId.notion);
-    expect(result.isLeft(), isTrue);
-    expect(result.getLeft().toNullable()?.code, 'source.unavailable');
-    expect(manager.activeId, ArticleSourceId.local);
-  });
+  test(
+    'selecting a source this build lacks fails without changing state',
+    () async {
+      final manager = build();
+      await manager.restore();
+      final result = await manager.select(ArticleSourceId.notion);
+      expect(result.isLeft(), isTrue);
+      expect(result.getLeft().toNullable()?.code, 'source.unavailable');
+      expect(manager.activeId, ArticleSourceId.local);
+    },
+  );
 
-  test('a remembered source this build lacks falls back to the device', () async {
-    await database.writeContentSourceChoice('notion');
-    final manager = build();
-    await manager.restore();
-    expect(manager.activeId, ArticleSourceId.local);
-  });
+  test(
+    'a remembered source this build lacks falls back to the device',
+    () async {
+      await database.writeContentSourceChoice('notion');
+      final manager = build();
+      await manager.restore();
+      expect(manager.activeId, ArticleSourceId.local);
+    },
+  );
 
   test('a corrupt preference falls back instead of throwing', () async {
     await database.writeContentSourceChoice('something-else');
@@ -85,38 +88,44 @@ void main() {
     expect(manager.activeId, ArticleSourceId.local);
   });
 
-  test('a source that throws reports itself unavailable, not the app', () async {
-    final manager = build(
-      nowave: _ThrowingSource(ArticleSourceId.nowave),
-      notion: _FakeSource(ArticleSourceId.notion),
-    );
-    final statuses = await manager.statuses();
-    expect(statuses, hasLength(3));
-    final nowave = statuses.firstWhere(
-      (status) => status.source == ArticleSourceId.nowave,
-    );
-    expect(nowave.availability, ArticleSourceAvailability.unavailable);
-    final notion = statuses.firstWhere(
-      (status) => status.source == ArticleSourceId.notion,
-    );
-    expect(notion.availability, ArticleSourceAvailability.ready);
-  });
+  test(
+    'a source that throws reports itself unavailable, not the app',
+    () async {
+      final manager = build(
+        nowave: _ThrowingSource(ArticleSourceId.nowave),
+        notion: _FakeSource(ArticleSourceId.notion),
+      );
+      final statuses = await manager.statuses();
+      expect(statuses, hasLength(3));
+      final nowave = statuses.firstWhere(
+        (status) => status.source == ArticleSourceId.nowave,
+      );
+      expect(nowave.availability, ArticleSourceAvailability.unavailable);
+      final notion = statuses.firstWhere(
+        (status) => status.source == ArticleSourceId.notion,
+      );
+      expect(notion.availability, ArticleSourceAvailability.ready);
+    },
+  );
 
-  test('switching to the device makes no request to any remote source', () async {
-    final nowave = _CountingSource(ArticleSourceId.nowave);
-    final manager = ArticleSourceManager(
-      database: database,
-      sources: {
-        ArticleSourceId.local: _FakeSource(ArticleSourceId.local),
-        ArticleSourceId.nowave: nowave,
-      },
-    );
-    await manager.restore();
-    await manager.select(ArticleSourceId.local);
-    // A source switch is a preference write: it must not probe credentials or
-    // the network (acceptance criterion: no token refresh entering Local).
-    expect(nowave.calls, 0);
-  });
+  test(
+    'switching to the device makes no request to any remote source',
+    () async {
+      final nowave = _CountingSource(ArticleSourceId.nowave);
+      final manager = ArticleSourceManager(
+        database: database,
+        sources: {
+          ArticleSourceId.local: _FakeSource(ArticleSourceId.local),
+          ArticleSourceId.nowave: nowave,
+        },
+      );
+      await manager.restore();
+      await manager.select(ArticleSourceId.local);
+      // A source switch is a preference write: it must not probe credentials or
+      // the network (acceptance criterion: no token refresh entering Local).
+      expect(nowave.calls, 0);
+    },
+  );
 
   test('ensureRestored runs once and never resets a fresh choice', () async {
     final manager = build(nowave: _FakeSource(ArticleSourceId.nowave));
@@ -126,11 +135,14 @@ void main() {
     expect(manager.activeId, ArticleSourceId.nowave);
   });
 
-  test('an unknown default source is ignored in favour of the device', () async {
-    final manager = build(defaultSource: ArticleSourceId.notion);
-    await manager.restore();
-    expect(manager.activeId, ArticleSourceId.local);
-  });
+  test(
+    'an unknown default source is ignored in favour of the device',
+    () async {
+      final manager = build(defaultSource: ArticleSourceId.notion);
+      await manager.restore();
+      expect(manager.activeId, ArticleSourceId.local);
+    },
+  );
 }
 
 class _FakeSource implements ArticleSource {
@@ -140,8 +152,7 @@ class _FakeSource implements ArticleSource {
   final ArticleSourceId id;
 
   @override
-  ArticleSourceCapabilities get capabilities =>
-      id == ArticleSourceId.local
+  ArticleSourceCapabilities get capabilities => id == ArticleSourceId.local
       ? ArticleSourceCapabilities.local
       : ArticleSourceCapabilities.nowave;
 

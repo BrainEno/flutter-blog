@@ -169,10 +169,7 @@ class _LocalEditorPageState extends State<LocalEditorPage> {
                 onSubmitted: (_) => _bodyFocus.requestFocus(),
               ),
               const SizedBox(height: NoWaveSpacing.medium),
-              EditorBodyField(
-                controller: _body,
-                focusNode: _bodyFocus,
-              ),
+              EditorBodyField(controller: _body, focusNode: _bodyFocus),
               const SizedBox(height: NoWaveSpacing.large),
               EditorField(
                 controller: _summary,
@@ -199,8 +196,7 @@ class _LocalEditorPageState extends State<LocalEditorPage> {
                   FilterChip(
                     label: Text(l10n.localLibraryDraftBadge),
                     selected: state.isDraft,
-                    onSelected: (value) =>
-                        _cubit.statusChanged(isDraft: value),
+                    onSelected: (value) => _cubit.statusChanged(isDraft: value),
                   ),
                 ],
               ),
@@ -246,9 +242,9 @@ class _LocalEditorPageState extends State<LocalEditorPage> {
     if (!mounted) return;
     setState(() => _saving = false);
     if (_cubit.state.failure == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.localEditorSaved)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.l10n.localEditorSaved)));
     }
   }
 

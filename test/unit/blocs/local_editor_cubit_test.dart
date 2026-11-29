@@ -33,7 +33,8 @@ void main() {
     await database.close();
   });
 
-  Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 60));
+  Future<void> settle() =>
+      Future<void>.delayed(const Duration(milliseconds: 60));
 
   test('a new article is empty and unsaved', () async {
     await cubit.open(null);
@@ -50,7 +51,9 @@ void main() {
     final state = cubit.state;
     expect(state.articleId, isNotNull);
     expect(state.hasUnsavedChanges, isFalse);
-    final stored = (await store.read(state.articleId!)).getRight().toNullable()!;
+    final stored = (await store.read(
+      state.articleId!,
+    )).getRight().toNullable()!;
     expect(stored.title, 'Typed title');
     expect(stored.body, 'Some body');
   });
@@ -73,18 +76,21 @@ void main() {
     expect(cubit.state.failure?.code, 'local.title_required');
   });
 
-  test('further edits update the same article rather than creating another', () async {
-    await cubit.open(null);
-    cubit.titleChanged('One');
-    await settle();
-    final id = cubit.state.articleId;
-    cubit.bodyChanged('More text');
-    await settle();
-    expect(cubit.state.articleId, id);
-    final all = (await store.list()).getRight().toNullable()!.items;
-    expect(all, hasLength(1));
-    expect(all.single.body, 'More text');
-  });
+  test(
+    'further edits update the same article rather than creating another',
+    () async {
+      await cubit.open(null);
+      cubit.titleChanged('One');
+      await settle();
+      final id = cubit.state.articleId;
+      cubit.bodyChanged('More text');
+      await settle();
+      expect(cubit.state.articleId, id);
+      final all = (await store.list()).getRight().toNullable()!.items;
+      expect(all, hasLength(1));
+      expect(all.single.body, 'More text');
+    },
+  );
 
   test('flushing on leave writes the pending text', () async {
     await cubit.open(null);
@@ -117,32 +123,37 @@ void main() {
     expect(cubit.state.lastSavedAt, isNotNull);
   });
 
-  test('switching article mid-edit does not write the old text to the new row', () async {
-    final first = (await store.create(
-      const ArticleDraft(
-        title: 'First',
-        body: 'First body',
-        contentFormat: ArticleContentFormat.markdown,
-      ),
-    )).getRight().toNullable()!;
-    final second = (await store.create(
-      const ArticleDraft(
-        title: 'Second',
-        body: 'Second body',
-        contentFormat: ArticleContentFormat.markdown,
-      ),
-    )).getRight().toNullable()!;
-    await cubit.open(first.ref.id);
-    cubit.bodyChanged('Edited first');
-    await cubit.open(second.ref.id);
-    await settle();
-    final rereadFirst = (await store.read(first.ref.id)).getRight().toNullable()!;
-    final rereadSecond = (await store.read(second.ref.id))
-        .getRight()
-        .toNullable()!;
-    expect(rereadFirst.body, 'First body');
-    expect(rereadSecond.body, 'Second body');
-  });
+  test(
+    'switching article mid-edit does not write the old text to the new row',
+    () async {
+      final first = (await store.create(
+        const ArticleDraft(
+          title: 'First',
+          body: 'First body',
+          contentFormat: ArticleContentFormat.markdown,
+        ),
+      )).getRight().toNullable()!;
+      final second = (await store.create(
+        const ArticleDraft(
+          title: 'Second',
+          body: 'Second body',
+          contentFormat: ArticleContentFormat.markdown,
+        ),
+      )).getRight().toNullable()!;
+      await cubit.open(first.ref.id);
+      cubit.bodyChanged('Edited first');
+      await cubit.open(second.ref.id);
+      await settle();
+      final rereadFirst = (await store.read(
+        first.ref.id,
+      )).getRight().toNullable()!;
+      final rereadSecond = (await store.read(
+        second.ref.id,
+      )).getRight().toNullable()!;
+      expect(rereadFirst.body, 'First body');
+      expect(rereadSecond.body, 'Second body');
+    },
+  );
 
   test('deleting from the editor clears the state', () async {
     final created = (await store.create(
@@ -165,9 +176,9 @@ void main() {
     cubit.tagsChanged([' one ', 'two', '']);
     cubit.folderChanged('Notes');
     await settle();
-    final stored = (await store.read(cubit.state.articleId!))
-        .getRight()
-        .toNullable()!;
+    final stored = (await store.read(
+      cubit.state.articleId!,
+    )).getRight().toNullable()!;
     expect(stored.tags, ['one', 'two']);
     expect(stored.folder, 'Notes');
   });
