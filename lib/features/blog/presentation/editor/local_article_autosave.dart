@@ -12,9 +12,8 @@ import 'package:flutter/foundation.dart';
 /// The editor owns the controllers; this controller owns when and how a
 /// snapshot reaches the database. Keeping them apart is what lets the ordering
 /// rules below be tested without pumping a widget tree.
-typedef LocalArticleEditBuilder = LocalArticleEdit Function(
-  int? expectedRevision
-);
+typedef LocalArticleEditBuilder =
+    LocalArticleEdit Function(int? expectedRevision);
 
 /// Debounced, serialized, refusal-aware autosave for one local article.
 ///

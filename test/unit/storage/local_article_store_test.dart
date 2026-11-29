@@ -129,84 +129,98 @@ void main() {
     expect((await store.findById(article.id))!.content, 'A 分支');
   });
 
-  test('an update of a deleted row reports failure instead of recreating it', () async {
-    final article = await write('待删', at: t0);
-    expect(await store.delete(article.id), isTrue);
+  test(
+    'an update of a deleted row reports failure instead of recreating it',
+    () async {
+      final article = await write('待删', at: t0);
+      expect(await store.delete(article.id), isTrue);
 
-    final resurrected = await store.update(
-      id: article.id,
-      title: '待删',
-      content: '迟到的自动保存',
-      tags: const [],
-      isDraft: true,
-      now: t1,
-      expectedRevision: 1,
-    );
+      final resurrected = await store.update(
+        id: article.id,
+        title: '待删',
+        content: '迟到的自动保存',
+        tags: const [],
+        isDraft: true,
+        now: t1,
+        expectedRevision: 1,
+      );
 
-    expect(resurrected, isFalse);
-    expect(await store.findById(article.id), isNull);
-    expect(await store.count(), 0);
-  });
+      expect(resurrected, isFalse);
+      expect(await store.findById(article.id), isNull);
+      expect(await store.count(), 0);
+    },
+  );
 
-  test('search matches title and body, case-folded, with literal wildcards', () async {
-    await write('Notes on 100% cotton', body: '针织的触感', at: t0);
-    await write('Other', body: 'unrelated', at: t1);
+  test(
+    'search matches title and body, case-folded, with literal wildcards',
+    () async {
+      await write('Notes on 100% cotton', body: '针织的触感', at: t0);
+      await write('Other', body: 'unrelated', at: t1);
 
-    expect(await store.count(query: 'notes'), 1);
-    expect(await store.count(query: 'NOTES'), 1);
-    expect(await store.count(query: '针织'), 1);
-    expect(await store.count(query: '100%'), 1);
-    expect(await store.count(query: 'unrelated'), 1);
-    // `%` is a LIKE wildcard; typing it must not turn the search into "match
-    // everything".
-    expect(await store.count(query: '%'), 1);
-    expect(await store.count(query: 'nothing here'), 0);
-    expect((await store.page(query: 'unrelated')).single.title, 'Other');
-    expect(await store.count(), 2);
-  });
+      expect(await store.count(query: 'notes'), 1);
+      expect(await store.count(query: 'NOTES'), 1);
+      expect(await store.count(query: '针织'), 1);
+      expect(await store.count(query: '100%'), 1);
+      expect(await store.count(query: 'unrelated'), 1);
+      // `%` is a LIKE wildcard; typing it must not turn the search into "match
+      // everything".
+      expect(await store.count(query: '%'), 1);
+      expect(await store.count(query: 'nothing here'), 0);
+      expect((await store.page(query: 'unrelated')).single.title, 'Other');
+      expect(await store.count(), 2);
+    },
+  );
 
-  test('delete removes the row and reports whether anything was there', () async {
-    final article = await write('待删', at: t0);
-    expect(await store.delete(article.id), isTrue);
-    expect(await store.findById(article.id), isNull);
-    expect(await store.delete(article.id), isFalse);
-    expect(await store.count(), 0);
-  });
+  test(
+    'delete removes the row and reports whether anything was there',
+    () async {
+      final article = await write('待删', at: t0);
+      expect(await store.delete(article.id), isTrue);
+      expect(await store.findById(article.id), isNull);
+      expect(await store.delete(article.id), isFalse);
+      expect(await store.count(), 0);
+    },
+  );
 
-  test('a local id and a cached server row with the same id stay apart', () async {
-    // Identity isolation (docs/adr/0002): a no-wave cache row and a local row
-    // must not be able to replace each other, whatever strings they hold. The
-    // two live in different tables, so even an identical key cannot collide.
-    final local = await write('本机文章', body: '本机正文', at: t0);
-    await db.customInsert(
-      'INSERT INTO blog_cache (backend, id, content_locale, article_id, title, '
-      'content, poster_id, image_url, tags, updated_at) '
-      "VALUES ('https://api.example.invalid', ?, 'zh-CN', '', '服务端文章', "
-      "'服务端正文', 'author', '', '[]', ?)",
-      variables: [
-        Variable<String>(local.id.value),
-        Variable<int>(t1.microsecondsSinceEpoch),
-      ],
-    );
+  test(
+    'a local id and a cached server row with the same id stay apart',
+    () async {
+      // Identity isolation (docs/adr/0002): a no-wave cache row and a local row
+      // must not be able to replace each other, whatever strings they hold. The
+      // two live in different tables, so even an identical key cannot collide.
+      final local = await write('本机文章', body: '本机正文', at: t0);
+      await db.customInsert(
+        'INSERT INTO blog_cache (backend, id, content_locale, article_id, title, '
+        'content, poster_id, image_url, tags, updated_at) '
+        "VALUES ('https://api.example.invalid', ?, 'zh-CN', '', '服务端文章', "
+        "'服务端正文', 'author', '', '[]', ?)",
+        variables: [
+          Variable<String>(local.id.value),
+          Variable<int>(t1.microsecondsSinceEpoch),
+        ],
+      );
 
-    expect((await store.findById(local.id))!.title, '本机文章');
-    final cached = await db
-        .customSelect(
-          'SELECT title FROM blog_cache WHERE id = ?',
-          variables: [Variable<String>(local.id.value)],
-        )
-        .getSingle();
-    expect(cached.read<String>('title'), '服务端文章');
+      expect((await store.findById(local.id))!.title, '本机文章');
+      final cached = await db
+          .customSelect(
+            'SELECT title FROM blog_cache WHERE id = ?',
+            variables: [Variable<String>(local.id.value)],
+          )
+          .getSingle();
+      expect(cached.read<String>('title'), '服务端文章');
 
-    await store.delete(local.id);
-    expect(await store.count(), 0);
-    expect(
-      (await db.customSelect('SELECT COUNT(*) AS n FROM blog_cache').getSingle())
-          .read<int>('n'),
-      1,
-      reason: '删掉本机文章不得动服务端的缓存行',
-    );
-  });
+      await store.delete(local.id);
+      expect(await store.count(), 0);
+      expect(
+        (await db
+                .customSelect('SELECT COUNT(*) AS n FROM blog_cache')
+                .getSingle())
+            .read<int>('n'),
+        1,
+        reason: '删掉本机文章不得动服务端的缓存行',
+      );
+    },
+  );
 
   test('the library survives closing and reopening the file', () async {
     final article = await write('重启后', body: '仍在', at: t0);

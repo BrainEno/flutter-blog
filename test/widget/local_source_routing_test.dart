@@ -83,17 +83,18 @@ void main() {
     expect(find.byType(LoginPage), findsNothing);
   });
 
-  testWidgets('in local-only mode a remote location lands in the library, not on a broken page', (
-    tester,
-  ) async {
-    // `/editor` needs a session and a client; neither exists in this
-    // container. Answering with the library is the honest shape - a page that
-    // could only fail is worse than the one screen that works.
-    await open(tester, localOnly: true, at: RoutePaths.editor);
+  testWidgets(
+    'in local-only mode a remote location lands in the library, not on a broken page',
+    (tester) async {
+      // `/editor` needs a session and a client; neither exists in this
+      // container. Answering with the library is the honest shape - a page that
+      // could only fail is worse than the one screen that works.
+      await open(tester, localOnly: true, at: RoutePaths.editor);
 
-    expect(find.byType(LocalLibraryPage), findsOneWidget);
-    expect(find.byType(LoginPage), findsNothing);
-  });
+      expect(find.byType(LocalLibraryPage), findsOneWidget);
+      expect(find.byType(LoginPage), findsNothing);
+    },
+  );
 
   testWidgets('a signed-out reader opens the library and the local editor', (
     tester,
@@ -118,7 +119,11 @@ void main() {
     final created = (await repository.save(
       const LocalArticleEdit(title: '正在写', content: '一句话'),
     )).value!;
-    await open(tester, localOnly: false, at: RoutePaths.localArticleEdit(created.id.value));
+    await open(
+      tester,
+      localOnly: false,
+      at: RoutePaths.localArticleEdit(created.id.value),
+    );
     expect(find.byType(LocalArticleEditorPage), findsOneWidget);
 
     // What a failed refresh does to the app-wide identity.

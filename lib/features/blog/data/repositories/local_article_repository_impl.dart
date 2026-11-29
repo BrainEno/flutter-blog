@@ -80,10 +80,7 @@ class LocalArticleRepositoryImpl implements LocalArticleRepository {
       );
       if (!written) {
         return Left(
-          _conflict(
-            LocalArticleSaveOutcome.stale,
-            await _store.findById(id),
-          ),
+          _conflict(LocalArticleSaveOutcome.stale, await _store.findById(id)),
         );
       }
 

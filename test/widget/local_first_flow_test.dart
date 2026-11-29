@@ -48,7 +48,10 @@ void main() {
     repository = LocalArticleRepositoryImpl(SqliteLocalArticleStore(db));
   }
 
-  Widget library({void Function(LocalArticleId id)? onOpen, VoidCallback? onCreate}) {
+  Widget library({
+    void Function(LocalArticleId id)? onOpen,
+    VoidCallback? onCreate,
+  }) {
     return MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: const [Locale('zh'), Locale('en')],
@@ -162,10 +165,7 @@ void main() {
     await openLibrary(tester);
     await tester.tap(find.byIcon(Icons.add));
     await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const Key('local-editor-title')),
-      '重启之后',
-    );
+    await tester.enterText(find.byKey(const Key('local-editor-title')), '重启之后');
     await tester.enterText(
       find.byKey(const Key('local-editor-tags')),
       '随笔， 山, 随笔',
@@ -189,15 +189,14 @@ void main() {
   testWidgets('search filters the list, and clearing it shows everything', (
     tester,
   ) async {
-    await repository.save(const LocalArticleEdit(title: '读书笔记', content: '论散文'));
+    await repository.save(
+      const LocalArticleEdit(title: '读书笔记', content: '论散文'),
+    );
     await repository.save(const LocalArticleEdit(title: '食谱', content: '汤'));
     await openLibrary(tester);
     expect(find.text('读书笔记'), findsOneWidget);
 
-    await tester.enterText(
-      find.byKey(const Key('local-library-search')),
-      '散文',
-    );
+    await tester.enterText(find.byKey(const Key('local-library-search')), '散文');
     await tester.pump(const Duration(milliseconds: 320));
     await tester.pumpAndSettle();
 

@@ -23,29 +23,32 @@ void main() {
     expect(plan.requireApiBaseUrl().origin, 'https://api.example.com');
   });
 
-  test('a malformed origin still fails loudly with the command that fixes it', () {
-    // Deliberately not "fall back to local": a build that meant to talk to a
-    // backend and quietly does not is worse for whoever deployed it than a
-    // startup screen naming the mistake.
-    expect(
-      () => BootPlan.resolve(apiBaseUrl: 'not-a-url'),
-      throwsA(
-        isA<StateError>().having(
-          (error) => error.message,
-          'message',
-          startsWith('Invalid API_BASE_URL: "not-a-url".'),
+  test(
+    'a malformed origin still fails loudly with the command that fixes it',
+    () {
+      // Deliberately not "fall back to local": a build that meant to talk to a
+      // backend and quietly does not is worse for whoever deployed it than a
+      // startup screen naming the mistake.
+      expect(
+        () => BootPlan.resolve(apiBaseUrl: 'not-a-url'),
+        throwsA(
+          isA<StateError>().having(
+            (error) => error.message,
+            'message',
+            startsWith('Invalid API_BASE_URL: "not-a-url".'),
+          ),
         ),
-      ),
-    );
-    expect(
-      () => BootPlan.resolve(apiBaseUrl: 'ftp://api.example.com'),
-      throwsA(isA<StateError>()),
-    );
-    expect(
-      () => BootPlan.resolve(apiBaseUrl: 'https://api.example.com?next=/x'),
-      throwsA(isA<StateError>()),
-    );
-  });
+      );
+      expect(
+        () => BootPlan.resolve(apiBaseUrl: 'ftp://api.example.com'),
+        throwsA(isA<StateError>()),
+      );
+      expect(
+        () => BootPlan.resolve(apiBaseUrl: 'https://api.example.com?next=/x'),
+        throwsA(isA<StateError>()),
+      );
+    },
+  );
 
   test('a local-only plan refuses an origin instead of inventing one', () {
     // The failure mode this guards against is a null check downstream quietly

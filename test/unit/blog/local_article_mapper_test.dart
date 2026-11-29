@@ -54,20 +54,23 @@ void main() {
     expect(ArticleSource.noWave.wireName, 'no-wave');
   });
 
-  test('a local id is a UUID: never a server slug, never derived from the title', () {
-    expect(LocalArticleId.isWellFormed(article.id.value), isTrue);
-    expect(LocalArticleId.isWellFormed('山中'), isFalse);
-    expect(LocalArticleId.isWellFormed('a-slug-from-the-server'), isFalse);
-    expect(
-      () => LocalArticleId.parse('NOT-A-UUID'),
-      throwsA(isA<FormatException>()),
-    );
-    expect(
-      {
-        for (final _ in [0, 1, 2]) LocalArticleId.generate().value,
-      }.length,
-      3,
-      reason: '连续生成的编号不得相同',
-    );
-  });
+  test(
+    'a local id is a UUID: never a server slug, never derived from the title',
+    () {
+      expect(LocalArticleId.isWellFormed(article.id.value), isTrue);
+      expect(LocalArticleId.isWellFormed('山中'), isFalse);
+      expect(LocalArticleId.isWellFormed('a-slug-from-the-server'), isFalse);
+      expect(
+        () => LocalArticleId.parse('NOT-A-UUID'),
+        throwsA(isA<FormatException>()),
+      );
+      expect(
+        {
+          for (final _ in [0, 1, 2]) LocalArticleId.generate().value,
+        }.length,
+        3,
+        reason: '连续生成的编号不得相同',
+      );
+    },
+  );
 }

@@ -63,110 +63,128 @@ void main() {
     await pumpEventQueue(times: 50);
   }
 
-  test('typing does not write; one quiet moment later one write covers it all', () async {
-    text.title = '山中的三日';
-    for (final body in ['第', '第一', '第一天', '第一天在赶路。']) {
-      text.body = body;
+  test(
+    'typing does not write; one quiet moment later one write covers it all',
+    () async {
+      text.title = '山中的三日';
+      for (final body in ['第', '第一', '第一天', '第一天在赶路。']) {
+        text.body = body;
+        autosave.edited();
+        expect(log.writes, 0, reason: '每个字符落一次库，输入就会先卡住');
+      }
+
+      await settle();
+
+      expect(await repository.count().value, 1);
+      final stored = (await repository.list().value)!.single;
+      expect(stored.content, '第一天在赶路。');
+      expect(stored.title, '山中的三日');
+      expect(log.writes, 1);
+      expect(autosave.status, AutoSaveStatus.saved);
+      expect(autosave.hasUnsavedEdits, isFalse);
+      expect(autosave.isSynced, isTrue);
+    },
+  );
+
+  test(
+    'an edit typed while a write is in flight is written after it',
+    () async {
+      log.hold = Completer<void>();
+      text.title = '第一段';
+      text.body = '一';
       autosave.edited();
-      expect(log.writes, 0, reason: '每个字符落一次库，输入就会先卡住');
-    }
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(log.writes, 1, reason: '第一次写已经开始了');
 
-    await settle();
+      text.body = '二';
+      autosave.edited();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
 
-    expect(await repository.count().value, 1);
-    final stored = (await repository.list().value)!.single;
-    expect(stored.content, '第一天在赶路。');
-    expect(stored.title, '山中的三日');
-    expect(log.writes, 1);
-    expect(autosave.status, AutoSaveStatus.saved);
-    expect(autosave.hasUnsavedEdits, isFalse);
-    expect(autosave.isSynced, isTrue);
-  });
+      log.hold!.complete();
+      log.hold = null;
+      await settle();
 
-  test('an edit typed while a write is in flight is written after it', () async {
-    log.hold = Completer<void>();
-    text.title = '第一段';
-    text.body = '一';
-    autosave.edited();
-    await Future<void>.delayed(const Duration(milliseconds: 20));
-    expect(log.writes, 1, reason: '第一次写已经开始了');
+      final stored = (await repository.list().value)!.single;
+      expect(stored.content, '二', reason: '最后输入的必须是库里的内容');
+      expect(log.writes, 2);
+      expect(stored.revision, 2);
+      expect(autosave.status, AutoSaveStatus.saved);
+      expect(autosave.hasUnsavedEdits, isFalse);
+    },
+  );
 
-    text.body = '二';
-    autosave.edited();
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+  test(
+    'the first save creates the row and later saves update that same row',
+    () async {
+      text.title = '只有一篇';
+      text.body = '甲';
+      await autosave.saveNow();
+      final created = autosave.saved!;
 
-    log.hold!.complete();
-    log.hold = null;
-    await settle();
+      text.body = '乙';
+      await autosave.saveNow();
 
-    final stored = (await repository.list().value)!.single;
-    expect(stored.content, '二', reason: '最后输入的必须是库里的内容');
-    expect(log.writes, 2);
-    expect(stored.revision, 2);
-    expect(autosave.status, AutoSaveStatus.saved);
-    expect(autosave.hasUnsavedEdits, isFalse);
-  });
+      expect(autosave.saved!.id, created.id);
+      expect(autosave.saved!.revision, 2);
+      expect(await repository.count().value, 1);
+    },
+  );
 
-  test('the first save creates the row and later saves update that same row', () async {
-    text.title = '只有一篇';
-    text.body = '甲';
-    await autosave.saveNow();
-    final created = autosave.saved!;
+  test(
+    'a refused write says so and stops instead of resurrecting the article',
+    () async {
+      text.title = '会被删掉';
+      text.body = '甲';
+      await autosave.saveNow();
+      final id = autosave.saved!.id;
+      expect(await repository.delete(id).value, isTrue);
 
-    text.body = '乙';
-    await autosave.saveNow();
+      text.body = '删除之后又敲了几个字';
+      await settle();
 
-    expect(autosave.saved!.id, created.id);
-    expect(autosave.saved!.revision, 2);
-    expect(await repository.count().value, 1);
-  });
+      expect(autosave.status, AutoSaveStatus.failed);
+      expect(autosave.refused, isTrue);
+      expect(await repository.count().value, 0, reason: '删掉的文章不得自己长回来');
 
-  test('a refused write says so and stops instead of resurrecting the article', () async {
-    text.title = '会被删掉';
-    text.body = '甲';
-    await autosave.saveNow();
-    final id = autosave.saved!.id;
-    expect(await repository.delete(id).value, isTrue);
+      final writesBefore = log.writes;
+      text.body = '再敲一次';
+      autosave.edited();
+      await settle();
 
-    text.body = '删除之后又敲了几个字';
-    await settle();
+      expect(log.writes, writesBefore, reason: '被拒绝之后不得继续写');
+      expect(await repository.count().value, 0);
+    },
+  );
 
-    expect(autosave.status, AutoSaveStatus.failed);
-    expect(autosave.refused, isTrue);
-    expect(await repository.count().value, 0, reason: '删掉的文章不得自己长回来');
+  test(
+    'a storage failure is reported as failure and stays retryable',
+    () async {
+      text.title = '存储坏了';
+      text.body = '甲';
+      await db.close();
 
-    final writesBefore = log.writes;
-    text.body = '再敲一次';
-    autosave.edited();
-    await settle();
+      await autosave.saveNow();
 
-    expect(log.writes, writesBefore, reason: '被拒绝之后不得继续写');
-    expect(await repository.count().value, 0);
-  });
+      expect(autosave.status, AutoSaveStatus.failed);
+      expect(autosave.refused, isFalse, reason: '盘坏了不代表这篇不该再写');
+      expect(autosave.hasUnsavedEdits, isTrue);
+    },
+  );
 
-  test('a storage failure is reported as failure and stays retryable', () async {
-    text.title = '存储坏了';
-    text.body = '甲';
-    await db.close();
+  test(
+    'flush before leaving folds the pending edit into one final write',
+    () async {
+      text.title = '要走了';
+      text.body = '还没静下来';
+      autosave.edited();
 
-    await autosave.saveNow();
+      await autosave.flushBeforeExit();
 
-    expect(autosave.status, AutoSaveStatus.failed);
-    expect(autosave.refused, isFalse, reason: '盘坏了不代表这篇不该再写');
-    expect(autosave.hasUnsavedEdits, isTrue);
-  });
-
-  test('flush before leaving folds the pending edit into one final write', () async {
-    text.title = '要走了';
-    text.body = '还没静下来';
-    autosave.edited();
-
-    await autosave.flushBeforeExit();
-
-    expect(log.writes, 1);
-    expect((await repository.list().value)!.single.content, '还没静下来');
-    expect(autosave.hasUnsavedEdits, isFalse);
-  });
+      expect(log.writes, 1);
+      expect((await repository.list().value)!.single.content, '还没静下来');
+      expect(autosave.hasUnsavedEdits, isFalse);
+    },
+  );
 
   test('leaving with nothing pending writes nothing', () async {
     text.title = '刚存过';
@@ -188,38 +206,44 @@ void main() {
     expect(await repository.count().value, 0);
   });
 
-  test('a late save after the controllers are gone raises nothing and writes nothing', () async {
-    text.title = '正在写';
-    text.body = '一句话没写完';
-    await autosave.saveNow();
-    final writes = log.writes;
+  test(
+    'a late save after the controllers are gone raises nothing and writes nothing',
+    () async {
+      text.title = '正在写';
+      text.body = '一句话没写完';
+      await autosave.saveNow();
+      final writes = log.writes;
 
-    // Reading a disposed controller is the normal shape of "the page closed
-    // while a debounce was pending". It must not surface as an unhandled async
-    // error, and it must not write a half-taken snapshot.
-    text.dead = true;
-    text.body = '这一句永远读不到了';
-    autosave.edited();
-    await settle();
-    autosave.flushAfterExit();
+      // Reading a disposed controller is the normal shape of "the page closed
+      // while a debounce was pending". It must not surface as an unhandled async
+      // error, and it must not write a half-taken snapshot.
+      text.dead = true;
+      text.body = '这一句永远读不到了';
+      autosave.edited();
+      await settle();
+      autosave.flushAfterExit();
 
-    expect(log.writes, writes);
-    expect(autosave.status, AutoSaveStatus.saved);
-    expect((await repository.list().value)!.single.content, '一句话没写完');
-  });
+      expect(log.writes, writes);
+      expect(autosave.status, AutoSaveStatus.saved);
+      expect((await repository.list().value)!.single.content, '一句话没写完');
+    },
+  );
 
-  test('adopting an article starts from that row without claiming a save', () async {
-    final other = (await repository.save(
-      const LocalArticleEdit(title: '另一篇', content: '已有内容'),
-    )).value!;
+  test(
+    'adopting an article starts from that row without claiming a save',
+    () async {
+      final other = (await repository.save(
+        const LocalArticleEdit(title: '另一篇', content: '已有内容'),
+      )).value!;
 
-    autosave.adopt(other);
+      autosave.adopt(other);
 
-    expect(autosave.status, AutoSaveStatus.idle);
-    expect(autosave.saved!.revision, other.revision);
-    expect(autosave.isSynced, isTrue);
-    expect(log.writes, 0, reason: '只是打开，不是编辑');
-  });
+      expect(autosave.status, AutoSaveStatus.idle);
+      expect(autosave.saved!.revision, other.revision);
+      expect(autosave.isSynced, isTrue);
+      expect(log.writes, 0, reason: '只是打开，不是编辑');
+    },
+  );
 }
 
 /// The text the editor would hand over, mutable so a test can type.
@@ -261,8 +285,7 @@ class _Counting implements LocalArticleRepository {
       _inner.count(query: query);
 
   @override
-  Future<Either<Failure, bool>> delete(LocalArticleId id) =>
-      _inner.delete(id);
+  Future<Either<Failure, bool>> delete(LocalArticleId id) => _inner.delete(id);
 
   @override
   Future<LocalArticleSaveResult> save(LocalArticleEdit edit) async {

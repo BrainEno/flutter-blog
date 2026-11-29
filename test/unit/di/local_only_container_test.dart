@@ -35,7 +35,9 @@ void main() {
 
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('belog-local-only-');
-    database = AppDatabase(NativeDatabase(File('${dir.path}/container.sqlite')));
+    database = AppDatabase(
+      NativeDatabase(File('${dir.path}/container.sqlite')),
+    );
     locator = GetIt.asNewInstance();
     registerDeviceLocalState(locator, database);
     registerLocalLibraryStorage(locator, database);
@@ -91,18 +93,21 @@ void main() {
     expect(locator<AppUserCubit>().state, isA<AppUserInitial>());
   });
 
-  test('deleting through the repository the list is showing empties it', () async {
-    final repository = locator<LocalArticleRepository>();
-    final created = (await repository.save(
-      const LocalArticleEdit(title: '待删', content: '正文'),
-    )).value!;
+  test(
+    'deleting through the repository the list is showing empties it',
+    () async {
+      final repository = locator<LocalArticleRepository>();
+      final created = (await repository.save(
+        const LocalArticleEdit(title: '待删', content: '正文'),
+      )).value!;
 
-    final cubit = LocalLibraryCubit(repository);
-    addTearDown(cubit.close);
-    await cubit.load();
-    expect(cubit.state.articles, hasLength(1));
+      final cubit = LocalLibraryCubit(repository);
+      addTearDown(cubit.close);
+      await cubit.load();
+      expect(cubit.state.articles, hasLength(1));
 
-    expect(await cubit.remove(created.id), isTrue);
-    expect(cubit.state.articles, isEmpty);
-  });
+      expect(await cubit.remove(created.id), isTrue);
+      expect(cubit.state.articles, isEmpty);
+    },
+  );
 }

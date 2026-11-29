@@ -195,8 +195,12 @@ class SqliteLocalArticleStore {
       content: row.read<String>('content'),
       tags: LocalArticle.decodeTags(row.read<String>('tags')),
       isDraft: row.read<int>('is_draft') != 0,
-      createdAt: DateTime.fromMicrosecondsSinceEpoch(row.read<int>('created_at')),
-      updatedAt: DateTime.fromMicrosecondsSinceEpoch(row.read<int>('updated_at')),
+      createdAt: DateTime.fromMicrosecondsSinceEpoch(
+        row.read<int>('created_at'),
+      ),
+      updatedAt: DateTime.fromMicrosecondsSinceEpoch(
+        row.read<int>('updated_at'),
+      ),
       revision: revision,
     );
   }

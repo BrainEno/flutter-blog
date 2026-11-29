@@ -23,8 +23,6 @@ void registerLocalLibraryStorage(GetIt locator, AppDatabase database) {
       () => SqliteLocalArticleStore(database),
     )
     ..registerLazySingleton<LocalArticleRepository>(
-      () => LocalArticleRepositoryImpl(
-        locator<SqliteLocalArticleStore>(),
-      ),
+      () => LocalArticleRepositoryImpl(locator<SqliteLocalArticleStore>()),
     );
 }

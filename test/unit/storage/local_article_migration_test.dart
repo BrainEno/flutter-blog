@@ -111,11 +111,9 @@ void main() {
     final titles = await db
         .customSelect('SELECT title FROM local_articles WHERE id = ?')
         .get();
-    expect(
-      titles.map((row) => row.read<String>('title')),
-      ['重启前后都在'],
-      reason: '升级被打断时重建表会把人写过的东西清掉',
-    );
+    expect(titles.map((row) => row.read<String>('title')), [
+      '重启前后都在',
+    ], reason: '升级被打断时重建表会把人写过的东西清掉');
     expect(
       (await db
               .customSelect('SELECT COUNT(*) AS n FROM local_articles')
@@ -132,18 +130,15 @@ void main() {
     // docs/adr/0002: the table is the namespace. A `backend` column here would
     // repoint a device's own writing at whatever API origin it happens to be
     // configured with, which is the opposite of what the local source means.
-    expect(
-      await columns(db),
-      [
-        'id',
-        'title',
-        'content',
-        'tags',
-        'is_draft',
-        'created_at',
-        'updated_at',
-        'revision',
-      ],
-    );
+    expect(await columns(db), [
+      'id',
+      'title',
+      'content',
+      'tags',
+      'is_draft',
+      'created_at',
+      'updated_at',
+      'revision',
+    ]);
   });
 }

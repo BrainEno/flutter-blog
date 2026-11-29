@@ -71,10 +71,9 @@ class LocalLibraryCubit extends Cubit<LocalLibraryState> {
 
   /// Deletes one article and reloads the list. Answers whether a row went.
   Future<bool> remove(LocalArticleId id) async {
-    final removed = await _repository.delete(id).then((either) => either.fold(
-      (failure) => false,
-      (value) => value,
-    ));
+    final removed = await _repository
+        .delete(id)
+        .then((either) => either.fold((failure) => false, (value) => value));
     if (removed) await _load(state.query);
     return removed;
   }
