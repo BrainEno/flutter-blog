@@ -1,0 +1,109 @@
+/// An article that lives only on this device (the Local source).
+///
+/// Pure Dart: no persistence or UI types. It has no account, backend or
+/// server revision - the Local source works fully offline and signed out.
+/// Identity is a device-generated [id] (see [LocalArticleIds]), which is
+/// deliberately namespaced apart from no-wave slugs and Notion page ids.
+class LocalArticle {
+  final String id;
+  final String title;
+
+  /// Markdown source. The Local source keeps the full Markdown text.
+  final String body;
+  final String summary;
+  final List<String> tags;
+
+  /// A folder path such as `essays/2026`, or null for the library root.
+  final String? folder;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  /// Increments on every saved change. Writers pass the revision they read
+  /// and the store refuses a write against a newer one (no silent overwrite
+  /// between two open editors).
+  final int revision;
+
+  const LocalArticle({
+    required this.id,
+    required this.title,
+    required this.body,
+    this.summary = '',
+    this.tags = const [],
+    this.folder,
+    required this.createdAt,
+    required this.updatedAt,
+    this.revision = 0,
+  });
+
+  LocalArticle copyWith({
+    String? title,
+    String? body,
+    String? summary,
+    List<String>? tags,
+    String? folder,
+    bool clearFolder = false,
+    DateTime? updatedAt,
+    int? revision,
+  }) {
+    return LocalArticle(
+      id: id,
+      title: title ?? this.title,
+      body: body ?? this.body,
+      summary: summary ?? this.summary,
+      tags: tags ?? this.tags,
+      folder: clearFolder ? null : (folder ?? this.folder),
+      createdAt: createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      revision: revision ?? this.revision,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is LocalArticle &&
+      other.id == id &&
+      other.title == title &&
+      other.body == body &&
+      other.summary == summary &&
+      _listEquals(other.tags, tags) &&
+      other.folder == folder &&
+      other.createdAt == createdAt &&
+      other.updatedAt == updatedAt &&
+      other.revision == revision;
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    title,
+    body,
+    summary,
+    Object.hashAll(tags),
+    folder,
+    createdAt,
+    updatedAt,
+    revision,
+  );
+}
+
+bool _listEquals(List<String> a, List<String> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
+/// Identifiers for Local articles. Prefixed so a Local id can never be
+/// mistaken for a no-wave slug or a Notion page id in a shared cache key.
+abstract final class LocalArticleIds {
+  static const String prefix = 'local:';
+
+  static bool isLocalId(String id) => id.startsWith(prefix);
+
+  static String fromRandomHex(String hex) {
+    if (hex.isEmpty || !RegExp(r'^[0-9a-f]+$').hasMatch(hex)) {
+      throw ArgumentError.value(hex, 'hex', 'must be lowercase hex');
+    }
+    return '$prefix$hex';
+  }
+}

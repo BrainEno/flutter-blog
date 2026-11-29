@@ -23,7 +23,7 @@ class AppDatabase extends GeneratedDatabase {
   );
 
   @override
-  int get schemaVersion => 22;
+  int get schemaVersion => 23;
 
   @override
   Iterable<TableInfo<Table, Object?>> get allTables => const [];
@@ -46,6 +46,7 @@ class AppDatabase extends GeneratedDatabase {
       await _createScopedBlogCacheIndexes();
       await _createScopedReadingHistory();
       await _createPublishQueue();
+      await _createLocalArticles();
     },
     onUpgrade: (m, from, to) async {
       if (from < 2) {
@@ -305,6 +306,12 @@ class AppDatabase extends GeneratedDatabase {
         // are separate tables and are untouched.
         await customStatement('DROP TABLE IF EXISTS structured_body_drafts');
       }
+      if (from < 23) {
+        // v23 adds the Local article library (ADR 0001 D3): device-only
+        // articles that need no account. Additive only; no existing table
+        // is touched.
+        await _createLocalArticles();
+      }
     },
   );
 
@@ -352,6 +359,34 @@ class AppDatabase extends GeneratedDatabase {
   /// `kind` separates a new article from an edit of an existing one, whose
   /// public id is `target_id`; `locale` is the language edition an edit
   /// writes, so a retry cannot rewrite a different translation.
+  /// Device-only articles for the Local source. `revision` is the optimistic
+  /// concurrency token (see `LocalArticle.revision`). `local_article_autosaves`
+  /// holds one unsaved buffer per article: an autosave is written here first
+  /// and only cleared after the article row is saved, so a crash between the
+  /// two cannot lose the text.
+  Future<void> _createLocalArticles() async {
+    await customStatement(
+      'CREATE TABLE IF NOT EXISTS local_articles ('
+      'id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, '
+      'summary TEXT NOT NULL DEFAULT \'\', tags TEXT NOT NULL DEFAULT \'[]\', '
+      'folder TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, '
+      'revision INTEGER NOT NULL DEFAULT 0)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS local_articles_updated '
+      'ON local_articles(updated_at DESC, id ASC)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS local_articles_folder '
+      'ON local_articles(folder)',
+    );
+    await customStatement(
+      'CREATE TABLE IF NOT EXISTS local_article_autosaves ('
+      'article_id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, '
+      'base_revision INTEGER NOT NULL, saved_at INTEGER NOT NULL)',
+    );
+  }
+
   Future<void> _createPublishQueue() async {
     await customStatement(
       'CREATE TABLE publish_queue ('
