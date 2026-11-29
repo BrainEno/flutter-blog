@@ -72,7 +72,9 @@ void main() {
       await tester.pump();
       await tester.pump(AppDurations.localAutosaveDebounce);
       await settle(tester);
-      expect(find.text(_zh.localEditorStatusFailed), findsOneWidget);
+      // 状态与错误说明合成同一个 Text（`状态\n原因`），所以这里只能按包含匹配；
+      // 「不许谎报已保存」那条断言仍是精确的。
+      expect(find.textContaining(_zh.localEditorStatusFailed), findsOneWidget);
       expect(
         find.textContaining(_zh.localEditorErrorStorage),
         findsOneWidget,

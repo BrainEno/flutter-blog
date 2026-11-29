@@ -217,10 +217,7 @@ void main() {
     );
     // 建档写下的是第 0 版，重开后读到的也是它；「第二个进程」必须基于当前版推进。
     right(
-      await secondRepo.commit(
-        article(body: '第二个进程改的'),
-        expectedRevision: 0,
-      ),
+      await secondRepo.commit(article(body: '第二个进程改的'), expectedRevision: 0),
     );
     await harness.closeAll();
 
