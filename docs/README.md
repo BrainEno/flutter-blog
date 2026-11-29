@@ -67,6 +67,8 @@
 - [API 重定向策略](api-redirect-policy.md)：HTTP 重定向的安全边界与客户端行为。
 - [Supabase 到 no-wave 的迁移](supabase-to-nowave-migration.md)：历史迁移背景；
   旧快照的接口结论以较新的 API 差距审计和当前源码为准。
+- [ADR 0001 多内容源架构（提议中）](adr/0001-multi-source-content-architecture.md)：
+  no-wave / Notion / Local 三源的现状审计、架构问题、分期计划与待决事项；尚未实现。
 - [Notion 内容源评估](notion-content-source-assessment.md)：直接 Notion 数据库内容源
   的未实现评估；编辑器的 Notion bundle 导入/导出属于已接入的独立能力，行为说明见
   [功能清单](features.md)「Notion 导入 / 导出」，范围摘要见根 README「Notion 的范围」。
