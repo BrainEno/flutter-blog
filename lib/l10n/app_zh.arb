@@ -1158,5 +1158,9 @@
   "localEditorLeaveAnyway": "仍然离开",
   "localEditorDeleteTitle": "删除这篇文章？",
   "localEditorDeleteMessage": "这会从本设备删除该文章，无法撤销。",
-  "localEntryLabel": "在本地写作"
+  "localEntryLabel": "在本地写作",
+  "localEditorSavedAsCopy": "你未保存的内容已另存为本地库中的一篇单独文章。",
+  "localEditorOpenElsewhere": "这篇文章已在另一个编辑器中打开。请先关闭那个编辑器，再在此编辑。",
+  "localConflictCopyTitle": "{title}（冲突副本）",
+  "@localConflictCopyTitle": {"placeholders": {"title": {"type": "String"}}}
 }

@@ -28,10 +28,16 @@ class LocalEditorPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => LocalEditorCubit(
+      create: (context) => LocalEditorCubit(
         repository: repository,
         articleId: articleId,
         debounce: AppDurations.localAutosaveDebounce,
+        copyTitleOf: (title) {
+          final l10n = context.l10n;
+          return l10n.localConflictCopyTitle(
+            title.trim().isEmpty ? l10n.localEditorUntitled : title,
+          );
+        },
       )..load(),
       child: const _LocalEditorView(),
     );
@@ -193,9 +199,18 @@ class _LocalEditorViewState extends State<_LocalEditorView>
             const SizedBox(height: NoWaveSpacing.small),
             Text(l10n.localEditorRecovered),
           ],
+          if (state.savedAsCopy) ...[
+            const SizedBox(height: NoWaveSpacing.small),
+            Text(l10n.localEditorSavedAsCopy),
+          ],
+          if (state.openElsewhere) ...[
+            const SizedBox(height: NoWaveSpacing.small),
+            Text(l10n.localEditorOpenElsewhere),
+          ],
           const SizedBox(height: NoWaveSpacing.medium),
           TextField(
             controller: _title,
+            readOnly: state.detached,
             onChanged: (_) => _onEdit(),
             decoration: InputDecoration(hintText: l10n.localEditorTitleHint),
             style: Theme.of(context).textTheme.titleLarge,
@@ -204,6 +219,7 @@ class _LocalEditorViewState extends State<_LocalEditorView>
           Expanded(
             child: TextField(
               controller: _body,
+              readOnly: state.detached,
               onChanged: (_) => _onEdit(),
               maxLines: null,
               expands: true,

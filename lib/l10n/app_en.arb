@@ -1432,5 +1432,9 @@
   "localEditorLeaveAnyway": "Leave anyway",
   "localEditorDeleteTitle": "Delete this article?",
   "localEditorDeleteMessage": "This removes the article from this device. This cannot be undone.",
-  "localEntryLabel": "Write locally"
+  "localEntryLabel": "Write locally",
+  "localEditorSavedAsCopy": "Your unsaved text was kept as a separate article in your library.",
+  "localEditorOpenElsewhere": "This article is open in another editor. Close that editor to edit it here.",
+  "localConflictCopyTitle": "{title} (conflict copy)",
+  "@localConflictCopyTitle": {"placeholders": {"title": {"type": "String"}}}
 }

@@ -40,5 +40,19 @@ abstract interface class LocalArticleRepository {
 
   Future<Either<Failure, LocalAutosave?>> getAutosave(String id);
 
+  /// Drops the buffer only when it still holds [title] and [body]. A buffer
+  /// another editor wrote since is left alone, so its text is not lost.
+  Future<Either<Failure, void>> discardAutosave(
+    String id, {
+    required String title,
+    required String body,
+  });
+
+  /// Claims the single writer role for [id] within this app. Returns false
+  /// when another editor already holds it. Released with [releaseArticle].
+  bool tryLeaseArticle(String id);
+
+  void releaseArticle(String id);
+
   Future<Either<Failure, void>> delete(String id);
 }

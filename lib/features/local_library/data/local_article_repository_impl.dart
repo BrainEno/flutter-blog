@@ -14,6 +14,10 @@ class LocalArticleRepositoryImpl implements LocalArticleRepository {
 
   final SqliteLocalArticleStore _store;
 
+  /// Articles with an open editor. Process-local on purpose: the lease keeps
+  /// two editors in this app from racing for one autosave buffer.
+  final Set<String> _leased = <String>{};
+
   Future<Either<Failure, T>> _guard<T>(Future<T> Function() action) async {
     try {
       return right(await action());
@@ -87,6 +91,21 @@ class LocalArticleRepositoryImpl implements LocalArticleRepository {
   @override
   Future<Either<Failure, LocalAutosave?>> getAutosave(String id) =>
       _guard(() => _store.getAutosave(id));
+
+  @override
+  bool tryLeaseArticle(String id) => _leased.add(id);
+
+  @override
+  void releaseArticle(String id) => _leased.remove(id);
+
+  @override
+  Future<Either<Failure, void>> discardAutosave(
+    String id, {
+    required String title,
+    required String body,
+  }) => _guard(
+    () => _store.clearAutosave(id, title: title, body: body),
+  );
 
   @override
   Future<Either<Failure, void>> delete(String id) =>

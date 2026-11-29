@@ -122,7 +122,26 @@ void main() {
       _new('local:1', body: 'unsaved typing'),
       expectedRevision: 0,
     );
-    await store.clearAutosave('local:1');
+    await store.clearAutosave('local:1', title: 'T', body: 'unsaved typing');
+    expect(await store.getAutosave('local:1'), isNull);
+  });
+
+  test('a commit leaves a buffer holding other text in place', () async {
+    // Editor B typed 'B text' against revision 0. Editor A then commits
+    // 'A text' from the same revision. A's commit must not erase B's buffer.
+    await store.create(_new('local:1', body: 'v0'));
+    await store.putAutosave(_buffer('local:1', 'B text'));
+    await store.commit(_new('local:1', body: 'A text'), expectedRevision: 0);
+
+    final left = await store.getAutosave('local:1');
+    expect(left?.body, 'B text');
+    expect((await store.get('local:1'))?.body, 'A text');
+  });
+
+  test('a commit clears the buffer it wrote', () async {
+    await store.create(_new('local:1', body: 'v0'));
+    await store.putAutosave(_buffer('local:1', 'B text'));
+    await store.commit(_new('local:1', body: 'B text'), expectedRevision: 0);
     expect(await store.getAutosave('local:1'), isNull);
   });
 

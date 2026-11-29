@@ -138,7 +138,11 @@ class SqliteLocalArticleStore {
     required int expectedRevision,
   }) => _db.transaction(() async {
     final saved = await update(article, expectedRevision: expectedRevision);
-    await clearAutosave(article.id);
+    await clearAutosave(
+      article.id,
+      title: article.title,
+      body: article.body,
+    );
     return saved;
   });
 
@@ -163,9 +167,17 @@ class SqliteLocalArticleStore {
     );
   }
 
-  Future<void> clearAutosave(String articleId) => _db.customStatement(
-    'DELETE FROM local_article_autosaves WHERE article_id = ?',
-    [articleId],
+  /// Removes the buffer only if it holds exactly [title] and [body]: the text
+  /// a commit wrote, or the text of a copy that was just kept. A buffer with
+  /// other text is newer work by another editor and stays.
+  Future<void> clearAutosave(
+    String articleId, {
+    required String title,
+    required String body,
+  }) => _db.customStatement(
+    'DELETE FROM local_article_autosaves '
+    'WHERE article_id = ? AND title = ? AND body = ?',
+    [articleId, title, body],
   );
 
   List<Object?> _values(LocalArticle article) => [

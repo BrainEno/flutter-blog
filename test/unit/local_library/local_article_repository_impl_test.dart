@@ -163,4 +163,42 @@ void main() {
     expect(_right(await repository.get(_id)), isNull);
     expect(_right(await repository.getAutosave(_id)), isNull);
   });
+
+  test(
+    'discardAutosave drops a buffer that still matches, and only that',
+    () async {
+      _right(await repository.create(_article()));
+      _right(
+        await repository.putAutosave(
+          LocalAutosave(
+            articleId: _id,
+            title: 'T',
+            body: 'typed by A',
+            baseRevision: 0,
+            savedAt: _t0,
+          ),
+        ),
+      );
+
+      // Text that differs from the buffer belongs to another writer: kept.
+      _right(
+        await repository.discardAutosave(_id, title: 'T', body: 'typed by B'),
+      );
+      expect(_right(await repository.getAutosave(_id))?.body, 'typed by A');
+
+      _right(
+        await repository.discardAutosave(_id, title: 'T', body: 'typed by A'),
+      );
+      expect(_right(await repository.getAutosave(_id)), isNull);
+    },
+  );
+
+  test('a single writer lease is held until it is released', () {
+    expect(repository.tryLeaseArticle(_id), isTrue);
+    expect(repository.tryLeaseArticle(_id), isFalse);
+    expect(repository.tryLeaseArticle('local:other'), isTrue);
+
+    repository.releaseArticle(_id);
+    expect(repository.tryLeaseArticle(_id), isTrue);
+  });
 }

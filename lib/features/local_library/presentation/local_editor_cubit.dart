@@ -26,6 +26,9 @@ class LocalEditorState extends Equatable {
     this.recovered = false,
     this.missing = false,
     this.deleted = false,
+    this.savedAsCopy = false,
+    this.detached = false,
+    this.openElsewhere = false,
   });
 
   final bool loading;
@@ -44,6 +47,18 @@ class LocalEditorState extends Equatable {
   final bool missing;
   final bool deleted;
 
+  /// True when text the author typed was kept as a separate article instead
+  /// of being written over this one (a stale buffer, or a conflict).
+  final bool savedAsCopy;
+
+  /// True when this editor no longer writes its article: the author's text
+  /// went to a copy, and the original must be reopened to edit again.
+  final bool detached;
+
+  /// True when another editor in this app already writes the article, so
+  /// this one shows it read-only.
+  final bool openElsewhere;
+
   LocalEditorState copyWith({
     bool? loading,
     String? articleId,
@@ -55,6 +70,9 @@ class LocalEditorState extends Equatable {
     bool? recovered,
     bool? missing,
     bool? deleted,
+    bool? savedAsCopy,
+    bool? detached,
+    bool? openElsewhere,
   }) => LocalEditorState(
     loading: loading ?? this.loading,
     articleId: articleId ?? this.articleId,
@@ -65,6 +83,9 @@ class LocalEditorState extends Equatable {
     recovered: recovered ?? this.recovered,
     missing: missing ?? this.missing,
     deleted: deleted ?? this.deleted,
+    savedAsCopy: savedAsCopy ?? this.savedAsCopy,
+    detached: detached ?? this.detached,
+    openElsewhere: openElsewhere ?? this.openElsewhere,
   );
 
   @override
@@ -78,6 +99,9 @@ class LocalEditorState extends Equatable {
     recovered,
     missing,
     deleted,
+    savedAsCopy,
+    detached,
+    openElsewhere,
   ];
 }
 
@@ -106,16 +130,19 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
     required Duration debounce,
     DateTime Function() now = DateTime.now,
     String Function()? newId,
+    String Function(String title)? copyTitleOf,
   }) : _repository = repository,
        _debounce = debounce,
        _now = now,
        _newId = newId ?? _defaultNewId,
+       _copyTitleOf = copyTitleOf ?? _defaultCopyTitle,
        super(LocalEditorState(articleId: articleId));
 
   final LocalArticleRepository _repository;
   final Duration _debounce;
   final DateTime Function() _now;
   final String Function() _newId;
+  final String Function(String title) _copyTitleOf;
 
   /// The last row the repository confirmed (or read). Null for a new article
   /// that has not been written yet.
@@ -125,11 +152,20 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
   String _latestBody = '';
   bool _dirty = false;
   bool _deleted = false;
+
+  /// Set for good once the author's text has been moved to a copy: this
+  /// editor then writes nothing to its article.
+  bool _detached = false;
+
+  /// The article this editor holds the single-writer lease for, if any.
+  String? _leasedId;
   Timer? _timer;
   Future<void> _queue = Future<void>.value();
 
   static String _defaultNewId() =>
       LocalArticleIds.fromRandomHex(const Uuid().v4().replaceAll('-', ''));
+
+  static String _defaultCopyTitle(String title) => '$title (copy)';
 
   /// Reads the article and restores a pending buffer if one still applies.
   Future<void> load() async {
@@ -156,6 +192,22 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
       _set(state.copyWith(loading: false, missing: true));
       return;
     }
+    if (!_repository.tryLeaseArticle(id)) {
+      // Another editor already writes this article. Two writers would race
+      // for one autosave buffer, so this one only shows the article.
+      _detached = true;
+      _set(
+        state.copyWith(
+          loading: false,
+          title: article.title,
+          body: article.body,
+          detached: true,
+          openElsewhere: true,
+        ),
+      );
+      return;
+    }
+    _leasedId = id;
     _base = article;
     _revision = article.revision;
     _latestTitle = article.title;
@@ -164,18 +216,34 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
     var title = article.title;
     var body = article.body;
     var recovered = false;
+    var savedAsCopy = false;
+    var copyFailed = false;
     final buffered = await _repository.getAutosave(id);
     if (isClosed) return;
     final buffer = buffered.fold<LocalAutosave?>((_) => null, (b) => b);
     if (buffer != null &&
-        buffer.baseRevision == article.revision &&
         (buffer.title != article.title || buffer.body != article.body)) {
-      title = buffer.title;
-      body = buffer.body;
-      _latestTitle = title;
-      _latestBody = body;
-      _dirty = true;
-      recovered = true;
+      if (buffer.baseRevision == article.revision) {
+        title = buffer.title;
+        body = buffer.body;
+        _latestTitle = title;
+        _latestBody = body;
+        _dirty = true;
+        recovered = true;
+      } else {
+        // Typed against an older revision: the article has moved on, so
+        // restoring the buffer would write over newer text. Keep the buffer's
+        // text as a copy and open the article as it is now.
+        savedAsCopy = await _keepAsCopy(
+          id,
+          copyTitle: buffer.title,
+          copyBody: buffer.body,
+          bufferTitle: buffer.title,
+          bufferBody: buffer.body,
+        );
+        if (isClosed) return;
+        copyFailed = !savedAsCopy;
+      }
     }
     _set(
       state.copyWith(
@@ -183,7 +251,13 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
         title: title,
         body: body,
         recovered: recovered,
-        status: recovered ? LocalSaveStatus.unsaved : LocalSaveStatus.saved,
+        savedAsCopy: savedAsCopy,
+        status: recovered
+            ? LocalSaveStatus.unsaved
+            : copyFailed
+            ? LocalSaveStatus.failed
+            : LocalSaveStatus.saved,
+        error: copyFailed ? LocalEditorError.storage : null,
       ),
     );
     if (recovered) _scheduleSave();
@@ -191,7 +265,7 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
 
   /// Records the author's latest text and schedules a save.
   void edit({required String title, required String body}) {
-    if (_deleted || state.missing || state.loading) return;
+    if (_deleted || _detached || state.missing || state.loading) return;
     _latestTitle = title;
     _latestBody = body;
     _dirty = true;
@@ -227,7 +301,9 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
   }
 
   Future<void> _saveOnce() async {
-    if (_deleted || state.missing || state.loading || !_dirty) return;
+    if (_deleted || _detached || state.missing || state.loading || !_dirty) {
+      return;
+    }
     final title = _latestTitle;
     final body = _latestBody;
     final now = _now();
@@ -289,7 +365,11 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
       if (isClosed) return;
       final failure = committed.fold<Failure?>((f) => f, (_) => null);
       if (failure != null) {
-        _fail(failure);
+        if (failure.code == LocalArticleFailureCodes.conflict) {
+          await _detachToCopy(id, bufferTitle: title, bufferBody: body);
+        } else {
+          _fail(failure);
+        }
         return;
       }
       _base = committed.fold<LocalArticle?>((_) => null, (a) => a);
@@ -306,6 +386,80 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
       _set(state.copyWith(status: LocalSaveStatus.unsaved));
       _scheduleSave();
     }
+  }
+
+  /// Another writer saved first. Nothing is overwritten: the pending text
+  /// becomes a copy, and this editor stops writing to the article.
+  Future<void> _detachToCopy(
+    String id, {
+    required String bufferTitle,
+    required String bufferBody,
+  }) async {
+    _detached = true;
+    _timer?.cancel();
+    _timer = null;
+    // Freeze first, so the copy holds exactly what was pending when the
+    // conflict was seen; typing after this point is refused by `edit`.
+    _set(state.copyWith(status: LocalSaveStatus.saving, detached: true));
+    final kept = await _keepAsCopy(
+      id,
+      copyTitle: _latestTitle,
+      copyBody: _latestBody,
+      bufferTitle: bufferTitle,
+      bufferBody: bufferBody,
+    );
+    if (isClosed) return;
+    if (kept) {
+      _dirty = false;
+      _set(
+        state.copyWith(
+          status: LocalSaveStatus.idle,
+          savedAsCopy: true,
+          clearError: true,
+        ),
+      );
+    } else {
+      // The copy was not stored: unfreeze, so the text can be saved again.
+      _detached = false;
+      _set(
+        state.copyWith(
+          status: LocalSaveStatus.failed,
+          detached: false,
+          error: LocalEditorError.storage,
+        ),
+      );
+    }
+  }
+
+  /// Stores [copyTitle]/[copyBody] as a new article, then drops the buffer
+  /// that holds [bufferTitle]/[bufferBody] (the text the buffer was written
+  /// with, which can be older than the copy). The original is never written
+  /// here. If the copy is stored but the buffer cannot be dropped, the next
+  /// open makes one more copy: a duplicate, never a loss.
+  Future<bool> _keepAsCopy(
+    String id, {
+    required String copyTitle,
+    required String copyBody,
+    required String bufferTitle,
+    required String bufferBody,
+  }) async {
+    final now = _now();
+    final created = await _repository.create(
+      LocalArticle(
+        id: _newId(),
+        title: _copyTitleOf(copyTitle),
+        body: copyBody,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    if (created.fold<Failure?>((f) => f, (_) => null) != null) return false;
+    final discarded = await _repository.discardAutosave(
+      id,
+      title: bufferTitle,
+      body: bufferBody,
+    );
+    return discarded.isRight();
   }
 
   void _fail(Failure failure) {
@@ -354,6 +508,11 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
   Future<void> close() {
     _timer?.cancel();
     _timer = null;
+    final leased = _leasedId;
+    if (leased != null) {
+      _leasedId = null;
+      _repository.releaseArticle(leased);
+    }
     return super.close();
   }
 }
