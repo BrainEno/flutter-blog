@@ -140,3 +140,22 @@
 | H Notion / 本机冲突检测 | 是 | 是 | 否 |
 | I DOCX 导入 → 编辑 → 导出 | 是 | 是（编解码往返） | 否 |
 | J 切换账号后看不到别的账号草稿 | 是（no-wave 侧沿用既有分区；本机文章是设备级、与账号无关） | 部分（本机侧有测试，跨账号场景未写 widget 测试） | 否 |
+
+## 9. 第二轮补充：没有后端时也能启动（本次）
+
+`9ab57bd` 让「本机是一等源」在数据层成立，但启动仍要求 `API_BASE_URL` 存在，否则 `initDependencies`
+抛错、`StartupFailureApp` 占满整屏——数据层成立、启动层不成立。本轮补上这个缺口：
+
+| 改动 | 位置 | 测试（**写了，未运行**） |
+| --- | --- | --- |
+| 启动形态二分：缺/空 ⇒ 本地模式，存在但非法 ⇒ 仍抛错 | `lib/boot/boot_mode.dart`、`lib/init_dependencies.dart` | `test/unit/boot/boot_mode_test.dart` |
+| 只注册不需要后端的模块；no-wave 成员读取即抛 | `lib/di/dependency_context.dart`、9 个 `*_module.dart`、`lib/di/sources_module.dart`、`lib/di/core_module.dart`（阅读历史随 origin 一起 gated） | `test/unit/di/local_only_boot_test.dart`、`app_modules_test.dart` 新增本地模式用例 |
+| 路由树：无 shell、`/` → 内容源中心、无认证路由 | `lib/router/app_router.dart`、`lib/app.dart` | `test/widget/local_only_router_test.dart`、`route_paths_test.dart` |
+| 根 provider 不再无条件放 `AuthBloc` | `lib/boot/no_wave_boot_app.dart` | 既有 `no_wave_boot_app_test.dart` 用的是 `appBuilder`，不受影响 |
+| boot 序列：只读文本大小偏好，其余 no-wave 步骤整段跳过 | `lib/boot/boot_sequence.dart` | — |
+| 文档：两种 boot 形态、ADR 0017 补充决定、README 本地模式入口 | `docs/startup.md`、`docs/unified-content-sources.md`、`docs/architecture-decisions/0017-*`、`README.md` | `check_doc_claims.sh` **已运行**：通过 |
+
+实际跑过的检查（本轮）：改动/新增 72 个 Dart 文件过 tree-sitter 语法检查 **0 错误**；
+`tool/ci` 四个 Python 套件 **OK**；`check_core_dependencies.py`、`check_env_asset_contract.sh`、
+`validate_agent_contract.sh`、`check_doc_claims.sh` **通过**。`flutter analyze` / `flutter test`
+/ `dart format` / 构建 **仍未运行**（沙箱无 Flutter SDK），所以以上测试同样只是可审查的规格。

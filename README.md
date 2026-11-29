@@ -84,6 +84,10 @@ REST `/api/v1`，SQLite/Postgres）。支持离线缓存阅读、本地草稿、
    把 `API_BASE_URL` 改成**设备 / 模拟器能访问的** no-wave API origin（不要带
    `/api/v1`、路径、查询或凭据；Android 模拟器访问宿主机用 `http://10.0.2.2:端口`）。
    `WEB_BASE_URL` 可留空。`env.json` 会编译进应用，**不要放任何秘密**。
+   只想本机写作、不要后端？把 `API_BASE_URL` 留空（或不起 `env.json`）即可：应用以
+   **本地模式**启动，首页是内容源中心，只有本机文章库与控制台，不注册任何 no-wave
+   路由与依赖（见[启动](docs/startup.md#两种-boot-形态)）。写一个非空但解析不了的
+   origin 仍然会让启动失败——空表示「没有后端」，写错表示「配置坏了」。
 2. 运行：
 
    ```bash

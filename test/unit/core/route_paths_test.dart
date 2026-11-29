@@ -149,6 +149,32 @@ void main() {
       expect(RoutePaths.isProtected(RoutePaths.login), isFalse);
     });
 
+    test('the device\'s screens are never protected', () {
+      // P0: local mode must not need a login. The hub, the library and the
+      // editor are the whole local writing flow, so a guard on any of them
+      // would reintroduce the thing this round exists to remove. They sit
+      // under `search`, which is public.
+      expect(RoutePaths.isProtected(RoutePaths.searchContentSources), isFalse);
+      expect(RoutePaths.isProtected(RoutePaths.localLibrary), isFalse);
+      expect(RoutePaths.isProtected(RoutePaths.newLocalArticle), isFalse);
+      expect(RoutePaths.isProtected(RoutePaths.localEditor('abc')), isFalse);
+      expect(RoutePaths.isProtected(RoutePaths.notionSettingsPage), isFalse);
+    });
+
+    test('a local article id cannot escape its path segment', () {
+      final path = RoutePaths.localEditor('a/b?c#d');
+      expect(
+        path.split('/').length,
+        RoutePaths.localLibrary.split('/').length + 1,
+        reason: 'the encoded id must stay one segment: $path',
+      );
+      expect(path, contains(Uri.encodeComponent('a/b?c#d')));
+      expect(path, isNot(contains('?')));
+      // `new` is a fixed segment and must not be readable as an id, so the
+      // two cannot both claim the same location.
+      expect(RoutePaths.newLocalArticle, isNot(RoutePaths.localEditor('new')));
+    });
+
     test('the auth flow lists exactly the four sign-in pages', () {
       expect(RoutePaths.authFlow, [
         RoutePaths.login,

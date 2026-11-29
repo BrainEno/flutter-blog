@@ -11,6 +11,9 @@ import 'package:get_it/get_it.dart';
 /// user-initiated Notion bundle import/export (through the no-wave backend;
 /// no Notion token in the app).
 void registerEditorModule(GetIt locator, DependencyContext context) {
+  /// The no-wave editor: drafts, imports, uploads and the publish queue are
+  /// all scoped to a backend origin. The device editor is `sources_module`.
+  if (!context.isNowaveEnabled) return;
   final database = context.database;
   final apiBaseUrl = context.apiBaseUrl;
   final apiClient = context.apiClient;

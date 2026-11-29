@@ -64,6 +64,30 @@
 - 没有后台同步意味着「远端被改」只有作者主动看的时候才发现；同步状态因此只能是
   「与上次发布相比」的关系，不能是「实时」。
 
+## 补充决定（同日）：没有后端时以「本地模式」启动
+
+0017 让本机成为一等来源，但启动仍然要求 `API_BASE_URL` 能解析，否则
+`initDependencies` 抛错、`StartupFailureApp` 占满整屏：本机源在数据层成立，在启动层
+却不成立。补上的决定是把原本被一句话合并的两个问题分开：
+
+1. **编译进来的 origin 可用吗？** 仍由 `parseApiBaseUrlSetting` 回答，且**只要值存在**
+   就必须合法。`ftp://`、相对路径、带 query/fragment 的值仍然抛 `StateError`。
+2. **这次启动需要 no-wave 吗？** 由 `BootConfiguration.fromCompiledValue` 回答：
+   `null`/空串 ⇒ `BootMode.localOnly`，否则 `BootMode.nowave`。
+
+本地模式下 `DependencyContext.localOnly` 只提供数据库、文档目录与恒离线的
+`ConnectionChecker`；no-wave 成员**读取即抛**（不是 null），每个需要后端的模块首句
+`if (!context.isNowaveEnabled) return;`；路由树去掉四标签 shell、把 `/` 重定向到内容源
+中心、不注册登录/注册/找回密码、认证重定向整段短路。
+
+**否决**：允许空 `API_BASE_URL` 但其余不动（第一帧解析 `BlogBloc` 就崩）；给每个页面加
+`if (nowaveEnabled)` 分支（把结构事实降级成每页各自遵守的承诺）；把空值和非法值都当成本
+地模式（`env.json` 里的错字会静默降级成离线应用，正是旧门禁要防的事）。
+
+**后果**：一套 `appModules` 服务两种形态，新增模块必须自己决定是否 gated；
+`test/unit/di/local_only_boot_test.dart` 让「注册了什么」可断言，
+`test/widget/local_only_router_test.dart` 钉住本地模式的树。
+
 ## 未完成 / 需要真实验证
 
 - 所有新增代码只过了语法检查；`flutter analyze`、`flutter test`、CI、真机都**没有运行**。

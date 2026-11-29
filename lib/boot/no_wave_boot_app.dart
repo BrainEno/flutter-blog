@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:belog/app.dart';
+import 'package:belog/boot/boot_mode.dart';
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/l10n/locale_bloc.dart';
@@ -15,6 +16,7 @@ import 'package:belog/init_dependencies.dart';
 import 'package:belog/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:get_it/get_it.dart';
 
 /// Runs everything the app needs before its first route; throws when the
 /// injector itself cannot be built.
@@ -37,7 +39,13 @@ class NoWaveBootApp extends StatefulWidget {
     super.key,
     this.boot = runBootSequence,
     this.appBuilder,
+    this.bootMode,
   });
+
+  /// Which shape the boot produced. Defaults to asking the container, which is
+  /// what production does once [boot] has completed; a test that drives the
+  /// curtain without a container can leave it null and get the no-wave shape.
+  final BootMode? bootMode;
 
   /// What has to succeed before the app can be built. Injectable so a test can
   /// drive the boot screen without the service locator.
@@ -55,6 +63,18 @@ class _NoWaveBootAppState extends State<NoWaveBootApp> {
   final Completer<void> _booted = Completer<void>();
 
   bool _ready = false;
+
+  /// Read once, after boot: the router reads the same value from the
+  /// container, and the two must agree or the root providers and the route
+  /// tree would describe different apps.
+  BootMode get _bootMode {
+    final explicit = widget.bootMode;
+    if (explicit != null) return explicit;
+    final locator = GetIt.instance;
+    return locator.isRegistered<BootConfiguration>()
+        ? locator<BootConfiguration>().mode
+        : BootMode.nowave;
+  }
   bool _curtainGone = false;
   String? _failure;
 
@@ -99,7 +119,13 @@ class _NoWaveBootAppState extends State<NoWaveBootApp> {
         // then a later root rebuild receives a permanently closed singleton.
         BlocProvider<ThemeBloc>.value(value: serviceLocator<ThemeBloc>()),
         BlocProvider<LocaleBloc>.value(value: serviceLocator<LocaleBloc>()),
-        BlocProvider<AuthBloc>.value(value: serviceLocator<AuthBloc>()),
+        // Auth is a backend feature, so a local-only boot never builds it:
+        // resolving it here would throw before the first frame and replace the
+        // app with the failure screen. Nothing above the router reads it -
+        // `boot_sequence` is the only caller, and it returns before this point
+        // in that boot shape.
+        if (_bootMode.isNowaveEnabled)
+          BlocProvider<AuthBloc>.value(value: serviceLocator<AuthBloc>()),
         BlocProvider<AppUserCubit>.value(value: serviceLocator<AppUserCubit>()),
       ],
       child: const NoWaveApp(),

@@ -50,20 +50,29 @@ void registerSourcesModule(GetIt locator, DependencyContext context) {
     )
     ..registerLazySingleton(
       () => LocalArticleSource(locator<SqliteLocalArticleStore>()),
-    )
-    ..registerLazySingleton<NowaveArticleSource>(
+    );
+
+  // no-wave is registered only when this boot has a backend. In a local-only
+  // boot it is never registered at all, and `ArticleSourceManager` below
+  // simply has one constructible source; that is why the manager falls back to
+  // the device for a remembered remote choice instead of throwing.
+  if (context.isNowaveEnabled) {
+    locator.registerLazySingleton<NowaveArticleSource>(
       () => NowaveArticleSource(
-        repository: locator(),
+        repository: locator<BlogRepository>(),
         identity: locator<NowaveSessionIdentity>(),
-        // Read from the app-wide user state on every call: a sign-in, a sign-out
-        // or an account switch is observed without this module listening to
-        // anything or holding a stale id.
+        // Read from the app-wide user state on every call: a sign-in, a
+        // sign-out or an account switch is observed without this module
+        // listening to anything or holding a stale id.
         myUserId: () {
           final state = locator<AppUserCubit>().state;
           return state is AppUserLoggedIn ? state.user.id : null;
         },
       ),
-    )
+    );
+  }
+
+  locator
     ..registerLazySingleton<NotionArticleSource>(
       () => NotionArticleSource(
         connections: locator<NotionConnectionManager>(),
@@ -75,7 +84,8 @@ void registerSourcesModule(GetIt locator, DependencyContext context) {
         database: locator<AppDatabase>(),
         sources: {
           ArticleSourceId.local: locator<LocalArticleSource>(),
-          ArticleSourceId.nowave: locator<NowaveArticleSource>(),
+          if (context.isNowaveEnabled)
+            ArticleSourceId.nowave: locator<NowaveArticleSource>(),
           ArticleSourceId.notion: locator<NotionArticleSource>(),
         },
       ),

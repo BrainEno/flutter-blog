@@ -20,6 +20,8 @@ import 'package:get_it/get_it.dart';
 /// directory. `AuthorCubit` is page-scoped and built by the author route with
 /// the profile's user id, like `BlogViewerCubit`, so it is not here.
 void registerAuthorsModule(GetIt locator, DependencyContext context) {
+  /// Author profiles, follows and search are `/me`-adjacent no-wave routes.
+  if (!context.isNowaveEnabled) return;
   final apiBaseUrl = context.apiBaseUrl;
   locator
     // Datasource

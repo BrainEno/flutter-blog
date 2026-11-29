@@ -1,5 +1,6 @@
 import 'dart:ui' show PlatformDispatcher;
 
+import 'package:belog/boot/boot_mode.dart';
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/l10n/locale_bloc.dart';
@@ -38,6 +39,10 @@ class NoWaveApp extends StatefulWidget {
 class _NoWaveAppState extends State<NoWaveApp> {
   late final AppRouterHandle _router = createAppRouter(
     appUserCubit: serviceLocator<AppUserCubit>(),
+    // A boot with no backend registers no auth guard and no no-wave routes;
+    // the router asks the container which shape it got rather than assuming
+    // one. It defaults to no-wave, so a test that does not care is unchanged.
+    bootMode: serviceLocator<BootConfiguration>().mode,
     // A cold start from `nowave://article/<slug>` arrives here as the whole
     // URL (issue #21); the reader is the first frame, not a 404.
     initialLocation: initialLocationForRoute(

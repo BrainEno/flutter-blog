@@ -26,6 +26,11 @@ import 'package:get_it/get_it.dart';
 /// Sign-up, sign-in, sign-out, password changes and recovery, and the
 /// app-level listener that leaves the signed-in UI when a refresh fails.
 void registerAuthModule(GetIt locator, DependencyContext context) {
+  /// Every type here talks to no-wave: sign-in, session adoption, account
+  /// security. A boot with no backend has none of it, and asking the context
+  /// for a client would throw during registration (see
+  /// `DependencyContext.localOnly`), so the module returns before touching one.
+  if (!context.isNowaveEnabled) return;
   final apiClient = context.apiClient;
   final sessionManager = context.sessionManager;
   // One intent gate for the whole app: the data source fences session

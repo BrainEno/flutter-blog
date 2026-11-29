@@ -333,6 +333,10 @@ void main() {
       ),
       sessionManager: sessionManager,
       documentsDirectory: documents,
+      // The same eager checker the container registers below; a no-wave boot
+      // makes it `ApiConnectionChecker` from the origin, exactly as
+      // `initDependencies` does.
+      connectionChecker: _Offline(),
     );
     containers = [];
   });
@@ -460,6 +464,43 @@ void main() {
     }
   });
 
+  test('a local-only container registers only what needs no backend', () async {
+    // Same modules, no origin: the split happens inside the modules, so this
+    // is where the gating is checked against the table instead of a comment.
+    final local = GetIt.asNewInstance();
+    containers.add(local);
+    const offline = _Offline();
+    local.registerSingleton<ConnectionChecker>(offline);
+    registerAppModules(
+      local,
+      DependencyContext.localOnly(
+        database: database,
+        documentsDirectory: documents,
+        connectionChecker: offline,
+      ),
+    );
+
+    for (final name in _localOnlyTypes) {
+      expect(
+        _resolutions[name]!.isRegisteredOn(local),
+        isTrue,
+        reason: '$name must exist in a local-only boot',
+      );
+    }
+    for (final name in _noWaveTypes) {
+      expect(
+        _resolutions[name]!.isRegisteredOn(local),
+        isFalse,
+        reason: '$name was registered without a backend',
+      );
+    }
+
+    // Everything that *is* registered must still resolve: a gated module can
+    // easily keep a factory whose dependency it stopped registering.
+    final failures = await resolveAll(local);
+    expect(failures, isEmpty, reason: failures.join('\n'));
+  });
+
   test('the table matches the modules in both directions', () {
     final registered = _registeredTypeNames();
     expect(registered.length, greaterThan(100));
@@ -475,6 +516,50 @@ void main() {
     );
   });
 }
+
+/// The rows a local-only boot must still provide: the device's own writing
+/// path, plus the app-wide state every screen reads.
+const Set<String> _localOnlyTypes = {
+  'AppDatabase',
+  'AppUserCubit',
+  'ArticlePublisher',
+  'ArticleSourceManager',
+  'ArticleSyncService',
+  'ContentLocale',
+  'LocalArticleFiles',
+  'LocalArticleSource',
+  'LocalEditorCubit',
+  'LocalLibraryCubit',
+  'LocaleBloc',
+  'NotionArticleSource',
+  'NotionConnectionManager',
+  'NotionSettingsCubit',
+  'NotionTokenStore',
+  'ReadAloudPreferences',
+  'ReaderTextSizeController',
+  'ReaderTextSizeStore',
+  'SourceHubCubit',
+  'SqliteLocalArticleStore',
+  'ThemeBloc',
+  'ThemePreferenceStore',
+};
+
+/// The rows that cannot exist without a compiled-in origin. Each is a real
+/// no-wave route, bloc or cache keyed by the API origin.
+const Set<String> _noWaveTypes = {
+  'AuthBloc',
+  'AuthRepository',
+  'AuthSessionSync',
+  'BlogBloc',
+  'BlogRepository',
+  'NowaveApiClient',
+  'NowaveArticleSource',
+  'NowaveSessionIdentity',
+  'NowaveSessionManager',
+  'PublishQueueDrainer',
+  'ReadingHistoryStore',
+  'ReadingMarks',
+};
 
 /// Every type the modules register, read from their source: the explicit
 /// type argument when there is one, otherwise the constructed class.

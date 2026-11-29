@@ -49,6 +49,9 @@ import 'package:get_it/get_it.dart';
 /// Articles: the feed, reading, likes, search, tags, the offline library,
 /// the recycle bin and the author's own articles.
 void registerBlogModule(GetIt locator, DependencyContext context) {
+  /// The feed, reading, likes, search, tags, the offline library and the recycle
+  /// bin are all no-wave. The device's own articles are `sources_module`.
+  if (!context.isNowaveEnabled) return;
   final apiClient = context.apiClient;
   final sessionManager = context.sessionManager;
   // One channel for the whole app: every page's BlogLikedBloc hears a save

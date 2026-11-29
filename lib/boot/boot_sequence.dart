@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:belog/boot/boot_mode.dart';
 import 'package:belog/core/config/app_durations.dart';
 import 'package:belog/core/l10n/locale_bloc.dart';
 import 'package:belog/core/utils/app_logger.dart';
@@ -27,12 +28,29 @@ const _kLanguageRestoreTimeout = AppDurations.bootLanguageRestore;
 /// running app, while the curtain is on screen: same work, same bounds, but the
 /// user sees the brand instead of a frozen icon.
 ///
-/// It throws when the injector cannot be built (missing or invalid
-/// `API_BASE_URL`, unreadable storage). The caller renders that failure; the
-/// rest of the steps degrade to debug logs because a slow network must not stop
-/// the app from starting.
+/// It throws when the injector cannot be built (an *invalid* `API_BASE_URL`,
+/// unreadable storage). The caller renders that failure; the rest of the steps
+/// degrade to debug logs because a slow network must not stop the app from
+/// starting.
+///
+/// A *missing* `API_BASE_URL` is no longer a failure: it selects
+/// [BootMode.localOnly], where the device's own library and editor are the
+/// whole app and none of the no-wave steps below run at all.
 Future<void> runBootSequence() async {
   await initDependencies();
+
+  // The article text size belongs to *both* boot shapes - it is a stored
+  // preference, not a no-wave concern. Started before the split so the local
+  // library is already at the reader's size on the first frame.
+  unawaited(serviceLocator<ReaderTextSizeController>().load());
+
+  // Local-only boot: there is no backend, no session and no queue to start.
+  // Everything below this line is a no-wave concern, and running it would ask
+  // the container for types a local-only boot deliberately does not register.
+  if (!serviceLocator<BootConfiguration>().isNowaveEnabled) {
+    AppLogger.debug('local-only boot complete');
+    return;
+  }
 
   // Apply the saved interface choice before the first route is built (#108).
   // The feed dispatches its first request while building, and that request
@@ -77,8 +95,4 @@ Future<void> runBootSequence() async {
   // network.
   unawaited(serviceLocator<PublishQueueService>().start());
 
-  // The article text size: one small local read, started now so the first
-  // article opens at the reader's size. Not awaited - until it lands an
-  // article simply opens at the standard size.
-  unawaited(serviceLocator<ReaderTextSizeController>().load());
 }

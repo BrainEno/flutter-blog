@@ -1,8 +1,10 @@
 import 'dart:io';
 
+import 'package:belog/boot/boot_mode.dart';
 import 'package:belog/core/network/api_connection_checker.dart';
 import 'package:belog/core/network/api_origin_report.dart';
 import 'package:belog/core/network/connection_checker.dart';
+import 'package:belog/core/network/offline_connection_checker.dart';
 import 'package:belog/core/nowave/nowave_api_client.dart';
 import 'package:belog/core/nowave/nowave_session.dart';
 import 'package:belog/core/nowave/resilient_nowave_session_store.dart';
@@ -26,23 +28,43 @@ final serviceLocator = GetIt.instance;
 /// The composition root: everything that must exist *before* the feature
 /// modules can be registered.
 ///
-/// It validates the compiled-in API origin, opens the database, opens the
-/// session store, builds the one HTTP client and session manager, and
-/// restores the session. Every feature's registrations live in `lib/di/`
-/// (one file per feature, listed in `appModules`) so a new feature does not
-/// edit this file (#304).
+/// It reads the compiled configuration once ([BootConfiguration], which decides
+/// whether this boot has a backend at all), opens the database, and then wires
+/// one of two shapes:
 ///
-/// Throws when the API origin is missing or invalid or local storage cannot
-/// be opened; the boot sequence renders that failure.
-Future<void> initDependencies() async {
-  final uri = parseApiBaseUrlSetting(AppSecrets.apiBaseUrl);
+/// * **[BootMode.nowave]** - the validated origin, the session store, the one
+///   HTTP client and session manager, the restored session, and every feature
+///   module. This is what the app always did.
+/// * **[BootMode.localOnly]** - the database, the documents folder and an
+///   always-offline [ConnectionChecker], then the modules that do not need a
+///   backend. An author with no `API_BASE_URL` can still open the app and
+///   write: ADR-0003 makes the device a source in its own right.
+///
+/// A *malformed* origin still throws, from the same validation as before: a
+/// typo in `env.json` must not be read as a request for local-only. So does
+/// unreadable storage. The boot sequence renders those failures; nothing here
+/// swallows an exception to keep going.
+///
+/// Every feature's registrations live in `lib/di/` (one file per feature,
+/// listed in `appModules`) so a new feature does not edit this file (#304).
+Future<void> initDependencies({BootConfiguration? configuration}) async {
+  final boot =
+      configuration ??
+      BootConfiguration.fromCompiledValue(AppSecrets.apiBaseUrl);
+  final uri = boot.origin;
 
   // Say which backend this build targets before anything else can fail. The
   // origin is compiled in, so "it cannot connect" is usually answered by this
   // one line: a CI QA build carries `https://example.invalid`, and a
   // release/profile build cannot use a plain-HTTP origin at all. The same line
   // reaches the diagnostics report header (about page) for installed builds.
-  AppLogger.debug(describeApiOrigin(uri, debugBuild: kDebugMode));
+  // In local-only mode the line says why there is no backend, which is the
+  // same question asked from the other side.
+  if (uri != null) {
+    AppLogger.debug(describeApiOrigin(uri, debugBuild: kDebugMode));
+  } else {
+    AppLogger.debug(boot.localOnlyReason ?? 'booting without a backend');
+  }
 
   final directory = await getApplicationDocumentsDirectory();
   final database = AppDatabase.open(File('${directory.path}/belog.sqlite'));
@@ -55,6 +77,27 @@ Future<void> initDependencies() async {
       'local drafts from that build are not imported',
     );
   }
+
+  // The router asks the container which boot shape it got, so it can build a
+  // tree that does not reference a client that was never made.
+  serviceLocator.registerSingleton<BootConfiguration>(boot);
+
+  if (uri == null) {
+    const connectivity = OfflineConnectionChecker();
+    serviceLocator.registerSingleton<ConnectionChecker>(connectivity);
+    registerAppModules(
+      serviceLocator,
+      DependencyContext.localOnly(
+        database: database,
+        documentsDirectory: directory,
+        connectionChecker: connectivity,
+      ),
+    );
+    return;
+  }
+
+  // `uri` is promoted to non-null by the check above: everything below this
+  // line is the no-wave shape.
 
   // The no-wave session. Tokens live in the platform secure storage
   // (issue #46); the SQLite-backed store remains as the migration source
@@ -105,6 +148,7 @@ Future<void> initDependencies() async {
       apiClient: apiClient,
       sessionManager: sessionManager,
       documentsDirectory: directory,
+      connectionChecker: connectivity,
     ),
   );
 }

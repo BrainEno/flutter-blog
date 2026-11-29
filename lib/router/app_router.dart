@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:belog/boot/boot_mode.dart';
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/l10n/l10n.dart';
@@ -145,6 +146,7 @@ class AppRouterHandle {
 /// location they were trying to open.
 AppRouterHandle createAppRouter({
   required AppUserCubit appUserCubit,
+  BootMode bootMode = BootMode.nowave,
   String initialLocation = RoutePaths.feed,
   // Allows the lifecycle contract to be observed with a controlled broadcast
   // stream. Production never passes this and always follows AppUserCubit.
@@ -153,6 +155,7 @@ AppRouterHandle createAppRouter({
   final refresh = _StreamListenable(
     refreshStreamForTesting ?? appUserCubit.stream,
   );
+  final nowaveEnabled = bootMode == BootMode.nowave;
   final router = GoRouter(
     navigatorKey: rootNavigatorKey,
     observers: [rootReadAloudRouteObserver],
@@ -177,6 +180,15 @@ AppRouterHandle createAppRouter({
       ),
     ),
     redirect: (context, state) {
+      // A boot with no backend has no account, no login route worth showing
+      // and no session to consult. It also has nothing protected: every
+      // protected page reads /me. The redirect therefore does nothing, which
+      // is what keeps the source hub, the local library and the local editor
+      // reachable when the app was started without API_BASE_URL - and it
+      // starts *before* the deep-link rewrite below, whose target is the
+      // no-wave reader this tree does not mount.
+      if (!nowaveEnabled) return null;
+
       // An external link arrives as the route information itself: on a cold
       // start it is `PlatformDispatcher.defaultRouteName`, while a warm start
       // pushes it through the same provider (issue #21). Rewriting it here,
@@ -211,302 +223,371 @@ AppRouterHandle createAppRouter({
               state.uri.queryParameters[RoutePaths.diagnosticsQuery] == '1',
         ),
       ),
-      GoRoute(
-        path: RoutePaths.login,
-        parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => LoginPage(
-          redirectTo: _sanitize(
-            state.uri.queryParameters[RoutePaths.redirectQuery],
+      // Sign-in and recovery are no-wave features: they exist only when a
+      // backend was compiled in. Registering them in a local-only boot would
+      // put a form on screen whose every request has no origin to go to.
+      if (nowaveEnabled) ...[
+        GoRoute(
+          path: RoutePaths.login,
+          parentNavigatorKey: rootNavigatorKey,
+          builder: (context, state) => LoginPage(
+            redirectTo: _sanitize(
+              state.uri.queryParameters[RoutePaths.redirectQuery],
+            ),
           ),
         ),
-      ),
-      GoRoute(
-        path: RoutePaths.signup,
-        parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => SignUpPage(
-          redirectTo: _sanitize(
-            state.uri.queryParameters[RoutePaths.redirectQuery],
+        GoRoute(
+          path: RoutePaths.signup,
+          parentNavigatorKey: rootNavigatorKey,
+          builder: (context, state) => SignUpPage(
+            redirectTo: _sanitize(
+              state.uri.queryParameters[RoutePaths.redirectQuery],
+            ),
           ),
         ),
-      ),
-      GoRoute(
-        path: RoutePaths.forgotPassword,
-        parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => PasswordRecoveryPage(
-          requestPasswordReset: serviceLocator<RequestPasswordReset>(),
-          redirectTo: _sanitize(
-            state.uri.queryParameters[RoutePaths.redirectQuery],
+        GoRoute(
+          path: RoutePaths.forgotPassword,
+          parentNavigatorKey: rootNavigatorKey,
+          builder: (context, state) => PasswordRecoveryPage(
+            requestPasswordReset: serviceLocator<RequestPasswordReset>(),
+            redirectTo: _sanitize(
+              state.uri.queryParameters[RoutePaths.redirectQuery],
+            ),
           ),
         ),
-      ),
-      GoRoute(
-        path: RoutePaths.resetPassword,
-        parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => PasswordResetPage(
-          resetPassword: serviceLocator<ResetPassword>(),
-          redirectTo: _sanitize(
-            state.uri.queryParameters[RoutePaths.redirectQuery],
+        GoRoute(
+          path: RoutePaths.resetPassword,
+          parentNavigatorKey: rootNavigatorKey,
+          builder: (context, state) => PasswordResetPage(
+            resetPassword: serviceLocator<ResetPassword>(),
+            redirectTo: _sanitize(
+              state.uri.queryParameters[RoutePaths.redirectQuery],
+            ),
           ),
         ),
-      ),
-      StatefulShellRoute.indexedStack(
-        // Each tab reports its own pushes to its own observers above; the
-        // root observer is for the root navigator only. `HomeShell` subscribes
-        // to it to hear a full-screen route cover the tabs (which stops read
-        // aloud). go_router 17 started forwarding every in-tab push to the
-        // root observers as well; keep them out, as before the upgrade.
-        notifyRootObserver: false,
-        builder: (context, state, shell) => HomeShell(shell: shell),
-        branches: [
-          StatefulShellBranch(
-            navigatorKey: feedNavigatorKey,
-            observers: [feedRouteObserver, feedReadAloudRouteObserver],
-            routes: [
-              GoRoute(
-                path: RoutePaths.feed,
-                builder: (context, state) => BlocProvider(
-                  create: (_) => serviceLocator<BlogBloc>(),
-                  child: const BlogPage(),
-                ),
-                routes: [
-                  viewerRoute(),
-                  editorRoute(),
-                  authorRoute(),
-                  tagRoute(),
-                ],
+      ],
+      // A boot with no backend has one screen, not four tabs: search, saved
+      // and profile all read `/me` through blocs this boot never registers, so
+      // registering them would crash the first frame instead of hiding a tab.
+      // The source hub is the root, and `/` redirects to it: the platform
+      // starts the app at `/`, and a boot whose home was 404 would be the very
+      // failure this round removes.
+      //
+      // The paths are the same constants the no-wave tree uses, mounted at the
+      // root instead of under the search branch, so every `context.push` in
+      // the local pages keeps pointing at the right screen.
+      if (!nowaveEnabled) ...[
+        GoRoute(
+          path: RoutePaths.feed,
+          parentNavigatorKey: rootNavigatorKey,
+          redirect: (context, state) => RoutePaths.searchContentSources,
+        ),
+        GoRoute(
+          path: RoutePaths.searchContentSources,
+          parentNavigatorKey: rootNavigatorKey,
+          builder: (context, state) => BlocProvider(
+            create: (_) => serviceLocator<SourceHubCubit>(),
+            child: const ContentSourcesPage(),
+          ),
+          routes: [
+            GoRoute(
+              path: RouteSegments.notionSettings,
+              builder: (context, state) => BlocProvider(
+                create: (_) => serviceLocator<NotionSettingsCubit>(),
+                child: const NotionSettingsPage(),
               ),
-            ],
-          ),
-          StatefulShellBranch(
-            navigatorKey: searchNavigatorKey,
-            observers: [searchRouteObserver, searchReadAloudRouteObserver],
-            routes: [
-              GoRoute(
-                path: RoutePaths.search,
-                builder: (context, state) => BlocProvider(
-                  create: (_) => serviceLocator<BlogSearchBloc>(),
-                  child: const SearchBlogPage(),
-                ),
-                routes: [
-                  viewerRoute(),
-                  authorRoute(),
-                  tagRoute(),
-                  categoriesRoute(),
-                  categoryRoute(),
-                  GoRoute(
-                    path: RouteSegments.offlineLibrary,
-                    builder: (context, state) => BlocProvider(
-                      create: (_) => serviceLocator<OfflineLibraryCubit>(),
-                      child: const OfflineLibraryPage(),
-                    ),
-                    routes: [viewerRoute()],
+            ),
+            GoRoute(
+              path: RouteSegments.localLibrary,
+              builder: (context, state) => BlocProvider(
+                create: (_) => serviceLocator<LocalLibraryCubit>(),
+                child: const LocalLibraryPage(),
+              ),
+              routes: [
+                GoRoute(
+                  path: RouteSegments.localEditorNew,
+                  builder: (context, state) => BlocProvider(
+                    create: (_) => serviceLocator<LocalEditorCubit>(),
+                    child: const LocalEditorPage(),
                   ),
-                  GoRoute(
-                    path: RouteSegments.contentSources,
-                    builder: (context, state) => BlocProvider(
-                      create: (_) => serviceLocator<SourceHubCubit>(),
-                      child: const ContentSourcesPage(),
-                    ),
-                    routes: [
-                      GoRoute(
-                        path: RouteSegments.notionSettings,
-                        builder: (context, state) => BlocProvider(
-                          create: (_) => serviceLocator<NotionSettingsCubit>(),
-                          child: const NotionSettingsPage(),
-                        ),
+                ),
+                GoRoute(
+                  path: RouteSegments.localArticleId,
+                  builder: (context, state) {
+                    final id = state.pathParameters[RouteSegments.idParam]!;
+                    return BlocProvider(
+                      create: (_) => serviceLocator<LocalEditorCubit>(),
+                      child: LocalEditorPage(articleId: id),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
+      // The four-tab shell resolves a no-wave bloc on every branch, so a
+      // local-only boot registers it not at all; its own root routes below
+      // are the whole app.
+      if (nowaveEnabled)
+        StatefulShellRoute.indexedStack(
+          // Each tab reports its own pushes to its own observers above; the
+          // root observer is for the root navigator only. `HomeShell` subscribes
+          // to it to hear a full-screen route cover the tabs (which stops read
+          // aloud). go_router 17 started forwarding every in-tab push to the
+          // root observers as well; keep them out, as before the upgrade.
+          notifyRootObserver: false,
+          builder: (context, state, shell) => HomeShell(shell: shell),
+          branches: [
+            StatefulShellBranch(
+              navigatorKey: feedNavigatorKey,
+              observers: [feedRouteObserver, feedReadAloudRouteObserver],
+              routes: [
+                GoRoute(
+                  path: RoutePaths.feed,
+                  builder: (context, state) => BlocProvider(
+                    create: (_) => serviceLocator<BlogBloc>(),
+                    child: const BlogPage(),
+                  ),
+                  routes: [
+                    viewerRoute(),
+                    editorRoute(),
+                    authorRoute(),
+                    tagRoute(),
+                  ],
+                ),
+              ],
+            ),
+            StatefulShellBranch(
+              navigatorKey: searchNavigatorKey,
+              observers: [searchRouteObserver, searchReadAloudRouteObserver],
+              routes: [
+                GoRoute(
+                  path: RoutePaths.search,
+                  builder: (context, state) => BlocProvider(
+                    create: (_) => serviceLocator<BlogSearchBloc>(),
+                    child: const SearchBlogPage(),
+                  ),
+                  routes: [
+                    viewerRoute(),
+                    authorRoute(),
+                    tagRoute(),
+                    categoriesRoute(),
+                    categoryRoute(),
+                    GoRoute(
+                      path: RouteSegments.offlineLibrary,
+                      builder: (context, state) => BlocProvider(
+                        create: (_) => serviceLocator<OfflineLibraryCubit>(),
+                        child: const OfflineLibraryPage(),
                       ),
-                      GoRoute(
-                        path: RouteSegments.localLibrary,
-                        builder: (context, state) => BlocProvider(
-                          create: (_) => serviceLocator<LocalLibraryCubit>(),
-                          child: const LocalLibraryPage(),
-                        ),
-                        routes: [
-                          GoRoute(
-                            // A fixed segment beats the `:id` route below in
-                            // go_router's matching, so "new" is a new article
-                            // and not an article whose id happens to be "new".
-                            path: RouteSegments.localEditorNew,
-                            builder: (context, state) => BlocProvider(
-                              create: (_) =>
-                                  serviceLocator<LocalEditorCubit>(),
-                              child: const LocalEditorPage(),
-                            ),
+                      routes: [viewerRoute()],
+                    ),
+                    GoRoute(
+                      path: RouteSegments.contentSources,
+                      builder: (context, state) => BlocProvider(
+                        create: (_) => serviceLocator<SourceHubCubit>(),
+                        child: const ContentSourcesPage(),
+                      ),
+                      routes: [
+                        GoRoute(
+                          path: RouteSegments.notionSettings,
+                          builder: (context, state) => BlocProvider(
+                            create: (_) => serviceLocator<NotionSettingsCubit>(),
+                            child: const NotionSettingsPage(),
                           ),
-                          GoRoute(
-                            path: RouteSegments.localArticleId,
-                            builder: (context, state) {
-                              final id = state.pathParameters[
-                                  RouteSegments.idParam
-                              ];
-                              return BlocProvider(
+                        ),
+                        GoRoute(
+                          path: RouteSegments.localLibrary,
+                          builder: (context, state) => BlocProvider(
+                            create: (_) => serviceLocator<LocalLibraryCubit>(),
+                            child: const LocalLibraryPage(),
+                          ),
+                          routes: [
+                            GoRoute(
+                              // A fixed segment beats the `:id` route below in
+                              // go_router's matching, so "new" is a new article
+                              // and not an article whose id happens to be "new".
+                              path: RouteSegments.localEditorNew,
+                              builder: (context, state) => BlocProvider(
                                 create: (_) =>
                                     serviceLocator<LocalEditorCubit>(),
-                                child: LocalEditorPage(
-                                  articleId: id == null
-                                      ? null
-                                      : Uri.decodeComponent(id),
-                                ),
-                              );
-                            },
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  GoRoute(
-                    path: RouteSegments.authors,
-                    builder: (context, state) => BlocProvider(
-                      create: (_) => AuthorSearchCubit(
-                        searchAuthors: serviceLocator<SearchAuthors>(),
-                        browseAuthors: serviceLocator<BrowseAuthors>(),
-                      ),
-                      child: const AuthorSearchPage(),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            navigatorKey: savedNavigatorKey,
-            observers: [savedRouteObserver, savedReadAloudRouteObserver],
-            routes: [
-              GoRoute(
-                path: RoutePaths.saved,
-                builder: (context, state) => BlocProvider(
-                  create: (_) => serviceLocator<BlogLikedBloc>(),
-                  child: const SavedBlogsPage(),
-                ),
-                routes: [viewerRoute(), authorRoute(), tagRoute()],
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            navigatorKey: profileNavigatorKey,
-            observers: [profileRouteObserver, profileReadAloudRouteObserver],
-            routes: [
-              GoRoute(
-                path: RoutePaths.profile,
-                builder: (context, state) => const ProfilePage(),
-                routes: [
-                  viewerRoute(),
-                  editorRoute(),
-                  authorRoute(),
-                  tagRoute(),
-                  GoRoute(
-                    path: RouteSegments.myArticles,
-                    builder: (context, state) => MultiBlocProvider(
-                      providers: [
-                        BlocProvider(
-                          create: (_) => serviceLocator<BlogByBloc>(),
-                        ),
-                        BlocProvider(
-                          create: (_) => serviceLocator<BlogUploadBloc>(),
+                                child: const LocalEditorPage(),
+                              ),
+                            ),
+                            GoRoute(
+                              path: RouteSegments.localArticleId,
+                              builder: (context, state) {
+                                final id = state.pathParameters[
+                                    RouteSegments.idParam
+                                ];
+                                return BlocProvider(
+                                  create: (_) =>
+                                      serviceLocator<LocalEditorCubit>(),
+                                  child: LocalEditorPage(
+                                    articleId: id == null
+                                        ? null
+                                        : Uri.decodeComponent(id),
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
                         ),
                       ],
-                      child: const UserBlogsPage(),
                     ),
-                    routes: [
-                      GoRoute(
-                        path: RouteSegments.recycleBin,
-                        builder: (context, state) => BlocProvider(
-                          create: (_) => serviceLocator<RecycleBinBloc>(),
-                          child: const RecycleBinPage(),
+                    GoRoute(
+                      path: RouteSegments.authors,
+                      builder: (context, state) => BlocProvider(
+                        create: (_) => AuthorSearchCubit(
+                          searchAuthors: serviceLocator<SearchAuthors>(),
+                          browseAuthors: serviceLocator<BrowseAuthors>(),
                         ),
+                        child: const AuthorSearchPage(),
                       ),
-                    ],
-                  ),
-                  GoRoute(
-                    path: RouteSegments.editProfile,
-                    builder: (context, state) => BlocProvider(
-                      create: (_) => serviceLocator<UserEditBloc>(),
-                      child: const EditUserInfoPage(),
                     ),
+                  ],
+                ),
+              ],
+            ),
+            StatefulShellBranch(
+              navigatorKey: savedNavigatorKey,
+              observers: [savedRouteObserver, savedReadAloudRouteObserver],
+              routes: [
+                GoRoute(
+                  path: RoutePaths.saved,
+                  builder: (context, state) => BlocProvider(
+                    create: (_) => serviceLocator<BlogLikedBloc>(),
+                    child: const SavedBlogsPage(),
                   ),
-                  GoRoute(
-                    path: RouteSegments.changePassword,
-                    builder: (context, state) => ChangePasswordPage(
-                      repository: serviceLocator<AccountSecurityRepository>(),
-                      session: serviceLocator<NowaveSessionManager>(),
-                    ),
-                  ),
-                  GoRoute(
-                    path: RouteSegments.changeEmail,
-                    builder: (context, state) => ChangeEmailPage(
-                      repository: serviceLocator<AccountSecurityRepository>(),
-                      session: serviceLocator<NowaveSessionManager>(),
-                    ),
-                  ),
-                  GoRoute(
-                    path: RouteSegments.emailVerification,
-                    builder: (context, state) => EmailVerificationPage(
-                      repository: serviceLocator<AccountSecurityRepository>(),
-                      session: serviceLocator<NowaveSessionManager>(),
-                    ),
-                  ),
-                  GoRoute(
-                    path: RouteSegments.about,
-                    builder: (context, state) => const AboutPage(),
-                  ),
-                  GoRoute(
-                    path: RouteSegments.notifications,
-                    builder: (context, state) => const NotificationInboxPage(),
-                  ),
-                  // Private conversations. `?to=<userId>` comes from an
-                  // author page's "发私信": the inbox opens the conversation
-                  // that already exists with that person, or offers to create
-                  // one, instead of creating a duplicate.
-                  GoRoute(
-                    path: RouteSegments.messages,
-                    builder: (context, state) => MessageInboxPage(
-                      startWith: state
-                          .uri
-                          .queryParameters[RoutePaths.messageRecipientQuery],
-                    ),
-                    routes: [
-                      GoRoute(
-                        path: RouteSegments.messageThread,
-                        builder: (context, state) => MessageThreadPage(
-                          conversationId:
-                              state.pathParameters[RouteSegments.idParam]!,
-                          participantSearch: (query) =>
-                              serviceLocator<SearchAuthors>()(query),
+                  routes: [viewerRoute(), authorRoute(), tagRoute()],
+                ),
+              ],
+            ),
+            StatefulShellBranch(
+              navigatorKey: profileNavigatorKey,
+              observers: [profileRouteObserver, profileReadAloudRouteObserver],
+              routes: [
+                GoRoute(
+                  path: RoutePaths.profile,
+                  builder: (context, state) => const ProfilePage(),
+                  routes: [
+                    viewerRoute(),
+                    editorRoute(),
+                    authorRoute(),
+                    tagRoute(),
+                    GoRoute(
+                      path: RouteSegments.myArticles,
+                      builder: (context, state) => MultiBlocProvider(
+                        providers: [
+                          BlocProvider(
+                            create: (_) => serviceLocator<BlogByBloc>(),
+                          ),
+                          BlocProvider(
+                            create: (_) => serviceLocator<BlogUploadBloc>(),
+                          ),
+                        ],
+                        child: const UserBlogsPage(),
+                      ),
+                      routes: [
+                        GoRoute(
+                          path: RouteSegments.recycleBin,
+                          builder: (context, state) => BlocProvider(
+                            create: (_) => serviceLocator<RecycleBinBloc>(),
+                            child: const RecycleBinPage(),
+                          ),
                         ),
+                      ],
+                    ),
+                    GoRoute(
+                      path: RouteSegments.editProfile,
+                      builder: (context, state) => BlocProvider(
+                        create: (_) => serviceLocator<UserEditBloc>(),
+                        child: const EditUserInfoPage(),
                       ),
-                    ],
-                  ),
-                  GoRoute(
-                    path: RouteSegments.history,
-                    builder: (context, state) => const ReadingHistoryPage(),
-                  ),
-                  // What this device still owes the server (issue #23).
-                  GoRoute(
-                    path: RouteSegments.publishQueue,
-                    builder: (context, state) => const PublishQueuePage(),
-                  ),
-                  GoRoute(
-                    path: RouteSegments.sessions,
-                    builder: (context, state) => const AccountSessionsPage(),
-                  ),
-                  // The editorial shelf (#377): the menu row that opens this
-                  // is itself only offered to an account the server named.
-                  GoRoute(
-                    path: RouteSegments.featuredShelf,
-                    builder: (context, state) => const FeaturedShelfPage(),
-                  ),
-                  // Category maintenance (#381): the row that opens this is
-                  // offered by the same role rule as the shelf's.
-                  GoRoute(
-                    path: RouteSegments.taxonomyAdmin,
-                    builder: (context, state) => const TaxonomyAdminPage(),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ],
-      ),
+                    ),
+                    GoRoute(
+                      path: RouteSegments.changePassword,
+                      builder: (context, state) => ChangePasswordPage(
+                        repository: serviceLocator<AccountSecurityRepository>(),
+                        session: serviceLocator<NowaveSessionManager>(),
+                      ),
+                    ),
+                    GoRoute(
+                      path: RouteSegments.changeEmail,
+                      builder: (context, state) => ChangeEmailPage(
+                        repository: serviceLocator<AccountSecurityRepository>(),
+                        session: serviceLocator<NowaveSessionManager>(),
+                      ),
+                    ),
+                    GoRoute(
+                      path: RouteSegments.emailVerification,
+                      builder: (context, state) => EmailVerificationPage(
+                        repository: serviceLocator<AccountSecurityRepository>(),
+                        session: serviceLocator<NowaveSessionManager>(),
+                      ),
+                    ),
+                    GoRoute(
+                      path: RouteSegments.about,
+                      builder: (context, state) => const AboutPage(),
+                    ),
+                    GoRoute(
+                      path: RouteSegments.notifications,
+                      builder: (context, state) => const NotificationInboxPage(),
+                    ),
+                    // Private conversations. `?to=<userId>` comes from an
+                    // author page's "发私信": the inbox opens the conversation
+                    // that already exists with that person, or offers to create
+                    // one, instead of creating a duplicate.
+                    GoRoute(
+                      path: RouteSegments.messages,
+                      builder: (context, state) => MessageInboxPage(
+                        startWith: state
+                            .uri
+                            .queryParameters[RoutePaths.messageRecipientQuery],
+                      ),
+                      routes: [
+                        GoRoute(
+                          path: RouteSegments.messageThread,
+                          builder: (context, state) => MessageThreadPage(
+                            conversationId:
+                                state.pathParameters[RouteSegments.idParam]!,
+                            participantSearch: (query) =>
+                                serviceLocator<SearchAuthors>()(query),
+                          ),
+                        ),
+                      ],
+                    ),
+                    GoRoute(
+                      path: RouteSegments.history,
+                      builder: (context, state) => const ReadingHistoryPage(),
+                    ),
+                    // What this device still owes the server (issue #23).
+                    GoRoute(
+                      path: RouteSegments.publishQueue,
+                      builder: (context, state) => const PublishQueuePage(),
+                    ),
+                    GoRoute(
+                      path: RouteSegments.sessions,
+                      builder: (context, state) => const AccountSessionsPage(),
+                    ),
+                    // The editorial shelf (#377): the menu row that opens this
+                    // is itself only offered to an account the server named.
+                    GoRoute(
+                      path: RouteSegments.featuredShelf,
+                      builder: (context, state) => const FeaturedShelfPage(),
+                    ),
+                    // Category maintenance (#381): the row that opens this is
+                    // offered by the same role rule as the shelf's.
+                    GoRoute(
+                      path: RouteSegments.taxonomyAdmin,
+                      builder: (context, state) => const TaxonomyAdminPage(),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
     ],
   );
   return AppRouterHandle._(router, refresh);

@@ -17,6 +17,8 @@ import 'package:get_it/get_it.dart';
 /// The signed-in reader's own profile: editing, the media library, signed-in
 /// devices and the data export.
 void registerUserModule(GetIt locator, DependencyContext context) {
+  /// Profile, media library and account screens all read `/me`.
+  if (!context.isNowaveEnabled) return;
   final apiClient = context.apiClient;
   final sessionManager = context.sessionManager;
   // Datasource

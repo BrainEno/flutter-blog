@@ -13,6 +13,8 @@ import 'package:get_it/get_it.dart';
 /// Article comments. `CommentBloc` is page-scoped and built by the viewer
 /// route with the article's slug, like `BlogViewerCubit`, so it is not here.
 void registerCommentsModule(GetIt locator, DependencyContext context) {
+  /// Comments live on the no-wave server; there is nothing local to read.
+  if (!context.isNowaveEnabled) return;
   locator
     // Datasource
     ..registerFactory<CommentRemoteDataSource>(

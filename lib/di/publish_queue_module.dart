@@ -16,6 +16,8 @@ import 'package:get_it/get_it.dart';
 /// Covers are copied into the app's own folder because a picker's temporary
 /// file can be cleaned up while an entry waits for the network.
 void registerPublishQueueModule(GetIt locator, DependencyContext context) {
+  /// The queue exists to reach a server; without one there is nothing to send.
+  if (!context.isNowaveEnabled) return;
   final sessionManager = context.sessionManager;
   locator
     ..registerLazySingleton<PublishQueueStore>(

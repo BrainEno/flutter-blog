@@ -4,6 +4,7 @@ import 'package:belog/di/blog_module.dart';
 import 'package:belog/di/categories_module.dart';
 import 'package:belog/di/comments_module.dart';
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
+import 'package:belog/core/nowave/nowave_session.dart';
 import 'package:belog/core/nowave/session/session_identity.dart';
 import 'package:belog/di/core_module.dart';
 import 'package:belog/di/dependency_context.dart';
@@ -22,7 +23,10 @@ import 'package:get_it/get_it.dart';
 /// first. They are registered after the modules so `core_module` has certainly
 /// claimed the concrete types they alias.
 void _registerAliases(GetIt locator) {
-  if (!locator.isRegistered<NowaveSessionIdentity>()) {
+  // Only in a boot that has a session. In a local-only boot there is no
+  // `NowaveSessionManager` to alias, and resolving this alias would throw.
+  if (!locator.isRegistered<NowaveSessionIdentity>() &&
+      locator.isRegistered<NowaveSessionManager>()) {
     locator.registerLazySingleton<NowaveSessionIdentity>(
       () => locator<NowaveSessionManager>(),
     );
@@ -43,8 +47,14 @@ void _registerAliases(GetIt locator) {
 /// ([NowaveSessionIdentity] and [AppUserCubit], both registered lazily by
 /// `core_module` but needed by `sources_module`'s factories; aliases make the
 /// sources module independent of registration order, which
-/// `test/unit/di/app_modules_test.dart` checks by registering in reverse). A new feature adds one file under
-/// `lib/di/` and one line here.
+/// `test/unit/di/app_modules_test.dart` checks by registering in reverse).
+///
+/// A module that needs a backend returns early when
+/// `context.isNowaveEnabled` is false (see `DependencyContext.localOnly`), so
+/// the same list serves both boot shapes: a local-only boot registers the
+/// database, the device's own source and the app-wide state, and nothing else.
+///
+/// A new feature adds one file under `lib/di/` and one line here.
 const List<DependencyModule> appModules = [
   registerEditorModule,
   registerAuthModule,

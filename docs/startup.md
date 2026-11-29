@@ -1,6 +1,6 @@
 # 冷启动与墨色幕布
 
-> 状态：active ｜ 最后核对：2026-11-16 @ 7fc34ce
+> 状态：active ｜ 最后核对：2026-11-29 @ bd202d0
 
 启动这一段的规矩只有一句：**第一帧就是品牌，初始化在它后面跑。**
 
@@ -31,8 +31,37 @@ boot 成功后，真正的 `NoWaveApp`（`lib/app.dart`：router、`LocaleBloc`�
 `MaterialApp.router`）被**插在原来的 ink 占位位置上**，也就是在幕布后面构建；幕布只在
 六列都撕完之后才从树上移除。所以那是揭幕，不是替换。
 
-boot 抛异常（`initDependencies` 校验 `API_BASE_URL`、打开本地存储）时不做戏剧化处理：
-直接渲染 `StartupFailureApp`，因为「你的配置坏了」这句话不能等三秒。
+boot 抛异常时不做戏剧化处理：直接渲染 `StartupFailureApp`，因为「你的配置坏了」这句话
+不能等三秒。会走到这里的只剩**真的坏了**的两种情况（见下一节）：编译进来的
+`API_BASE_URL` 存在但解析不了，或本地存储打不开。
+
+### 两种 boot 形态
+
+`initDependencies` 读一次编译期配置（`BootConfiguration.fromCompiledValue`），分成两路：
+
+| 形态 | 触发条件 | 注册了什么 | 首页 |
+| --- | --- | --- | --- |
+| `BootMode.nowave` | `API_BASE_URL` 非空且能解析 | origin、会话、`NowaveApiClient`、全部 feature 模块 | 四标签 shell（feed / search / saved / profile） |
+| `BootMode.localOnly` | `API_BASE_URL` **缺失或为空字符串** | 数据库、文档目录、恒离线的 `ConnectionChecker`、`local_articles` 与内容源那一套 | 内容源中心 `/search/content-sources` |
+
+规则里有两条是刻意的：
+
+1. **缺配置不再是失败。** 设备本身就是内容源（ADR-0003 `requiresSignIn: false`），
+   没有后端地址的人也应该能打开应用写字；日志里留一行
+   `API_BASE_URL is not compiled in…`。
+2. **存在但写错仍然是失败。** 空值代表「没有后端」，`ftp://`、相对路径、带
+   query/fragment 的 origin 代表「把配置写错了」，仍然抛 `StateError` 由启动失败页显示。
+   这样 release 构建不能靠「悄悄降级成本地模式」绕过后端地址校验。
+
+`DependencyContext.localOnly` 的 no-wave 成员（`apiClient`、`sessionManager`、
+`apiBaseUrl`）在读取时抛 `StateError`，不是返回 null：一个在本地模式下要 token 的工厂
+应当在注册处就报错。每个需要后端的 DI 模块首句 `if (!context.isNowaveEnabled) return;`，
+`test/unit/di/local_only_boot_test.dart` 把每个模块在本地模式下注册一遍并断言那些类型
+**没有**被注册。
+
+本地模式下路由树也不同（`createAppRouter(bootMode:)`）：没有四标签 shell（每个分支都会
+解析 no-wave 的 bloc），`/` 重定向到内容源中心，登录/注册/找回密码四条路由不注册，
+认证重定向整段短路。`test/widget/local_only_router_test.dart` 钉住这棵树。
 
 ## 二、时序
 

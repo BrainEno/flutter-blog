@@ -16,6 +16,8 @@ import 'package:get_it/get_it.dart';
 /// Notifications and private messages. Both are read when a screen opens and
 /// never polled; every cubit is fenced to the account that opened it.
 void registerInboxModule(GetIt locator, DependencyContext context) {
+  /// Notifications and private messages are no-wave routes.
+  if (!context.isNowaveEnabled) return;
   final apiClient = context.apiClient;
   final sessionManager = context.sessionManager;
   locator

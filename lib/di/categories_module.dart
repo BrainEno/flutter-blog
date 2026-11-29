@@ -14,6 +14,8 @@ import 'package:get_it/get_it.dart';
 /// a category request never carries a reader's token, so a 401 cannot start a
 /// refresh and an anonymous reader gets the same answer.
 void registerCategoriesModule(GetIt locator, DependencyContext context) {
+  /// The category directory is served by no-wave.
+  if (!context.isNowaveEnabled) return;
   locator
     // Datasource
     ..registerLazySingleton<CategoryRemoteDataSource>(

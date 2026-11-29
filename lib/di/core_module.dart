@@ -25,24 +25,19 @@ import 'package:get_it/get_it.dart';
 /// read-aloud, the article text size, and the signed-in user.
 void registerCoreModule(GetIt locator, DependencyContext context) {
   final database = context.database;
+  locator..registerLazySingleton(() => database);
+  // No-wave members exist only when a backend was compiled in. A local-only
+  // boot has no client and no session to hand out, and asking for one is a bug
+  // the context reports (see DependencyContext.localOnly).
+  if (context.isNowaveEnabled) {
+    locator
+      ..registerLazySingleton(() => context.apiClient)
+      ..registerLazySingleton(() => context.sessionManager);
+  }
   locator
-    ..registerLazySingleton(() => database)
-    ..registerLazySingleton(() => context.apiClient)
-    ..registerLazySingleton(() => context.sessionManager)
     ..registerLazySingleton<ThemePreferenceStore>(
       () => SqliteThemePreferenceStore(locator<AppDatabase>()),
     )
-    // Device-local reading history (issue #22); never synced anywhere.
-    // Every read and write passes through ReadingMarks, which keeps the
-    // article lists' "42% read" marks in step with the history.
-    ..registerLazySingleton(
-      () => ReadingMarks(
-        SqliteReadingHistoryStore(database, apiBaseUrl: context.apiBaseUrl),
-        users: locator(),
-      ),
-      dispose: (marks) => marks.dispose(),
-    )
-    ..registerLazySingleton<ReadingHistoryStore>(() => locator<ReadingMarks>())
     ..registerLazySingleton<ReadAloudPreferences>(
       () => SqliteReadAloudPreferences(database),
     )
@@ -66,4 +61,23 @@ void registerCoreModule(GetIt locator, DependencyContext context) {
       () => LocaleBloc(locator(), contentLocale: locator()),
     )
     ..registerLazySingleton(() => AppUserCubit());
+
+  // Device-local reading history (issue #22); never synced anywhere, but keyed
+  // by backend origin so two servers cannot share a row. There is no origin in
+  // a local-only boot and no no-wave list to draw the "42% read" marks on, so
+  // the pair is registered only with a backend - reading it would otherwise
+  // throw from `DependencyContext.apiBaseUrl` at the first article list.
+  if (context.isNowaveEnabled) {
+    locator
+      ..registerLazySingleton(
+        () => ReadingMarks(
+          SqliteReadingHistoryStore(database, apiBaseUrl: context.apiBaseUrl),
+          users: locator(),
+        ),
+        dispose: (marks) => marks.dispose(),
+      )
+      ..registerLazySingleton<ReadingHistoryStore>(
+        () => locator<ReadingMarks>(),
+      );
+  }
 }

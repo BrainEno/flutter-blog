@@ -63,6 +63,18 @@ App 里现在有三个可以独立使用的文章源：**本机 SQLite**（不�
 - **删除**：`SqliteLocalArticleStore.delete` + 界面的 `showNoWaveConfirmDialog`；删本机文章不可撤销，文案直说。
 - **发布链接**：`local_article_links` 记录 `(target_source, remote_id, remote_revision, sync_state, content_loss, last_published_at)`，主键 `(local_id, target_source)`，并对 `(target_source, remote_id)` 建索引，用于「这条远端文章是本机哪一篇发出去的」。
 
+### 4.1 没有后端也能启动
+
+本机源在数据层成立还不够：在启动层，如果 `API_BASE_URL` 缺失就直接抛错，用户根本走不到内容源中心。
+所以启动分成两种形态（细节见[启动](startup.md#两种-boot-形态)）：
+
+- `API_BASE_URL` 存在且合法 ⇒ `BootMode.nowave`，与以前完全一样。
+- 缺失或空串 ⇒ `BootMode.localOnly`：只注册数据库、文档目录、恒离线 `ConnectionChecker`、本机源与
+  内容源那一套；no-wave 模块首句 `if (!context.isNowaveEnabled) return;`；路由树没有四标签
+  shell，`/` 重定向到 `/search/content-sources`，登录/注册四条路由不注册。`NoWaveBootApp` 也
+  不再无条件把 `AuthBloc` 放上根（那会在本地模式第一帧抛错）。
+- 存在但非法（`ftp://`、相对路径、带 query/fragment）⇒ 仍然抛 `StateError` 走启动失败页。
+
 ## 5. 文件格式
 
 `lib/features/blog/domain/files/` 与 `lib/features/blog/data/local/local_article_files.dart`。
@@ -164,7 +176,9 @@ DOCX 是手写的 OOXML + ZIP（`docx_archive.dart` 负责 ZIP，`docx_document.
 
 - `flutter pub get`、`flutter analyze --fatal-infos`、`dart format --set-exit-if-changed`、`flutter test --coverage`、CI **未运行**，不能声称通过。
 - 实际做过的检查：所有新增/改动 Dart 文件都过了一个基于 tree-sitter 的语法检查（0 错误），`tool/ci/check_core_dependencies.py`、`tool/ci/check_doc_claims.sh`、`tool/ci/test_check_localizations.py`（ARB 键集与占位符）通过。
-- 新增测试是按仓库既有测试风格写的（`drift/native.dart` 内存库、`MockClient`、`mocktail`），**但从未执行过**；它们证明的是意图与结构，不是通过。
+- 新增测试是按仓库既有测试风格写的（`drift/native.dart` 内存库、`MockClient`、`mocktail`），**但从未执行过**；它们证明的是意图与结构，不是通过。本轮新增的
+  `test/unit/boot/boot_mode_test.dart`、`test/unit/di/local_only_boot_test.dart`、
+  `test/widget/local_only_router_test.dart` 同样只是写下来，未运行。
 - 没有对真实 Notion 工作区、真实 no-wave 后端或真机做过任何请求。
 
 ## 10. 需要的凭据（明确列出，不是「已具备」）
