@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:belog/core/config/app_durations.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/features/local_library/domain/local_article.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
@@ -64,7 +65,7 @@ void main() {
       await _pumpEditor(tester, repository: repository);
       await tester.enterText(find.byType(TextField).at(0), '写到一半');
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 20));
+      await tester.pump(AppDurations.localAutosaveDebounce);
       await settle(tester);
       expect(find.text(_zh.localEditorStatusFailed), findsOneWidget);
       expect(
@@ -107,7 +108,7 @@ void main() {
       await _pumpEditor(tester, repository: repository, articleId: _id);
       await tester.enterText(find.byType(TextField).at(1), '我这边的修改');
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 20));
+      await tester.pump(AppDurations.localAutosaveDebounce);
       await settle(tester);
       expect(find.textContaining(_zh.localEditorErrorConflict), findsOneWidget);
       expect(repository.commits, 1);
@@ -115,7 +116,7 @@ void main() {
       repository.commitFailure = null;
       await tester.enterText(find.byType(TextField).at(1), '我这边的修改（重试）');
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 20));
+      await tester.pump(AppDurations.localAutosaveDebounce);
       await settle(tester);
       expect(find.textContaining(_zh.localEditorStatusSaved), findsOneWidget);
       expect(repository.rows[_id]!.body, '我这边的修改（重试）');

@@ -40,14 +40,17 @@ void main() {
       LocalArticleRepositoryImpl(SqliteLocalArticleStore(db));
   // `load()` is awaited instead of fired by the constructor, so no assertion
   // below can read a state the first read has not settled yet.
+  // `debounce` defaults to a short one because most cases here flush by hand; a
+  // case that must not save at all passes one no test can outwait.
   Future<LocalEditorCubit> openedEditor(
     LocalArticleRepository repository, {
     String? articleId,
+    Duration debounce = const Duration(milliseconds: 5),
   }) async {
     final cubit = LocalEditorCubit(
       repository: repository,
       articleId: articleId,
-      debounce: const Duration(milliseconds: 5),
+      debounce: debounce,
     );
     addTearDown(cubit.close);
     await cubit.load();
@@ -109,14 +112,19 @@ void main() {
       );
       await harness.closeAll();
       db = await harness.open();
+      final reopened = SqliteLocalArticleStore(db);
       final cubit = await openedEditor(repositoryOver(db), articleId: id);
       // Applied blind, this would be a silent overwrite of someone else's save;
       // deleted instead, it would be the author's own text vanishing. So: keep
       // the row, keep the buffer, and say that something needs a decision.
-      expect(cubit.state.body, '别人后来保存的版本');
+      expect(
+        cubit.state.body,
+        '别人后来保存的版本',
+        reason: '行里的文本必须还是胜出的一方',
+      );
       expect(cubit.state.error, LocalEditorError.conflict);
       expect(
-        (await store.getAutosave(id))?.body,
+        (await reopened.getAutosave(id))?.body,
         '我这里还没更新的旧字',
         reason: '未经确认就丢掉缓冲区，丢的可能是唯一的一份',
       );
@@ -198,27 +206,42 @@ void main() {
       final harness = await LocalTestDatabase.create('double-start');
       final first = await harness.open();
       await repositoryOver(first).create(article(body: '第一个进程写的'));
-      // Same file, second handle, both open at once: what a second window or a
-      // relaunch reads is the committed row, not a per-handle cache of it.
+      // A fresh handle on the same file is what a relaunch or a second window
+      // gets: the committed rows, read from the file rather than from whichever
+      // connection wrote them. Closing in between keeps that deterministic - the
+      // property under test is durability across a process boundary, not two
+      // live connections racing for the same write lock.
+      await harness.closeAll();
+
       final second = await harness.open();
-      expect(right(await repositoryOver(second).get(id))!.body, '第一个进程写的');
+      expect(
+        right(await repositoryOver(second).get(id))!.body,
+        '第一个进程写的',
+        reason: '重开必须看到上一次提交的正文',
+      );
       right(
         await repositoryOver(second).commit(
           article(body: '第二个进程改的', revision: 1),
           expectedRevision: 1,
         ),
       );
-      expect(right(await repositoryOver(first).get(id))!.body, '第二个进程改的');
-      // The first process still holds revision 0 in its editor, so its own
-      // next save is refused instead of quietly rewinding the other's text.
-      final stale = await repositoryOver(
-        first,
-      ).commit(article(body: '第一个进程的旧草稿'), expectedRevision: 0);
+      await harness.closeAll();
+
+      // 拿着 revision 0 的那位再来保存，只能被拒；磁盘上留的是较新的文本。
+      final third = await harness.open();
+      final stale = await repositoryOver(third).commit(
+        article(body: '第一个进程的旧草稿'),
+        expectedRevision: 0,
+      );
       expect(
         stale.fold<Failure?>((f) => f, (_) => null)!.code,
         LocalArticleFailureCodes.conflict,
+        reason: '过期版本必须被拒，否则上一次的修改被无声退回',
       );
-      expect(right(await repositoryOver(first).get(id))!.body, '第二个进程改的');
+      expect(
+        right(await repositoryOver(third).get(id))!.body,
+        '第二个进程改的',
+      );
     },
     timeout: const Timeout(Duration(seconds: 20)),
   );
@@ -229,8 +252,18 @@ void main() {
       final harness = await LocalTestDatabase.create('lead-create');
       final db = await harness.open();
       final repository = repositoryOver(db);
-      final cubit = await openedEditor(repository);
+      // A debounce this long cannot fire during the test: the only write that
+      // can reach the file is the leading create itself, which is the point.
+      final cubit = LocalEditorCubit(
+        repository: repository,
+        articleId: null,
+        debounce: const Duration(minutes: 5),
+      );
+      addTearDown(cubit.close);
+      await cubit.load();
+
       cubit.edit(title: '刚起的头', body: '只打了这一句');
+      await Future<void>.delayed(const Duration(milliseconds: 30));
       await cubit.bufferOnExit();
       // A process killed here never called `flush`: without the leading create,
       // a brand-new article has no row and no buffer can exist for an id it
@@ -259,7 +292,11 @@ void main() {
       var db = await harness.open();
       final store = SqliteLocalArticleStore(db);
       await store.create(article(body: '已存'));
-      final cubit = await openedEditor(repositoryOver(db), articleId: id);
+      final cubit = await openedEditor(
+        repositoryOver(db),
+        articleId: id,
+        debounce: const Duration(minutes: 5),
+      );
       await cubit.flush();
       cubit.edit(title: 'T', body: '没按保存就离开了');
       // Not every exit runs `flush`; a page can be torn down with text still

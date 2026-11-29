@@ -63,6 +63,29 @@ class _LocalEditorViewState extends State<_LocalEditorView>
     WidgetsBinding.instance.addObserver(this);
   }
 
+  /// Seeds the fields from the state exactly once, when the first read settles.
+  ///
+  /// The editor owns its `TextEditingController`s, so whoever fills them is the
+  /// only thing the author can type into. Doing it only from the `BlocConsumer`
+  /// listener missed the common case: `load()` finishes before this view is
+  /// built (the page is pushed with the repository already resolved), so there
+  /// was no later change to listen for, the fields stayed empty - and the first
+  /// keystroke then sent an almost-empty article to the store, overwriting the
+  /// text on disk with one character. `didChangeDependencies` covers the state
+  /// that is already settled; the listener covers the one still arriving.
+  void _fillFrom(LocalEditorState state) {
+    if (_filled || state.loading) return;
+    _filled = true;
+    _title.text = state.title;
+    _body.text = state.body;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _fillFrom(context.read<LocalEditorCubit>().state);
+  }
+
   @override
   void dispose() {
     // Not every way out of this page goes through `_leave`: a router that
@@ -146,14 +169,11 @@ class _LocalEditorViewState extends State<_LocalEditorView>
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return BlocConsumer<LocalEditorCubit, LocalEditorState>(
-      listenWhen: (previous, current) =>
-          !_filled && !previous.loading && !current.loading,
+      listenWhen: (previous, current) => !_filled && !current.loading,
       listener: (context, state) {
         // The first text the cubit settles on (stored or recovered) goes into
         // the fields once; after that the fields are the author's own input.
-        _filled = true;
-        _title.text = state.title;
-        _body.text = state.body;
+        _fillFrom(state);
       },
       builder: (context, state) {
         return PopScope(

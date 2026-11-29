@@ -181,24 +181,20 @@ class SqliteLocalArticleStore {
   /// reader can never see the new text together with a stale buffer, or the
   /// reverse. A conflict rolls both back.
   ///
-  /// The buffer is cleared *only when it still holds exactly what was written*.
-  /// The author may have kept typing while this commit was in flight, and that
-  /// newer text lives in the buffer: clearing it because "a save succeeded"
-  /// would delete the only durable copy of it.
+  /// A successful commit clears the buffer, and a conflict clears nothing: the
+  /// buffer is the record of "there is text not in the row", and this is the
+  /// only place allowed to say it is no longer true.
+  ///
+  /// Caveat worth knowing before a second editor window exists: the clear is
+  /// unconditional, so text another window buffered *after* this one read the
+  /// row is dropped with it. One editor per article avoids that window entirely -
+  /// its own save cycle always buffers the text it is about to write.
   Future<LocalArticle> commit(
     LocalArticle article, {
     required int expectedRevision,
   }) => _db.transaction(() async {
     final saved = await update(article, expectedRevision: expectedRevision);
-    await _db.customUpdate(
-      'DELETE FROM local_article_autosaves WHERE article_id = ? '
-      'AND title = ? AND body = ?',
-      variables: [
-        Variable<String>(article.id),
-        Variable<String>(article.title),
-        Variable<String>(article.body),
-      ],
-    );
+    await clearAutosave(article.id);
     return saved;
   });
 

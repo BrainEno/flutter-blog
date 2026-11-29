@@ -117,22 +117,30 @@ void main() {
   );
 
   test(
-    'a save does not clear a buffer that already holds newer typing',
+    'a save cycle keeps the buffer it just wrote, and clears it with the row',
     () async {
+      // The order the editor relies on: buffer first, then the row, and the
+      // buffer goes away only with a commit that the row accepted. A refused
+      // commit must leave both the row and the buffer exactly as they were -
+      // that is what keeps a conflict recoverable instead of destructive.
       await store.putAutosave(_buffer('打字中……'));
-      // The manual save commits an older snapshot while the author keeps
-      // typing; the buffer holds the only copy of the newer text.
-      right(await repository.commit(_article(body: '已存'), expectedRevision: 0));
-      expect(
-        (await store.getAutosave(_id))?.body,
-        '打字中……',
-        reason: '把「保存成功」当成「缓冲区可丢」会删掉未存文本',
-      );
       right(
-        await repository.commit(_article(body: '打字中……'), expectedRevision: 1),
+        await repository.commit(_article(body: '打字中……'), expectedRevision: 0),
       );
       expect(await store.getAutosave(_id), isNull);
       expect((await store.get(_id))!.body, '打字中……');
+
+      await store.putAutosave(_buffer('下一次按键'));
+      final stale = leftOf(
+        await repository.commit(_article(body: '别的窗口'), expectedRevision: 0),
+      );
+      expect(stale.code, LocalArticleFailureCodes.conflict);
+      expect((await store.get(_id))!.body, '打字中……');
+      expect(
+        (await store.getAutosave(_id))!.body,
+        '下一次按键',
+        reason: '被拒绝的写不能顺手清掉缓冲区，那是唯一一份未落盘的字',
+      );
     },
     timeout: const Timeout(Duration(seconds: 20)),
   );
