@@ -45,6 +45,11 @@ abstract final class AppDurations {
   /// How long the health probe may take before the result is inconclusive.
   static const Duration healthProbeTimeout = Duration(seconds: 3);
 
+  /// Quiet time after the last keystroke before the Local editor saves. Short
+  /// enough that a crash loses a few words at most, long enough that a burst
+  /// of typing is a single write.
+  static const Duration localAutosaveDebounce = Duration(milliseconds: 800);
+
   /// How long a successful health probe is trusted. Deliberately short: a
   /// business request can still fail inside it.
   static const Duration healthProbeSuccessTtl = Duration(seconds: 2);

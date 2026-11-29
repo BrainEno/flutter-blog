@@ -24,3 +24,4 @@
 | [0001](0001-record-architecture-decisions.md) | 客户端仓库引入 ADR | accepted |
 | [0002](0002-source-namespaced-local-storage.md) | 本地存储按「来源」命名空间隔离 | accepted |
 | [0003](0003-capability-declared-content-sources.md) | 内容源用能力声明，不在 UI 里分叉 | proposed |
+| [0004](0004-local-first-startup-and-auth-isolation.md) | 本地优先启动模式与认证隔离 | proposed |

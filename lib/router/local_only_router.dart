@@ -1,0 +1,18 @@
+import 'package:belog/features/local_library/domain/local_article_repository.dart';
+import 'package:belog/router/local_library_routes.dart';
+import 'package:belog/router/route_paths.dart';
+import 'package:go_router/go_router.dart';
+
+/// The router for a Local-only launch (no `API_BASE_URL`).
+///
+/// It knows only the Local routes. Any other location, including a stale
+/// no-wave deep link, lands on the Local library, because the no-wave screens
+/// have no backend to talk to in this mode.
+GoRouter createLocalOnlyRouter({
+  required LocalArticleRepository Function() repository,
+}) => GoRouter(
+  initialLocation: RoutePaths.localLibrary,
+  routes: localLibraryRoutes(repository: repository),
+  redirect: (context, state) =>
+      RoutePaths.isLocal(state.uri.path) ? null : RoutePaths.localLibrary,
+);

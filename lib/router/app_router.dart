@@ -68,9 +68,11 @@ import 'package:belog/features/user/presentation/pages/edit_user_info_page.dart'
 import 'package:belog/features/user/presentation/pages/profile_page.dart';
 import 'package:belog/features/user/presentation/pages/reading_history_page.dart';
 
+import 'package:belog/features/local_library/domain/local_article_repository.dart';
 import 'package:belog/init_dependencies.dart';
 import 'package:belog/router/home_shell.dart';
 import 'package:belog/router/read_aloud_route_observers.dart';
+import 'package:belog/router/local_library_routes.dart';
 import 'package:belog/router/route_paths.dart';
 import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:flutter/material.dart';
@@ -192,6 +194,11 @@ AppRouterHandle createAppRouter({
       return null;
     },
     routes: [
+      // Local library: device-only, outside the no-wave auth guard.
+      ...localLibraryRoutes(
+        repository: () => serviceLocator<LocalArticleRepository>(),
+        parentNavigatorKey: rootNavigatorKey,
+      ),
       // Public on purpose: the diagnostics report is exactly what a user
       // needs when signing in fails, and `/profile/about` sits behind the
       // auth guard (see [RoutePaths.protectedPrefixes]).

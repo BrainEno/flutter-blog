@@ -12,6 +12,8 @@ import 'package:belog/core/theme/theme_bloc.dart';
 import 'package:belog/core/theme/theme_preference_store.dart';
 import 'package:belog/di/app_modules.dart';
 import 'package:belog/di/dependency_context.dart';
+import 'package:belog/features/local_library/data/sqlite_local_article_store.dart';
+import 'package:belog/features/local_library/domain/local_article_repository.dart';
 import 'package:belog/features/auth/auth_session_sync.dart';
 import 'package:belog/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:belog/features/auth/domain/repository/account_editorial_repository.dart';
@@ -212,10 +214,12 @@ const Map<String, _Row<Object>> _resolutions = {
   'NowaveSessionManager': _Row<NowaveSessionManager>(),
   'OfflineLibraryCubit': _Row<OfflineLibraryCubit>(),
   'PasswordRecoveryRepository': _Row<PasswordRecoveryRepository>(),
+  'LocalArticleRepository': _Row<LocalArticleRepository>(),
   'PublishQueueCubit': _Row<PublishQueueCubit>(),
   'PublishQueueDrainer': _Row<PublishQueueDrainer>(),
   'PublishQueueRunner': _Row<PublishQueueRunner>(),
   'PublishQueueService': _Row<PublishQueueService>(),
+  'SqliteLocalArticleStore': _Row<SqliteLocalArticleStore>(),
   'PublishQueueStore': _Row<PublishQueueStore>(),
   'ReadAloudPreferences': _Row<ReadAloudPreferences>(),
   'ReaderTextSizeController': _Row<ReaderTextSizeController>(),

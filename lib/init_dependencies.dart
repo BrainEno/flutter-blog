@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:belog/boot/startup_mode.dart';
 import 'package:belog/core/network/api_connection_checker.dart';
 import 'package:belog/core/network/api_origin_report.dart';
 import 'package:belog/core/network/connection_checker.dart';
@@ -15,6 +16,7 @@ import 'package:belog/core/utils/app_logger.dart';
 import 'package:belog/di/api_base_url_setting.dart';
 import 'package:belog/di/app_modules.dart';
 import 'package:belog/di/dependency_context.dart';
+import 'package:belog/di/local_only_modules.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:get_it/get_it.dart';
 import 'package:http/http.dart' as http;
@@ -32,17 +34,27 @@ final serviceLocator = GetIt.instance;
 /// (one file per feature, listed in `appModules`) so a new feature does not
 /// edit this file (#304).
 ///
-/// Throws when the API origin is missing or invalid or local storage cannot
-/// be opened; the boot sequence renders that failure.
+/// A missing API origin selects the local-only launch (see [StartupMode]); an
+/// invalid one, or local storage that cannot be opened, throws and the boot
+/// sequence renders that failure.
 Future<void> initDependencies() async {
-  final uri = parseApiBaseUrlSetting(AppSecrets.apiBaseUrl);
+  final mode = startupModeFor(AppSecrets.apiBaseUrl);
+  // Absent origin = local-only launch (no no-wave wiring at all). Present but
+  // invalid origin still throws here: a broken config is never downgraded.
+  final uri = mode == StartupMode.nowave
+      ? parseApiBaseUrlSetting(AppSecrets.apiBaseUrl)
+      : null;
 
   // Say which backend this build targets before anything else can fail. The
   // origin is compiled in, so "it cannot connect" is usually answered by this
   // one line: a CI QA build carries `https://example.invalid`, and a
   // release/profile build cannot use a plain-HTTP origin at all. The same line
   // reaches the diagnostics report header (about page) for installed builds.
-  AppLogger.debug(describeApiOrigin(uri, debugBuild: kDebugMode));
+  if (uri == null) {
+    AppLogger.debug('no API_BASE_URL: starting in local-only mode');
+  } else {
+    AppLogger.debug(describeApiOrigin(uri, debugBuild: kDebugMode));
+  }
 
   final directory = await getApplicationDocumentsDirectory();
   final database = AppDatabase.open(File('${directory.path}/belog.sqlite'));
@@ -54,6 +66,11 @@ Future<void> initDependencies() async {
       'found default.isar but the Isar importer was removed; '
       'local drafts from that build are not imported',
     );
+  }
+  serviceLocator.registerSingleton<StartupMode>(mode);
+  if (uri == null) {
+    registerLocalOnlyModules(serviceLocator, database);
+    return;
   }
 
   // The no-wave session. Tokens live in the platform secure storage

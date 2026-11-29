@@ -125,6 +125,19 @@ abstract final class RoutePaths {
   /// The editor in the feed branch: a new article from the FAB.
   static const editor = '/${RouteSegments.editor}';
 
+  // --- Local library (device-only; never behind the no-wave auth guard) ----
+
+  static const localLibrary = '/local';
+  static const localNew = '/local/new';
+  static const localArticlePattern = '/local/article/:${RouteSegments.idParam}';
+
+  static String localArticle(String id) =>
+      '/local/article/${Uri.encodeComponent(id)}';
+
+  /// True for the Local library and everything under it.
+  static bool isLocal(String location) =>
+      location == localLibrary || location.startsWith('$localLibrary/');
+
   /// The reader for article [id] in the feed branch. Resolve it with
   /// `shellBranchLocation` to keep a push inside the tab the reader is in.
   static String view(String id) => '/view/${Uri.encodeComponent(id)}';

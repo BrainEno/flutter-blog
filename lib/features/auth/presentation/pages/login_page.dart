@@ -171,6 +171,13 @@ class _LoginPageState extends State<LoginPage> {
                     quiet: true,
                     onPressed: () => context.go(RoutePaths.feed),
                   ),
+                  // Writing needs no account: the Local library is one tap
+                  // away from the sign-in form, offline or not.
+                  AuthLink(
+                    label: l10n.localEntryLabel,
+                    quiet: true,
+                    onPressed: () => context.go(RoutePaths.localLibrary),
+                  ),
                   // Public entry: signing in is exactly when the report is
                   // needed, so it must not hide behind the profile tab.
                   AuthLink(

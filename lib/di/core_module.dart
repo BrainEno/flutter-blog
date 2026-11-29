@@ -1,12 +1,5 @@
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
-import 'package:belog/core/l10n/content_locale.dart';
-import 'package:belog/core/l10n/locale_bloc.dart';
-import 'package:belog/core/l10n/locale_preference_store.dart';
-import 'package:belog/core/l10n/sqlite_locale_preference_store.dart';
-import 'package:belog/core/storage/app_database.dart';
-import 'package:belog/core/theme/sqlite_theme_store.dart';
-import 'package:belog/core/theme/theme_bloc.dart';
-import 'package:belog/core/theme/theme_preference_store.dart';
+import 'package:belog/di/app_preferences_module.dart';
 import 'package:belog/di/dependency_context.dart';
 import 'package:belog/features/blog/data/datasources/sqlite_reading_history_store.dart';
 import 'package:belog/features/blog/data/read_aloud/platform_speech_engine.dart';
@@ -25,13 +18,11 @@ import 'package:get_it/get_it.dart';
 /// read-aloud, the article text size, and the signed-in user.
 void registerCoreModule(GetIt locator, DependencyContext context) {
   final database = context.database;
+  registerAppPreferences(locator, database);
   locator
     ..registerLazySingleton(() => database)
     ..registerLazySingleton(() => context.apiClient)
     ..registerLazySingleton(() => context.sessionManager)
-    ..registerLazySingleton<ThemePreferenceStore>(
-      () => SqliteThemePreferenceStore(locator<AppDatabase>()),
-    )
     // Device-local reading history (issue #22); never synced anywhere.
     // Every read and write passes through ReadingMarks, which keeps the
     // article lists' "42% read" marks in step with the history.
@@ -54,16 +45,5 @@ void registerCoreModule(GetIt locator, DependencyContext context) {
     ..registerLazySingleton(() => ReaderTextSizeController(locator()))
     // One coordinator/channel for the whole app, shared by retained tab stacks.
     ..registerLazySingleton(() => SpeechCoordinator(PlatformSpeechEngine()))
-    ..registerLazySingleton(() => ThemeBloc(locator()))
-    // Issue #108: the in-app language choice, persisted next to the theme.
-    ..registerLazySingleton<LocalePreferenceStore>(
-      () => SqliteLocalePreferenceStore(locator<AppDatabase>()),
-    )
-    // The one content language every request and the offline cache read from;
-    // the language bloc writes it before the interface rebuilds.
-    ..registerLazySingleton<ContentLocale>(() => ContentLocale())
-    ..registerLazySingleton(
-      () => LocaleBloc(locator(), contentLocale: locator()),
-    )
     ..registerLazySingleton(() => AppUserCubit());
 }
