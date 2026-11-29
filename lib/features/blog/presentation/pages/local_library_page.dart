@@ -28,16 +28,13 @@ import 'package:go_router/go_router.dart';
 /// because a local article exists only here - there is no server-side recycle
 /// bin to recover it from.
 class LocalLibraryPage extends StatefulWidget {
-  const LocalLibraryPage({super.key, this.onCreate, this.onOpen, this.onReload});
+  const LocalLibraryPage({super.key, this.onCreate, this.onOpen});
 
   /// Overrides navigation, for a host that owns its own navigator (and for
   /// tests). Both default to the app router.
   final VoidCallback? onCreate;
 
   final void Function(LocalArticleId id)? onOpen;
-
-  /// Called after a row's article changed elsewhere, so the list re-reads.
-  final VoidCallback? onReload;
 
   @override
   State<LocalLibraryPage> createState() => _LocalLibraryPageState();
@@ -80,9 +77,13 @@ class _LocalLibraryPageState extends State<LocalLibraryPage> {
       cancelLabel: l10n.actionCancel,
       confirmLabel: l10n.actionDelete,
     );
-    if (!confirmed || !mounted) return;
+    if (!confirmed) return;
+    if (!mounted) return;
     final removed = await cubit.remove(id);
-    if (!mounted || removed) return;
+    if (!mounted) return;
+    if (removed) return;
+    // The row is still there and the list said why: say it on screen too, so a
+    // failed delete is not discovered later by opening the article again.
     showSnackBar(context, l10n.localLibraryDeleteFailed);
   }
 
