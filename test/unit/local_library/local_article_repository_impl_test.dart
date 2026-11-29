@@ -11,17 +11,22 @@ import 'package:fpdart/fpdart.dart';
 final _t0 = DateTime.utc(2026, 11, 29, 8);
 const _id = 'local:0123456789abcdef';
 
-LocalArticle _article({String id = _id, String title = 'T', String body = 'B'}) =>
-    LocalArticle(
-      id: id,
-      title: title,
-      body: body,
-      createdAt: _t0,
-      updatedAt: _t0,
-    );
+LocalArticle _article({
+  String id = _id,
+  String title = 'T',
+  String body = 'B',
+}) => LocalArticle(
+  id: id,
+  title: title,
+  body: body,
+  createdAt: _t0,
+  updatedAt: _t0,
+);
 
 T _right<T>(Either<Failure, T> result) => result.fold(
-  (failure) => fail('expected success, got ${failure.code}: ${failure.message}'),
+  (failure) => fail(
+    'expected success, got ${failure.code}: ${failure.message}',
+  ),
   (value) => value,
 );
 
@@ -85,7 +90,9 @@ void main() {
 
   test('a stale commit fails with the conflict code and keeps the row', () async {
     _right(await repository.create(_article()));
-    _right(await repository.commit(_article(body: 'first'), expectedRevision: 0));
+    _right(
+      await repository.commit(_article(body: 'first'), expectedRevision: 0),
+    );
     final failure = _left(
       await repository.commit(_article(body: 'second'), expectedRevision: 0),
     );

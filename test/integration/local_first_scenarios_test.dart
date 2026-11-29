@@ -35,23 +35,28 @@ T _ok<T>(Either<Failure, T> result) => result.fold(
   (value) => value,
 );
 
-LocalArticle _article({String id = _id, String title = 'Title', String body = 'body'}) =>
-    LocalArticle(
-      id: id,
-      title: title,
-      body: body,
-      createdAt: _t0,
-      updatedAt: _t0,
-    );
+LocalArticle _article({
+  String id = _id,
+  String title = 'Title',
+  String body = 'body',
+}) => LocalArticle(
+  id: id,
+  title: title,
+  body: body,
+  createdAt: _t0,
+  updatedAt: _t0,
+);
 
-LocalEditorCubit _editor(LocalArticleRepository repository, {String? id = _id}) =>
-    LocalEditorCubit(
-      repository: repository,
-      articleId: id,
-      debounce: _debounce,
-      now: () => _t0,
-      newId: () => _id,
-    );
+LocalEditorCubit _editor(
+  LocalArticleRepository repository, {
+  String? id = _id,
+}) => LocalEditorCubit(
+  repository: repository,
+  articleId: id,
+  debounce: _debounce,
+  now: () => _t0,
+  newId: () => _id,
+);
 
 void main() {
   late AppDatabase database;
@@ -85,7 +90,9 @@ void main() {
     final file = File('${directory.path}/belog.sqlite');
 
     final first = AppDatabase.open(file);
-    final firstRepo = LocalArticleRepositoryImpl(SqliteLocalArticleStore(first));
+    final firstRepo = LocalArticleRepositoryImpl(
+      SqliteLocalArticleStore(first),
+    );
     _ok(await firstRepo.create(_article(body: 'kept')));
     _ok(
       await firstRepo.putAutosave(

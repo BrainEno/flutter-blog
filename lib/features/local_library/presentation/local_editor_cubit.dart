@@ -311,10 +311,7 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
   void _fail(Failure failure) {
     if (isClosed) return;
     _set(
-      state.copyWith(
-        status: LocalSaveStatus.failed,
-        error: _errorOf(failure),
-      ),
+      state.copyWith(status: LocalSaveStatus.failed, error: _errorOf(failure)),
     );
   }
 
@@ -343,12 +340,11 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
     return true;
   }
 
-  static LocalEditorError _errorOf(Failure failure) =>
-      switch (failure.code) {
-        LocalArticleFailureCodes.conflict => LocalEditorError.conflict,
-        LocalArticleFailureCodes.notFound => LocalEditorError.notFound,
-        _ => LocalEditorError.storage,
-      };
+  static LocalEditorError _errorOf(Failure failure) => switch (failure.code) {
+    LocalArticleFailureCodes.conflict => LocalEditorError.conflict,
+    LocalArticleFailureCodes.notFound => LocalEditorError.notFound,
+    _ => LocalEditorError.storage,
+  };
 
   void _set(LocalEditorState next) {
     if (!isClosed) emit(next);

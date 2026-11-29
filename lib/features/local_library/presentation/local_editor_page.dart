@@ -18,11 +18,7 @@ import 'package:go_router/go_router.dart';
 /// deleted article shows a message instead of an empty editor, so a late
 /// autosave can never bring it back.
 class LocalEditorPage extends StatelessWidget {
-  const LocalEditorPage({
-    super.key,
-    required this.repository,
-    this.articleId,
-  });
+  const LocalEditorPage({super.key, required this.repository, this.articleId});
 
   final LocalArticleRepository repository;
   final String? articleId;
@@ -79,10 +75,7 @@ class _LocalEditorViewState extends State<_LocalEditorView>
   }
 
   void _onEdit() {
-    context.read<LocalEditorCubit>().edit(
-      title: _title.text,
-      body: _body.text,
-    );
+    context.read<LocalEditorCubit>().edit(title: _title.text, body: _body.text);
   }
 
   /// Leaves only when the text is on disk, or when the author accepts losing
@@ -133,9 +126,9 @@ class _LocalEditorViewState extends State<_LocalEditorView>
     if (deleted) {
       _close();
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.localEditorDeleteFailed)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.localEditorDeleteFailed)));
     }
   }
 

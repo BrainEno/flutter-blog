@@ -155,7 +155,10 @@ void main() {
     final first = AppDatabase(NativeDatabase(File(path)));
     final firstStore = SqliteLocalArticleStore(first);
     await firstStore.create(_new('local:keep', body: 'kept'));
-    expect(await firstStore.putAutosave(_buffer('local:keep', 'typed')), isTrue);
+    expect(
+      await firstStore.putAutosave(_buffer('local:keep', 'typed')),
+      isTrue,
+    );
     await first.close();
 
     final second = AppDatabase(NativeDatabase(File(path)));
