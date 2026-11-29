@@ -25,6 +25,17 @@ LocalArticle _new(
   updatedAt: at ?? _t0,
 );
 
+LocalAutosave _buffer(String articleId, String body) => LocalAutosave(
+  articleId: articleId,
+  title: 'T',
+  body: body,
+  baseRevision: 0,
+  savedAt: _t0,
+);
+
+Future<List<String>> _ids(SqliteLocalArticleStore store) async =>
+    [for (final article in await store.list()) article.id];
+
 void main() {
   late AppDatabase db;
   late SqliteLocalArticleStore store;
@@ -36,24 +47,22 @@ void main() {
 
   tearDown(() => db.close());
 
-  test('creates, reads and lists articles with no account or backend', () async {
+  test('creates and reads articles with no account or backend', () async {
     final created = await store.create(_new('local:1', title: '一'));
     expect(created.revision, 0);
     expect(await store.get('local:1'), created);
     expect(await store.get('local:missing'), isNull);
-    expect((await store.list()).map((a) => a.id), ['local:1']);
+    expect(await _ids(store), ['local:1']);
   });
 
   test('refuses to store an id outside the Local namespace', () {
     expect(() => store.create(_new('my-slug')), throwsArgumentError);
   });
 
-  test('update advances the revision when the expected revision matches', () async {
+  test('update advances the revision on a match', () async {
     await store.create(_new('local:1'));
     final saved = await store.update(
-      _new('local:1', title: 'new').copyWith(
-        updatedAt: _t0.add(const Duration(minutes: 1)),
-      ),
+      _new('local:1', title: 'new'),
       expectedRevision: 0,
     );
     expect(saved.revision, 1);
@@ -62,42 +71,37 @@ void main() {
     expect(stored.revision, 1);
   });
 
-  test('a stale save is a conflict and never overwrites the newer text', () async {
+  test('a stale save is a conflict', () async {
     await store.create(_new('local:1', body: 'v0'));
-    await store.update(
-      _new('local:1', body: 'from tab A'),
-      expectedRevision: 0,
-    );
-
+    await store.update(_new('local:1', body: 'A'), expectedRevision: 0);
     await expectLater(
-      store.update(_new('local:1', body: 'from tab B'), expectedRevision: 0),
+      store.update(_new('local:1', body: 'B'), expectedRevision: 0),
       throwsA(isA<LocalArticleConflictException>()),
     );
-    expect((await store.get('local:1'))!.body, 'from tab A');
+    expect((await store.get('local:1'))!.body, 'A');
   });
 
   test('list is newest first, with id as the stable tie-breaker', () async {
     await store.create(_new('local:b', at: _t0));
     await store.create(_new('local:a', at: _t0));
     await store.create(_new('local:c', at: _t0.add(const Duration(hours: 1))));
-    expect(
-      (await store.list()).map((a) => a.id),
-      ['local:c', 'local:a', 'local:b'],
-    );
+    expect(await _ids(store), ['local:c', 'local:a', 'local:b']);
   });
 
-  test('search matches title or body case-insensitively and filters folders',
-      () async {
+  test('search is case-insensitive over title and body', () async {
     await store.create(_new('local:1', title: 'Flutter Notes', folder: 'tech'));
     await store.create(_new('local:2', body: 'about FLUTTER', folder: 'life'));
     await store.create(_new('local:3', title: 'Cooking', body: 'soup'));
+    final hits = await store.list(query: 'flutter');
+    expect(hits.map((a) => a.id).toSet(), {'local:1', 'local:2'});
+  });
 
-    expect(
-      (await store.list(query: 'flutter')).map((a) => a.id).toSet(),
-      {'local:1', 'local:2'},
-    );
-    expect((await store.list(folder: 'tech')).map((a) => a.id), ['local:1']);
-    expect(await store.list(query: '   '), hasLength(3));
+  test('folder filter matches exactly and blank search returns all', () async {
+    await store.create(_new('local:1', folder: 'tech'));
+    await store.create(_new('local:2', folder: 'life'));
+    final tech = await store.list(folder: 'tech');
+    expect(tech.map((a) => a.id), ['local:1']);
+    expect(await store.list(query: '   '), hasLength(2));
   });
 
   test('search treats LIKE wildcards as ordinary characters', () async {
@@ -106,18 +110,9 @@ void main() {
     expect((await store.list(query: '%')).map((a) => a.id), ['local:1']);
   });
 
-  test('autosave survives until the article is saved, then is cleared',
-      () async {
+  test('autosave survives until saved, then is cleared', () async {
     await store.create(_new('local:1', body: 'saved'));
-    await store.putAutosave(
-      LocalAutosave(
-        articleId: 'local:1',
-        title: 'T',
-        body: 'unsaved typing',
-        baseRevision: 0,
-        savedAt: _t0,
-      ),
-    );
+    await store.putAutosave(_buffer('local:1', 'unsaved typing'));
     final recovered = await store.getAutosave('local:1');
     expect(recovered!.body, 'unsaved typing');
     expect(recovered.baseRevision, 0);
@@ -131,55 +126,29 @@ void main() {
   });
 
   test('autosave keeps only the latest buffer per article', () async {
-    for (final body in ['a', 'ab', 'abc']) {
-      await store.putAutosave(
-        LocalAutosave(
-          articleId: 'local:1',
-          title: 'T',
-          body: body,
-          baseRevision: 0,
-          savedAt: _t0,
-        ),
-      );
-    }
+    await store.putAutosave(_buffer('local:1', 'a'));
+    await store.putAutosave(_buffer('local:1', 'ab'));
+    await store.putAutosave(_buffer('local:1', 'abc'));
     expect((await store.getAutosave('local:1'))!.body, 'abc');
   });
 
   test('deleting an article also removes its autosave buffer', () async {
     await store.create(_new('local:1'));
-    await store.putAutosave(
-      LocalAutosave(
-        articleId: 'local:1',
-        title: 'T',
-        body: 'x',
-        baseRevision: 0,
-        savedAt: _t0,
-      ),
-    );
+    await store.putAutosave(_buffer('local:1', 'x'));
     await store.delete('local:1');
     expect(await store.get('local:1'), isNull);
     expect(await store.getAutosave('local:1'), isNull);
   });
 
-  test('articles and buffers persist across a restart of the database file',
-      () async {
+  test('articles and buffers persist across a restart of the file', () async {
     final dir = await Directory.systemTemp.createTemp('local_library_');
     addTearDown(() => dir.delete(recursive: true));
     final path = '${dir.path}/belog.sqlite';
 
     final first = AppDatabase(NativeDatabase(File(path)));
-    await SqliteLocalArticleStore(
-      first,
-    ).create(_new('local:keep', body: 'kept'));
-    await SqliteLocalArticleStore(first).putAutosave(
-      LocalAutosave(
-        articleId: 'local:keep',
-        title: 'T',
-        body: 'typed',
-        baseRevision: 0,
-        savedAt: _t0,
-      ),
-    );
+    final firstStore = SqliteLocalArticleStore(first);
+    await firstStore.create(_new('local:keep', body: 'kept'));
+    await firstStore.putAutosave(_buffer('local:keep', 'typed'));
     await first.close();
 
     final second = AppDatabase(NativeDatabase(File(path)));
@@ -190,8 +159,8 @@ void main() {
   });
 
   test('fresh databases are at schema 23 and carry the Local tables', () async {
-    final rows = await db.customSelect('PRAGMA user_version').get();
-    expect(rows.single.read<int>('user_version'), 23);
+    final version = await db.customSelect('PRAGMA user_version').get();
+    expect(version.single.read<int>('user_version'), 23);
     final tables = await db
         .customSelect(
           "SELECT name FROM sqlite_master WHERE type = 'table' "
@@ -204,21 +173,20 @@ void main() {
     });
   });
 
-  test('the raw sqlite3 layer sees the same columns the store writes', () async {
+  test('the raw layer sees the columns the store writes', () async {
     final dir = await Directory.systemTemp.createTemp('local_schema_');
     addTearDown(() => dir.delete(recursive: true));
-    final file = AppDatabase(NativeDatabase(File('${dir.path}/s.sqlite')));
+    final path = '${dir.path}/s.sqlite';
+    final file = AppDatabase(NativeDatabase(File(path)));
     await SqliteLocalArticleStore(file).create(_new('local:1', folder: 'f'));
     await file.close();
-    final handle = raw.sqlite3.open('${dir.path}/s.sqlite');
+
+    final handle = raw.sqlite3.open(path);
     addTearDown(handle.close);
     final columns = handle
         .select('PRAGMA table_info(local_articles)')
         .map((r) => r['name'] as String)
         .toSet();
-    expect(
-      columns,
-      containsAll(['id', 'title', 'body', 'folder', 'revision']),
-    );
+    expect(columns, containsAll(['id', 'title', 'body', 'folder', 'revision']));
   });
 }
