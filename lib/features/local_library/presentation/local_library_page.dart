@@ -109,19 +109,19 @@ class _LocalLibraryViewState extends State<_LocalLibraryView> {
                 ),
                 if (state.articles.isNotEmpty)
                   const SizedBox(height: NoWaveSpacing.medium),
-              ] else if (state.articles.isEmpty)
-                Text(l10n.localLibraryEmpty)
-              if (state.status != LocalLibraryStatus.failed ||
-                  state.articles.isNotEmpty)
-                for (final article in state.articles)
-                  _ArticleTile(
-                    article: article,
-                    subtitle: formatDate(locale, article.updatedAt),
-                    onOpen: () => unawaited(
-                      _openEditor(RoutePaths.localArticle(article.id)),
-                    ),
-                    onDelete: () => _confirmDelete(article),
+              ],
+              if (state.status != LocalLibraryStatus.failed &&
+                  state.articles.isEmpty)
+                Text(l10n.localLibraryEmpty),
+              for (final article in state.articles)
+                _ArticleTile(
+                  article: article,
+                  subtitle: formatDate(locale, article.updatedAt),
+                  onOpen: () => unawaited(
+                    _openEditor(RoutePaths.localArticle(article.id)),
                   ),
+                  onDelete: () => _confirmDelete(article),
+                ),
             ],
           );
         },

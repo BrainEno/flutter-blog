@@ -200,51 +200,49 @@ void main() {
     timeout: const Timeout(Duration(seconds: 20)),
   );
 
-  test(
-    'the second launch sees what the first one committed',
-    () async {
-      final harness = await LocalTestDatabase.create('double-start');
-      final first = await harness.open();
-      await repositoryOver(first).create(article(body: '第一个进程写的'));
-      // A fresh handle on the same file is what a relaunch or a second window
-      // gets: the committed rows, read from the file rather than from whichever
-      // connection wrote them. Closing in between keeps that deterministic - the
-      // property under test is durability across a process boundary, not two
-      // live connections racing for the same write lock.
-      await harness.closeAll();
+  test('the second launch sees what the first one committed', () async {
+    final harness = await LocalTestDatabase.create('double-start');
+    final first = await harness.open();
+    await repositoryOver(first).create(article(body: '第一个进程写的'));
+    // A fresh handle on the same file is what a relaunch or a second window
+    // gets: the committed rows, read from the file rather than from whichever
+    // connection wrote them. Closing in between keeps that deterministic - the
+    // property under test is durability across a process boundary, not two
+    // live connections racing for the same write lock.
+    await harness.closeAll();
 
-      final second = await harness.open();
-      expect(
-        right(await repositoryOver(second).get(id))!.body,
-        '第一个进程写的',
-        reason: '重开必须看到上一次提交的正文',
-      );
-      right(
-        await repositoryOver(second).commit(
-          article(body: '第二个进程改的', revision: 1),
-          expectedRevision: 1,
-        ),
-      );
-      await harness.closeAll();
+    final second = await harness.open();
+    expect(
+      right(await repositoryOver(second).get(id))!.body,
+      '第一个进程写的',
+      reason: '重开必须看到上一次提交的正文',
+    );
+    right(
+      await repositoryOver(second).commit(
+        article(body: '第二个进程改的', revision: 1),
+        expectedRevision: 1,
+      ),
+    );
+    await harness.closeAll();
 
-      // 拿着 revision 0 的那位再来保存，只能被拒；磁盘上留的是较新的文本。
-      final third = await harness.open();
-      final stale = await repositoryOver(third).commit(
-        article(body: '第一个进程的旧草稿'),
-        expectedRevision: 0,
-      );
-      expect(
-        stale.fold<Failure?>((f) => f, (_) => null)!.code,
-        LocalArticleFailureCodes.conflict,
-        reason: '过期版本必须被拒，否则上一次的修改被无声退回',
-      );
-      expect(
-        right(await repositoryOver(third).get(id))!.body,
-        '第二个进程改的',
-      );
-    },
-    timeout: const Timeout(Duration(seconds: 20)),
-  );
+    // 拿着 revision 0 的那位再来保存，只能被拒；磁盘上留的是较新的文本。
+    final third = await harness.open();
+    final stale = await repositoryOver(third).commit(
+      article(body: '第一个进程的旧草稿'),
+      expectedRevision: 0,
+    );
+    expect(
+      stale.fold<Failure?>((f) => f, (_) => null)!.code,
+      LocalArticleFailureCodes.conflict,
+      reason: '过期版本必须被拒，否则上一次的修改被无声退回',
+    );
+    expect(
+      right(await repositoryOver(third).get(id))!.body,
+      '第二个进程改的',
+    );
+  },
+  timeout: const Timeout(Duration(seconds: 20)),
+);
 
   test(
     'the first keystroke of a new article puts a row on disk before any save',
@@ -314,34 +312,32 @@ void main() {
     timeout: const Timeout(Duration(seconds: 20)),
   );
 
-  test(
-    'a deleted article stays deleted through a reopen',
-    () async {
-      final harness = await LocalTestDatabase.create('deleted-stays');
-      var db = await harness.open();
-      final store = SqliteLocalArticleStore(db);
-      await store.create(article());
-      await store.putAutosave(
-        LocalAutosave(
-          articleId: id,
-          title: 'T',
-          body: '删之前还在打',
-          baseRevision: 0,
-          savedAt: t0,
-        ),
-      );
-      right(await repositoryOver(db).delete(id));
-      await harness.closeAll();
-      db = await harness.open();
-      final reopened = SqliteLocalArticleStore(db);
-      expect(await reopened.get(id), isNull);
-      expect(
-        await reopened.getAutosave(id),
-        isNull,
-        reason: '删除是两张表一起提交的，重启后不该只剩缓冲区来「复活」它',
-      );
-      expect(await reopened.list(), isEmpty);
-    },
-    timeout: const Timeout(Duration(seconds: 20)),
-  );
+  test('a deleted article stays deleted through a reopen', () async {
+    final harness = await LocalTestDatabase.create('deleted-stays');
+    var db = await harness.open();
+    final store = SqliteLocalArticleStore(db);
+    await store.create(article());
+    await store.putAutosave(
+      LocalAutosave(
+        articleId: id,
+        title: 'T',
+        body: '删之前还在打',
+        baseRevision: 0,
+        savedAt: t0,
+      ),
+    );
+    right(await repositoryOver(db).delete(id));
+    await harness.closeAll();
+    db = await harness.open();
+    final reopened = SqliteLocalArticleStore(db);
+    expect(await reopened.get(id), isNull);
+    expect(
+      await reopened.getAutosave(id),
+      isNull,
+      reason: '删除是两张表一起提交的，重启后不该只剩缓冲区来「复活」它',
+    );
+    expect(await reopened.list(), isEmpty);
+  },
+  timeout: const Timeout(Duration(seconds: 20)),
+);
 }

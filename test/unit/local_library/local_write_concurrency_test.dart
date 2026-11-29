@@ -145,25 +145,23 @@ void main() {
     timeout: const Timeout(Duration(seconds: 20)),
   );
 
-  test(
-    'a burst of saves advances the revision one step at a time',
-    () async {
-      for (var i = 1; i <= 20; i++) {
-        right(
-          await repository.commit(
-            _article(body: '第 $i 次', title: 'T$i'),
-            expectedRevision: i - 1,
-          ),
-        );
-      }
-      final stored = await store.get(_id);
-      expect(stored!.revision, 20, reason: '跳号就是一次保存被静默吞掉');
-      expect(stored.body, '第 20 次');
-      expect(stored.title, 'T20');
-      expect(stored.createdAt, _t0, reason: '保存不能改写创建时间');
-    },
-    timeout: const Timeout(Duration(seconds: 20)),
-  );
+  test('a burst of saves advances the revision one step at a time', () async {
+    for (var i = 1; i <= 20; i++) {
+      right(
+        await repository.commit(
+          _article(body: '第 $i 次', title: 'T$i'),
+          expectedRevision: i - 1,
+        ),
+      );
+    }
+    final stored = await store.get(_id);
+    expect(stored!.revision, 20, reason: '跳号就是一次保存被静默吞掉');
+    expect(stored.body, '第 20 次');
+    expect(stored.title, 'T20');
+    expect(stored.createdAt, _t0, reason: '保存不能改写创建时间');
+  },
+  timeout: const Timeout(Duration(seconds: 20)),
+);
 
   test(
     'a late autosave after a delete leaves neither a buffer nor a row',

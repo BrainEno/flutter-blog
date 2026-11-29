@@ -1,6 +1,5 @@
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/common/entities/user.dart';
-import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/core/storage/backend_key.dart';
 import 'package:belog/features/local_library/data/local_article_repository_impl.dart';
@@ -9,7 +8,6 @@ import 'package:belog/features/local_library/domain/local_article.dart';
 import 'package:belog/features/local_library/presentation/local_editor_cubit.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fpdart/fpdart.dart';
 
 import '../support/local_test_database.dart';
 
@@ -35,11 +33,6 @@ void main() {
     body: '正文',
     createdAt: t0,
     updatedAt: t0,
-  );
-  T right<T>(Either<Failure, T> result) => result.fold(
-    (failure) =>
-        fail('expected success, got ${failure.code}: ${failure.message}'),
-    (value) => value,
   );
   Future<void> cacheRowFor(
     AppDatabase db, {
@@ -92,7 +85,7 @@ void main() {
       await localIds(store),
       unorderedEquals(<String>['local:one', 'local:two']),
     );
-    expect(right(await store.get('local:one'))!.title, '我的随笔');
+    expect((await store.get('local:one'))!.title, '我的随笔');
   }, timeout: const Timeout(Duration(seconds: 20)));
 
   test('换到另一个账号：读到同一批文章，也写进同一批文章', () async {
