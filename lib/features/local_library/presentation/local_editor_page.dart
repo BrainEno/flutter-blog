@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:belog/core/config/app_durations.dart';
 import 'package:belog/core/design/components/no_wave_confirm_dialog.dart';
+import 'package:belog/core/design/components/no_wave_loading_label.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/l10n/l10n.dart';
+import 'package:belog/core/utils/show_snackbar.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
 import 'package:belog/features/local_library/presentation/local_editor_cubit.dart';
 import 'package:belog/router/route_paths.dart';
@@ -126,9 +128,7 @@ class _LocalEditorViewState extends State<_LocalEditorView>
     if (deleted) {
       _close();
     } else {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(l10n.localEditorDeleteFailed)));
+      showSnackBar(context, l10n.localEditorDeleteFailed);
     }
   }
 
@@ -178,7 +178,7 @@ class _LocalEditorViewState extends State<_LocalEditorView>
   Widget _content(BuildContext context, LocalEditorState state) {
     final l10n = context.l10n;
     if (state.loading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: NoWaveLoadingLabel());
     }
     if (state.missing) {
       return Center(child: Text(l10n.localEditorErrorNotFound));

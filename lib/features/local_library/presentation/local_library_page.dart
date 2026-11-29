@@ -49,6 +49,14 @@ class _LocalLibraryViewState extends State<_LocalLibraryView> {
   void _reload(String query) =>
       unawaited(context.read<LocalLibraryCubit>().load(query: query));
 
+  /// Opens the editor and refreshes the list when the author comes back, so
+  /// a new or edited article shows up without leaving the screen.
+  Future<void> _openEditor(String path) async {
+    await context.push<void>(path);
+    if (!mounted) return;
+    _reload(_search.text);
+  }
+
   Future<void> _confirmDelete(LocalArticle article) async {
     final l10n = context.l10n;
     final confirmed = await showNoWaveConfirmDialog(
@@ -69,7 +77,7 @@ class _LocalLibraryViewState extends State<_LocalLibraryView> {
     return Scaffold(
       appBar: AppBar(title: Text(l10n.localLibraryTitle)),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.push(RoutePaths.localNew),
+        onPressed: () => unawaited(_openEditor(RoutePaths.localNew)),
         icon: const Icon(Icons.add),
         label: Text(l10n.localLibraryNew),
       ),
@@ -103,8 +111,9 @@ class _LocalLibraryViewState extends State<_LocalLibraryView> {
                   _ArticleTile(
                     article: article,
                     subtitle: formatDate(locale, article.updatedAt),
-                    onOpen: () =>
-                        context.push(RoutePaths.localArticle(article.id)),
+                    onOpen: () => unawaited(
+                      _openEditor(RoutePaths.localArticle(article.id)),
+                    ),
                     onDelete: () => _confirmDelete(article),
                   ),
             ],

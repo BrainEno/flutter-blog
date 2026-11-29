@@ -15,6 +15,7 @@ import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/core/utils/app_logger.dart';
 import 'package:belog/di/api_base_url_setting.dart';
 import 'package:belog/di/app_modules.dart';
+import 'package:belog/di/app_preferences_module.dart';
 import 'package:belog/di/dependency_context.dart';
 import 'package:belog/di/local_only_modules.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -67,7 +68,7 @@ Future<void> initDependencies() async {
       'local drafts from that build are not imported',
     );
   }
-  serviceLocator.registerSingleton<StartupMode>(mode);
+  registerStartupMode(serviceLocator, mode);
   if (uri == null) {
     registerLocalOnlyModules(serviceLocator, database);
     return;

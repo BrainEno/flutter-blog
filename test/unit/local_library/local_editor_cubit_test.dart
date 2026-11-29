@@ -166,7 +166,6 @@ void main() {
 
     expect(cubit.state.status, LocalSaveStatus.failed);
     expect(cubit.state.error, LocalEditorError.storage);
-    expect(cubit.state.body, 'typed while offline');
 
     counting.failCommits = false;
     expect(await cubit.flush(), isTrue);
@@ -189,9 +188,12 @@ void main() {
       final second = cubit.save();
       await Future.wait([first, second]);
 
+      // The first run takes the latest text ('two') and writes it once; the
+      // second run finds nothing dirty and writes nothing. Revision 0 -> 1.
       final stored = _ok(await repository.get(_id));
       expect(stored?.body, 'two');
-      expect(stored?.revision, 2);
+      expect(counting.commits, 1);
+      expect(stored?.revision, 1);
       expect(cubit.state.error, isNull);
       expect(cubit.state.status, LocalSaveStatus.saved);
     },

@@ -1,3 +1,4 @@
+import 'package:belog/boot/startup_mode.dart';
 import 'package:belog/core/l10n/content_locale.dart';
 import 'package:belog/core/l10n/locale_bloc.dart';
 import 'package:belog/core/l10n/locale_preference_store.dart';
@@ -27,4 +28,10 @@ void registerAppPreferences(GetIt locator, AppDatabase database) {
     ..registerLazySingleton(
       () => LocaleBloc(locator(), contentLocale: locator()),
     );
+}
+
+/// Records which launch was chosen, so boot and the router can ask for it.
+/// Registered by the composition root through this function, not inline.
+void registerStartupMode(GetIt locator, StartupMode mode) {
+  locator.registerSingleton<StartupMode>(mode);
 }
