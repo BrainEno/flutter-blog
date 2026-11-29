@@ -119,15 +119,11 @@ abstract final class LocalArticleCodec {
     if (raw is! Map<String, Object?>) {
       throw LocalArticleFormatException('article $index is not an object');
     }
-    String requireString(String key) {
-      final value = raw[key];
-      if (value is! String) {
-        throw LocalArticleFormatException('article $index: $key is missing');
-      }
-      return value;
-    }
+    return _readArticle(raw, index);
+  }
 
-    final id = requireString('id');
+  static LocalArticle _readArticle(Map<String, Object?> raw, int index) {
+    final id = _requireString(raw, 'id', index);
     if (!LocalArticleIds.isLocalId(id)) {
       throw LocalArticleFormatException(
         'article $index: id is not a Local id',
@@ -137,22 +133,39 @@ abstract final class LocalArticleCodec {
     if (tagsRaw is! List || tagsRaw.any((tag) => tag is! String)) {
       throw LocalArticleFormatException('article $index: tags must be strings');
     }
+    final tags = <String>[
+      for (final tag in tagsRaw)
+        if (tag is String) tag,
+    ];
     final folder = raw['folder'];
     if (folder != null && folder is! String) {
       throw LocalArticleFormatException('article $index: folder is invalid');
     }
+    final summary = raw['summary'];
     final revision = raw['revision'];
     return LocalArticle(
       id: id,
-      title: requireString('title'),
-      body: requireString('body'),
-      summary: raw['summary'] is String ? raw['summary'] as String : '',
-      tags: [for (final tag in tagsRaw) tag as String],
-      folder: folder as String?,
-      createdAt: _parseTime(requireString('createdAt'), index),
-      updatedAt: _parseTime(requireString('updatedAt'), index),
+      title: _requireString(raw, 'title', index),
+      body: _requireString(raw, 'body', index),
+      summary: summary is String ? summary : '',
+      tags: tags,
+      folder: folder is String ? folder : null,
+      createdAt: _parseTime(_requireString(raw, 'createdAt', index), index),
+      updatedAt: _parseTime(_requireString(raw, 'updatedAt', index), index),
       revision: revision is int && revision >= 0 ? revision : 0,
     );
+  }
+
+  static String _requireString(
+    Map<String, Object?> raw,
+    String key,
+    int index,
+  ) {
+    final value = raw[key];
+    if (value is! String) {
+      throw LocalArticleFormatException('article $index: $key is missing');
+    }
+    return value;
   }
 
   static DateTime _parseTime(String text, int index) {
