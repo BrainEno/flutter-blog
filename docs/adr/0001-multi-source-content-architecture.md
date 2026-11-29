@@ -1,6 +1,6 @@
 # ADR 0001：多内容源架构（Multi-Source, Local-First）
 
-> 状态：draft ｜ 最后核对：2026-11-29 @ bd202d0 ｜ 提议中，尚未接受；分支 `arena/ba733786-flutter-blog`
+> 状态：draft ｜ 最后核对：2026-11-29 @ f7dc6a7（分期表已随 P1 数据层更新） ｜ 提议中，尚未接受；分支 `arena/ba733786-flutter-blog`
 >
 > 本 ADR 只记录现状审计、架构问题、目标形态与分期计划。**它不声称任何功能已经实现。**
 > 其中标注「需决策」的条目在用户确认前不会编码。
@@ -118,8 +118,8 @@ Notion 没有实时推送，只实现**显式刷新 + 有上限的轮询**（遵
 | P0-b | 引入 `ContentSourceId` / `ArticleRef`；DI 按源注册；`API_BASE_URL` 仅在激活 no-wave 时要求 | 无 no-wave 配置可启动（验收标准 1 的前提） | **未开始** |
 | P0-c | 缓存与阅读历史加 `source` 维度，schema v23 迁移，老行归入 `nowave` 命名空间 | 迁移测试；旧数据可读 | **未开始** |
 | P0-d | 探针、诊断、分享、深链按源解析 | 现有深链测试通过 | **未开始** |
-| P1 | Local 源：SQLite 表、CRUD、搜索、文件夹、自动保存、编辑恢复、JSON 备份/恢复 | 飞行模式场景 B；JSON 往返测试 | **未开始** |
-| P2 | Markdown 原生编辑（复用现有编辑器）；TXT 导入/导出；DOCX 导入/导出 + 损失报告 | 场景 I；DOCX 往返测试 | **未开始** |
+| P1 | Local 源：SQLite 表、CRUD、搜索、文件夹、自动保存、编辑恢复、JSON 备份/恢复 | 飞行模式场景 B；JSON 往返测试 | **部分完成（数据层）**：schema v23、`SqliteLocalArticleStore`、`LocalArticleCodec` 的 JSON 与 Markdown 已有测试；UI、DI 注册、路由放行、备份恢复入口未做 |
+| P2 | Markdown 原生编辑（复用现有编辑器）；TXT 导入/导出；DOCX 导入/导出 + 损失报告 | 场景 I；DOCX 往返测试 | **部分完成**：TXT 与 Markdown 的编解码及损失报告已测试；DOCX 与编辑器接入未做 |
 | P3 | Notion：`NotionClient`（固定 `Notion-Version`、429 退避）、可配置属性映射、blocks↔Markdown、只读列表与详情 | Mock 集成测试；**真实 API 未验证** | **未开始，依赖 Q1、Q2** |
 | P4 | Notion 写入（创建/更新标题、正文、支持的属性）与发布 | Mock 测试；场景 C、F | **未开始** |
 | P5 | 跨源 Copy/Publish、幂等、冲突检测 | 场景 G、H | **未开始** |
@@ -150,6 +150,6 @@ Notion 没有实时推送，只实现**显式刷新 + 有上限的轮询**（遵
 
 ## 8. 已知限制（本次提交）
 
-- 本次只完成**审计与决策记录**，没有修改任何 `lib/` 或 `test/` 代码。
-- 未运行 `flutter analyze` / `flutter test`（见 Q3），不得据此声称任何测试通过。
+- 沙箱无法运行 Flutter；`flutter analyze`、`flutter test`、`dart format` 的结论来自 GitHub Actions（PR #385，最终提交 f7dc6a7：CI 主工作流 analyze、format、test 均通过）。
+- 本次新增的 Local 数据层**没有 UI 入口**，用户还不能在应用里使用它。
 - 第 2 节的现状描述基于静态阅读，未在真机或真实 no-wave 部署上验证。
