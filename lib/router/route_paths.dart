@@ -123,6 +123,7 @@ abstract final class RoutePaths {
       matchedLocation == localLibrary ||
       matchedLocation == localArticle ||
       matchedLocation.startsWith('/${RouteSegments.localArticle}/');
+
   static const login = '/login';
   static const signup = '/signup';
   static const forgotPassword = '/forgot-password';
