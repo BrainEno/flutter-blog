@@ -27,6 +27,19 @@ import '../support/either_peek.dart';
 /// the author from it. The no-wave guard is checked in the same file, because
 /// "local routes are open" is only worth anything if "remote routes still
 /// aren't" stays true.
+/// A bounded stand-in for `pumpAndSettle`.
+///
+/// `pumpAndSettle` waits up to ten minutes for the frame budget to go quiet, so
+/// one widget that keeps a ticker alive stalls the whole CI job instead of
+/// failing this test. Ten frames at 120ms covers a route transition and a
+/// same-isolate SQLite write, and a test that needed more now fails on its
+/// expectation - which is a report, not a hang.
+Future<void> settle(WidgetTester tester) async {
+  for (var i = 0; i < 10; i++) {
+    await tester.pump(const Duration(milliseconds: 120));
+  }
+}
+
 void main() {
   late Directory dir;
   late AppDatabase db;
@@ -71,7 +84,7 @@ void main() {
         supportedLocales: const [Locale('zh'), Locale('en')],
       ),
     );
-    await tester.pumpAndSettle();
+    await settle(tester);
   }
 
   testWidgets('a build with no backend starts in the local library', (
@@ -81,7 +94,9 @@ void main() {
 
     expect(find.byType(LocalLibraryPage), findsOneWidget);
     expect(find.byType(LoginPage), findsNothing);
-  });
+  },
+    timeout: const Timeout(Duration(seconds: 20)),
+  );
 
   testWidgets(
     'in local-only mode a remote location lands in the library, not on a broken page',
@@ -107,11 +122,13 @@ void main() {
     expect(find.text('离线写的'), findsOneWidget);
 
     await tester.tap(find.text('离线写的'));
-    await tester.pumpAndSettle();
+    await settle(tester);
 
     expect(find.byType(LocalArticleEditorPage), findsOneWidget);
     expect(find.byKey(const Key('local-editor-title')), findsOneWidget);
-  });
+  },
+    timeout: const Timeout(Duration(seconds: 20)),
+  );
 
   testWidgets('a session dropping does not evict the local editor', (
     tester,
@@ -128,7 +145,7 @@ void main() {
 
     // What a failed refresh does to the app-wide identity.
     appUser.updateUser(null);
-    await tester.pumpAndSettle();
+    await settle(tester);
 
     expect(
       find.byType(LocalArticleEditorPage),
@@ -136,7 +153,9 @@ void main() {
       reason: 'no-wave 掉线不得把人踢出自己的草稿',
     );
     expect(find.byType(LoginPage), findsNothing);
-  });
+  },
+    timeout: const Timeout(Duration(seconds: 20)),
+  );
 
   testWidgets('the no-wave guard still guards', (tester) async {
     // The other half: opening the local routes must not have loosened the
@@ -145,7 +164,9 @@ void main() {
 
     expect(find.byType(LoginPage), findsOneWidget);
     expect(find.byType(LocalLibraryPage), findsNothing);
-  });
+  },
+    timeout: const Timeout(Duration(seconds: 20)),
+  );
 
   testWidgets('switching account keeps the local library contents', (
     tester,
@@ -157,9 +178,9 @@ void main() {
     expect(find.text('换号之前写的'), findsOneWidget);
 
     appUser.updateUser(null);
-    await tester.pumpAndSettle();
+    await settle(tester);
     await tester.pageBack();
-    await tester.pumpAndSettle();
+    await settle(tester);
 
     expect(
       find.text('换号之前写的'),
@@ -167,5 +188,7 @@ void main() {
       reason: '本机的文章不属于某个账户，切换或退出都不该让它消失',
     );
     expect(await repository.count().value, 1);
-  });
+  },
+    timeout: const Timeout(Duration(seconds: 20)),
+  );
 }

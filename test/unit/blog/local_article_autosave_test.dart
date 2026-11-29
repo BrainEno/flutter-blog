@@ -90,6 +90,9 @@ void main() {
     'an edit typed while a write is in flight is written after it',
     () async {
       log.hold = Completer<void>();
+      // Whatever the assertions decide below, the hold must not outlive the
+      // test: an unfinished Completer turns a wrong expectation into a stall.
+      addTearDown(() => log.hold?.complete());
       text.title = '第一段';
       text.body = '一';
       autosave.edited();
@@ -196,7 +199,9 @@ void main() {
     autosave.flushAfterExit();
 
     expect(log.writes, writes);
-  });
+  },
+    timeout: const Timeout(Duration(seconds: 20)),
+  );
 
   test('an editor that never typed creates no empty article', () async {
     await autosave.flushBeforeExit();
@@ -204,7 +209,9 @@ void main() {
 
     expect(log.writes, 0);
     expect(await repository.count().value, 0);
-  });
+  },
+    timeout: const Timeout(Duration(seconds: 20)),
+  );
 
   test(
     'a late save after the controllers are gone raises nothing and writes nothing',

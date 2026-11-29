@@ -23,6 +23,19 @@ import '../support/either_peek.dart';
 /// and no `AppUserCubit` above these pages, which is how "a signed-out reader
 /// can write" is shown rather than claimed. The store is a real SQLite file in
 /// a temp directory, so what the pages show is what was written to disk.
+/// A bounded stand-in for `pumpAndSettle`.
+///
+/// `pumpAndSettle` waits up to ten minutes for the frame budget to go quiet, so
+/// one widget that keeps a ticker alive stalls the whole CI job instead of
+/// failing this test. Ten frames at 120ms covers a route transition and a
+/// same-isolate SQLite write, and a test that needed more now fails on its
+/// expectation - which is a report, not a hang.
+Future<void> settle(WidgetTester tester) async {
+  for (var i = 0; i < 10; i++) {
+    await tester.pump(const Duration(milliseconds: 120));
+  }
+}
+
 void main() {
   late Directory dir;
   late File file;
@@ -97,7 +110,7 @@ void main() {
 
   Future<void> openLibrary(WidgetTester tester) async {
     await tester.pumpWidget(library());
-    await tester.pumpAndSettle();
+    await settle(tester);
   }
 
   testWidgets('a signed-out device opens the library and sees it is empty', (
@@ -116,7 +129,9 @@ void main() {
     // The chain needs no authentication anywhere: neither the page nor its
     // bloc reached for a session, and none exists to reach for.
     expect(find.byIcon(Icons.add), findsOneWidget);
-  });
+  },
+    timeout: const Timeout(Duration(seconds: 20)),
+  );
 
   testWidgets('creating, typing, leaving and reopening keeps the text', (
     tester,
@@ -125,7 +140,7 @@ void main() {
     final l10n = AppLocalizations.of(tester.element(find.byType(Scaffold)));
 
     await tester.tap(find.byIcon(Icons.add));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.byKey(const Key('local-editor-title')), findsOneWidget);
 
     await tester.enterText(
@@ -139,7 +154,7 @@ void main() {
     await tester.enterText(body, '第一天在赶路，第二天在下雨。');
     // The editor's own pause, then the write lands.
     await tester.pump(const Duration(seconds: 2));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(
       find.text(l10n.autoSaveSaved),
       findsOneWidget,
@@ -147,24 +162,26 @@ void main() {
     );
 
     await tester.pageBack();
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.text('山中的三日'), findsOneWidget);
 
     await tester.tap(find.text('山中的三日'));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(
       find.text('第一天在赶路，第二天在下雨。'),
       findsOneWidget,
       reason: '再次打开要接着上次写，而不是重新开始',
     );
-  });
+  },
+    timeout: const Timeout(Duration(seconds: 20)),
+  );
 
   testWidgets('the article is still there after the app restarts', (
     tester,
   ) async {
     await openLibrary(tester);
     await tester.tap(find.byIcon(Icons.add));
-    await tester.pumpAndSettle();
+    await settle(tester);
     await tester.enterText(find.byKey(const Key('local-editor-title')), '重启之后');
     await tester.enterText(
       find.byKey(const Key('local-editor-tags')),
@@ -172,7 +189,7 @@ void main() {
     );
     await tester.tap(find.byIcon(Icons.check));
     await tester.pump(const Duration(milliseconds: 60));
-    await tester.pumpAndSettle();
+    await settle(tester);
     final stored = (await repository.list().value)!.single;
     expect(stored.title, '重启之后');
     expect(stored.tags, ['随笔', '山'], reason: '重复与空白标签应折叠');
@@ -184,7 +201,9 @@ void main() {
 
     expect(find.text('重启之后'), findsOneWidget);
     expect((await repository.read(stored.id).value)?.content, isNotNull);
-  });
+  },
+    timeout: const Timeout(Duration(seconds: 20)),
+  );
 
   testWidgets('search filters the list, and clearing it shows everything', (
     tester,
@@ -198,17 +217,19 @@ void main() {
 
     await tester.enterText(find.byKey(const Key('local-library-search')), '散文');
     await tester.pump(const Duration(milliseconds: 320));
-    await tester.pumpAndSettle();
+    await settle(tester);
 
     expect(find.text('读书笔记'), findsOneWidget);
     expect(find.text('食谱'), findsNothing);
 
     await tester.tap(find.byIcon(Icons.close));
     await tester.pump(const Duration(milliseconds: 320));
-    await tester.pumpAndSettle();
+    await settle(tester);
 
     expect(find.text('食谱'), findsOneWidget);
-  });
+  },
+    timeout: const Timeout(Duration(seconds: 20)),
+  );
 
   testWidgets('deleting asks first, and only then removes', (tester) async {
     await repository.save(const LocalArticleEdit(title: '待删', content: '正文'));
@@ -216,21 +237,23 @@ void main() {
     final l10n = AppLocalizations.of(tester.element(find.byType(Scaffold)));
 
     await tester.longPress(find.text('待删'));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.text(l10n.localLibraryDeleteTitle), findsOneWidget);
 
     await tester.tap(find.text(l10n.actionCancel));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(await repository.count().value, 1, reason: '取消不得删掉文章');
 
     await tester.longPress(find.text('待删'));
-    await tester.pumpAndSettle();
+    await settle(tester);
     await tester.tap(find.text(l10n.actionDelete));
-    await tester.pumpAndSettle();
+    await settle(tester);
 
     expect(await repository.count().value, 0);
     expect(find.text('待删'), findsNothing);
-  });
+  },
+    timeout: const Timeout(Duration(seconds: 20)),
+  );
 
   testWidgets('an article deleted elsewhere is not written back by the editor', (
     tester,
@@ -250,7 +273,7 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.text('正在改'), findsOneWidget);
 
     // The row goes away underneath the open editor - another device, a cleanup,
@@ -261,11 +284,13 @@ void main() {
       '别处删了，又改了一下',
     );
     await tester.pump(const Duration(seconds: 2));
-    await tester.pumpAndSettle();
+    await settle(tester);
 
     final l10n = AppLocalizations.of(tester.element(find.byType(Scaffold)));
     expect(find.text(l10n.autoSaveFailed), findsOneWidget);
     expect(find.text(l10n.localEditorRefused), findsOneWidget);
     expect(await repository.count().value, 0, reason: '删掉的文章不得自己长回来');
-  });
+  },
+    timeout: const Timeout(Duration(seconds: 20)),
+  );
 }
