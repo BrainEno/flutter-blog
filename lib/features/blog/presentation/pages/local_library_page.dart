@@ -128,14 +128,14 @@ class _LocalLibraryPageState extends State<LocalLibraryPage> {
         context,
         restored == 0
             ? context.l10n.localRestoreNothing
-            : context.l10n.localRestoreDone('$restored'),
+            : context.l10n.localRestoreDone(restored),
       );
       _cubit.clearAnnouncement();
       return;
     }
     final backedUp = state.backedUpCount;
     if (backedUp != null) {
-      showSnackBar(context, context.l10n.localBackupDone('$backedUp'));
+      showSnackBar(context, context.l10n.localBackupDone(backedUp));
       _cubit.clearAnnouncement();
     }
   }
@@ -166,7 +166,7 @@ class _LocalLibraryPageState extends State<LocalLibraryPage> {
                   const SizedBox(height: NoWaveSpacing.small),
                   Text(
                     l10n.localLibrarySubtitle(
-                      '${state.articles.length}',
+                      state.articles.length,
                       l10n.sourceLocalOnlyHint,
                     ),
                     style: Theme.of(context).textTheme.bodyMedium,
@@ -253,7 +253,7 @@ class _LocalLibraryPageState extends State<LocalLibraryPage> {
             child: NoWaveColumn(
               child: NoWaveListNote(
                 message: l10n.localLibrarySubtitle(
-                  '${state.articles.length}',
+                  state.articles.length,
                   l10n.sourceLocalOnlyHint,
                 ),
               ),

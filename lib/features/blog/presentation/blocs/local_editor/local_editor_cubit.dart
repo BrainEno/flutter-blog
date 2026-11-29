@@ -184,7 +184,7 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
     );
     final existingId = state.articleId;
     final result = existingId == null
-        ? await store.insert(draft: draft)
+        ? await store.create(draft)
         : await store.save(id: existingId, draft: draft);
     if (_disposed) return null;
     final stale = generation != _generation;

@@ -64,16 +64,14 @@ class LocalLibraryCubit extends Cubit<LocalLibraryState> {
         final filtered = state.folder == null
             ? items
             : items
-                  .where((article) => (article.folder ?? '') == state.folder)
+                  .where((article) => article.folder == state.folder)
                   .toList();
         emit(
           state.copyWith(
             isLoading: false,
             clearPublishingKey: true,
             articles: filtered,
-            nextCursor: page.nextCursor?.isEmpty ?? true
-                ? null
-                : page.nextCursor,
+            nextCursor: page.nextCursor,
             isComplete: page.isComplete,
             folders: folders.getRight().toNullable() ?? state.folders,
             publishTargets: targets,
