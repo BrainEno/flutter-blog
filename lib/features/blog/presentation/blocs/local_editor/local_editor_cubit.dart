@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:belog/core/config/app_durations.dart';
 import 'package:belog/core/error/failures.dart';
-import 'package:belog/features/blog/data/local/sqlite_local_article_store.dart';
+import 'package:belog/features/blog/domain/sources/local_article_store.dart';
 import 'package:belog/features/blog/domain/entities/article.dart';
 import 'package:belog/features/blog/domain/sources/article_source.dart';
 import 'package:belog/features/blog/domain/sources/article_source_port.dart';
@@ -30,7 +30,7 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
   }) : _source = source,
        super(LocalEditorState(source: source));
 
-  final SqliteLocalArticleStore store;
+  final LocalArticleStore store;
   final ArticleSourceId _source;
 
   /// How long typing must pause before a save. Injectable so a test does not

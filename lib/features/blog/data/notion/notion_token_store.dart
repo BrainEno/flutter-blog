@@ -1,81 +1,11 @@
 import 'dart:convert';
 
 import 'package:belog/core/error/failures.dart';
+import 'package:belog/features/blog/domain/notion/notion_connection_port.dart';
 import 'package:belog/features/blog/domain/notion/notion_schema.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:fpdart/fpdart.dart';
 
-/// The saved Notion connection: the token plus what the author chose for it.
-class NotionConnection {
-  const NotionConnection({
-    required this.token,
-    this.workspaceName = '',
-    this.dataSourceId,
-    this.dataSourceName,
-    this.databaseId,
-    this.mapping,
-    this.schemaSignature,
-    this.connectedAt,
-  });
-
-  /// The integration token. Never logged, never written to a file, never put
-  /// in an article or a backup.
-  final String token;
-  final String workspaceName;
-  final String? dataSourceId;
-  final String? dataSourceName;
-  final String? databaseId;
-  final NotionFieldMapping? mapping;
-
-  /// The schema signature at the time the mapping was chosen, so a later read
-  /// that differs can say "the fields changed" instead of silently re-mapping.
-  final String? schemaSignature;
-  final DateTime? connectedAt;
-
-  NotionConnection withWorkspace(String name) => NotionConnection(
-    token: token,
-    workspaceName: name,
-    dataSourceId: dataSourceId,
-    dataSourceName: dataSourceName,
-    databaseId: databaseId,
-    mapping: mapping,
-    schemaSignature: schemaSignature,
-    connectedAt: connectedAt,
-  );
-
-  NotionConnection withDatabase({
-    required String dataSourceId,
-    required String dataSourceName,
-    String? databaseId,
-    required NotionFieldMapping mapping,
-    required String schemaSignature,
-  }) => NotionConnection(
-    token: token,
-    workspaceName: workspaceName,
-    dataSourceId: dataSourceId,
-    dataSourceName: dataSourceName,
-    databaseId: databaseId,
-    mapping: mapping,
-    schemaSignature: schemaSignature,
-    connectedAt: connectedAt,
-  );
-}
-
-/// Persistence for the Notion token and choices.
-///
-/// Two independent slots in platform secure storage, deliberately not the
-/// no-wave session's:
-///
-/// * the token, under its own key, because the two credentials have different
-///   lifetimes and revoking one must not touch the other;
-/// * the non-secret choices (workspace name, chosen data source, field
-///   mapping) in the same JSON blob - they are not secrets, but keeping them
-///   next to the token means one read decides whether Notion is connected.
-///
-/// A secure-storage failure is reported as a failure and never falls back to a
-/// plain file: silently writing a Notion token to disk would make the secure
-/// storage pointless. The local and no-wave sources do not read this store at
-/// all, so a broken keychain here cannot break them.
 abstract interface class NotionTokenStore {
   Future<Either<Failure, NotionConnection?>> read();
 

@@ -1,5 +1,5 @@
 import 'package:belog/core/error/failures.dart';
-import 'package:belog/features/blog/data/sources/article_source_manager.dart';
+import 'package:belog/features/blog/domain/sources/article_sources.dart';
 import 'package:belog/features/blog/domain/entities/article.dart';
 import 'package:belog/features/blog/domain/sources/article_source.dart';
 import 'package:belog/features/blog/domain/sources/article_source_port.dart';
@@ -18,7 +18,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 class SourceHubCubit extends Cubit<SourceHubState> {
   SourceHubCubit({required this.sources}) : super(const SourceHubState());
 
-  final ArticleSourceManager sources;
+  final ArticleSources sources;
 
   int _generation = 0;
 

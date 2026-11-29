@@ -41,6 +41,10 @@ import 'package:belog/features/blog/domain/repositories/blog_draft_store.dart';
 import 'package:belog/features/blog/domain/repositories/blog_repository.dart';
 import 'package:belog/features/blog/domain/sources/article_publisher.dart';
 import 'package:belog/features/blog/data/sources/article_source_manager.dart';
+import 'package:belog/features/blog/domain/files/local_article_files_port.dart';
+import 'package:belog/features/blog/domain/notion/notion_connection_port.dart';
+import 'package:belog/features/blog/domain/sources/article_sources.dart';
+import 'package:belog/features/blog/domain/sources/local_article_store.dart';
 import 'package:belog/features/blog/domain/sources/article_sync_service.dart';
 import 'package:belog/features/blog/data/local/local_article_files.dart';
 import 'package:belog/features/blog/presentation/blocs/local_editor/local_editor_cubit.dart';
@@ -165,6 +169,10 @@ const Map<String, _Row<Object>> _resolutions = {
   'AuthorSearchRemoteDataSource': _Row<AuthorSearchRemoteDataSource>(),
   'ArticlePublisher': _Row<ArticlePublisher>(),
   'ArticleSourceManager': _Row<ArticleSourceManager>(),
+  'ArticleSources': _Row<ArticleSources>(),
+  'LocalArticleStore': _Row<LocalArticleStore>(),
+  'LocalArticleFilesPort': _Row<LocalArticleFilesPort>(),
+  'NotionConnections': _Row<NotionConnections>(),
   'ArticleSyncService': _Row<ArticleSyncService>(),
   'LocalArticleFiles': _Row<LocalArticleFiles>(),
   'LocalEditorCubit': _Row<LocalEditorCubit>(),
@@ -524,7 +532,10 @@ const Set<String> _localOnlyTypes = {
   'AppUserCubit',
   'ArticlePublisher',
   'ArticleSourceManager',
+  'ArticleSources',
   'ArticleSyncService',
+  'LocalArticleStore',
+  'LocalArticleFilesPort',
   'ContentLocale',
   'LocalArticleFiles',
   'LocalArticleSource',
@@ -533,6 +544,7 @@ const Set<String> _localOnlyTypes = {
   'LocaleBloc',
   'NotionArticleSource',
   'NotionConnectionManager',
+  'NotionConnections',
   'NotionSettingsCubit',
   'NotionTokenStore',
   'ReadAloudPreferences',

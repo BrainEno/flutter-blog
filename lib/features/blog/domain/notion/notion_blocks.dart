@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:belog/features/blog/domain/entities/article.dart';
-import 'package:belog/features/blog/data/notion/notion_api_client.dart';
+import 'package:belog/features/blog/domain/notion/notion_wire.dart';
 
 /// Converts a Notion page body to Markdown and back.
 ///

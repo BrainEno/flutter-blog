@@ -1,7 +1,8 @@
 import 'package:belog/core/error/failures.dart';
-import 'package:belog/features/blog/data/notion/notion_api_client.dart';
-import 'package:belog/features/blog/data/notion/notion_connection_manager.dart';
+import 'package:belog/features/blog/domain/notion/notion_connection_port.dart';
+import 'package:belog/features/blog/domain/notion/notion_error.dart';
 import 'package:belog/features/blog/domain/notion/notion_schema.dart';
+import 'package:belog/features/blog/domain/notion/notion_wire.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -9,18 +10,18 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 ///
 /// Nothing here touches the no-wave session: the token is typed by the author,
 /// checked with one `GET /v1/users/me`, and stored in secure storage by
-/// [NotionConnectionManager]. Disconnecting clears only the Notion slot.
+/// [NotionConnections]. Disconnecting clears only the Notion slot.
 class NotionSettingsCubit extends Cubit<NotionSettingsState> {
   NotionSettingsCubit({
     required this.connections,
     required this.clientBuilder,
   }) : super(const NotionSettingsState());
 
-  final NotionConnectionManager connections;
+  final NotionConnections connections;
 
   /// Builds one client per call from a token. Injected so a test can supply a
   /// client backed by a mock HTTP client.
-  final NotionApiClient Function(String token) clientBuilder;
+  final NotionSchemaGateway Function(String token) clientBuilder;
 
   /// Restores a stored connection and, when one exists, its data source.
   Future<void> load() async {
@@ -112,7 +113,7 @@ class NotionSettingsCubit extends Cubit<NotionSettingsState> {
         state.copyWith(
           isLoadingDatabases: false,
           state: connections.state,
-          failure: NotionConnectionManager.notionFailure(error),
+          failure: notionFailureFor(error),
         ),
       );
     } finally {
@@ -167,7 +168,7 @@ class NotionSettingsCubit extends Cubit<NotionSettingsState> {
         state.copyWith(
           isLoadingSchema: false,
           state: connections.state,
-          failure: NotionConnectionManager.notionFailure(error),
+          failure: notionFailureFor(error),
         ),
       );
     } finally {

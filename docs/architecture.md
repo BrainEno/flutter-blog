@@ -1,6 +1,6 @@
 # 架构与约定
 
-> 状态：active ｜ 最后核对：2026-11-19 @ eb363b3
+> 状态：active ｜ 最后核对：2026-11-29 @ a048655
 
 > 从根 README 移出（#298）。依赖注入按功能拆在 `lib/di/`（#304），组合根是
 > `lib/init_dependencies.dart`。
@@ -35,6 +35,20 @@ lib/
 
 - **数据流向**：UI → Bloc → Usecase → Repository（`Either<Failure, T>`）→
   Datasource。Repository 是唯一把异常翻译成 `Failure` 的地方。
+- **分层方向是不许反向的**：`presentation/` 与 `domain/` 一律不得 import
+  `features/*/data/`，且 `domain/` 不得 import `flutter`/`drift`。
+  `scripts/tests/test_platform_configs.py` 会逐文件检查。统一内容源引入的东西都按这条线
+  摆过，具体是：
+  - `domain/sources/local_article_store.dart`（设备文章库端口）与
+    `domain/sources/article_sources.dart`（`ArticleSourceManager` 的接口）——发布、同步检查
+    和 cubit 都只认接口；
+  - `domain/files/local_article_files_port.dart`（导入/导出/备份，返回
+    `ArticleExportFile` 而不是 `dart:io` 的 `File`）；
+  - `domain/notion/notion_wire.dart`（`NotionPage`/`NotionBlock` 等，客户端 re-export）、
+    `notion_connection_port.dart`（连接值与 `NotionSchemasGateway`/`NotionConnections`）、
+    `notion_error.dart`（`notion.*` 失败码到 `Failure` 的映射）。
+  这一轮之前这些类型都在 `data/` 里，presentation/domain 直接 import 了它们，CI 的分层检查
+  因此失败——所以端口不是「预留」，是这条规则的产物。
 - **文章后端与 Notion bundle**：文章列表、详情、互动与发布仍由 no-wave `apps/api`
   提供。编辑器已支持用户主动导入或导出经 no-wave 后端处理的 Notion bundle；这不会
   直连 Notion API、读取 Notion 数据库或把 token 写入 App。把 Notion 数据库作为第二个

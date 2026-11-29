@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/features/blog/data/notion/notion_api_client.dart';
+import 'package:belog/features/blog/domain/notion/notion_connection_port.dart';
+import 'package:belog/features/blog/domain/notion/notion_error.dart';
 import 'package:belog/features/blog/data/notion/notion_token_store.dart';
 import 'package:belog/features/blog/domain/notion/notion_schema.dart';
 import 'package:fpdart/fpdart.dart';
@@ -37,7 +39,7 @@ enum NotionConnectionState {
 ///
 /// It holds the token in memory for the lifetime of a request only; every
 /// call that needs one asks [connect] first.
-class NotionConnectionManager {
+class NotionConnectionManager implements NotionConnections {
   NotionConnectionManager({required this.store});
 
   final NotionTokenStore store;
@@ -95,7 +97,7 @@ class NotionConnectionManager {
   /// securely is refused rather than downgraded to a file.
   Future<Either<Failure, NotionConnection>> connect(
     String token, {
-    required NotionApiClient Function(String token) buildClient,
+    required NotionSchemaGateway Function(String token) buildClient,
   }) async {
     final trimmed = token.trim();
     if (trimmed.isEmpty) {
@@ -147,7 +149,7 @@ class NotionConnectionManager {
 
   /// Checks the stored token with a cheap request and records the outcome.
   Future<Either<Failure, NotionIdentity>> verify({
-    required NotionApiClient Function(String token) buildClient,
+    required NotionSchemaGateway Function(String token) buildClient,
   }) async {
     final token = _connection?.token ?? '';
     if (token.isEmpty) {
@@ -282,58 +284,7 @@ class NotionConnectionManager {
     return trimmed.startsWith('secret_') || trimmed.startsWith('ntn_');
   }
 
-  /// One classified [Failure] for every Notion error, with the stable code the
-  /// UI localizes.
-  static Failure notionFailure(NotionApiException error) {
-    switch (error.code) {
-      case NotionErrorCode.unauthorized:
-        return Failure(
-          'Notion 授权已失效',
-          kind: FailureKind.auth,
-          code: error.code,
-          cause: error,
-        );
-      case NotionErrorCode.notFound:
-        return Failure(
-          '该页面或数据库未分享给此 integration',
-          kind: FailureKind.validation,
-          code: error.code,
-          cause: error,
-        );
-      case NotionErrorCode.rateLimited:
-        return Failure(
-          'Notion 请求频率受限，请稍后重试',
-          kind: FailureKind.server,
-          code: error.code,
-          cause: error,
-        );
-      case NotionErrorCode.offline:
-        return Failure.networkOffline(cause: error);
-      case NotionErrorCode.timeout:
-        return Failure.timeout(cause: error);
-      case NotionErrorCode.network:
-        return Failure.networkOffline(cause: error);
-      case NotionErrorCode.conflict:
-        return Failure(
-          'Notion 页面在此期间被修改',
-          kind: FailureKind.validation,
-          code: error.code,
-          cause: error,
-        );
-      case NotionErrorCode.invalidRequest:
-        return Failure(
-          'Notion 拒绝了这次请求',
-          kind: FailureKind.validation,
-          code: error.code,
-          cause: error,
-        );
-      default:
-        return Failure(
-          'Notion 请求失败',
-          kind: FailureKind.server,
-          code: error.code,
-          cause: error,
-        );
-    }
-  }
+  /// Kept as a thin alias so existing call sites read the same.
+  static Failure notionFailure(NotionApiException error) =>
+      notionFailureFor(error);
 }

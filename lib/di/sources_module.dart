@@ -13,7 +13,11 @@ import 'package:belog/features/blog/data/sources/notion_article_source.dart';
 import 'package:belog/features/blog/data/sources/nowave_article_source.dart';
 import 'package:belog/features/blog/domain/repositories/blog_repository.dart';
 import 'package:belog/features/blog/domain/sources/article_publisher.dart';
+import 'package:belog/features/blog/domain/files/local_article_files_port.dart';
+import 'package:belog/features/blog/domain/notion/notion_connection_port.dart';
 import 'package:belog/features/blog/domain/sources/article_source.dart';
+import 'package:belog/features/blog/domain/sources/article_sources.dart';
+import 'package:belog/features/blog/domain/sources/local_article_store.dart';
 import 'package:belog/features/blog/domain/sources/article_sync_service.dart';
 import 'package:belog/features/blog/presentation/blocs/local_editor/local_editor_cubit.dart';
 import 'package:belog/features/blog/presentation/blocs/local_library/local_library_cubit.dart';
@@ -91,6 +95,21 @@ void registerSourcesModule(GetIt locator, DependencyContext context) {
       ),
       dispose: (manager) => manager.dispose(),
     )
+    // The ports the domain services and the cubits depend on. Same instances,
+    // a second name: the data classes are what the factories above build, and
+    // an interface type is what everything outside `data/` may import.
+    ..registerLazySingleton<LocalArticleStore>(
+      () => locator<SqliteLocalArticleStore>(),
+    )
+    ..registerLazySingleton<ArticleSources>(
+      () => locator<ArticleSourceManager>(),
+    )
+    ..registerLazySingleton<LocalArticleFilesPort>(
+      () => locator<LocalArticleFiles>(),
+    )
+    ..registerLazySingleton<NotionConnections>(
+      () => locator<NotionConnectionManager>(),
+    )
     ..registerLazySingleton<LocalArticleFiles>(
       () => LocalArticleFiles(store: locator()),
     )
@@ -116,6 +135,8 @@ void registerSourcesModule(GetIt locator, DependencyContext context) {
     ..registerFactory(
       () => NotionSettingsCubit(
         connections: locator<NotionConnectionManager>(),
+        // The client implements `NotionSchemaGateway`; the cubit only sees the
+        // four calls it makes, so it need not import the HTTP client.
         clientBuilder: (token) => NotionApiClient(token: token),
       ),
     )

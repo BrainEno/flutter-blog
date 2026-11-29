@@ -5,6 +5,7 @@ import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/features/blog/domain/sources/article_source.dart';
 import 'package:belog/features/blog/domain/sources/article_source_port.dart';
+import 'package:belog/features/blog/domain/sources/article_sources.dart';
 import 'package:fpdart/fpdart.dart';
 
 /// The app's one place that knows which source is active and what each can do.
@@ -21,7 +22,7 @@ import 'package:fpdart/fpdart.dart';
 ///   source instead of an error for the app;
 /// * **the choice is remembered but not trusted blindly.** A row naming a
 ///   source this build cannot construct reads as `local`, which always exists.
-class ArticleSourceManager {
+class ArticleSourceManager implements ArticleSources {
   ArticleSourceManager({
     required this.database,
     required Map<ArticleSourceId, ArticleSource> sources,

@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/features/blog/domain/entities/article.dart';
+import 'package:belog/features/blog/domain/sources/article_source.dart';
 import 'package:belog/features/blog/domain/sources/article_source_port.dart';
+import 'package:belog/features/blog/domain/sources/local_article_store.dart';
 import 'package:drift/drift.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:uuid/uuid.dart';
@@ -16,7 +18,7 @@ import 'package:uuid/uuid.dart';
 /// adapter's output). It never touches the network, never reads a token and
 /// never scopes rows to an account: an article written here is the device's,
 /// and stays readable when no one is signed in.
-class SqliteLocalArticleStore {
+class SqliteLocalArticleStore implements LocalArticleStore {
   SqliteLocalArticleStore(this.database, {String Function()? idGenerator})
     : _newId = idGenerator ?? (() => const Uuid().v4());
 
@@ -130,6 +132,7 @@ class SqliteLocalArticleStore {
 
   /// One page of the device's articles. [limit] is the caller's page size; the
   /// store applies it in SQL so a large library is never fully materialised.
+  @override
   Future<Either<Failure, ArticlePage>> list({
     ArticleQuery query = const ArticleQuery(),
     int maxLimit = 200,

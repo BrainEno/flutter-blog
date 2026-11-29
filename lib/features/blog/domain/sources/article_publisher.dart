@@ -1,6 +1,6 @@
 import 'package:belog/core/error/failures.dart';
-import 'package:belog/features/blog/data/local/sqlite_local_article_store.dart';
-import 'package:belog/features/blog/data/sources/article_source_manager.dart';
+import 'package:belog/features/blog/domain/sources/article_sources.dart';
+import 'package:belog/features/blog/domain/sources/local_article_store.dart';
 import 'package:belog/features/blog/domain/entities/article.dart';
 import 'package:belog/features/blog/domain/sources/article_source.dart';
 import 'package:belog/features/blog/domain/sources/article_source_port.dart';
@@ -65,8 +65,8 @@ class PublishResult {
 class ArticlePublisher {
   ArticlePublisher({required this.sources, required this.localStore});
 
-  final ArticleSourceManager sources;
-  final SqliteLocalArticleStore localStore;
+  final ArticleSources sources;
+  final LocalArticleStore localStore;
 
   /// The sources a local article can be published to, as far as this build is
   /// concerned. Local itself is excluded: "publish to the device" is a save.

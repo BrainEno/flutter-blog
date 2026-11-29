@@ -1,6 +1,6 @@
 import 'package:belog/core/error/failures.dart';
-import 'package:belog/features/blog/data/local/local_article_files.dart';
-import 'package:belog/features/blog/data/local/sqlite_local_article_store.dart';
+import 'package:belog/features/blog/domain/files/local_article_files_port.dart';
+import 'package:belog/features/blog/domain/sources/local_article_store.dart';
 import 'package:belog/features/blog/domain/entities/article.dart';
 import 'package:belog/features/blog/domain/files/article_file_format.dart';
 import 'package:belog/features/blog/domain/sources/article_publisher.dart';
@@ -22,8 +22,8 @@ class LocalLibraryCubit extends Cubit<LocalLibraryState> {
     this.defaultTarget,
   }) : super(const LocalLibraryState());
 
-  final SqliteLocalArticleStore store;
-  final LocalArticleFiles files;
+  final LocalArticleStore store;
+  final LocalArticleFilesPort files;
   final ArticlePublisher publisher;
 
   /// The source the "publish" action offers first: the one the author last

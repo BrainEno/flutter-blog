@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/features/blog/data/local/sqlite_local_article_store.dart';
+import 'package:belog/features/blog/domain/files/local_article_files_port.dart';
 import 'package:belog/features/blog/domain/entities/article.dart';
 import 'package:belog/features/blog/domain/files/article_file_codec.dart';
 import 'package:belog/features/blog/domain/files/article_file_format.dart';
@@ -19,7 +20,7 @@ import 'package:share_plus/share_plus.dart';
 /// the profile data export already use - so nothing leaves the device without
 /// the author picking a destination. Import reads the bytes in memory, never
 /// copies the picked file, and never contacts a source.
-class LocalArticleFiles {
+class LocalArticleFiles implements LocalArticleFilesPort {
   LocalArticleFiles({
     required this.store,
     this.codec = const ArticleFileCodec(),
@@ -54,6 +55,7 @@ class LocalArticleFiles {
   /// The article is always a draft: an imported file has not been reviewed on
   /// this device, and publishing straight from a file would be a write nobody
   /// confirmed.
+  @override
   Future<Either<Failure, Article>> importFile({
     required String fileName,
     required List<int> bytes,
@@ -122,6 +124,7 @@ class LocalArticleFiles {
 
   /// Parses a backup without writing anything. Null when [bytes] is not a
   /// backup envelope at all (an ordinary article JSON, for example).
+  @override
   Future<Either<Failure, int>?> tryRestoreBackup(
     List<int> bytes, {
     Future<Article?> Function(Article article)? findByRemote,
@@ -201,7 +204,8 @@ class LocalArticleFiles {
   /// [includeMetadata] writes the front matter (Markdown) or the header block
   /// (text) that makes an exported file self-describing. It is off for an
   /// export meant to be pasted elsewhere and on for a file kept as a record.
-  Future<Either<Failure, File>> exportArticle(
+  @override
+  Future<Either<Failure, ArticleExportFile?>> exportArticle(
     Article article,
     ArticleFileFormat format, {
     bool includeMetadata = true,
@@ -227,7 +231,7 @@ class LocalArticleFiles {
           resolved.title,
         );
       }
-      return right(file);
+      return right(_exported(file));
     } on Object catch (error) {
       return left(
         Failure(
@@ -241,7 +245,10 @@ class LocalArticleFiles {
   }
 
   /// Writes every local article into one JSON backup and opens the share sheet.
-  Future<Either<Failure, File>> exportBackup({bool share = true}) async {
+  @override
+  Future<Either<Failure, ArticleExportFile?>> exportBackup({
+    bool share = true,
+  }) async {
     try {
       final page = await store.list(
         query: const ArticleQuery(includeDrafts: true, limit: 200),
@@ -280,7 +287,7 @@ class LocalArticleFiles {
           'No Wave backup',
         );
       }
-      return right(file);
+      return right(_exported(file));
     } on Object catch (error) {
       return left(
         Failure(
@@ -292,6 +299,10 @@ class LocalArticleFiles {
       );
     }
   }
+
+  /// The domain's view of a written file: a path to show and a name to label.
+  static ArticleExportFile _exported(File file) =>
+      ArticleExportFile(path: file.path, name: file.uri.pathSegments.last);
 
   Future<Directory> _exportDirectory() async {
     final root = await _documentsDirectory();

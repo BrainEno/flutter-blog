@@ -1,4 +1,4 @@
-import 'package:belog/features/blog/data/notion/notion_api_client.dart';
+import 'package:belog/features/blog/domain/notion/notion_wire.dart';
 import 'package:belog/features/blog/domain/entities/article.dart';
 import 'package:belog/features/blog/domain/notion/notion_blocks.dart';
 import 'package:belog/features/blog/domain/notion/notion_schema.dart';

@@ -1,6 +1,6 @@
 import 'package:belog/core/error/failures.dart';
-import 'package:belog/features/blog/data/local/sqlite_local_article_store.dart';
-import 'package:belog/features/blog/data/sources/article_source_manager.dart';
+import 'package:belog/features/blog/domain/sources/article_sources.dart';
+import 'package:belog/features/blog/domain/sources/local_article_store.dart';
 import 'package:belog/features/blog/domain/entities/article.dart';
 import 'package:belog/features/blog/domain/sources/article_source.dart';
 import 'package:belog/features/blog/domain/sources/article_source_port.dart';
@@ -71,8 +71,8 @@ enum ConflictResolution {
 class ArticleSyncService {
   ArticleSyncService({required this.sources, required this.localStore});
 
-  final ArticleSourceManager sources;
-  final SqliteLocalArticleStore localStore;
+  final ArticleSources sources;
+  final LocalArticleStore localStore;
 
   /// Compares the device's copy of [local] with its publication in [target].
   Future<Either<Failure, SyncReport>> inspect(
