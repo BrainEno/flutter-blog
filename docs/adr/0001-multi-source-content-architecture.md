@@ -1,6 +1,6 @@
 # ADR 0001：多内容源架构（Multi-Source, Local-First）
 
-> 状态：**Proposed（提议中，尚未接受）** ｜ 日期：2026-11-29 ｜ 分支：`arena/ba733786-flutter-blog`（基于 `bd202d0`）
+> 状态：draft ｜ 最后核对：2026-11-29 @ bd202d0 ｜ 提议中，尚未接受；分支 `arena/ba733786-flutter-blog`
 >
 > 本 ADR 只记录现状审计、架构问题、目标形态与分期计划。**它不声称任何功能已经实现。**
 > 其中标注「需决策」的条目在用户确认前不会编码。
@@ -53,7 +53,7 @@
 
 ### D1 内容源边界（采纳，待实施）
 
-在 `lib/features/content/`（新目录，名称待定）中定义与后端无关的端口：
+在一个尚未创建的新目录（拟名 content 功能目录，名称待定）中定义与后端无关的端口：
 
 - `ContentSourceId`：`nowave` | `notion` | `local`，可扩展；
 - `ArticleRef { ContentSourceId source; String id; }`：文章的**全局身份**，所有缓存键、
