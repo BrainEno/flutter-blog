@@ -114,6 +114,11 @@ class _LoginPageState extends State<LoginPage> {
             title: l10n.loginTitle,
             companion: l10n.loginHeadingCompanion,
             languageMenu: true,
+            action: IconButton(
+              tooltip: l10n.localEntryLabel,
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => context.go(RoutePaths.localLibrary),
+            ),
             child: Form(
               key: formKey,
               child: Column(
@@ -170,13 +175,6 @@ class _LoginPageState extends State<LoginPage> {
                     label: l10n.browseWithoutSignIn,
                     quiet: true,
                     onPressed: () => context.go(RoutePaths.feed),
-                  ),
-                  // Writing needs no account: the Local library is one tap
-                  // away from the sign-in form, offline or not.
-                  AuthLink(
-                    label: l10n.localEntryLabel,
-                    quiet: true,
-                    onPressed: () => context.go(RoutePaths.localLibrary),
                   ),
                   // Public entry: signing in is exactly when the report is
                   // needed, so it must not hide behind the profile tab.

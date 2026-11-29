@@ -23,6 +23,7 @@ class AuthFrame extends StatelessWidget {
     this.companion,
     this.lead,
     this.languageMenu = false,
+    this.action,
   });
 
   /// The heading, in the same type as every tab's.
@@ -38,6 +39,10 @@ class AuthFrame extends StatelessWidget {
   /// Offers the language menu: the screens a signed-out reader starts on
   /// are the only place it can be changed before the profile tab exists.
   final bool languageMenu;
+
+  /// An extra app-bar action, placed after the language menu. Used for an
+  /// entry that must not add height to the scrolling column.
+  final Widget? action;
 
   final Widget child;
 
@@ -57,6 +62,7 @@ class AuthFrame extends StatelessWidget {
         title: const NoWaveMasthead(),
         actions: [
           if (languageMenu) const LanguageMenuButton(),
+          if (action != null) action!,
           const SizedBox(width: NoWaveSpacing.small),
         ],
       ),
