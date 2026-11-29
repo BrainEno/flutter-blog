@@ -25,6 +25,10 @@
 | Markdown 原生编辑 | 已成立 | `lib/features/blog/domain/authoring/article_markdown.dart` 与自研渲染器（`pubspec.yaml` 注释说明了为什么不用第三方 markdown widget） |
 | 正文的无损转换边界 | 已成立，且方向正确 | `lib/features/blog/domain/entities/article_document.dart` + `Blog.editableBody`：**只有**「解析回去得到完全相同的 block 列表」才允许旧编辑器改；否则明确「不可编辑」而不是猜 |
 | 「内容源」这个概念 | 不存在 | `lib` 内没有 `ContentSourceId` / `WriteScope` / 能力声明；`BlogRepository` 只有一个实现 |
+
+> **2026-11-29 更新**：本机源已落地（启动模式、守卫、`local_articles`、编辑器与自动保存，见
+> [本机文章库](local-library.md)），因此上表的「本地…」两行与 P1-1 的现状变了；Notion、DOCX、
+> 跨源流转与能力声明仍未实现，下面的分期表不再重复说明。
 | Notion 作为运行时内容源 | 不存在 | 已有的是**文件交换**：`lib/features/blog/data/notion_import/`、`notion_export/`（经 no-wave 后端的 bundle 导入/导出），它不读 Notion API、不存 token |
 | Notion OAuth / token 存储 | 不存在 | `flutter_secure_storage` 已在依赖里（no-wave 会话用它），但没有 Notion 侧的任何东西 |
 | DOCX 导入/导出 | 不存在 | 全仓库无 docx 读写代码，也无相关依赖 |
@@ -102,7 +106,9 @@ Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
 
 **P0 地基（4 个 PR，无行为变化）**
 
-- P0-1 存储命名空间泛化：`backendKeyOf` → 每个源自己提供 namespace；`blog_cache`、
+- P0-1 **部分完成**：本机源用自己的表而不是共用命名空间列（ADR-0004），`backendKeyOf` 的签名与
+  现有值域一字未改；「每个源自证 namespace」在出现第二个远端源时仍需实现。
+  原计划：`backendKeyOf` → 每个源自己提供 namespace；`blog_cache`、
   `reading_history`、草稿、发布队列的构造参数改名为语义正确的名字；schema 不需要新列
   （值域变化 + 迁移仅在未来引入第二个远端源时才需要）。
 - P0-2 `ContentSourceId` + `ContentSourceCapabilities`（现在只有 `nowave` 一个实现，全部
@@ -116,8 +122,9 @@ Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
 
 **P1 Local 成为一等数据源（3 个 PR）**
 
-- P1-1 本地文章表（或复用 `blog_cache` + 显式 `origin='local'`）：列表、搜索、分类/标签、
-  删除（带确认）、编辑恢复；全部离线可用。
+- P1-1 **已完成**（2026-11-29）：独立表 `local_articles`（否决了「复用 blog_cache + origin 列」，理由见
+  [ADR-0004](adr/0004-local-library-own-table.md)）：列表、搜索、删除（带确认）、自动保存与恢复；
+  离线可用。未做：分类（本机库只有标签）、文件夹、导入导出。
 - P1-2 JSON 备份/恢复（带 `version` 与校验和；导入前 diff 预览，拒绝静默覆盖）与 TXT 导入导出。
 - P1-3 统一文章列表 UI：显示「当前源 / 账户或工作区 / 来源 / 保存状态 / 网络状态」，
   切源不丢正在编辑的内容（这条要在 P1 就测，别等 Notion）。

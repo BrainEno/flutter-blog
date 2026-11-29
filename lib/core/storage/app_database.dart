@@ -23,7 +23,7 @@ class AppDatabase extends GeneratedDatabase {
   );
 
   @override
-  int get schemaVersion => 22;
+  int get schemaVersion => 23;
 
   @override
   Iterable<TableInfo<Table, Object?>> get allTables => const [];
@@ -46,6 +46,7 @@ class AppDatabase extends GeneratedDatabase {
       await _createScopedBlogCacheIndexes();
       await _createScopedReadingHistory();
       await _createPublishQueue();
+      await _createLocalArticles();
     },
     onUpgrade: (m, from, to) async {
       if (from < 2) {
@@ -305,6 +306,17 @@ class AppDatabase extends GeneratedDatabase {
         // are separate tables and are untouched.
         await customStatement('DROP TABLE IF EXISTS structured_body_drafts');
       }
+      if (from < 23) {
+        // The local-first article library (docs/local-library.md): articles
+        // this device wrote itself. It is its own table rather than a
+        // partition of `blog_cache`, because the cache is bounded, evicted and
+        // namespaced by the backend its rows came from - an author's own
+        // unpublished writing is none of those things. No `backend` column is
+        // added: the table is the namespace (docs/adr/0002, docs/adr/0004).
+        if (!await _tableExists('local_articles')) {
+          await _createLocalArticles();
+        }
+      }
     },
   );
 
@@ -471,6 +483,32 @@ class AppDatabase extends GeneratedDatabase {
     );
     await customStatement(
       'CREATE INDEX reading_history_by_user ON reading_history(backend, user_id, read_at DESC, blog_id ASC)',
+    );
+  }
+
+  /// The local article library: one row per article this device wrote.
+  ///
+  /// `revision` counts accepted writes, so a delayed autosave is rejected by
+  /// the database instead of by a UI flag, and a delete followed by a late save
+  /// leaves nothing behind (the `WHERE ... AND revision = ?` in
+  /// `SqliteLocalArticleStore.update`). Both indexes carry `id ASC` as the
+  /// tiebreaker, because two saves in the same microsecond must still order
+  /// the same way on every device.
+  Future<void> _createLocalArticles() async {
+    await customStatement(
+      'CREATE TABLE local_articles ('
+      'id TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL, '
+      "content TEXT NOT NULL DEFAULT '', tags TEXT NOT NULL DEFAULT '[]', "
+      'is_draft INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL, '
+      'updated_at INTEGER NOT NULL, revision INTEGER NOT NULL DEFAULT 1)',
+    );
+    await customStatement(
+      'CREATE INDEX local_articles_order ON local_articles('
+      'updated_at DESC, id ASC)',
+    );
+    await customStatement(
+      'CREATE INDEX local_articles_drafts ON local_articles('
+      'is_draft, updated_at DESC, id ASC)',
     );
   }
 

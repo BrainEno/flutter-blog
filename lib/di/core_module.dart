@@ -20,18 +20,20 @@ import 'package:belog/features/blog/presentation/viewer/reader_text_size_control
 import 'package:belog/features/blog/presentation/viewer/reading_marks.dart';
 import 'package:get_it/get_it.dart';
 
-/// App-wide state that every feature reads: the database, the authenticated
-/// client and its session, theme and language, device-local reading history,
-/// read-aloud, the article text size, and the signed-in user.
+/// App-wide state that every feature reads: the authenticated client and its
+/// session on top of the device-local half (the database, appearance, language
+/// and identity), plus the reader's own preferences - reading history,
+/// read-aloud and the article text size.
+///
+/// The split is deliberate: a build with no configured backend registers the
+/// device-local half and the local library, and nothing here may assume a
+/// session exists.
 void registerCoreModule(GetIt locator, DependencyContext context) {
   final database = context.database;
+  registerDeviceLocalState(locator, database);
   locator
-    ..registerLazySingleton(() => database)
     ..registerLazySingleton(() => context.apiClient)
     ..registerLazySingleton(() => context.sessionManager)
-    ..registerLazySingleton<ThemePreferenceStore>(
-      () => SqliteThemePreferenceStore(locator<AppDatabase>()),
-    )
     // Device-local reading history (issue #22); never synced anywhere.
     // Every read and write passes through ReadingMarks, which keeps the
     // article lists' "42% read" marks in step with the history.
@@ -53,14 +55,26 @@ void registerCoreModule(GetIt locator, DependencyContext context) {
     )
     ..registerLazySingleton(() => ReaderTextSizeController(locator()))
     // One coordinator/channel for the whole app, shared by retained tab stacks.
-    ..registerLazySingleton(() => SpeechCoordinator(PlatformSpeechEngine()))
+    ..registerLazySingleton(() => SpeechCoordinator(PlatformSpeechEngine()));
+}
+
+/// The registrations that belong to the device rather than to a backend: the
+/// opened database, the appearance and language choices, and the (possibly
+/// empty) identity the app is showing.
+///
+/// A no-wave install gets these through [registerCoreModule]; a build with no
+/// configured backend gets exactly these and the local library, which is why
+/// they are one function rather than a list duplicated in two places.
+void registerDeviceLocalState(GetIt locator, AppDatabase database) {
+  locator
+    ..registerLazySingleton(() => database)
+    ..registerLazySingleton<ThemePreferenceStore>(
+      () => SqliteThemePreferenceStore(locator<AppDatabase>()),
+    )
     ..registerLazySingleton(() => ThemeBloc(locator()))
-    // Issue #108: the in-app language choice, persisted next to the theme.
     ..registerLazySingleton<LocalePreferenceStore>(
       () => SqliteLocalePreferenceStore(locator<AppDatabase>()),
     )
-    // The one content language every request and the offline cache read from;
-    // the language bloc writes it before the interface rebuilds.
     ..registerLazySingleton<ContentLocale>(() => ContentLocale())
     ..registerLazySingleton(
       () => LocaleBloc(locator(), contentLocale: locator()),

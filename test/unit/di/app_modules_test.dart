@@ -30,6 +30,7 @@ import 'package:belog/features/blog/data/datasources/blog_local_data_source.dart
 import 'package:belog/features/blog/data/datasources/blog_remote_data_source.dart';
 import 'package:belog/features/blog/data/datasources/category_remote_data_source.dart';
 import 'package:belog/features/blog/data/datasources/comment_remote_data_source.dart';
+import 'package:belog/features/blog/data/datasources/sqlite_local_article_store.dart';
 import 'package:belog/features/blog/data/publish/publish_queue_runner.dart';
 import 'package:belog/features/blog/data/publish/publish_queue_service.dart';
 import 'package:belog/features/blog/domain/notion_export/notion_export.dart';
@@ -42,6 +43,7 @@ import 'package:belog/features/blog/domain/repositories/category_repository.dart
 import 'package:belog/features/blog/domain/repositories/comment_draft_store.dart';
 import 'package:belog/features/blog/domain/repositories/comment_repository.dart';
 import 'package:belog/features/blog/domain/repositories/featured_shelf_repository.dart';
+import 'package:belog/features/blog/domain/repositories/local_article_repository.dart';
 import 'package:belog/features/blog/domain/repositories/publish_queue_drainer.dart';
 import 'package:belog/features/blog/domain/repositories/publish_queue_store.dart';
 import 'package:belog/features/blog/domain/repositories/reading_history_store.dart';
@@ -196,6 +198,7 @@ const Map<String, _Row<Object>> _resolutions = {
   'GetUserLikedBlogs': _Row<GetUserLikedBlogs>(),
   'GetUserMediaLibraryPage': _Row<GetUserMediaLibraryPage>(),
   'IsBlogLiked': _Row<IsBlogLiked>(),
+  'LocalArticleRepository': _Row<LocalArticleRepository>(),
   'LocaleBloc': _Row<LocaleBloc>(),
   'LocalePreferenceStore': _Row<LocalePreferenceStore>(),
   'MessageInboxCubit': _Row<MessageInboxCubit>(),
@@ -232,6 +235,7 @@ const Map<String, _Row<Object>> _resolutions = {
   'SearchAuthors': _Row<SearchAuthors>(),
   'SearchBlogs': _Row<SearchBlogs>(),
   'SpeechCoordinator': _Row<SpeechCoordinator>(),
+  'SqliteLocalArticleStore': _Row<SqliteLocalArticleStore>(),
   'TagArticlesBloc': _Row<TagArticlesBloc>(),
   'TaxonomyAdminRepository': _Row<TaxonomyAdminRepository>(),
   'ThemeBloc': _Row<ThemeBloc>(),

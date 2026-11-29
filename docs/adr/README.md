@@ -24,3 +24,5 @@
 | [0001](0001-record-architecture-decisions.md) | 客户端仓库引入 ADR | accepted |
 | [0002](0002-source-namespaced-local-storage.md) | 本地存储按「来源」命名空间隔离 | accepted |
 | [0003](0003-capability-declared-content-sources.md) | 内容源用能力声明，不在 UI 里分叉 | proposed |
+| [0004](0004-local-library-own-table.md) | 本机文章库用自己的表 | accepted |
+| [0005](0005-startup-modes.md) | 启动模式按配置区分，不按异常兜底 | accepted |

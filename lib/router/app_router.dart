@@ -29,7 +29,11 @@ import 'package:belog/features/blog/presentation/blocs/categories/categories_cub
 import 'package:belog/features/blog/presentation/blocs/category_articles/bloc/category_articles_bloc.dart';
 import 'package:belog/features/blog/presentation/blocs/comment/comment_bloc.dart';
 import 'package:belog/features/blog/presentation/blocs/blog_upload/bloc/blog_upload_bloc.dart';
+import 'package:belog/features/blog/domain/repositories/local_article_repository.dart';
+import 'package:belog/features/blog/presentation/blocs/local_library/local_library_cubit.dart';
 import 'package:belog/features/blog/presentation/pages/blog_editor_page.dart';
+import 'package:belog/features/blog/presentation/pages/local_article_editor_page.dart';
+import 'package:belog/features/blog/presentation/pages/local_library_page.dart';
 import 'package:belog/features/blog/presentation/pages/blog_page.dart';
 import 'package:belog/features/blog/presentation/pages/blog_viewer_page.dart';
 import 'package:belog/features/blog/presentation/pages/categories_page.dart';
@@ -138,6 +142,11 @@ class AppRouterHandle {
 AppRouterHandle createAppRouter({
   required AppUserCubit appUserCubit,
   String initialLocation = RoutePaths.feed,
+  // A build with no configured no-wave backend serves the local library and
+  // nothing else: its container has no feed bloc, no session and no client to
+  // resolve, so those routes are not merely hidden here - they are not
+  // reachable. Local routes stay open without a login in either mode.
+  bool localOnly = false,
   // Allows the lifecycle contract to be observed with a controlled broadcast
   // stream. Production never passes this and always follows AppUserCubit.
   Stream<dynamic>? refreshStreamForTesting,
@@ -161,7 +170,9 @@ AppRouterHandle createAppRouter({
               const SizedBox(height: NoWaveSpacing.medium),
               NoWaveButton(
                 label: context.l10n.backToHome,
-                onPressed: () => context.go(RoutePaths.feed),
+                onPressed: () => context.go(
+                  localOnly ? RoutePaths.localLibrary : RoutePaths.feed,
+                ),
               ),
             ],
           ),
@@ -169,6 +180,15 @@ AppRouterHandle createAppRouter({
       ),
     ),
     redirect: (context, state) {
+      // Local-only mode answers everything with the library: no login gate is
+      // involved in either direction, because the local source has no session to
+      // have lost. A deep link into an article bounces back to the library
+      // instead of opening a page whose collaborators were never registered.
+      if (localOnly) {
+        return RoutePaths.isLocalOnlyRoute(state.matchedLocation)
+            ? null
+            : RoutePaths.localLibrary;
+      }
       // An external link arrives as the route information itself: on a cold
       // start it is `PlatformDispatcher.defaultRouteName`, while a warm start
       // pushes it through the same provider (issue #21). Rewriting it here,
@@ -201,6 +221,31 @@ AppRouterHandle createAppRouter({
         builder: (context, state) => AboutPage(
           openDiagnostics:
               state.uri.queryParameters[RoutePaths.diagnosticsQuery] == '1',
+        ),
+      ),
+      // The local source: a library and an editor, both on the root navigator
+      // so they work inside the tab shell and outside it. Neither is in
+      // `RoutePaths.protectedPrefixes`: an author's own writing on their own
+      // device is not an account feature.
+      GoRoute(
+        path: RoutePaths.localLibrary,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => BlocProvider<LocalLibraryCubit>(
+          create: (_) =>
+              LocalLibraryCubit(serviceLocator<LocalArticleRepository>()),
+          child: const LocalLibraryPage(),
+        ),
+      ),
+      GoRoute(
+        path: RoutePaths.localArticle,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const LocalArticleEditorPage(),
+      ),
+      GoRoute(
+        path: RoutePaths.localArticlePattern,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => LocalArticleEditorPage(
+          articleId: state.pathParameters[RouteSegments.idParam],
         ),
       ),
       GoRoute(

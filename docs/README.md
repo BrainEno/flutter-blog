@@ -31,8 +31,12 @@
 - [0001 引入 ADR](adr/0001-record-architecture-decisions.md)、
   [0002 本地存储按来源命名空间](adr/0002-source-namespaced-local-storage.md)、
   [0003 内容源用能力声明](adr/0003-capability-declared-content-sources.md)（proposed）。
+  [0004 本机库用自己的表](adr/0004-local-library-own-table.md)、
+  [0005 启动模式按配置区分](adr/0005-startup-modes.md)。
 - [多来源、本地优先：程序评估与分期计划](multi-source-program.md)：23 条验收按「谁能做」
   分堆、旧评估 8 个前置的复核结果、P0–P4 分期，以及需要 owner 提供的五项外部输入。
+- [本机文章库（Local-first 写作）](local-library.md)：不登录、不联网时的创建/编辑/自动保存/
+  搜索/删除，三种启动模式，以及明确尚未做的导入导出与跨源发布。
 - [朗读功能](read-aloud.md)：操作、平台语音和设备/隐私边界。
 - [密码恢复](password-recovery.md)：匿名恢复接口、邮件链接及客户端处理范围。
 

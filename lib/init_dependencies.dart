@@ -12,8 +12,10 @@ import 'package:belog/core/nowave/sqlite_nowave_session_store.dart';
 import 'package:belog/core/secrets/app_secrets.dart';
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/core/utils/app_logger.dart';
-import 'package:belog/di/api_base_url_setting.dart';
+import 'package:belog/boot/boot_plan.dart';
 import 'package:belog/di/app_modules.dart';
+import 'package:belog/di/core_module.dart';
+import 'package:belog/di/local_library_module.dart';
 import 'package:belog/di/dependency_context.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:get_it/get_it.dart';
@@ -32,17 +34,27 @@ final serviceLocator = GetIt.instance;
 /// (one file per feature, listed in `appModules`) so a new feature does not
 /// edit this file (#304).
 ///
-/// Throws when the API origin is missing or invalid or local storage cannot
-/// be opened; the boot sequence renders that failure.
-Future<void> initDependencies() async {
-  final uri = parseApiBaseUrlSetting(AppSecrets.apiBaseUrl);
+/// A missing or blank `API_BASE_URL` is a configuration, not a defect: it means
+/// this install has no remote, so the no-wave half of the container is not built
+/// at all and only the local article library is registered (see
+/// `docs/local-library.md`). A *malformed* origin still fails, with the same
+/// message as before, because a typo is exactly what the startup screen exists to
+/// report. An unreadable storage fails in either mode.
+///
+/// [plan] overrides the compiled-in resolution; tests use it to build a
+/// container in one mode or the other without rebuilding the binary.
+Future<void> initDependencies({BootPlan? plan}) async {
+  final resolved = plan ?? BootPlan.resolve(apiBaseUrl: AppSecrets.apiBaseUrl);
+  final uri = resolved.hasRemoteApi ? resolved.requireApiBaseUrl() : null;
 
   // Say which backend this build targets before anything else can fail. The
   // origin is compiled in, so "it cannot connect" is usually answered by this
   // one line: a CI QA build carries `https://example.invalid`, and a
   // release/profile build cannot use a plain-HTTP origin at all. The same line
   // reaches the diagnostics report header (about page) for installed builds.
-  AppLogger.debug(describeApiOrigin(uri, debugBuild: kDebugMode));
+  if (uri != null) {
+    AppLogger.debug(describeApiOrigin(uri, debugBuild: kDebugMode));
+  }
 
   final directory = await getApplicationDocumentsDirectory();
   final database = AppDatabase.open(File('${directory.path}/belog.sqlite'));
@@ -54,6 +66,22 @@ Future<void> initDependencies() async {
       'found default.isar but the Isar importer was removed; '
       'local drafts from that build are not imported',
     );
+  }
+
+  // The local-only container: the device's own storage, appearance and
+  // language, and the library. There is deliberately no HTTP client, no session
+  // store and no connection checker to construct, so nothing registered here
+  // can reach the network - and no token can be missing from a path that does
+  // not need one.
+  if (uri == null) {
+    AppLogger.debug(
+      'no API origin compiled in; starting local-only (local article library, '
+      'no network stack)',
+    );
+    serviceLocator.registerSingleton<BootPlan>(resolved);
+    registerDeviceLocalState(serviceLocator, database);
+    registerLocalLibraryStorage(serviceLocator, database);
+    return;
   }
 
   // The no-wave session. Tokens live in the platform secure storage
@@ -97,6 +125,7 @@ Future<void> initDependencies() async {
   );
   await sessionManager.restore();
 
+  serviceLocator.registerSingleton<BootPlan>(resolved);
   registerAppModules(
     serviceLocator,
     DependencyContext(
@@ -107,4 +136,16 @@ Future<void> initDependencies() async {
       documentsDirectory: directory,
     ),
   );
+}
+
+/// The startup mode the running container was built for.
+///
+/// A container wired by hand in a test may have no plan registered; resolving
+/// from the compiled-in value then gives the same answer production would,
+/// instead of inventing a remote that does not exist.
+BootPlan get activeBootPlan {
+  if (serviceLocator.isRegistered<BootPlan>()) {
+    return serviceLocator<BootPlan>();
+  }
+  return BootPlan.resolve(apiBaseUrl: AppSecrets.apiBaseUrl);
 }

@@ -18,6 +18,14 @@ abstract final class AppLimits {
   /// The reading-history rows a single list read returns, newest first.
   static const int readingHistoryPageSize = 200;
 
+  /// One page of the local article library (`docs/local-library.md`).
+  ///
+  /// The list has no server cursor to page against, so it loads a window and
+  /// sorts by the row's own write time. A hundred articles is already more than
+  /// a personal library shows without a scroll; the cap exists so a corrupt
+  /// `COUNT` cannot make one frame build ten thousand tiles.
+  static const int localArticlePageSize = 100;
+
   /// The searches the search page offers again, newest first.
   static const int recentSearches = 8;
 

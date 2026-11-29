@@ -22,6 +22,38 @@ bool _fits(String pattern, String location) {
 }
 
 void main() {
+  group('RoutePaths local separation', () {
+    test('the local library and its editor are never protected', () {
+      // The whole separation rests on these three locations not being in the
+      // protected list: they must stay reachable signed out, and in a build
+      // with no backend at all.
+      for (final location in [
+        RoutePaths.localLibrary,
+        RoutePaths.localArticle,
+        RoutePaths.localArticleEdit('7f0c1a2b-0d3e-4a5b-8c9d-0e1f2a3b4c5d'),
+      ]) {
+        expect(RoutePaths.isProtected(location), isFalse, reason: location);
+      }
+    });
+
+    test('a local location is recognised as local, a remote one is not', () {
+      expect(RoutePaths.isLocalOnlyRoute(RoutePaths.localLibrary), isTrue);
+      expect(RoutePaths.isLocalOnlyRoute('/local-article/abc'), isTrue);
+      expect(RoutePaths.isLocalOnlyRoute('/local-article/abc/edit'), isFalse);
+      expect(RoutePaths.isLocalOnlyRoute(RoutePaths.feed), isFalse);
+      expect(RoutePaths.isLocalOnlyRoute(RoutePaths.editor), isFalse);
+      expect(RoutePaths.isLocalOnlyRoute('/'), isFalse);
+    });
+
+    test('the no-wave protected routes are still protected', () {
+      // The mirror half of the same rule: opening the local routes may not
+      // have loosened the account-bound ones.
+      expect(RoutePaths.isProtected(RoutePaths.editor), isTrue);
+      expect(RoutePaths.isProtected(RoutePaths.saved), isTrue);
+      expect(RoutePaths.isProtected(RoutePaths.profile('someone')), isTrue);
+    });
+  });
+
   group('RoutePaths builders (#295)', () {
     test('encode every dynamic segment exactly once', () {
       expect(RoutePaths.view('poetry-1a2b'), '/view/poetry-1a2b');

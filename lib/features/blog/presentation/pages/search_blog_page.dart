@@ -175,6 +175,15 @@ class _SearchBlogPageState extends State<SearchBlogPage> {
         titleSpacing: NoWaveColumn.inset(MediaQuery.sizeOf(context).width),
         title: const NoWaveMasthead(),
         actions: [
+          // The local source's library sits next to the offline cache on
+          // purpose: two different things - what this device wrote, and what a
+          // server sent that is still readable here - and both work with no
+          // session (docs/local-library.md).
+          IconButton(
+            tooltip: l10n.localLibraryTooltip,
+            icon: const Icon(Icons.folder_open_outlined),
+            onPressed: () => context.push(RoutePaths.localLibrary),
+          ),
           IconButton(
             tooltip: l10n.offlineLibraryTooltip,
             icon: const Icon(Icons.folder_off_outlined),

@@ -99,7 +99,13 @@ class _NoWaveBootAppState extends State<NoWaveBootApp> {
         // then a later root rebuild receives a permanently closed singleton.
         BlocProvider<ThemeBloc>.value(value: serviceLocator<ThemeBloc>()),
         BlocProvider<LocaleBloc>.value(value: serviceLocator<LocaleBloc>()),
-        BlocProvider<AuthBloc>.value(value: serviceLocator<AuthBloc>()),
+        // The auth bloc exists only when the container was built with a remote
+        // to authenticate against. A local-only install has no AuthBloc - and
+        // the local library is not an account feature, so it must not need one:
+        // an expired no-wave session cannot kick anybody out of their own
+        // writing. See `docs/local-library.md`.
+        if (serviceLocator.isRegistered<AuthBloc>())
+          BlocProvider<AuthBloc>.value(value: serviceLocator<AuthBloc>()),
         BlocProvider<AppUserCubit>.value(value: serviceLocator<AppUserCubit>()),
       ],
       child: const NoWaveApp(),

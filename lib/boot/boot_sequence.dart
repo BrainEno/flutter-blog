@@ -47,6 +47,17 @@ Future<void> runBootSequence() async {
     AppLogger.debug('language restore timed out; continuing boot');
   }
 
+  // A build with no configured backend has no session to restore, no refresh
+  // to schedule and no publish queue to drain: the steps below all belong to the
+  // no-wave source, and running them here would mean reaching for collaborators
+  // this container never registered. The local library needs none of them, which
+  // is the whole point - an expired or absent no-wave session cannot slow down,
+  // block or cancel a boot into local writing.
+  if (!activeBootPlan.hasRemoteApi) {
+    AppLogger.debug('booting local-only; skipping the no-wave session restore');
+    return;
+  }
+
   // Restore the persisted no-wave session before the first route, so the
   // router's auth redirect and tab visibility see the correct user state
   // instead of a logged-out flash. The wait is bounded: a slow network must not

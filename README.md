@@ -33,6 +33,7 @@ REST `/api/v1`，SQLite/Postgres）。支持离线缓存阅读、本地草稿、
 | 文章 | 传统 Markdown 编辑器发布 / 编辑 / 删除，与 no-wave v0/v1 正文无损互转；格式工具栏、图片上传、专注模式；无法无损表示的正文引导到网页端 | [编辑器路线图](docs/editor-architecture-roadmap.md)、[语言版本](docs/article-editions.md) |
 | 浏览 | 分页 Feed（最新 / 精选 / 收藏榜 / 关注）、标签与分类、文章搜索（登录后记住最近搜索）、文末相关阅读 | [首页分页](docs/latest-feed-cursor.md) |
 | 离线 | SQLite 缓存可离线阅读；搜索页「离线书库」按服务器与内容语言有界检索 | [离线书库](docs/offline-library.md)、[SQLite 存储](docs/sqlite-storage.md) |
+| 本机优先 | 不登录、不联网也能用：本机文章库支持创建 / 编辑 / 自动保存 / 搜索 / 删除，重启后仍在；没有配置后端时应用直接进本机模式 | [本机文章库](docs/local-library.md)、[启动模式](adr/0005-startup-modes.md) |
 | 编辑 | 首页「精选」书架的策展：按内容语言整份替换、上限 20 篇、服务端拒绝会读回来而不是重发 | [精选书架](docs/featured-curation.md) |
 | 编辑 | 分类目录的维护：读一页目录、新建、删除；服务端不区分的地方界面不替它挑理由 | [分类目录维护](docs/taxonomy-maintenance.md) |
 | 互动 | 点赞（乐观更新 + 服务端校准）、收藏列表、纯文本嵌套评论（幂等发送，未发出的评论按账号留在本机） | [评论线程](docs/comments.md) |
@@ -87,6 +88,11 @@ REST `/api/v1`，SQLite/Postgres）。支持离线缓存阅读、本地草稿、
 
 3. 或者用一键脚本：Windows 双击 `scripts\run_android.cmd`（首次会提示输入 API origin
    并生成 `env.json`），macOS 运行 `./scripts/run_ios.sh`。
+
+只想试本机写作（不连任何后端）：跳过第 1 步，直接
+`flutter pub get && flutter run --debug`。应用会进入「本机文章库」，
+不需要 `env.json`、不需要账户；这种构建里 HTTP 客户端与会话管理器根本不会被构造
+（[说明](docs/local-library.md)）。
 
 脚本参数、Android / iOS 前置条件、明文 HTTP 策略、IPA 打包与依赖升级见
 [本地开发](docs/local-development.md)；版本不符、Pub 哈希错误、白屏、「无法连接到网络」

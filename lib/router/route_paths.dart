@@ -34,6 +34,15 @@ abstract final class RouteSegments {
   /// The article editor (feed FAB and "my articles").
   static const editor = 'editor';
 
+  /// The library of articles this device wrote itself (#local-first). A
+  /// `path:` pattern of its own rather than a child of the offline library: the
+  /// two hold different things - a bounded copy of server rows, and the author's
+  /// own writing.
+  static const localLibrary = 'local-library';
+
+  /// One local article, being written. Its `:id` is the local UUID.
+  static const localArticle = 'local-article';
+
   /// Articles saved for offline reading (search tab).
   static const offlineLibrary = 'offline-library';
 
@@ -86,6 +95,34 @@ abstract final class RoutePaths {
   // --- Root navigator (outside the tab shell) -----------------------------
 
   static const about = '/about';
+
+  /// The local article library. Public in **both** startup modes: it needs no
+  /// session, and in a build with no configured backend it is the only content
+  /// surface there is (`docs/local-library.md`).
+  static const localLibrary = '/${RouteSegments.localLibrary}';
+
+  /// A new local article, blank.
+  static const localArticle = '/${RouteSegments.localArticle}';
+
+  /// The `path:` pattern of [localArticleEdit], kept here so the router and the
+  /// builder below cannot drift apart.
+  static const localArticlePattern =
+      '/${RouteSegments.localArticle}/:${RouteSegments.idParam}';
+
+  /// The editor for one stored local article.
+  static String localArticleEdit(String id) =>
+      '/${RouteSegments.localArticle}/${Uri.encodeComponent(id)}';
+
+  /// Whether [matchedLocation] belongs to the local source.
+  ///
+  /// These are the routes a build without a configured backend serves - and the
+  /// only ones. Answering it from the path table rather than from a string
+  /// comparison in the guard is what keeps a new local route from being
+  /// forgotten by the startup mode.
+  static bool isLocalOnlyRoute(String matchedLocation) =>
+      matchedLocation == localLibrary ||
+      matchedLocation == localArticle ||
+      matchedLocation.startsWith('/${RouteSegments.localArticle}/');
   static const login = '/login';
   static const signup = '/signup';
   static const forgotPassword = '/forgot-password';

@@ -38,6 +38,9 @@ class NoWaveApp extends StatefulWidget {
 class _NoWaveAppState extends State<NoWaveApp> {
   late final AppRouterHandle _router = createAppRouter(
     appUserCubit: serviceLocator<AppUserCubit>(),
+    // The mode decides reachability, not visibility: a local-only build has no
+    // remote collaborators registered to resolve.
+    localOnly: !activeBootPlan.hasRemoteApi,
     // A cold start from `nowave://article/<slug>` arrives here as the whole
     // URL (issue #21); the reader is the first frame, not a 404.
     initialLocation: initialLocationForRoute(

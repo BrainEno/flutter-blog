@@ -17,6 +17,20 @@ session copy, profile cache and app metadata all live in `belog.sqlite`.
 
 ## Schema versions
 
+### v23 - the local article library (2026-11-29)
+
+`local_articles` (`id` primary key, `title`, `content`, `tags`, `is_draft`,
+`created_at`, `updated_at`, `revision`) plus two ordering indexes. It has no
+`backend` and no `source` column on purpose: the table is the namespace, and a
+row in it belongs to the device rather than to whichever API origin the install
+happens to point at - see `docs/adr/0004-local-library-own-table.md`. The step
+is guarded by a table check, so a database whose version marker lagged behind an
+interrupted upgrade cannot have its library rebuilt out from under its owner.
+
+The backup boundary below therefore also applies to this table: unpublished
+writing lives here, it is not synced anywhere, and it will **not** survive an
+Android device transfer, because the app opts out of backup wholesale.
+
 `schemaVersion` is 22. The v17 migration rebuilds cache and history tables to
 add backend keys while retaining all old row values in an unattributed
 namespace. It does not assign these rows to the currently configured server.

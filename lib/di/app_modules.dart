@@ -7,6 +7,7 @@ import 'package:belog/di/core_module.dart';
 import 'package:belog/di/dependency_context.dart';
 import 'package:belog/di/editor_module.dart';
 import 'package:belog/di/inbox_module.dart';
+import 'package:belog/di/local_library_module.dart';
 import 'package:belog/di/publish_queue_module.dart';
 import 'package:belog/di/user_module.dart';
 import 'package:get_it/get_it.dart';
@@ -30,6 +31,7 @@ const List<DependencyModule> appModules = [
   registerInboxModule,
   registerPublishQueueModule,
   registerCoreModule,
+  registerLocalLibraryModule,
 ];
 
 /// Registers [modules] (all of [appModules] by default) on [locator].
