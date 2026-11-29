@@ -1,0 +1,26 @@
+# 架构决策记录（ADR）
+
+> 状态：active ｜ 最后核对：2026-11-29 @ bd202d0
+
+本目录记的是**已经决定的事**：为什么这样决定、否决过哪些替代方案、代价是什么。
+每条一个文件，编号递增，文件名 `NNNN-短横线标题.md`。
+
+为什么客户端仓库现在才引入：决策此前散在 41 份 `docs/*.md` 与 PR 说明里，读的人要
+自己拼；而「多来源」这类改动会连续踩到同一批被否决过的方案（token 进 bundle、
+`if (isNotion)` 分支、放宽启动门禁）。ADR 的作用就是让这些结论带上日期与理由，
+不必每次重新争论。
+
+约定：
+
+- 状态只写 `proposed` / `accepted` / `superseded`（写在文件头的 `> 状态：` 行里，格式受
+  `tool/ci/check_doc_claims.sh` 约束，因此正文用「本决策：accepted」表达 ADR 自己的状态）；
+- 每条必须有「否决的方案」与「后果」两节：没有否决记录的决策说明没比较过；
+- 代码与 ADR 不一致时，**以代码为准并立刻改 ADR**，不改代码去迁就旧文；
+- 相关实现细节仍在各自文档里（`docs/architecture.md`、`docs/sqlite-storage.md` 等），
+  ADR 不复述实现，只记决定。
+
+| 编号 | 决策 | 状态 |
+| --- | --- | --- |
+| [0001](0001-record-architecture-decisions.md) | 客户端仓库引入 ADR | accepted |
+| [0002](0002-source-namespaced-local-storage.md) | 本地存储按「来源」命名空间隔离 | accepted |
+| [0003](0003-capability-declared-content-sources.md) | 内容源用能力声明，不在 UI 里分叉 | proposed |
