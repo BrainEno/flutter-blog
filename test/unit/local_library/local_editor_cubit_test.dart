@@ -110,21 +110,24 @@ void main() {
     _ok(await repository.create(_seed(body: body)));
   }
 
-  test('a new article is written on the first save and reports saved', () async {
-    final cubit = editorFor(counting, articleId: null);
-    addTearDown(cubit.close);
-    await cubit.load();
-    expect(cubit.state.loading, isFalse);
-    expect(cubit.state.status, LocalSaveStatus.idle);
+  test(
+    'a new article is written on the first save and reports saved',
+    () async {
+      final cubit = editorFor(counting, articleId: null);
+      addTearDown(cubit.close);
+      await cubit.load();
+      expect(cubit.state.loading, isFalse);
+      expect(cubit.state.status, LocalSaveStatus.idle);
 
-    cubit.edit(title: 'Hi', body: 'Body');
-    expect(cubit.state.status, LocalSaveStatus.unsaved);
-    expect(await cubit.flush(), isTrue);
+      cubit.edit(title: 'Hi', body: 'Body');
+      expect(cubit.state.status, LocalSaveStatus.unsaved);
+      expect(await cubit.flush(), isTrue);
 
-    expect(cubit.state.status, LocalSaveStatus.saved);
-    expect(cubit.state.articleId, _id);
-    expect(_ok(await repository.get(_id))?.title, 'Hi');
-  });
+      expect(cubit.state.status, LocalSaveStatus.saved);
+      expect(cubit.state.articleId, _id);
+      expect(_ok(await repository.get(_id))?.title, 'Hi');
+    },
+  );
 
   test('an untouched new article is never written', () async {
     final cubit = editorFor(counting, articleId: null);
@@ -172,24 +175,27 @@ void main() {
     expect(_ok(await repository.get(_id))?.body, 'typed while offline');
   });
 
-  test('queued saves run in order and a stale save never overwrites newer text', () async {
-    await seed();
-    final cubit = editorFor(counting);
-    addTearDown(cubit.close);
-    await cubit.load();
+  test(
+    'queued saves run in order and a stale save never overwrites newer text',
+    () async {
+      await seed();
+      final cubit = editorFor(counting);
+      addTearDown(cubit.close);
+      await cubit.load();
 
-    cubit.edit(title: 'Title', body: 'one');
-    final first = cubit.save();
-    cubit.edit(title: 'Title', body: 'two');
-    final second = cubit.save();
-    await Future.wait([first, second]);
+      cubit.edit(title: 'Title', body: 'one');
+      final first = cubit.save();
+      cubit.edit(title: 'Title', body: 'two');
+      final second = cubit.save();
+      await Future.wait([first, second]);
 
-    final stored = _ok(await repository.get(_id));
-    expect(stored?.body, 'two');
-    expect(stored?.revision, 2);
-    expect(cubit.state.error, isNull);
-    expect(cubit.state.status, LocalSaveStatus.saved);
-  });
+      final stored = _ok(await repository.get(_id));
+      expect(stored?.body, 'two');
+      expect(stored?.revision, 2);
+      expect(cubit.state.error, isNull);
+      expect(cubit.state.status, LocalSaveStatus.saved);
+    },
+  );
 
   test('a late autosave after delete does not revive the article', () async {
     await seed();
@@ -208,31 +214,34 @@ void main() {
     expect(_ok(await repository.getAutosave(_id)), isNull);
   });
 
-  test('a crash leaves a buffer that the next open restores and then clears', () async {
-    await seed(body: 'saved');
-    // What the process left behind: the buffer was written, the commit never ran.
-    _ok(
-      await repository.putAutosave(
-        LocalAutosave(
-          articleId: _id,
-          title: 'Title',
-          body: 'typed before the crash',
-          baseRevision: 0,
-          savedAt: _t0,
+  test(
+    'a crash leaves a buffer that the next open restores and then clears',
+    () async {
+      await seed(body: 'saved');
+      // What the process left behind: the buffer was written, the commit never ran.
+      _ok(
+        await repository.putAutosave(
+          LocalAutosave(
+            articleId: _id,
+            title: 'Title',
+            body: 'typed before the crash',
+            baseRevision: 0,
+            savedAt: _t0,
+          ),
         ),
-      ),
-    );
+      );
 
-    final reopened = editorFor(counting);
-    addTearDown(reopened.close);
-    await reopened.load();
-    expect(reopened.state.recovered, isTrue);
-    expect(reopened.state.body, 'typed before the crash');
+      final reopened = editorFor(counting);
+      addTearDown(reopened.close);
+      await reopened.load();
+      expect(reopened.state.recovered, isTrue);
+      expect(reopened.state.body, 'typed before the crash');
 
-    expect(await reopened.flush(), isTrue);
-    expect(_ok(await repository.get(_id))?.body, 'typed before the crash');
-    expect(_ok(await repository.getAutosave(_id)), isNull);
-  });
+      expect(await reopened.flush(), isTrue);
+      expect(_ok(await repository.get(_id))?.body, 'typed before the crash');
+      expect(_ok(await repository.getAutosave(_id)), isNull);
+    },
+  );
 
   test('a buffer typed against an older revision is not restored', () async {
     await seed(body: 'v0');
@@ -256,24 +265,27 @@ void main() {
     expect(cubit.state.body, 'v1');
   });
 
-  test('a second writer is told about the conflict and nothing is overwritten', () async {
-    await seed(body: 'base');
-    final first = editorFor(repository);
-    final second = editorFor(repository);
-    addTearDown(first.close);
-    addTearDown(second.close);
-    await first.load();
-    await second.load();
+  test(
+    'a second writer is told about the conflict and nothing is overwritten',
+    () async {
+      await seed(body: 'base');
+      final first = editorFor(repository);
+      final second = editorFor(repository);
+      addTearDown(first.close);
+      addTearDown(second.close);
+      await first.load();
+      await second.load();
 
-    first.edit(title: 'Title', body: 'from A');
-    expect(await first.flush(), isTrue);
+      first.edit(title: 'Title', body: 'from A');
+      expect(await first.flush(), isTrue);
 
-    second.edit(title: 'Title', body: 'from B');
-    expect(await second.flush(), isFalse);
-    expect(second.state.error, LocalEditorError.conflict);
-    expect(second.state.status, LocalSaveStatus.failed);
-    expect(_ok(await repository.get(_id))?.body, 'from A');
-  });
+      second.edit(title: 'Title', body: 'from B');
+      expect(await second.flush(), isFalse);
+      expect(second.state.error, LocalEditorError.conflict);
+      expect(second.state.status, LocalSaveStatus.failed);
+      expect(_ok(await repository.get(_id))?.body, 'from A');
+    },
+  );
 
   test('a deleted article opened from a stale link shows as missing', () async {
     final cubit = editorFor(repository);

@@ -84,25 +84,26 @@ void main() {
     expect(find.text(_zh.localLibraryNew), findsOneWidget);
   });
 
-  testWidgets('create, type, and the status reports saved only after the write', (
-    tester,
-  ) async {
-    await _pumpLocalApp(tester, localRouter());
-    await tester.tap(find.text(_zh.localLibraryNew));
-    await settle(tester);
+  testWidgets(
+    'create, type, and the status reports saved only after the write',
+    (tester) async {
+      await _pumpLocalApp(tester, localRouter());
+      await tester.tap(find.text(_zh.localLibraryNew));
+      await settle(tester);
 
-    await tester.enterText(find.byType(TextField).at(0), 'Morning');
-    await tester.pump();
-    expect(find.text(_zh.localEditorStatusUnsaved), findsOneWidget);
-    expect(find.text(_zh.localEditorStatusSaved), findsNothing);
+      await tester.enterText(find.byType(TextField).at(0), 'Morning');
+      await tester.pump();
+      expect(find.text(_zh.localEditorStatusUnsaved), findsOneWidget);
+      expect(find.text(_zh.localEditorStatusSaved), findsNothing);
 
-    await tester.pump(AppDurations.localAutosaveDebounce);
-    await settle(tester);
-    expect(find.text(_zh.localEditorStatusSaved), findsOneWidget);
+      await tester.pump(AppDurations.localAutosaveDebounce);
+      await settle(tester);
+      expect(find.text(_zh.localEditorStatusSaved), findsOneWidget);
 
-    final stored = await _listed(tester, repository);
-    expect(stored.map((a) => a.title), ['Morning']);
-  });
+      final stored = await _listed(tester, repository);
+      expect(stored.map((a) => a.title), ['Morning']);
+    },
+  );
 
   testWidgets('back saves the pending text before leaving the editor', (
     tester,
@@ -172,51 +173,49 @@ void main() {
     expect((await _listed(tester, repository)).single.id, _id);
   });
 
-  testWidgets('an expired or refused no-wave session does not eject the editor', (
-    tester,
-  ) async {
-    final appUser = AppUserCubit();
-    addTearDown(appUser.close);
-    appUser.updateUser(
-      User(
-        id: 'u1',
-        email: 'u1@example.invalid',
-        name: 'U1',
-        updatedAt: DateTime.utc(2024),
-      ),
-    );
-    serviceLocator.registerSingleton<LocalArticleRepository>(repository);
-    addTearDown(() => serviceLocator.unregister<LocalArticleRepository>());
-    final handle = createAppRouter(
-      appUserCubit: appUser,
-      initialLocation: RoutePaths.localNew,
-    );
-    addTearDown(handle.dispose);
+  testWidgets(
+    'an expired or refused no-wave session does not eject the editor',
+    (tester) async {
+      final appUser = AppUserCubit();
+      addTearDown(appUser.close);
+      appUser.updateUser(
+        User(
+          id: 'u1',
+          email: 'u1@example.invalid',
+          name: 'U1',
+          updatedAt: DateTime.utc(2024),
+        ),
+      );
+      serviceLocator.registerSingleton<LocalArticleRepository>(repository);
+      addTearDown(() => serviceLocator.unregister<LocalArticleRepository>());
+      final handle = createAppRouter(
+        appUserCubit: appUser,
+        initialLocation: RoutePaths.localNew,
+      );
+      addTearDown(handle.dispose);
 
-    await tester.pumpWidget(
-      MaterialApp.router(
-        locale: const Locale('zh'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        routerConfig: handle.router,
-      ),
-    );
-    await settle(tester);
-    expect(find.byType(LocalEditorPage), findsOneWidget);
+      await tester.pumpWidget(
+        MaterialApp.router(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          routerConfig: handle.router,
+        ),
+      );
+      await settle(tester);
+      expect(find.byType(LocalEditorPage), findsOneWidget);
 
-    // The refresh failed and the session is gone: the editor stays put.
-    appUser.updateUser(null);
-    await settle(tester);
-    expect(find.byType(LocalEditorPage), findsOneWidget);
+      // The refresh failed and the session is gone: the editor stays put.
+      appUser.updateUser(null);
+      await settle(tester);
+      expect(find.byType(LocalEditorPage), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField).at(0), 'Still writing');
-    await tester.pump();
-    await tester.pump(AppDurations.localAutosaveDebounce);
-    await settle(tester);
-    expect(find.text(_zh.localEditorStatusSaved), findsOneWidget);
-    expect(
-      (await _listed(tester, repository)).single.title,
-      'Still writing',
-    );
-  });
+      await tester.enterText(find.byType(TextField).at(0), 'Still writing');
+      await tester.pump();
+      await tester.pump(AppDurations.localAutosaveDebounce);
+      await settle(tester);
+      expect(find.text(_zh.localEditorStatusSaved), findsOneWidget);
+      expect((await _listed(tester, repository)).single.title, 'Still writing');
+    },
+  );
 }

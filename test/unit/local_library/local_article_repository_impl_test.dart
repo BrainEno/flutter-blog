@@ -65,76 +65,84 @@ void main() {
     expect(_right(await repository.list()), isEmpty);
   });
 
-  test('commit at the read revision advances it and clears the buffer', () async {
-    _right(await repository.create(_article()));
-    _right(
-      await repository.putAutosave(
-        LocalAutosave(
-          articleId: _id,
-          title: 'T',
-          body: 'buffered',
-          baseRevision: 0,
-          savedAt: _t0,
+  test(
+    'commit at the read revision advances it and clears the buffer',
+    () async {
+      _right(await repository.create(_article()));
+      _right(
+        await repository.putAutosave(
+          LocalAutosave(
+            articleId: _id,
+            title: 'T',
+            body: 'buffered',
+            baseRevision: 0,
+            savedAt: _t0,
+          ),
         ),
-      ),
-    );
-    final saved = _right(
-      await repository.commit(
-        _article(body: 'committed'),
-        expectedRevision: 0,
-      ),
-    );
-    expect(saved.revision, 1);
-    expect(_right(await repository.getAutosave(_id)), isNull);
-  });
-
-  test('a stale commit fails with the conflict code and keeps the row', () async {
-    _right(await repository.create(_article()));
-    _right(
-      await repository.commit(_article(body: 'first'), expectedRevision: 0),
-    );
-    final failure = _left(
-      await repository.commit(_article(body: 'second'), expectedRevision: 0),
-    );
-    expect(failure.code, LocalArticleFailureCodes.conflict);
-    expect(_right(await repository.get(_id))?.body, 'first');
-  });
-
-  test('a commit to a deleted article is notFound and does not revive it', () async {
-    _right(await repository.create(_article()));
-    _right(await repository.delete(_id));
-    final failure = _left(
-      await repository.commit(_article(body: 'late'), expectedRevision: 0),
-    );
-    expect(failure.code, LocalArticleFailureCodes.notFound);
-    expect(_right(await repository.get(_id)), isNull);
-  });
-
-  test('an autosave for a deleted article is refused and leaves no buffer', () async {
-    _right(await repository.create(_article()));
-    _right(await repository.delete(_id));
-    final failure = _left(
-      await repository.putAutosave(
-        LocalAutosave(
-          articleId: _id,
-          title: 'T',
-          body: 'late',
-          baseRevision: 0,
-          savedAt: _t0,
+      );
+      final saved = _right(
+        await repository.commit(
+          _article(body: 'committed'),
+          expectedRevision: 0,
         ),
-      ),
-    );
-    expect(failure.code, LocalArticleFailureCodes.notFound);
-    expect(_right(await repository.getAutosave(_id)), isNull);
-  });
+      );
+      expect(saved.revision, 1);
+      expect(_right(await repository.getAutosave(_id)), isNull);
+    },
+  );
+
+  test(
+    'a stale commit fails with the conflict code and keeps the row',
+    () async {
+      _right(await repository.create(_article()));
+      _right(
+        await repository.commit(_article(body: 'first'), expectedRevision: 0),
+      );
+      final failure = _left(
+        await repository.commit(_article(body: 'second'), expectedRevision: 0),
+      );
+      expect(failure.code, LocalArticleFailureCodes.conflict);
+      expect(_right(await repository.get(_id))?.body, 'first');
+    },
+  );
+
+  test(
+    'a commit to a deleted article is notFound and does not revive it',
+    () async {
+      _right(await repository.create(_article()));
+      _right(await repository.delete(_id));
+      final failure = _left(
+        await repository.commit(_article(body: 'late'), expectedRevision: 0),
+      );
+      expect(failure.code, LocalArticleFailureCodes.notFound);
+      expect(_right(await repository.get(_id)), isNull);
+    },
+  );
+
+  test(
+    'an autosave for a deleted article is refused and leaves no buffer',
+    () async {
+      _right(await repository.create(_article()));
+      _right(await repository.delete(_id));
+      final failure = _left(
+        await repository.putAutosave(
+          LocalAutosave(
+            articleId: _id,
+            title: 'T',
+            body: 'late',
+            baseRevision: 0,
+            savedAt: _t0,
+          ),
+        ),
+      );
+      expect(failure.code, LocalArticleFailureCodes.notFound);
+      expect(_right(await repository.getAutosave(_id)), isNull);
+    },
+  );
 
   test('search matches titles and the library filters by it', () async {
     _right(await repository.create(_article(title: 'Alpha notes')));
-    _right(
-      await repository.create(
-        _article(id: 'local:aaaa', title: 'Beta'),
-      ),
-    );
+    _right(await repository.create(_article(id: 'local:aaaa', title: 'Beta')));
     final hits = _right(await repository.list(query: 'alpha'));
     expect(hits.map((a) => a.title), ['Alpha notes']);
   });

@@ -11,20 +11,14 @@ void main() {
     });
 
     test('a configured origin selects the no-wave launch', () {
-      expect(
-        startupModeFor('https://api.example.invalid'),
-        StartupMode.nowave,
-      );
+      expect(startupModeFor('https://api.example.invalid'), StartupMode.nowave);
     });
 
     test('a malformed origin is NOT downgraded to local-only', () {
       // The mode is still no-wave, so the existing validation throws and the
       // startup failure screen explains the broken configuration.
       expect(startupModeFor('not a url'), StartupMode.nowave);
-      expect(
-        () => parseApiBaseUrlSetting('not a url'),
-        throwsA(anything),
-      );
+      expect(() => parseApiBaseUrlSetting('not a url'), throwsA(anything));
     });
   });
 }

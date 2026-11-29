@@ -71,18 +71,21 @@ void main() {
     await database.close();
   });
 
-  test('A. fresh install: no API origin starts local-only and can write', () async {
-    expect(startupModeFor(null), StartupMode.localOnly);
+  test(
+    'A. fresh install: no API origin starts local-only and can write',
+    () async {
+      expect(startupModeFor(null), StartupMode.localOnly);
 
-    final locator = GetIt.asNewInstance();
-    addTearDown(locator.reset);
-    registerLocalOnlyModules(locator, database);
-    expect(locator.isRegistered<NowaveApiClient>(), isFalse);
+      final locator = GetIt.asNewInstance();
+      addTearDown(locator.reset);
+      registerLocalOnlyModules(locator, database);
+      expect(locator.isRegistered<NowaveApiClient>(), isFalse);
 
-    final local = locator<LocalArticleRepository>();
-    _ok(await local.create(_article(title: 'First note')));
-    expect(_ok(await local.list()).single.title, 'First note');
-  });
+      final local = locator<LocalArticleRepository>();
+      _ok(await local.create(_article(title: 'First note')));
+      expect(_ok(await local.list()).single.title, 'First note');
+    },
+  );
 
   test('B. reopen: articles and an unsaved buffer survive a restart', () async {
     final directory = Directory.systemTemp.createTempSync('local_first_b');
@@ -113,10 +116,7 @@ void main() {
       SqliteLocalArticleStore(reopened),
     );
     expect(_ok(await secondRepo.get(_id))?.body, 'kept');
-    expect(
-      _ok(await secondRepo.getAutosave(_id))?.body,
-      'unsaved at kill',
-    );
+    expect(_ok(await secondRepo.getAutosave(_id))?.body, 'unsaved at kill');
   });
 
   test('C. offline CRUD works with no network client registered', () async {
@@ -138,33 +138,39 @@ void main() {
     expect(_ok(await local.get(_id)), isNull);
   });
 
-  test('D. token expiry: an editor keeps saving after the session expires', () async {
-    final appUser = AppUserCubit();
-    addTearDown(appUser.close);
-    appUser.updateUser(_user('a'));
-    _ok(await repository.create(_article()));
+  test(
+    'D. token expiry: an editor keeps saving after the session expires',
+    () async {
+      final appUser = AppUserCubit();
+      addTearDown(appUser.close);
+      appUser.updateUser(_user('a'));
+      _ok(await repository.create(_article()));
 
-    final editor = _editor(repository);
-    addTearDown(editor.close);
-    await editor.load();
+      final editor = _editor(repository);
+      addTearDown(editor.close);
+      await editor.load();
 
-    appUser.updateUser(null); // the access token expired; no session now
-    editor.edit(title: 'Title', body: 'written after expiry');
-    expect(await editor.flush(), isTrue);
-    expect(_ok(await repository.get(_id))?.body, 'written after expiry');
-  });
+      appUser.updateUser(null); // the access token expired; no session now
+      editor.edit(title: 'Title', body: 'written after expiry');
+      expect(await editor.flush(), isTrue);
+      expect(_ok(await repository.get(_id))?.body, 'written after expiry');
+    },
+  );
 
-  test('E. refresh failure: local data is unchanged by the session dropping', () async {
-    final appUser = AppUserCubit();
-    addTearDown(appUser.close);
-    appUser.updateUser(_user('a'));
-    _ok(await repository.create(_article(title: 'Mine')));
-    final before = _ok(await repository.list());
+  test(
+    'E. refresh failure: local data is unchanged by the session dropping',
+    () async {
+      final appUser = AppUserCubit();
+      addTearDown(appUser.close);
+      appUser.updateUser(_user('a'));
+      _ok(await repository.create(_article(title: 'Mine')));
+      final before = _ok(await repository.list());
 
-    appUser.updateUser(null); // a refresh failure clears the session
-    expect(_ok(await repository.list()), before);
-    expect(_ok(await repository.get(_id))?.title, 'Mine');
-  });
+      appUser.updateUser(null); // a refresh failure clears the session
+      expect(_ok(await repository.list()), before);
+      expect(_ok(await repository.get(_id))?.title, 'Mine');
+    },
+  );
 
   test('F. rapid edits: a burst of keystrokes is one write', () async {
     _ok(await repository.create(_article()));
@@ -182,41 +188,44 @@ void main() {
     expect(stored?.revision, 1);
   });
 
-  test('G. delete then a late autosave does not bring the article back', () async {
-    _ok(await repository.create(_article()));
-    final editor = _editor(repository);
-    addTearDown(editor.close);
-    await editor.load();
+  test(
+    'G. delete then a late autosave does not bring the article back',
+    () async {
+      _ok(await repository.create(_article()));
+      final editor = _editor(repository);
+      addTearDown(editor.close);
+      await editor.load();
 
-    editor.edit(title: 'Title', body: 'typing');
-    expect(await editor.deleteArticle(), isTrue);
-    editor.edit(title: 'Title', body: 'late autosave');
-    await editor.save();
-    await Future<void>.delayed(_quiet);
+      editor.edit(title: 'Title', body: 'typing');
+      expect(await editor.deleteArticle(), isTrue);
+      editor.edit(title: 'Title', body: 'late autosave');
+      await editor.save();
+      await Future<void>.delayed(_quiet);
 
-    expect(_ok(await repository.get(_id)), isNull);
-    expect(_ok(await repository.list()), isEmpty);
-    expect(_ok(await repository.getAutosave(_id)), isNull);
-  });
+      expect(_ok(await repository.get(_id)), isNull);
+      expect(_ok(await repository.list()), isEmpty);
+      expect(_ok(await repository.getAutosave(_id)), isNull);
+    },
+  );
 
-  test('H. account switch: local articles are not cleared by switching', () async {
-    final appUser = AppUserCubit();
-    addTearDown(appUser.close);
-    _ok(await repository.create(_article(title: 'Device only')));
+  test(
+    'H. account switch: local articles are not cleared by switching',
+    () async {
+      final appUser = AppUserCubit();
+      addTearDown(appUser.close);
+      _ok(await repository.create(_article(title: 'Device only')));
 
-    appUser.updateUser(_user('a'));
-    appUser.updateUser(_user('b'));
-    appUser.updateUser(null);
+      appUser.updateUser(_user('a'));
+      appUser.updateUser(_user('b'));
+      appUser.updateUser(null);
 
-    final articles = _ok(await repository.list());
-    expect(articles.map((a) => a.title), ['Device only']);
-  });
+      final articles = _ok(await repository.list());
+      expect(articles.map((a) => a.title), ['Device only']);
+    },
+  );
 
   test('I. no-wave regression: a configured origin still selects no-wave', () {
-    expect(
-      startupModeFor('https://api.example.invalid'),
-      StartupMode.nowave,
-    );
+    expect(startupModeFor('https://api.example.invalid'), StartupMode.nowave);
     expect(
       parseApiBaseUrlSetting('https://api.example.invalid').host,
       'api.example.invalid',
@@ -224,22 +233,25 @@ void main() {
     expect(() => parseApiBaseUrlSetting('not a url'), throwsA(anything));
   });
 
-  test('J. concurrent writers: one wins, the other is refused, nothing is lost', () async {
-    _ok(await repository.create(_article(body: 'base')));
-    final a = _editor(repository);
-    final b = _editor(repository);
-    addTearDown(a.close);
-    addTearDown(b.close);
-    await a.load();
-    await b.load();
+  test(
+    'J. concurrent writers: one wins, the other is refused, nothing is lost',
+    () async {
+      _ok(await repository.create(_article(body: 'base')));
+      final a = _editor(repository);
+      final b = _editor(repository);
+      addTearDown(a.close);
+      addTearDown(b.close);
+      await a.load();
+      await b.load();
 
-    a.edit(title: 'Title', body: 'from A');
-    b.edit(title: 'Title', body: 'from B');
-    final results = await Future.wait([a.flush(), b.flush()]);
+      a.edit(title: 'Title', body: 'from A');
+      b.edit(title: 'Title', body: 'from B');
+      final results = await Future.wait([a.flush(), b.flush()]);
 
-    expect(results.where((ok) => ok).length, 1);
-    final stored = _ok(await repository.get(_id));
-    expect(['from A', 'from B'], contains(stored?.body));
-    expect(stored?.revision, 1);
-  });
+      expect(results.where((ok) => ok).length, 1);
+      final stored = _ok(await repository.get(_id));
+      expect(['from A', 'from B'], contains(stored?.body));
+      expect(stored?.revision, 1);
+    },
+  );
 }
