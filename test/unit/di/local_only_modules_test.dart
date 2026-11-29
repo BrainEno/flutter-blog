@@ -22,16 +22,19 @@ void main() {
     await database.close();
   });
 
-  test('the local-only container has the Local library and no no-wave wiring', () {
-    registerLocalOnlyModules(locator, database);
+  test(
+    'the local-only container has the Local library and no no-wave wiring',
+    () {
+      registerLocalOnlyModules(locator, database);
 
-    expect(locator.isRegistered<LocalArticleRepository>(), isTrue);
-    expect(locator<LocalArticleRepository>(), isNotNull);
+      expect(locator.isRegistered<LocalArticleRepository>(), isTrue);
+      expect(locator<LocalArticleRepository>(), isNotNull);
 
-    // The Local source cannot reach no-wave: the client, the session and the
-    // auth bloc are simply not in this container.
-    expect(locator.isRegistered<NowaveApiClient>(), isFalse);
-    expect(locator.isRegistered<NowaveSessionManager>(), isFalse);
-    expect(locator.isRegistered<AuthBloc>(), isFalse);
-  });
+      // The Local source cannot reach no-wave: the client, the session and the
+      // auth bloc are simply not in this container.
+      expect(locator.isRegistered<NowaveApiClient>(), isFalse);
+      expect(locator.isRegistered<NowaveSessionManager>(), isFalse);
+      expect(locator.isRegistered<AuthBloc>(), isFalse);
+    },
+  );
 }

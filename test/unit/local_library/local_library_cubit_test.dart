@@ -49,10 +49,9 @@ void main() {
     await cubit.load(query: 'needle');
     expect(await cubit.delete('local:bbbb'), isTrue);
     expect(cubit.state.articles, isEmpty);
-    final stored = (await repository.get('local:bbbb')).fold(
-      (failure) => fail(failure.message),
-      (article) => article,
-    );
+    final stored = (await repository.get(
+      'local:bbbb',
+    )).fold((failure) => fail(failure.message), (article) => article);
     expect(stored, isNull);
   });
 }

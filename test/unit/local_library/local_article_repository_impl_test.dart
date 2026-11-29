@@ -24,9 +24,8 @@ LocalArticle _article({
 );
 
 T _right<T>(Either<Failure, T> result) => result.fold(
-  (failure) => fail(
-    'expected success, got ${failure.code}: ${failure.message}',
-  ),
+  (failure) =>
+      fail('expected success, got ${failure.code}: ${failure.message}'),
   (value) => value,
 );
 
