@@ -70,8 +70,6 @@
 - [Notion 内容源评估](notion-content-source-assessment.md)：直接 Notion 数据库内容源
   的未实现评估；编辑器的 Notion bundle 导入/导出属于已接入的独立能力，行为说明见
   [功能清单](features.md)「Notion 导入 / 导出」，范围摘要见根 README「Notion 的范围」。
-- [多内容源实施方案](multi-source-client-plan.md)：no-wave / 本地 vault / Notion 数据库三源切换、
-  Notion 实时回写与分期；仅为方案稿，尚无代码实现。
 
 ## 工程与质量门禁
 
