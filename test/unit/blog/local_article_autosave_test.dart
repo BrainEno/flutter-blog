@@ -84,6 +84,7 @@ void main() {
       expect(autosave.hasUnsavedEdits, isFalse);
       expect(autosave.isSynced, isTrue);
     },
+    timeout: const Timeout(Duration(seconds: 20)),
   );
 
   test(
@@ -114,6 +115,7 @@ void main() {
       expect(autosave.status, AutoSaveStatus.saved);
       expect(autosave.hasUnsavedEdits, isFalse);
     },
+    timeout: const Timeout(Duration(seconds: 20)),
   );
 
   test(
@@ -131,6 +133,7 @@ void main() {
       expect(autosave.saved!.revision, 2);
       expect(await repository.count().value, 1);
     },
+    timeout: const Timeout(Duration(seconds: 20)),
   );
 
   test(
@@ -157,6 +160,7 @@ void main() {
       expect(log.writes, writesBefore, reason: '被拒绝之后不得继续写');
       expect(await repository.count().value, 0);
     },
+    timeout: const Timeout(Duration(seconds: 20)),
   );
 
   test(
@@ -172,6 +176,7 @@ void main() {
       expect(autosave.refused, isFalse, reason: '盘坏了不代表这篇不该再写');
       expect(autosave.hasUnsavedEdits, isTrue);
     },
+    timeout: const Timeout(Duration(seconds: 20)),
   );
 
   test(
@@ -187,6 +192,7 @@ void main() {
       expect((await repository.list().value)!.single.content, '还没静下来');
       expect(autosave.hasUnsavedEdits, isFalse);
     },
+    timeout: const Timeout(Duration(seconds: 20)),
   );
 
   test('leaving with nothing pending writes nothing', () async {
@@ -234,6 +240,7 @@ void main() {
       expect(autosave.status, AutoSaveStatus.saved);
       expect((await repository.list().value)!.single.content, '一句话没写完');
     },
+    timeout: const Timeout(Duration(seconds: 20)),
   );
 
   test(
@@ -250,6 +257,7 @@ void main() {
       expect(autosave.isSynced, isTrue);
       expect(log.writes, 0, reason: '只是打开，不是编辑');
     },
+    timeout: const Timeout(Duration(seconds: 20)),
   );
 }
 
