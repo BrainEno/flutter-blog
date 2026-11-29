@@ -56,13 +56,18 @@ void main() {
   testWidgets(
     'a failed write is reported as a failure, never as saved',
     (tester) async {
+      const broken = Failure(
+        'disk full',
+        kind: FailureKind.storage,
+        code: LocalArticleFailureCodes.storage,
+      );
+      // 两条写路径都置为失败：已存文章走 commit，新文章第一次落盘走 create。
+      // 这条测的是「写盘失败时界面不许说已保存」，与它选中哪条路径无关。
       final repository = _ScriptedRepository()
-        ..commitFailure = const Failure(
-          'disk full',
-          kind: FailureKind.storage,
-          code: LocalArticleFailureCodes.storage,
-        );
-      await _pumpEditor(tester, repository: repository);
+        ..rows[_id] = article()
+        ..commitFailure = broken
+        ..createFailure = broken;
+      await _pumpEditor(tester, repository: repository, articleId: _id);
       await tester.enterText(find.byType(TextField).at(0), '写到一半');
       await tester.pump();
       await tester.pump(AppDurations.localAutosaveDebounce);
@@ -91,7 +96,9 @@ void main() {
         '写到一半',
         reason: '取消离开之后，编辑器里的字必须还在',
       );
-    }, timeout: const Timeout(Duration(seconds: 30)));
+    },
+    timeout: const Timeout(Duration(seconds: 30)),
+  );
 
   testWidgets(
     'a conflict is named, and the next successful save clears it',
@@ -123,7 +130,9 @@ void main() {
         4,
         reason: '重试必须基于当前版，而不是把 revision 写回旧值',
       );
-    }, timeout: const Timeout(Duration(seconds: 30)));
+    },
+    timeout: const Timeout(Duration(seconds: 30)),
+  );
 
   testWidgets(
     'an article deleted elsewhere opens as missing, not as an empty draft',
@@ -136,7 +145,9 @@ void main() {
         findsNothing,
         reason: '空编辑器会被当成一篇新文章，接着就把已删的 id 写回去',
       );
-    }, timeout: const Timeout(Duration(seconds: 30)));
+    },
+    timeout: const Timeout(Duration(seconds: 30)),
+  );
 
   testWidgets(
     'a buffer from before the close is shown as recovered',
@@ -150,7 +161,9 @@ void main() {
         tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
         '没存就断了',
       );
-    }, timeout: const Timeout(Duration(seconds: 30)));
+    },
+    timeout: const Timeout(Duration(seconds: 30)),
+  );
 
   testWidgets(
     'a buffer that no longer applies is kept and announced, not discarded',
@@ -171,7 +184,9 @@ void main() {
         '我这里的旧稿',
         reason: '提示之后还要留得住那份文本，否则作者连取回的机会都没有',
       );
-    }, timeout: const Timeout(Duration(seconds: 30)));
+    },
+    timeout: const Timeout(Duration(seconds: 30)),
+  );
 
   testWidgets(
     'a delete that fails leaves the article listed and says so',
@@ -199,7 +214,9 @@ void main() {
       await settle(tester);
       expect(find.text('留着我'), findsOneWidget, reason: '删不掉就不能从列表里消失');
       expect(find.text(_zh.localLibraryLoadFailed), findsOneWidget);
-    }, timeout: const Timeout(Duration(seconds: 30)));
+    },
+    timeout: const Timeout(Duration(seconds: 30)),
+  );
 }
 
 /// Pumps the real Local routes, so the back button, the leave guard and the
@@ -240,6 +257,7 @@ class _ScriptedRepository implements LocalArticleRepository {
   final Map<String, LocalArticle> rows = {};
   final Map<String, LocalAutosave> buffers = {};
   Failure? commitFailure;
+  Failure? createFailure;
   Failure? deleteFailure;
   int commits = 0;
   @override
@@ -257,6 +275,8 @@ class _ScriptedRepository implements LocalArticleRepository {
       right(rows[id]);
   @override
   Future<Either<Failure, LocalArticle>> create(LocalArticle article) async {
+    final failure = createFailure;
+    if (failure != null) return left(failure);
     rows[article.id] = article;
     return right(article);
   }

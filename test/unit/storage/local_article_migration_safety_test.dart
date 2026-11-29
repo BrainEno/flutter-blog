@@ -66,7 +66,9 @@ void main() {
       );
       expect(await db.countRows('blog_cache'), 2);
       expect(await db.userVersion(), 6);
-    }, timeout: const Timeout(Duration(seconds: 20)));
+    },
+    timeout: const Timeout(Duration(seconds: 20)),
+  );
 
   test(
     'a build killed between the rename and the drop recovers the stranded table',
@@ -101,7 +103,9 @@ void main() {
         reason: '重命名后的副本必须被搬回去，而不是被空表盖掉',
       );
       expect(await db.hasObject('blog_cache_v6'), isFalse);
-    }, timeout: const Timeout(Duration(seconds: 20)));
+    },
+    timeout: const Timeout(Duration(seconds: 20)),
+  );
 
   test(
     'a stranded reading history is recovered, because nothing can re-fetch it',
@@ -135,7 +139,9 @@ void main() {
         reason: '旧行没有归属，只能留在未归属命名空间里（v17 的既有约定）',
       );
       expect(await db.hasObject('reading_history_v16'), isFalse);
-    }, timeout: const Timeout(Duration(seconds: 20)));
+    },
+    timeout: const Timeout(Duration(seconds: 20)),
+  );
 
   test(
     'v1 migrates all the way to the current schema without losing a row',
@@ -197,7 +203,9 @@ void main() {
       expect(inserted.read<String>('tags'), '[]');
       expect(inserted.read<int>('revision'), 0);
       expect(inserted.read<String?>('folder'), isNull);
-    }, timeout: const Timeout(Duration(seconds: 20)));
+    },
+    timeout: const Timeout(Duration(seconds: 20)),
+  );
 
   test(
     're-opening a migrated file re-runs nothing and changes nothing',
@@ -229,7 +237,9 @@ void main() {
       expect(kept.read<String>('title'), 'T');
       expect(await db.countRows('local_article_autosaves'), 1);
       expect(await db.userVersion(), migrated.schemaVersion);
-    }, timeout: const Timeout(Duration(seconds: 20)));
+    },
+    timeout: const Timeout(Duration(seconds: 20)),
+  );
 
   test(
     'the Local tables carry the indexes and defaults the store relies on',
@@ -303,12 +313,14 @@ void main() {
         'INSERT INTO local_article_autosaves(article_id, title, body, '
         "base_revision, saved_at) VALUES('local:y', 'a', 'b', 0, 1)",
       );
-      await expectLater(
-        migrated.customStatement(
-          'INSERT INTO local_article_autosaves(article_id, title, body, '
-          "base_revision, saved_at) VALUES('local:y', 'c', 'd', 1, 2)",
-        ),
-        throwsA(anything),
+      // 包一层 async：`customStatement` 若在建语句阶段就同步抛错，直接把它交给
+      // expectLater 会让用例带着裸异常失败，而不是报「本该冲突却没有」。
+      Future<void> duplicate() async => migrated.customStatement(
+        'INSERT INTO local_article_autosaves(article_id, title, body, '
+        "base_revision, saved_at) VALUES('local:y', 'c', 'd', 1, 2)",
       );
-    }, timeout: const Timeout(Duration(seconds: 20)));
+      await expectLater(duplicate(), throwsA(anything));
+    },
+    timeout: const Timeout(Duration(seconds: 20)),
+  );
 }

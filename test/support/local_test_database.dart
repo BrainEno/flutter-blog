@@ -70,9 +70,7 @@ class LocalTestDatabase {
   /// loudly here costs one test and names the handle that is stuck.
   Future<T> _bounded<T>(Future<T> work, String why) => work.timeout(
     const Duration(seconds: 30),
-    onTimeout: () => throw StateError(
-      'LocalTestDatabase: $why (gave up after 30 s)',
-    ),
+    onTimeout: () => throw StateError('LocalTestDatabase: $why (after 30 s)'),
   );
 
   Future<void> dispose() async {

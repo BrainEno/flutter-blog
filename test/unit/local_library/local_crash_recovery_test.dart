@@ -90,7 +90,9 @@ void main() {
       expect(cubit.state.recovered, isTrue);
       expect(cubit.state.body, '打完但没存下来的段落');
       expect(right(await repositoryOver(db).get(id))!.body, '打完但没存下来的段落');
-    }, timeout: const Timeout(Duration(seconds: 20)));
+    },
+    timeout: const Timeout(Duration(seconds: 20)),
+  );
 
   test(
     'a buffer typed against an older revision never overwrites the row',
@@ -116,18 +118,16 @@ void main() {
       // Applied blind, this would be a silent overwrite of someone else's save;
       // deleted instead, it would be the author's own text vanishing. So: keep
       // the row, keep the buffer, and say that something needs a decision.
-      expect(
-        cubit.state.body,
-        '别人后来保存的版本',
-        reason: '行里的文本必须还是胜出的一方',
-      );
+      expect(cubit.state.body, '别人后来保存的版本', reason: '行里的文本必须还是胜出的一方');
       expect(cubit.state.error, LocalEditorError.conflict);
       expect(
         (await reopened.getAutosave(id))?.body,
         '我这里还没更新的旧字',
         reason: '未经确认就丢掉缓冲区，丢的可能是唯一的一份',
       );
-    }, timeout: const Timeout(Duration(seconds: 20)));
+    },
+    timeout: const Timeout(Duration(seconds: 20)),
+  );
 
   test(
     'a save interrupted mid-flight leaves the row and the buffer consistent',
@@ -164,7 +164,9 @@ void main() {
         isTrue,
         reason: '缓冲区要么已随提交清掉，要么仍是那份更新的文本，不能是提交内容的残渣',
       );
-    }, timeout: const Timeout(Duration(seconds: 20)));
+    },
+    timeout: const Timeout(Duration(seconds: 20)),
+  );
 
   test(
     'a database that cannot be read is a failure, not a crash or a false saved',
@@ -191,7 +193,9 @@ void main() {
         reason: '读不到就是读不到，界面不能显示「已保存」',
       );
       expect(cubit.state.error, LocalEditorError.storage);
-    }, timeout: const Timeout(Duration(seconds: 20)));
+    },
+    timeout: const Timeout(Duration(seconds: 20)),
+  );
 
   test('the second launch sees what the first one committed', () async {
     final harness = await LocalTestDatabase.create('double-start');
@@ -210,10 +214,11 @@ void main() {
       '第一个进程写的',
       reason: '重开必须看到上一次提交的正文',
     );
+    // 建档写下的是第 0 版，重开后读到的也是它；「第二个进程」必须基于当前版推进。
     right(
       await repositoryOver(second).commit(
-        article(body: '第二个进程改的', revision: 1),
-        expectedRevision: 1,
+        article(body: '第二个进程改的'),
+        expectedRevision: 0,
       ),
     );
     await harness.closeAll();
@@ -271,7 +276,9 @@ void main() {
       } else {
         expect(articles.single.body, '只打了这一句');
       }
-    }, timeout: const Timeout(Duration(seconds: 20)));
+    },
+    timeout: const Timeout(Duration(seconds: 20)),
+  );
 
   test(
     'an abandoned editor page keeps the pending text in the buffer',
@@ -299,7 +306,9 @@ void main() {
       final next = await openedEditor(repositoryOver(db), articleId: id);
       expect(next.state.recovered, isTrue);
       expect(next.state.body, '没按保存就离开了');
-    }, timeout: const Timeout(Duration(seconds: 20)));
+    },
+    timeout: const Timeout(Duration(seconds: 20)),
+  );
 
   test('a deleted article stays deleted through a reopen', () async {
     final harness = await LocalTestDatabase.create('deleted-stays');
