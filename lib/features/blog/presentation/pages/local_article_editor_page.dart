@@ -176,10 +176,9 @@ class _LocalArticleEditorPageState extends State<LocalArticleEditorPage> {
     if (!confirmed || !mounted) return;
     // A refusal is a failed delete, not a successful no-op: the editor only
     // stops writing when the row really went away.
-    final removed = (await _repository.delete(saved.id)).fold<bool>(
-      (_) => false,
-      (gone) => gone,
-    );
+    final removed = (await _repository.delete(
+      saved.id,
+    )).fold<bool>((_) => false, (gone) => gone);
     if (!mounted) return;
     if (!removed && _everSaved) {
       showSnackBar(context, l10n.localLibraryDeleteFailed);

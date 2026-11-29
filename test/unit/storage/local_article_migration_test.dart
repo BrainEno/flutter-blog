@@ -84,7 +84,8 @@ void main() {
     expect(
       (await db
               .customSelect('SELECT COUNT(*) AS n FROM blog_cache')
-              .getSingle()).read<int>('n'),
+              .getSingle())
+          .read<int>('n'),
       1,
       reason: '迁移不得动别人的行',
     );
@@ -117,7 +118,8 @@ void main() {
     expect(
       (await db
               .customSelect('SELECT COUNT(*) AS n FROM local_articles')
-              .getSingle()).read<int>('n'),
+              .getSingle())
+          .read<int>('n'),
       1,
     );
   });
