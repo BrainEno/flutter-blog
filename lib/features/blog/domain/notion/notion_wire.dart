@@ -81,10 +81,8 @@ class NotionDataSourceRef {
   final String title;
   final String? databaseId;
 
-  ArticleRemoteLink get remote => ArticleRemoteLink(
-    source: ArticleSourceId.notion,
-    id: id,
-  );
+  ArticleRemoteLink get remote =>
+      ArticleRemoteLink(source: ArticleSourceId.notion, id: id);
 }
 
 /// One page of a data source query.

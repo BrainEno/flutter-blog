@@ -36,39 +36,41 @@ class SqliteLocalArticleStore implements LocalArticleStore {
   /// resurrects the article.
   Future<T> _serialize<T>(Future<T> Function() operation) {
     final result = _writeTail.then((_) => operation());
-    _writeTail = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    _writeTail = result.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
     return result;
   }
 
   /// Creates a new local article, writing [draft] with a fresh id.
-  Future<Either<Failure, Article>> create(ArticleDraft draft) => _serialize(
-    () async {
-      try {
-        final id = _newId();
-        final now = DateTime.now().toUtc();
-        await database.upsertLocalArticle(
-          id: id,
-          title: draft.title,
-          body: draft.body,
-          summary: draft.summary,
-          tagsJson: jsonEncode(draft.tags),
-          folder: draft.folder,
-          isDraft: draft.isDraft,
-          contentFormat: draft.contentFormat.wireName,
-          contentLossJson: jsonEncode(draft.contentLoss.toJson()),
-          createdAt: now.microsecondsSinceEpoch,
-          updatedAt: now.microsecondsSinceEpoch,
-        );
-        final row = await database.readLocalArticle(id);
-        if (row == null) {
-          return left<Failure, Article>(Failure.storage());
+  Future<Either<Failure, Article>> create(ArticleDraft draft) =>
+      _serialize(() async {
+        try {
+          final id = _newId();
+          final now = DateTime.now().toUtc();
+          await database.upsertLocalArticle(
+            id: id,
+            title: draft.title,
+            body: draft.body,
+            summary: draft.summary,
+            tagsJson: jsonEncode(draft.tags),
+            folder: draft.folder,
+            isDraft: draft.isDraft,
+            contentFormat: draft.contentFormat.wireName,
+            contentLossJson: jsonEncode(draft.contentLoss.toJson()),
+            createdAt: now.microsecondsSinceEpoch,
+            updatedAt: now.microsecondsSinceEpoch,
+          );
+          final row = await database.readLocalArticle(id);
+          if (row == null) {
+            return left<Failure, Article>(Failure.storage());
+          }
+          return right<Failure, Article>(_toArticle(row));
+        } on Object catch (error) {
+          return left<Failure, Article>(Failure.storage(cause: error));
         }
-        return right<Failure, Article>(_toArticle(row));
-      } on Object catch (error) {
-        return left<Failure, Article>(Failure.storage(cause: error));
-      }
-    },
-  );
+      });
 
   /// Alias for [create] used by the editor, whose wording is "save" whether the
   /// article is new or not.
@@ -90,7 +92,11 @@ class SqliteLocalArticleStore implements LocalArticleStore {
       final existing = await database.readLocalArticle(id);
       if (existing == null) {
         return left<Failure, Article>(
-          Failure('文章已不存在', kind: FailureKind.storage, code: 'storage.local_missing'),
+          Failure(
+            '文章已不存在',
+            kind: FailureKind.storage,
+            code: 'storage.local_missing',
+          ),
         );
       }
       await database.upsertLocalArticle(
@@ -121,7 +127,11 @@ class SqliteLocalArticleStore implements LocalArticleStore {
       final row = await database.readLocalArticle(id);
       if (row == null) {
         return left<Failure, Article>(
-          Failure('文章不存在', kind: FailureKind.validation, code: 'source.not_found'),
+          Failure(
+            '文章不存在',
+            kind: FailureKind.validation,
+            code: 'source.not_found',
+          ),
         );
       }
       return right<Failure, Article>(_toArticle(row));
@@ -158,8 +168,7 @@ class SqliteLocalArticleStore implements LocalArticleStore {
       // filter removed rows here rather than in SQL - the page then held fewer
       // items than it selected, and claiming "that is everything" would be a
       // lie the paging caller acts on.
-      final narrowedHere =
-          !query.includeDrafts || query.tag != null;
+      final narrowedHere = !query.includeDrafts || query.tag != null;
       return right<Failure, ArticlePage>(
         ArticlePage(
           items: articles,
@@ -290,10 +299,7 @@ class SqliteLocalArticleStore implements LocalArticleStore {
     String localId,
     ArticleSourceId target,
   ) async {
-    final row = await database.readLocalArticleLink(
-      localId,
-      target.wireName,
-    );
+    final row = await database.readLocalArticleLink(localId, target.wireName);
     if (row == null) return null;
     return ArticleRemoteLink(
       source: target,
@@ -306,11 +312,11 @@ class SqliteLocalArticleStore implements LocalArticleStore {
   /// When [localId] was last published to [target], as epoch microseconds, or
   /// 0 when it never was. Used by the sync check to tell "edited after the last
   /// publish" from "unchanged since".
-  Future<int> lastPublishedMicros(String localId, ArticleSourceId target) async {
-    final row = await database.readLocalArticleLink(
-      localId,
-      target.wireName,
-    );
+  Future<int> lastPublishedMicros(
+    String localId,
+    ArticleSourceId target,
+  ) async {
+    final row = await database.readLocalArticleLink(localId, target.wireName);
     return row?.read<int>('last_published_at') ?? 0;
   }
 
@@ -368,7 +374,9 @@ class SqliteLocalArticleStore implements LocalArticleStore {
           .compareTo(a.read<int>('last_published_at')),
     );
     final newest = rows.first;
-    final target = ArticleSourceId.tryParse(newest.read<String>('target_source'));
+    final target = ArticleSourceId.tryParse(
+      newest.read<String>('target_source'),
+    );
     if (target == null) return article;
     final sync = ArticleSyncState.tryParse(
       newest.readNullable<String>('sync_state'),
@@ -376,7 +384,9 @@ class SqliteLocalArticleStore implements LocalArticleStore {
     if (sync == null) return article;
     final links = {
       for (final row in rows)
-        'published:${row.read<String>('target_source')}': row.read<String>('remote_id'),
+        'published:${row.read<String>('target_source')}': row.read<String>(
+          'remote_id',
+        ),
     };
     return Article(
       ref: article.ref,

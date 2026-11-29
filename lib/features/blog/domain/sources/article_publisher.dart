@@ -72,7 +72,8 @@ class ArticlePublisher {
   /// concerned. Local itself is excluded: "publish to the device" is a save.
   List<ArticleSourceId> get publishTargets => [
     for (final id in sources.available)
-      if (id != ArticleSourceId.local && sources.capabilitiesOf(id).canPublishTo)
+      if (id != ArticleSourceId.local &&
+          sources.capabilitiesOf(id).canPublishTo)
         id,
   ];
 
@@ -160,37 +161,33 @@ class ArticlePublisher {
               ArticleUpdate(
                 ref: existing.ref,
                 draft: draft,
-                expectedRevision:
-                    current.remote?.revision ?? existing.revision,
+                expectedRevision: current.remote?.revision ?? existing.revision,
               ),
             );
-            return updated.match(
-              (failure) => left(failure),
-              (stored) async {
-                final link = ArticleRemoteLink(
-                  source: target,
-                  id: stored.ref.id,
-                  url: stored.remote?.url,
-                  revision: stored.remote?.revision,
-                );
-                await localStore.recordPublication(
-                  localId: article.ref.id,
+            return updated.match((failure) => left(failure), (stored) async {
+              final link = ArticleRemoteLink(
+                source: target,
+                id: stored.ref.id,
+                url: stored.remote?.url,
+                revision: stored.remote?.revision,
+              );
+              await localStore.recordPublication(
+                localId: article.ref.id,
+                remote: link,
+                sync: ArticleSyncState.synced,
+                contentLoss: stored.contentLoss,
+                publishedAt: DateTime.now().toUtc(),
+              );
+              return right(
+                PublishResult(
+                  target: target,
                   remote: link,
-                  sync: ArticleSyncState.synced,
+                  updatedExisting: true,
+                  article: stored,
                   contentLoss: stored.contentLoss,
-                  publishedAt: DateTime.now().toUtc(),
-                );
-                return right(
-                  PublishResult(
-                    target: target,
-                    remote: link,
-                    updatedExisting: true,
-                    article: stored,
-                    contentLoss: stored.contentLoss,
-                  ),
-                );
-              },
-            );
+                ),
+              );
+            });
           }
         }
       }
@@ -298,20 +295,18 @@ class ArticlePublisher {
     if (local.ref.source != ArticleSourceId.local) {
       return left(sourceNotLocal(local.ref.source));
     }
-    if (!sources.has(target) || target == ArticleSourceId.local) return right(null);
+    if (!sources.has(target) || target == ArticleSourceId.local)
+      return right(null);
     final link = await localStore.publication(local.ref.id, target);
     if (link == null || link.id.isEmpty) return right(null);
     final remote = await sources.source(target).get(link.ref);
-    return remote.match(
-      (failure) => right(null),
-      (current) async {
-        final changed =
-            link.revision != null &&
-            current.remote?.revision != null &&
-            current.remote!.revision != link.revision;
-        return right<Failure, Article?>(changed ? current : null);
-      },
-    );
+    return remote.match((failure) => right(null), (current) async {
+      final changed =
+          link.revision != null &&
+          current.remote?.revision != null &&
+          current.remote!.revision != link.revision;
+      return right<Failure, Article?>(changed ? current : null);
+    });
   }
 
   static Failure sourceNotLocal(ArticleSourceId source) => Failure(

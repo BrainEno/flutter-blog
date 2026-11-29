@@ -83,9 +83,7 @@ class ArticleSyncService {
         ? await localStore.publication(local.ref.id, target)
         : local.remote;
     if (publication == null || publication.id.isEmpty) {
-      return right(
-        SyncReport(article: local, finding: SyncFinding.localOnly),
-      );
+      return right(SyncReport(article: local, finding: SyncFinding.localOnly));
     }
     final sourceId = publication.source;
     if (!sources.has(sourceId)) {
@@ -104,7 +102,8 @@ class ArticleSyncService {
       return left(failure ?? Failure.unknown());
     }
     final remoteArticle = remote.getRight().toNullable()!;
-    final remoteChanged = publication.revision != null &&
+    final remoteChanged =
+        publication.revision != null &&
         remoteArticle.remote?.revision != null &&
         publication.revision != remoteArticle.remote!.revision;
     // "Local changed" means this article's text is newer than the moment it was
@@ -114,10 +113,9 @@ class ArticleSyncService {
       local.ref.id,
       sourceId,
     );
-    final localChanged =
-        local.updatedAt.isAfter(
-          DateTime.fromMicrosecondsSinceEpoch(lastPublished, isUtc: true),
-        );
+    final localChanged = local.updatedAt.isAfter(
+      DateTime.fromMicrosecondsSinceEpoch(lastPublished, isUtc: true),
+    );
     final finding = switch ((remoteChanged, localChanged)) {
       (false, false) => SyncFinding.upToDate,
       (true, false) => SyncFinding.remoteOnly,
@@ -195,24 +193,21 @@ class ArticleSyncService {
           // happened here just now.
           updatedAt: remote.updatedAt,
         );
-        return saved.match(
-          (failure) => left(failure),
-          (article) async {
-            await localStore.recordPublication(
-              localId: local.ref.id,
-              remote: ArticleRemoteLink(
-                source: remote.ref.source,
-                id: remote.ref.id,
-                url: remote.remote?.url,
-                revision: remote.remote?.revision,
-              ),
-              sync: ArticleSyncState.synced,
-              contentLoss: remote.contentLoss,
-              publishedAt: DateTime.now().toUtc(),
-            );
-            return right(article.withSync(ArticleSyncState.synced));
-          },
-        );
+        return saved.match((failure) => left(failure), (article) async {
+          await localStore.recordPublication(
+            localId: local.ref.id,
+            remote: ArticleRemoteLink(
+              source: remote.ref.source,
+              id: remote.ref.id,
+              url: remote.remote?.url,
+              revision: remote.remote?.revision,
+            ),
+            sync: ArticleSyncState.synced,
+            contentLoss: remote.contentLoss,
+            publishedAt: DateTime.now().toUtc(),
+          );
+          return right(article.withSync(ArticleSyncState.synced));
+        });
       case ConflictResolution.keepBoth:
         final inserted = await localStore.insertImported(
           title: remote.title,
@@ -233,24 +228,21 @@ class ArticleSyncService {
         );
         // The original keeps its own link; only the *copy's* text is new. That
         // is why this returns the original, still marked as needing a push.
-        return inserted.match(
-          (failure) => left(failure),
-          (_) async {
-            final link = await localStore.publication(
-              local.ref.id,
-              remote.ref.source,
+        return inserted.match((failure) => left(failure), (_) async {
+          final link = await localStore.publication(
+            local.ref.id,
+            remote.ref.source,
+          );
+          if (link != null) {
+            await localStore.recordPublication(
+              localId: local.ref.id,
+              remote: link,
+              sync: ArticleSyncState.pending,
+              publishedAt: DateTime.now().toUtc(),
             );
-            if (link != null) {
-              await localStore.recordPublication(
-                localId: local.ref.id,
-                remote: link,
-                sync: ArticleSyncState.pending,
-                publishedAt: DateTime.now().toUtc(),
-              );
-            }
-            return right(local.withSync(ArticleSyncState.pending));
-          },
-        );
+          }
+          return right(local.withSync(ArticleSyncState.pending));
+        });
     }
   }
 }

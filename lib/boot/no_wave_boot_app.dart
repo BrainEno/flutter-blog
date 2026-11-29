@@ -75,6 +75,7 @@ class _NoWaveBootAppState extends State<NoWaveBootApp> {
         ? locator<BootConfiguration>().mode
         : BootMode.nowave;
   }
+
   bool _curtainGone = false;
   String? _failure;
 

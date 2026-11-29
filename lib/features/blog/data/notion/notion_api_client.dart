@@ -136,7 +136,8 @@ class NotionApiClient {
     final json = await _request('GET', '/v1/users/me');
     return NotionIdentity(
       botId: _string(json['id']),
-      workspaceName: _string(json['bot']?['workspace_name']) ??
+      workspaceName:
+          _string(json['bot']?['workspace_name']) ??
           _string(json['name']) ??
           '',
     );
@@ -175,7 +176,9 @@ class NotionApiClient {
   }
 
   /// A database's data sources, from `GET /v1/databases/{id}`.
-  Future<List<NotionDataSourceRef>> databaseDataSources(String databaseId) async {
+  Future<List<NotionDataSourceRef>> databaseDataSources(
+    String databaseId,
+  ) async {
     final json = await _request('GET', '/v1/databases/${_clean(databaseId)}');
     final refs = <NotionDataSourceRef>[];
     final sources = json['data_sources'];

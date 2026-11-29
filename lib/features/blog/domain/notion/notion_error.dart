@@ -9,7 +9,7 @@ import 'package:belog/features/blog/domain/notion/notion_wire.dart';
 /// (`scripts/tests/test_platform_configs.py`). It maps a code to a value and
 /// touches nothing else.
 Failure notionFailureFor(NotionApiException error) {
-switch (error.code) {
+  switch (error.code) {
     case NotionErrorCode.unauthorized:
       return Failure(
         'Notion 授权已失效',

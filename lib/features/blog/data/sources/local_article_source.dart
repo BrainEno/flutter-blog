@@ -65,7 +65,8 @@ class LocalArticleSource implements ArticleSource {
   /// with the current stored state - which is exactly what a caller checking
   /// "did it change" needs.
   @override
-  Future<Either<Failure, Article>> refresh(ArticleRef ref) => store.read(ref.id);
+  Future<Either<Failure, Article>> refresh(ArticleRef ref) =>
+      store.read(ref.id);
 
   Future<Either<Failure, List<String>>> folders() => store.folders();
 }

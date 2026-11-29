@@ -70,14 +70,19 @@ class DocxArchive {
       offset = header.nextOffset;
       if (header.isDirectory) continue;
       final name = _decodeName(bytes, header.nameOffset, header.nameLength);
-      final data = _readLocalEntry(bytes, header, archiveStart: end.offset)
-          ?.expand();
+      final data = _readLocalEntry(
+        bytes,
+        header,
+        archiveStart: end.offset,
+      )?.expand();
       if (data == null) {
         throw DocxArchiveException('unreadable entry "$name"');
       }
       total += data.length;
       if (total > maxTotalBytes) {
-        throw DocxArchiveException('archive expands beyond $maxTotalBytes bytes');
+        throw DocxArchiveException(
+          'archive expands beyond $maxTotalBytes bytes',
+        );
       }
       entries.add(DocxEntry(name: name, bytes: data));
     }
@@ -124,11 +129,13 @@ class DocxArchive {
     final directoryOffset = out.length;
     final directoryBytes = directory.build();
     out.add(directoryBytes);
-    out.add(_endRecord(
-      entryCount: names.length,
-      directoryOffset: directoryOffset,
-      directoryLength: directoryBytes.length,
-    ));
+    out.add(
+      _endRecord(
+        entryCount: names.length,
+        directoryOffset: directoryOffset,
+        directoryLength: directoryBytes.length,
+      ),
+    );
     return out.takeBytes();
   }
 
@@ -164,7 +171,8 @@ class DocxArchive {
 
   static String _decodeName(Uint8List bytes, int offset, int length) {
     final raw = _slice(bytes, offset, length);
-    if (raw == null) throw const DocxArchiveException('entry name out of range');
+    if (raw == null)
+      throw const DocxArchiveException('entry name out of range');
     // The writer sets the UTF-8 flag; older tools may write Latin-1-ish names.
     // A DOCX only needs ASCII names ("word/document.xml"), so decoding leniently
     // is enough and cannot throw.
@@ -211,7 +219,11 @@ class DocxArchive {
     }
     final local = header.localOffset;
     if (local + 30 > bytes.length) return null;
-    if (ByteData.sublistView(bytes, local, local + 4).getUint32(0, Endian.little) !=
+    if (ByteData.sublistView(
+          bytes,
+          local,
+          local + 4,
+        ).getUint32(0, Endian.little) !=
         0x04034b50) {
       return null;
     }
@@ -239,7 +251,9 @@ class DocxArchive {
           throw DocxArchiveException('deflate error: ${error.message}');
         }
       default:
-        throw DocxArchiveException('unsupported compression method ${header.method}');
+        throw DocxArchiveException(
+          'unsupported compression method ${header.method}',
+        );
     }
   }
 }

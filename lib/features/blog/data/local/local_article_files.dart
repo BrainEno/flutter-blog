@@ -26,7 +26,8 @@ class LocalArticleFiles implements LocalArticleFilesPort {
     this.codec = const ArticleFileCodec(),
     Future<Directory> Function()? documentsDirectory,
     Future<void> Function(XFile file, String title)? share,
-  }) : _documentsDirectory = documentsDirectory ?? getApplicationDocumentsDirectory,
+  }) : _documentsDirectory =
+           documentsDirectory ?? getApplicationDocumentsDirectory,
        _share = share ?? _shareWithSystemSheet;
 
   final SqliteLocalArticleStore store;
@@ -77,10 +78,7 @@ class LocalArticleFiles implements LocalArticleFilesPort {
           bytes,
           findByRemote: (article) => article.remote == null
               ? Future<Article?>.value(null)
-              : store.findByRemote(
-                  article.remote!.source,
-                  article.remote!.id,
-                ),
+              : store.findByRemote(article.remote!.source, article.remote!.id),
         );
         if (restored != null) {
           return restored.match(
@@ -332,11 +330,20 @@ class LocalArticleFiles implements LocalArticleFilesPort {
   /// localizes.
   static Failure fileFailure(ArticleFileException error) {
     final (message, code) = switch (error.reason) {
-      ArticleFileError.unsupportedType => ('不支持这种文件类型', 'local.import_unsupported_type'),
+      ArticleFileError.unsupportedType => (
+        '不支持这种文件类型',
+        'local.import_unsupported_type',
+      ),
       ArticleFileError.unreadable => ('文件无法读取', 'local.import_unreadable'),
       ArticleFileError.tooLarge => ('文件过大', 'local.import_too_large'),
-      ArticleFileError.malformedDocx => ('Word 文档结构损坏', 'local.import_malformed_docx'),
-      ArticleFileError.notABackup => ('这不是本应用写的备份', 'local.import_not_a_backup'),
+      ArticleFileError.malformedDocx => (
+        'Word 文档结构损坏',
+        'local.import_malformed_docx',
+      ),
+      ArticleFileError.notABackup => (
+        '这不是本应用写的备份',
+        'local.import_not_a_backup',
+      ),
       ArticleFileError.empty => ('文件里没有可导入的内容', 'local.import_empty'),
     };
     return Failure(

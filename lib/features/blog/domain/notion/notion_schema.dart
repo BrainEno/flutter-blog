@@ -57,9 +57,17 @@ enum NotionPropertyType {
   /// rollup, a created-time or a button is computed by Notion: writing it would
   /// be rejected, so the mapping refuses instead of trying.
   bool get isWritable =>
-      this == title || this == richText || this == select || this == status ||
-      this == multiSelect || this == url || this == email || this == number ||
-      this == date || this == checkbox || this == files;
+      this == title ||
+      this == richText ||
+      this == select ||
+      this == status ||
+      this == multiSelect ||
+      this == url ||
+      this == email ||
+      this == number ||
+      this == date ||
+      this == checkbox ||
+      this == files;
 }
 
 /// One property of one data source.
@@ -136,7 +144,8 @@ class NotionDatabaseSchema extends Equatable {
   /// the mapping the author chose may point at a property that no longer
   /// exists or changed type; [NotionFieldMapping.remap] resolves that.
   String get signature => [
-    for (final property in properties) '${property.name}:${property.type.wireName}',
+    for (final property in properties)
+      '${property.name}:${property.type.wireName}',
   ].join('|');
 
   factory NotionDatabaseSchema.fromJson(Map<String, Object?> json) {
@@ -162,9 +171,10 @@ class NotionDatabaseSchema extends Equatable {
     }
     final title = json['title'];
     return NotionDatabaseSchema(
-      dataSourceId:
-          (json['id'] as String?)?.replaceAll('-', '') ?? '',
-      title: title is List ? _plainText(title) : (json['name'] as String? ?? ''),
+      dataSourceId: (json['id'] as String?)?.replaceAll('-', '') ?? '',
+      title: title is List
+          ? _plainText(title)
+          : (json['name'] as String? ?? ''),
       properties: properties,
     );
   }
@@ -172,11 +182,12 @@ class NotionDatabaseSchema extends Equatable {
   /// Select/status/multi-select option names, and nothing for other types.
   static List<String> _optionsOf(Object? config) {
     if (config is! Map) return const [];
-        final options = config['options'];
+    final options = config['options'];
     if (options is! List) return const [];
     return [
       for (final option in options)
-        if (option is Map && option['name'] is String) option['name']! as String,
+        if (option is Map && option['name'] is String)
+          option['name']! as String,
     ];
   }
 
@@ -212,10 +223,7 @@ class NotionFieldMapping extends Equatable {
     this.draftProperty,
   });
 
-  static const none = NotionFieldMapping(
-    dataSourceId: '',
-    titleProperty: '',
-  );
+  static const none = NotionFieldMapping(dataSourceId: '', titleProperty: '');
 
   final String dataSourceId;
 
@@ -247,10 +255,7 @@ class NotionFieldMapping extends Equatable {
   /// the author to choose - a guess that turns "Status" into "Tags" would be
   /// worse than no mapping at all.
   static NotionFieldMapping suggest(NotionDatabaseSchema schema) {
-    String? firstWhere(
-      NotionPropertyType type,
-      List<String> names,
-    ) {
+    String? firstWhere(NotionPropertyType type, List<String> names) {
       for (final property in schema.properties) {
         if (property.type != type) continue;
         for (final name in names) {
@@ -320,13 +325,10 @@ class NotionFieldMapping extends Equatable {
     final title = schema.property(titleProperty);
     return NotionFieldMapping(
       dataSourceId: schema.dataSourceId,
-      titleProperty:
-          title != null && title.type == NotionPropertyType.title
+      titleProperty: title != null && title.type == NotionPropertyType.title
           ? title.name
           : (schema.titleProperty?.name ?? ''),
-      summaryProperty: keep(summaryProperty, {
-        NotionPropertyType.richText,
-      }),
+      summaryProperty: keep(summaryProperty, {NotionPropertyType.richText}),
       tagsProperty: keep(tagsProperty, {
         NotionPropertyType.multiSelect,
         NotionPropertyType.select,
@@ -357,7 +359,8 @@ class NotionFieldMapping extends Equatable {
     String dataSourceId,
     Map<String, Object?> json,
   ) {
-    String? read(String key) => json[key] is String ? json[key]! as String : null;
+    String? read(String key) =>
+        json[key] is String ? json[key]! as String : null;
     return NotionFieldMapping(
       dataSourceId: dataSourceId,
       titleProperty: read('title') ?? '',

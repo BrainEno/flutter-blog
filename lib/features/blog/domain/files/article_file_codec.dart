@@ -25,7 +25,10 @@ import 'package:belog/features/blog/domain/files/docx_document.dart';
 /// editor can show it. A file with an extension the app knows but bytes it
 /// cannot read raises [ArticleFileException] rather than importing noise.
 class ArticleFileCodec {
-  const ArticleFileCodec({this.reader = const DocxReader(), this.writer = const DocxWriter()});
+  const ArticleFileCodec({
+    this.reader = const DocxReader(),
+    this.writer = const DocxWriter(),
+  });
 
   /// The DOCX reader/writer pair; injectable so a test can supply a document
   /// that exercises one branch without writing a binary fixture by hand.
@@ -141,7 +144,10 @@ class ArticleFileCodec {
     try {
       decoded = jsonDecode(_decodeUtf8(bytes));
     } on FormatException catch (error) {
-      throw ArticleFileException(ArticleFileError.notABackup, detail: error.message);
+      throw ArticleFileException(
+        ArticleFileError.notABackup,
+        detail: error.message,
+      );
     }
     if (decoded is! Map) {
       throw const ArticleFileException(ArticleFileError.notABackup);
@@ -175,7 +181,10 @@ class ArticleFileCodec {
       // parsers treat it as text, which would break the first heading.
       return text.startsWith('\uFEFF') ? text.substring(1) : text;
     } on FormatException catch (error) {
-      throw ArticleFileException(ArticleFileError.unreadable, detail: error.message);
+      throw ArticleFileException(
+        ArticleFileError.unreadable,
+        detail: error.message,
+      );
     }
   }
 
@@ -208,7 +217,8 @@ class ArticleFileCodec {
 
   static String _firstNonEmpty(List<String?> candidates) {
     for (final candidate in candidates) {
-      if (candidate != null && candidate.trim().isNotEmpty) return candidate.trim();
+      if (candidate != null && candidate.trim().isNotEmpty)
+        return candidate.trim();
     }
     return 'Untitled';
   }
@@ -228,9 +238,13 @@ class ArticleFileCodec {
   }) {
     switch (format) {
       case ArticleFileFormat.markdown:
-        return utf8.encode(_markdown(article, includeMetadata: includeMetadata));
+        return utf8.encode(
+          _markdown(article, includeMetadata: includeMetadata),
+        );
       case ArticleFileFormat.text:
-        return utf8.encode(_plainText(article, includeMetadata: includeMetadata));
+        return utf8.encode(
+          _plainText(article, includeMetadata: includeMetadata),
+        );
       case ArticleFileFormat.docx:
         return writer.write(article.body, title: article.title);
       case ArticleFileFormat.json:
@@ -298,7 +312,9 @@ class ArticleFileCodec {
         final features = _markdownFeatureCount(article.body);
         return ContentLoss(
           flattenedBlocks: features,
-          notes: features > 0 ? const ['format.markdown_signs_removed'] : const [],
+          notes: features > 0
+              ? const ['format.markdown_signs_removed']
+              : const [],
         );
       case ArticleFileFormat.docx:
         var flattened = 0;
@@ -313,7 +329,9 @@ class ArticleFileCodec {
         }
         return ContentLoss(
           flattenedBlocks: flattened,
-          notes: flattened == 0 ? const [] : const ['format.docx_structure_flattened'],
+          notes: flattened == 0
+              ? const []
+              : const ['format.docx_structure_flattened'],
         );
     }
   }

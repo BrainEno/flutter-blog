@@ -46,9 +46,7 @@ void registerSourcesModule(GetIt locator, DependencyContext context) {
     ..registerLazySingleton<SqliteLocalArticleStore>(
       () => SqliteLocalArticleStore(locator<AppDatabase>()),
     )
-    ..registerLazySingleton<NotionTokenStore>(
-      () => SecureNotionTokenStore(),
-    )
+    ..registerLazySingleton<NotionTokenStore>(() => SecureNotionTokenStore())
     ..registerLazySingleton<NotionConnectionManager>(
       () => NotionConnectionManager(store: locator()),
     )

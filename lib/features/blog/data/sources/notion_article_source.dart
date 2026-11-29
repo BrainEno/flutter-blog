@@ -47,7 +47,8 @@ class NotionArticleSource implements ArticleSource {
   ArticleSourceId get id => ArticleSourceId.notion;
 
   @override
-  ArticleSourceCapabilities get capabilities => ArticleSourceCapabilities.notion;
+  ArticleSourceCapabilities get capabilities =>
+      ArticleSourceCapabilities.notion;
 
   @override
   Future<ArticleSourceStatus> status() async {
@@ -59,8 +60,7 @@ class NotionArticleSource implements ArticleSource {
         capabilities: ArticleSourceCapabilities.notion,
       );
     }
-    final availability =
-        connections.state == NotionConnectionState.rejected
+    final availability = connections.state == NotionConnectionState.rejected
         ? ArticleSourceAvailability.rejected
         : ArticleSourceAvailability.ready;
     return ArticleSourceStatus(
@@ -98,10 +98,7 @@ class NotionArticleSource implements ArticleSource {
         startCursor: query.cursor,
         pageSize: query.limit.clamp(1, 100),
         sorts: const [
-          {
-            'timestamp': 'last_edited_time',
-            'direction': 'descending',
-          },
+          {'timestamp': 'last_edited_time', 'direction': 'descending'},
         ],
       );
       final articles = <Article>[];
@@ -157,7 +154,11 @@ class NotionArticleSource implements ArticleSource {
     final client = clientBuilder(connection.token);
     try {
       final page = await client.getPage(ref.id);
-      final schema = await _schema(client, connection, _dataSourceOf(connection, page));
+      final schema = await _schema(
+        client,
+        connection,
+        _dataSourceOf(connection, page),
+      );
       final mapping = _mappingFor(connection, schema);
       final body = await _readBody(client, ref.id);
       return right(
@@ -184,7 +185,10 @@ class NotionArticleSource implements ArticleSource {
   /// are fetched and spliced in as siblings: Markdown has no such containers,
   /// and dropping their content would lose real paragraphs. Each extra level
   /// costs a request, so nesting stops at [NotionBlockConverter.maxDepth].
-  Future<NotionMarkdown> _readBody(NotionApiClient client, String pageId) async {
+  Future<NotionMarkdown> _readBody(
+    NotionApiClient client,
+    String pageId,
+  ) async {
     final collected = <NotionBlock>[];
     var complete = true;
     Future<void> read(String blockId, int depth) async {
@@ -282,10 +286,7 @@ class NotionArticleSource implements ArticleSource {
         children: body.blocks,
       );
       final loss = ContentLoss(
-        notes: [
-          ...properties.unsupported,
-          ...body.refusalNotes,
-        ],
+        notes: [...properties.unsupported, ...body.refusalNotes],
       );
       final article = mapper.toArticle(
         page: page,

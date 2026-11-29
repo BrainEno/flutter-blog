@@ -70,9 +70,7 @@ class DocxReader {
     // Style ids are needed only for numbering that lives in a linked style
     // (Word stores a list's numbering there, not on the paragraph). Reading
     // them is best effort: a document without styles.xml still imports.
-    final styles = _StyleTable.parse(
-      archive.entry('word/styles.xml')?.bytes,
-    );
+    final styles = _StyleTable.parse(archive.entry('word/styles.xml')?.bytes);
 
     final paragraphs = <DocxParagraph>[];
     var droppedImages = 0;
@@ -324,7 +322,9 @@ class DocxReader {
         continue;
       }
       final isList = paragraph.listLevel > 0 || _looksLikeList(text);
-      if (buffer.isNotEmpty && !BufferEndsWithBlankLine(buffer) && !(isList && previousWasList)) {
+      if (buffer.isNotEmpty &&
+          !BufferEndsWithBlankLine(buffer) &&
+          !(isList && previousWasList)) {
         buffer.writeln();
       }
       buffer.writeln(text);
@@ -385,8 +385,7 @@ class _StyleTable {
 
   static const none = _StyleTable({});
 
-  _StyleInfo of(String styleId) =>
-      _styles[styleId] ?? _StyleInfo.empty;
+  _StyleInfo of(String styleId) => _styles[styleId] ?? _StyleInfo.empty;
 
   static _StyleTable parse(List<int>? bytes) {
     if (bytes == null) return none;
@@ -442,15 +441,16 @@ class _StyleInfo {
             if (value != null && value >= 0 && value < 6) heading = value + 1;
           case 'w:numPr':
             list = true;
-            level = (int.tryParse(
-                  (child.children
-                          .where((c) => c.name == 'w:ilvl')
-                          .firstOrNull
-                          ?.attribute('w:val')) ??
-                      '',
-                ) ??
-                0)
-                .clamp(0, 8);
+            level =
+                (int.tryParse(
+                          (child.children
+                                  .where((c) => c.name == 'w:ilvl')
+                                  .firstOrNull
+                                  ?.attribute('w:val')) ??
+                              '',
+                        ) ??
+                        0)
+                    .clamp(0, 8);
             format =
                 child.children
                     .where((c) => c.name == 'w:numFmt')
@@ -579,7 +579,10 @@ class _Node {
       final body = selfClosing ? tag.substring(0, tag.length - 1) : tag;
       final nameEnd = body.indexOf(RegExp(r'[\s/]'));
       final name = nameEnd < 0 ? body.trim() : body.substring(0, nameEnd);
-      final node = _Node(name, attrs: _attributes(nameEnd < 0 ? '' : body.substring(nameEnd)));
+      final node = _Node(
+        name,
+        attrs: _attributes(nameEnd < 0 ? '' : body.substring(nameEnd)),
+      );
       stack.last.children.add(node);
       if (!selfClosing) stack.add(node);
     }
@@ -588,7 +591,9 @@ class _Node {
 
   static Map<String, String> _attributes(String source) {
     final attrs = <String, String>{};
-    for (final match in RegExp(r'([\w:.-]+)\s*=\s*"([^"]*)"').allMatches(source)) {
+    for (final match in RegExp(
+      r'([\w:.-]+)\s*=\s*"([^"]*)"',
+    ).allMatches(source)) {
       attrs[match.group(1)!] = _decode(match.group(2)!);
     }
     return attrs;
@@ -640,9 +645,7 @@ class DocxWriter {
     }
     if (body.isEmpty) {
       // A DOCX needs at least one paragraph or Word refuses to open it.
-      body.write(
-        '<w:p><w:r><w:t xml:space="preserve"> </w:t></w:r></w:p>',
-      );
+      body.write('<w:p><w:r><w:t xml:space="preserve"> </w:t></w:r></w:p>');
     }
     final document = _documentXml(body.toString());
     final parts = <String, String>{
@@ -743,18 +746,26 @@ class DocxWriter {
       }
       final token = match.group(0)!;
       if (token.startsWith('**')) {
-        runs.write(_run(_escape(token.substring(2, token.length - 2)), bold: true));
+        runs.write(
+          _run(_escape(token.substring(2, token.length - 2)), bold: true),
+        );
       } else if (token.startsWith('~~')) {
-        runs.write(_run(_escape(token.substring(2, token.length - 2)), strike: true));
+        runs.write(
+          _run(_escape(token.substring(2, token.length - 2)), strike: true),
+        );
       } else if (token.startsWith('`')) {
-        runs.write(_run(_escape(token.substring(1, token.length - 1)), code: true));
+        runs.write(
+          _run(_escape(token.substring(1, token.length - 1)), code: true),
+        );
       } else if (token.startsWith('[')) {
         final split = token.indexOf('](');
         final label = token.substring(1, split);
         final href = token.substring(split + 2, token.length - 1);
         runs.write(_run(_escape('$label $href')));
       } else {
-        runs.write(_run(_escape(token.substring(1, token.length - 1)), italic: true));
+        runs.write(
+          _run(_escape(token.substring(1, token.length - 1)), italic: true),
+        );
       }
       index = match.end;
     }
@@ -774,9 +785,7 @@ class DocxWriter {
     if (italic) properties.write('<w:i/>');
     if (strike) properties.write('<w:strike/>');
     if (code) {
-      properties.write(
-        '<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/>',
-      );
+      properties.write('<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/>');
     }
     properties.write('</w:rPr>');
     return '<w:r>${properties.toString()}<w:t xml:space="preserve">$text</w:t></w:r>';
@@ -933,7 +942,6 @@ class DocxWriter {
       '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>'
       '<w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>'
       '</w:numbering>';
-
 }
 
 enum _BlockKind { paragraph, heading, listItem, quote, code }

@@ -180,7 +180,11 @@ class NotionArticleMapper {
     Map<String, Object?> metadata,
   ) {
     final notes = <String>[];
-    for (final name in [mapping.summaryProperty, mapping.tagsProperty, mapping.folderProperty]) {
+    for (final name in [
+      mapping.summaryProperty,
+      mapping.tagsProperty,
+      mapping.folderProperty,
+    ]) {
       if (name == null) continue;
       final property = schema.property(name);
       if (property == null) {
@@ -286,9 +290,8 @@ class NotionArticleMapper {
             unsupported.add('notion.draft_option_unknown:$draftName');
           } else {
             properties[draftName] = {
-              property.type == NotionPropertyType.status ? 'status' : 'select': {
-                'name': target,
-              },
+              property.type == NotionPropertyType.status ? 'status' : 'select':
+                  {'name': target},
             };
           }
         default:
@@ -303,7 +306,14 @@ class NotionArticleMapper {
   }
 
   static String _firstPublishedOption(List<String> pool) {
-    for (final candidate in const ['Published', 'Live', 'Done', 'Public', '已发布', '完成']) {
+    for (final candidate in const [
+      'Published',
+      'Live',
+      'Done',
+      'Public',
+      '已发布',
+      '完成',
+    ]) {
       for (final option in pool) {
         if (option.toLowerCase() == candidate.toLowerCase()) return option;
       }
@@ -318,7 +328,8 @@ class NotionArticleMapper {
       final option = value['name'];
       if (option is String) return option;
       final select = value['select'];
-      if (select is Map && select['name'] is String) return select['name']! as String;
+      if (select is Map && select['name'] is String)
+        return select['name']! as String;
     }
     if (value is String) return value;
     return null;

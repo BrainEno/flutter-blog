@@ -94,5 +94,4 @@ Future<void> runBootSequence() async {
   // account is signed in, and it is not awaited: boot must not wait for the
   // network.
   unawaited(serviceLocator<PublishQueueService>().start());
-
 }

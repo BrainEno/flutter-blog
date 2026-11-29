@@ -16,7 +16,10 @@ import 'package:belog/features/blog/domain/entities/article.dart';
 enum ArticleFileFormat {
   markdown('md', 'text/markdown'),
   text('txt', 'text/plain'),
-  docx('docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
+  docx(
+    'docx',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  ),
   json('json', 'application/json');
 
   const ArticleFileFormat(this.extension, this.mimeType);
@@ -104,7 +107,8 @@ class ArticleFileException implements Exception {
   final String? detail;
 
   @override
-  String toString() => 'ArticleFileException($reason${detail == null ? '' : ': $detail'})';
+  String toString() =>
+      'ArticleFileException($reason${detail == null ? '' : ': $detail'})';
 }
 
 enum ArticleFileError {

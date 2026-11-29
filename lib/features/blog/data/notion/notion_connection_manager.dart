@@ -127,15 +127,12 @@ class NotionConnectionManager implements NotionConnections {
         connectedAt: DateTime.now().toUtc(),
       );
       final saved = await store.save(connection);
-      return saved.match(
-        (failure) => left(failure),
-        (_) {
-          _connection = connection;
-          _lastError = null;
-          _setState(NotionConnectionState.connected);
-          return right(connection);
-        },
-      );
+      return saved.match((failure) => left(failure), (_) {
+        _connection = connection;
+        _lastError = null;
+        _setState(NotionConnectionState.connected);
+        return right(connection);
+      });
     } on NotionApiException catch (error) {
       final failure = notionFailure(error);
       if (failure.kind == FailureKind.auth) {
@@ -206,14 +203,11 @@ class NotionConnectionManager implements NotionConnections {
       schemaSignature: schema.signature,
     );
     final saved = await store.save(updated);
-    return saved.match(
-      (failure) => left(failure),
-      (_) {
-        _connection = updated;
-        _setState(NotionConnectionState.connected);
-        return right(unit);
-      },
-    );
+    return saved.match((failure) => left(failure), (_) {
+      _connection = updated;
+      _setState(NotionConnectionState.connected);
+      return right(unit);
+    });
   }
 
   /// Replaces the field mapping only (a schema change the author accepted).
@@ -239,13 +233,10 @@ class NotionConnectionManager implements NotionConnections {
       schemaSignature: schemaSignature,
     );
     final saved = await store.save(updated);
-    return saved.match(
-      (failure) => left(failure),
-      (_) {
-        _connection = updated;
-        return right(unit);
-      },
-    );
+    return saved.match((failure) => left(failure), (_) {
+      _connection = updated;
+      return right(unit);
+    });
   }
 
   /// Forgets the connection. Local articles and no-wave stay exactly as they

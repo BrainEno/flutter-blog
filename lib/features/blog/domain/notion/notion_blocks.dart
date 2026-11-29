@@ -110,7 +110,9 @@ class NotionBlockConverter {
               continue;
             }
             final caption = _richText(block.data['caption']).trim();
-            buffer.writeln('[${caption.isEmpty ? block.type : caption}]($url)\n');
+            buffer.writeln(
+              '[${caption.isEmpty ? block.type : caption}]($url)\n',
+            );
             flattened += 1;
           case 'table':
             // The table's rows are child blocks; their cells are fetched by
@@ -345,7 +347,10 @@ class NotionBlockConverter {
     'paragraph': {'rich_text': _richTextOf(text)},
   };
 
-  static Map<String, Object?> _text(String content, {Map<String, Object?>? annotations}) => {
+  static Map<String, Object?> _text(
+    String content, {
+    Map<String, Object?>? annotations,
+  }) => {
     'type': 'text',
     'text': {'content': content},
     if (annotations != null) 'annotations': annotations,
@@ -367,21 +372,44 @@ class NotionBlockConverter {
       }
       final token = match.group(0)!;
       if (token.startsWith('**')) {
-        runs.add(_text(token.substring(2, token.length - 2), annotations: {'bold': true}));
+        runs.add(
+          _text(
+            token.substring(2, token.length - 2),
+            annotations: {'bold': true},
+          ),
+        );
       } else if (token.startsWith('~~')) {
-        runs.add(_text(token.substring(2, token.length - 2), annotations: {'strikethrough': true}));
+        runs.add(
+          _text(
+            token.substring(2, token.length - 2),
+            annotations: {'strikethrough': true},
+          ),
+        );
       } else if (token.startsWith('`')) {
-        runs.add(_text(token.substring(1, token.length - 1), annotations: {'code': true}));
+        runs.add(
+          _text(
+            token.substring(1, token.length - 1),
+            annotations: {'code': true},
+          ),
+        );
       } else if (token.startsWith('[')) {
         final split = token.indexOf('](');
         final label = token.substring(1, split);
         final href = token.substring(split + 2, token.length - 1);
         runs.add({
           'type': 'text',
-          'text': {'content': label, 'link': {'url': href}},
+          'text': {
+            'content': label,
+            'link': {'url': href},
+          },
         });
       } else {
-        runs.add(_text(token.substring(1, token.length - 1), annotations: {'italic': true}));
+        runs.add(
+          _text(
+            token.substring(1, token.length - 1),
+            annotations: {'italic': true},
+          ),
+        );
       }
       index = match.end;
     }

@@ -50,7 +50,8 @@ class NowaveArticleSource implements ArticleSource {
   ArticleSourceId get id => ArticleSourceId.nowave;
 
   @override
-  ArticleSourceCapabilities get capabilities => ArticleSourceCapabilities.nowave;
+  ArticleSourceCapabilities get capabilities =>
+      ArticleSourceCapabilities.nowave;
 
   /// No-wave needs a signed-in account for everything this port does: the list
   /// is the author's own articles, and the writes are `/me` routes.
@@ -85,11 +86,13 @@ class NowaveArticleSource implements ArticleSource {
   Future<Either<Failure, ArticlePage>> list(ArticleQuery query) async {
     final userId = myUserId();
     if (userId == null || userId.isEmpty) {
-      return left(const Failure(
-        '尚未登录 no-wave 账号',
-        kind: FailureKind.auth,
-        code: 'auth.rejected',
-      ));
+      return left(
+        const Failure(
+          '尚未登录 no-wave 账号',
+          kind: FailureKind.auth,
+          code: 'auth.rejected',
+        ),
+      );
     }
     if (query.search.trim().isNotEmpty) {
       final result = await repository.searchBlogs(query.search.trim());
@@ -130,11 +133,13 @@ class NowaveArticleSource implements ArticleSource {
   Future<Either<Failure, Article>> create(ArticleDraft draft) async {
     final userId = myUserId();
     if (userId == null || userId.isEmpty) {
-      return left(const Failure(
-        '尚未登录 no-wave 账号',
-        kind: FailureKind.auth,
-        code: 'auth.rejected',
-      ));
+      return left(
+        const Failure(
+          '尚未登录 no-wave 账号',
+          kind: FailureKind.auth,
+          code: 'auth.rejected',
+        ),
+      );
     }
     // The request carries the summary as the author wrote it. An empty one is
     // passed as null so the server may write its own, exactly like the
@@ -156,11 +161,13 @@ class NowaveArticleSource implements ArticleSource {
   Future<Either<Failure, Article>> update(ArticleUpdate update) async {
     final userId = myUserId();
     if (userId == null || userId.isEmpty) {
-      return left(const Failure(
-        '尚未登录 no-wave 账号',
-        kind: FailureKind.auth,
-        code: 'auth.rejected',
-      ));
+      return left(
+        const Failure(
+          '尚未登录 no-wave 账号',
+          kind: FailureKind.auth,
+          code: 'auth.rejected',
+        ),
+      );
     }
     final revision = ArticleRevision.parse(update.expectedRevision ?? '');
     if (revision == null) {
@@ -195,8 +202,10 @@ class NowaveArticleSource implements ArticleSource {
     return result.map(toArticle);
   }
 
-  NowaveSessionFence? _fence(String userId) =>
-      NowaveSessionFence(userId: userId, generation: identity.sessionGeneration);
+  NowaveSessionFence? _fence(String userId) => NowaveSessionFence(
+    userId: userId,
+    generation: identity.sessionGeneration,
+  );
 
   /// Maps one no-wave article onto the canonical model.
   ///
@@ -210,8 +219,7 @@ class NowaveArticleSource implements ArticleSource {
       'nowave.posterId': blog.posterId,
       if (blog is BlogModel && blog.articleId.isNotEmpty)
         'nowave.articleId': blog.articleId,
-      if (blog.categories.isNotEmpty)
-        'nowave.categoryIds': blog.categoryIds,
+      if (blog.categories.isNotEmpty) 'nowave.categoryIds': blog.categoryIds,
       if (blog.locale.isNotEmpty) 'nowave.locale': blog.locale,
       'nowave.editable': editable != null,
       if (blog.posterAvatar != null) 'nowave.posterAvatar': blog.posterAvatar!,
@@ -237,9 +245,7 @@ class NowaveArticleSource implements ArticleSource {
       // the one case where this adapter hands over something it could not
       // fully read.
       contentLoss: editable == null && blog.document != null
-          ? const ContentLoss(
-              notes: ['nowave.not_editable_markdown'],
-            )
+          ? const ContentLoss(notes: ['nowave.not_editable_markdown'])
           : ContentLoss.none,
       remote: revision == null
           ? null

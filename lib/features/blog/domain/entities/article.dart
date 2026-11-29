@@ -378,10 +378,7 @@ class ContentLoss extends Equatable {
     flattenedBlocks: flattenedBlocks + other.flattenedBlocks,
     imageUrlsExpired: imageUrlsExpired + other.imageUrlsExpired,
     truncatedCharacters: truncatedCharacters + other.truncatedCharacters,
-    notes: {
-      ...notes,
-      ...other.notes,
-    }.toList(growable: false),
+    notes: {...notes, ...other.notes}.toList(growable: false),
   );
 
   Map<String, Object?> toJson() => {
@@ -470,11 +467,14 @@ class ArticleRemoteLink extends Equatable {
       ArticleRef(source: source, id: ArticleRef.normalizeId(source, id));
 
   bool get isExpired =>
-      expiresAt != null && DateTime.now().isAfter(expiresAt!.subtract(
-        // Treat the last minute as already expired so a reader never taps an
-        // address that dies between the tap and the request.
-        const Duration(minutes: 1),
-      ));
+      expiresAt != null &&
+      DateTime.now().isAfter(
+        expiresAt!.subtract(
+          // Treat the last minute as already expired so a reader never taps an
+          // address that dies between the tap and the request.
+          const Duration(minutes: 1),
+        ),
+      );
 
   Map<String, Object?> toJson() => {
     'source': source.wireName,

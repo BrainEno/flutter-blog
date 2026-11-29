@@ -810,12 +810,11 @@ class AppDatabase extends GeneratedDatabase {
   );
 
   /// Every publication of one local article, newest first.
-  Future<List<QueryRow>> readLocalArticleLinks(String localId) =>
-      customSelect(
-        'SELECT * FROM local_article_links WHERE local_id = ? '
-        'ORDER BY target_source ASC',
-        variables: [Variable<String>(localId)],
-      ).get();
+  Future<List<QueryRow>> readLocalArticleLinks(String localId) => customSelect(
+    'SELECT * FROM local_article_links WHERE local_id = ? '
+    'ORDER BY target_source ASC',
+    variables: [Variable<String>(localId)],
+  ).get();
 
   /// One publication of [localId] in [targetSource], or null.
   Future<QueryRow?> readLocalArticleLink(
@@ -825,10 +824,7 @@ class AppDatabase extends GeneratedDatabase {
     final rows = await customSelect(
       'SELECT * FROM local_article_links '
       'WHERE local_id = ? AND target_source = ? LIMIT 1',
-      variables: [
-        Variable<String>(localId),
-        Variable<String>(targetSource),
-      ],
+      variables: [Variable<String>(localId), Variable<String>(targetSource)],
     ).get();
     return rows.isEmpty ? null : rows.single;
   }
@@ -844,10 +840,7 @@ class AppDatabase extends GeneratedDatabase {
       'SELECT a.* FROM local_articles a '
       'JOIN local_article_links l ON l.local_id = a.id '
       'WHERE l.target_source = ? AND l.remote_id = ? LIMIT 1',
-      variables: [
-        Variable<String>(targetSource),
-        Variable<String>(remoteId),
-      ],
+      variables: [Variable<String>(targetSource), Variable<String>(remoteId)],
     ).get();
     return rows.isEmpty ? null : rows.single;
   }

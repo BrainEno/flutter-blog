@@ -41,7 +41,10 @@ class ArticleFrontMatter {
   List<String> list(String key) {
     final value = values[key];
     if (value is List) {
-      return [for (final item in value) if (item is String) item];
+      return [
+        for (final item in value)
+          if (item is String) item,
+      ];
     }
     return const [];
   }
@@ -135,7 +138,8 @@ class ArticleFrontMatter {
 
   static bool _isFence(String line) => line.trimRight() == '---';
 
-  static bool _isKey(String key) => RegExp(r'^[A-Za-z][A-Za-z0-9_]*$').hasMatch(key);
+  static bool _isKey(String key) =>
+      RegExp(r'^[A-Za-z][A-Za-z0-9_]*$').hasMatch(key);
 
   static Object? _scalar(String value) {
     if (value.startsWith('[') && value.endsWith(']')) {
