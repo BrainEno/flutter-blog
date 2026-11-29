@@ -236,10 +236,7 @@ void main() {
       LocalArticleFailureCodes.conflict,
       reason: '过期版本必须被拒，否则上一次的修改被无声退回',
     );
-    expect(
-      right(await repositoryOver(third).get(id))!.body,
-      '第二个进程改的',
-    );
+    expect(right(await repositoryOver(third).get(id))!.body, '第二个进程改的');
   },
   timeout: const Timeout(Duration(seconds: 20)),
 );
