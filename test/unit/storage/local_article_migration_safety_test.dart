@@ -97,11 +97,10 @@ void main() {
             variables: [Variable<String>('kept')],
           )
           .get();
-      expect(
-        recovered.map((row) => row.read<String>('title')),
-        ['被留下的缓存'],
-        reason: '重命名后的副本必须被搬回去，而不是被空表盖掉',
-      );
+      final recoveredTitles = [
+        for (final row in recovered) row.read<String>('title'),
+      ];
+      expect(recoveredTitles, ['被留下的缓存'], reason: '重命名后的副本必须被搬回去');
       expect(await db.hasObject('blog_cache_v6'), isFalse);
     },
     timeout: const Timeout(Duration(seconds: 20)),

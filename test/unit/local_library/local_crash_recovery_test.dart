@@ -209,14 +209,15 @@ void main() {
     await harness.closeAll();
 
     final second = await harness.open();
+    final secondRepo = repositoryOver(second);
     expect(
-      right(await repositoryOver(second).get(id))!.body,
+      right(await secondRepo.get(id))!.body,
       '第一个进程写的',
       reason: '重开必须看到上一次提交的正文',
     );
     // 建档写下的是第 0 版，重开后读到的也是它；「第二个进程」必须基于当前版推进。
     right(
-      await repositoryOver(second).commit(
+      await secondRepo.commit(
         article(body: '第二个进程改的'),
         expectedRevision: 0,
       ),
@@ -225,7 +226,8 @@ void main() {
 
     // 拿着 revision 0 的那位再来保存，只能被拒；磁盘上留的是较新的文本。
     final third = await harness.open();
-    final stale = await repositoryOver(third).commit(
+    final thirdRepo = repositoryOver(third);
+    final stale = await thirdRepo.commit(
       article(body: '第一个进程的旧草稿'),
       expectedRevision: 0,
     );
@@ -234,7 +236,7 @@ void main() {
       LocalArticleFailureCodes.conflict,
       reason: '过期版本必须被拒，否则上一次的修改被无声退回',
     );
-    expect(right(await repositoryOver(third).get(id))!.body, '第二个进程改的');
+    expect(right(await thirdRepo.get(id))!.body, '第二个进程改的');
   }, timeout: const Timeout(Duration(seconds: 20)));
 
   test(
