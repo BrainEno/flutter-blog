@@ -1,6 +1,6 @@
 # SQLite storage
 
-> 状态：active ｜ 最后核对：2026-11-19 @ ed34a86
+> 状态：active ｜ 最后核对：2026-11-29 @ bd202d0
 
 Drift on SQLite is the **only** local store: theme preference, drafts, the
 bounded article cache, reading history, read-aloud preferences, the no-wave
@@ -17,7 +17,7 @@ session copy, profile cache and app metadata all live in `belog.sqlite`.
 
 ## Schema versions
 
-`schemaVersion` is 22. The v17 migration rebuilds cache and history tables to
+`schemaVersion` is 23. The v17 migration rebuilds cache and history tables to
 add backend keys while retaining all old row values in an unattributed
 namespace. It does not assign these rows to the currently configured server.
 The v18 migration adds nullable TEXT `article_revision` / `expected_revision`
@@ -37,6 +37,14 @@ The v22 migration drops `structured_body_drafts`, the recovery store of the
 removed local block editor (v14–v16). No screen has read it since the
 traditional editor replaced that prototype; an upgrade from before v14 now
 skips the v14–v16 steps rather than creating a table only to drop it.
+The v23 migration adds the device's own articles: `local_articles` (the text,
+its Markdown/plain-text format, the recorded conversion loss and the optional
+remote origin), `local_article_links` (where each local article was published,
+with the remote revision the publish saw) and `content_source_choice` (one row,
+the source the author last chose). Nothing existing is rewritten, and no row is
+attributed to an account on purpose: these articles belong to the device, so
+signing out or switching accounts neither hides nor deletes them. See
+[统一内容源](unified-content-sources.md).
 
 | Version | Change |
 | --- | --- |
@@ -62,6 +70,7 @@ skips the v14–v16 steps rather than creating a table only to drop it.
 | 20 | `blog_cache.summary`: the server summary, for the excerpt under each title in an offline feed |
 | 21 | `account_drafts.summary`, `publish_queue.summary` and `publish_queue.publish`: the author's summary and server drafts ([发布队列](publish-queue.md)) |
 | 22 | Drops `structured_body_drafts`: the removed local block editor's recovery store |
+| 23 | `local_articles`, `local_article_links` and `content_source_choice`: the device as a content source, and where its articles were published |
 
 Recent searches need no migration: each signed-in account's list (at most 8,
 newest first) is one JSON array in `metadata`, under a key naming the backend

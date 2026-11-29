@@ -7,6 +7,7 @@ import 'package:belog/core/l10n/locale_preference_store.dart';
 import 'package:belog/core/network/connection_checker.dart';
 import 'package:belog/core/nowave/nowave_api_client.dart';
 import 'package:belog/core/nowave/nowave_session.dart';
+import 'package:belog/core/nowave/session/session_identity.dart';
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/core/theme/theme_bloc.dart';
 import 'package:belog/core/theme/theme_preference_store.dart';
@@ -38,6 +39,20 @@ import 'package:belog/features/blog/domain/read_aloud/read_aloud_settings.dart';
 import 'package:belog/features/blog/domain/reader/reader_text_size.dart';
 import 'package:belog/features/blog/domain/repositories/blog_draft_store.dart';
 import 'package:belog/features/blog/domain/repositories/blog_repository.dart';
+import 'package:belog/features/blog/domain/sources/article_publisher.dart';
+import 'package:belog/features/blog/data/sources/article_source_manager.dart';
+import 'package:belog/features/blog/domain/sources/article_sync_service.dart';
+import 'package:belog/features/blog/data/local/local_article_files.dart';
+import 'package:belog/features/blog/presentation/blocs/local_editor/local_editor_cubit.dart';
+import 'package:belog/features/blog/presentation/blocs/local_library/local_library_cubit.dart';
+import 'package:belog/features/blog/presentation/blocs/notion_settings/notion_settings_cubit.dart';
+import 'package:belog/features/blog/presentation/blocs/source_hub/source_hub_cubit.dart';
+import 'package:belog/features/blog/data/sources/local_article_source.dart';
+import 'package:belog/features/blog/data/sources/notion_article_source.dart';
+import 'package:belog/features/blog/data/notion/notion_connection_manager.dart';
+import 'package:belog/features/blog/data/notion/notion_token_store.dart';
+import 'package:belog/features/blog/data/sources/nowave_article_source.dart';
+import 'package:belog/features/blog/data/local/sqlite_local_article_store.dart';
 import 'package:belog/features/blog/domain/repositories/category_repository.dart';
 import 'package:belog/features/blog/domain/repositories/comment_draft_store.dart';
 import 'package:belog/features/blog/domain/repositories/comment_repository.dart';
@@ -148,6 +163,21 @@ const Map<String, _Row<Object>> _resolutions = {
   'AuthorRemoteDataSource': _Row<AuthorRemoteDataSource>(),
   'AuthorRepository': _Row<AuthorRepository>(),
   'AuthorSearchRemoteDataSource': _Row<AuthorSearchRemoteDataSource>(),
+  'ArticlePublisher': _Row<ArticlePublisher>(),
+  'ArticleSourceManager': _Row<ArticleSourceManager>(),
+  'ArticleSyncService': _Row<ArticleSyncService>(),
+  'LocalArticleFiles': _Row<LocalArticleFiles>(),
+  'LocalEditorCubit': _Row<LocalEditorCubit>(),
+  'LocalLibraryCubit': _Row<LocalLibraryCubit>(),
+  'NotionSettingsCubit': _Row<NotionSettingsCubit>(),
+  'SourceHubCubit': _Row<SourceHubCubit>(),
+  'LocalArticleSource': _Row<LocalArticleSource>(),
+  'NotionArticleSource': _Row<NotionArticleSource>(),
+  'NotionConnectionManager': _Row<NotionConnectionManager>(),
+  'NotionTokenStore': _Row<NotionTokenStore>(),
+  'NowaveSessionIdentity': _Row<NowaveSessionIdentity>(),
+  'NowaveArticleSource': _Row<NowaveArticleSource>(),
+  'SqliteLocalArticleStore': _Row<SqliteLocalArticleStore>(),
   'AuthorSearchRepository': _Row<AuthorSearchRepository>(),
   'BlogBloc': _Row<BlogBloc>(),
   'BlogByBloc': _Row<BlogByBloc>(),

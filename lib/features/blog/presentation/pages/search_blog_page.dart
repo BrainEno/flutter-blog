@@ -175,6 +175,14 @@ class _SearchBlogPageState extends State<SearchBlogPage> {
         titleSpacing: NoWaveColumn.inset(MediaQuery.sizeOf(context).width),
         title: const NoWaveMasthead(),
         actions: [
+          // The way into the source hub. It sits here because this tab is the
+          // one place that needs no account: Local is reachable from the first
+          // frame, before any sign-in (acceptance criterion A).
+          IconButton(
+            tooltip: l10n.sourceHubTitle,
+            icon: const Icon(Icons.layers_outlined),
+            onPressed: () => context.push(RoutePaths.searchContentSources),
+          ),
           IconButton(
             tooltip: l10n.offlineLibraryTooltip,
             icon: const Icon(Icons.folder_off_outlined),

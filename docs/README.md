@@ -48,6 +48,12 @@
 - [SQLite 存储](sqlite-storage.md)：schema 版本、迁移、Isar 移除与降级限制。
 - [未归属旧草稿](unclaimed-drafts.md)：保留、只读导出范围和降级风险。
 - [分享与深链](deep-links.md)：出站分享 payload、`nowave://` 入站与通用链接的验收边界。
+- [统一内容源：本机 / no-wave / Notion](unified-content-sources.md)
+- [ADR 0017：内容源端口](architecture-decisions/0017-unified-content-sources.md)：为什么用端口 +
+  三个适配器、为什么不要假的 OAuth、代价与风险。
+- [本次 agent 工作报告](agent-effort-report.md)：做了哪些、实际跑了哪些检查、哪些只写了测试、
+  技术债与 A–J 场景对照。：三个可独立使用的
+  文章源、跨源复制与发布、冲突检测、认证隔离、文件格式与 DOCX 转换的损失报告。
 - [会话生命周期](session-lifecycle.md)：refresh 单飞、账号 fence、花费策略与改动守则。
 
 ## 架构、编辑器与后端集成

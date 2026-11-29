@@ -48,6 +48,14 @@ import 'package:belog/features/blog/presentation/pages/saved_blogs_page.dart';
 import 'package:belog/features/blog/presentation/blocs/tag_articles/bloc/tag_articles_bloc.dart';
 import 'package:belog/features/blog/presentation/pages/search_blog_page.dart';
 import 'package:belog/features/blog/presentation/pages/offline_library_page.dart';
+import 'package:belog/features/blog/presentation/pages/content_sources_page.dart';
+import 'package:belog/features/blog/presentation/pages/local_editor_page.dart';
+import 'package:belog/features/blog/presentation/pages/local_library_page.dart';
+import 'package:belog/features/blog/presentation/pages/notion_settings_page.dart';
+import 'package:belog/features/blog/presentation/blocs/local_editor/local_editor_cubit.dart';
+import 'package:belog/features/blog/presentation/blocs/local_library/local_library_cubit.dart';
+import 'package:belog/features/blog/presentation/blocs/notion_settings/notion_settings_cubit.dart';
+import 'package:belog/features/blog/presentation/blocs/source_hub/source_hub_cubit.dart';
 import 'package:belog/features/blog/presentation/pages/tag_articles_page.dart';
 import 'package:belog/features/blog/presentation/tag_navigation.dart';
 import 'package:belog/features/blog/presentation/pages/user_blogs_page.dart';
@@ -292,6 +300,59 @@ AppRouterHandle createAppRouter({
                       child: const OfflineLibraryPage(),
                     ),
                     routes: [viewerRoute()],
+                  ),
+                  GoRoute(
+                    path: RouteSegments.contentSources,
+                    builder: (context, state) => BlocProvider(
+                      create: (_) => serviceLocator<SourceHubCubit>(),
+                      child: const ContentSourcesPage(),
+                    ),
+                    routes: [
+                      GoRoute(
+                        path: RouteSegments.notionSettings,
+                        builder: (context, state) => BlocProvider(
+                          create: (_) => serviceLocator<NotionSettingsCubit>(),
+                          child: const NotionSettingsPage(),
+                        ),
+                      ),
+                      GoRoute(
+                        path: RouteSegments.localLibrary,
+                        builder: (context, state) => BlocProvider(
+                          create: (_) => serviceLocator<LocalLibraryCubit>(),
+                          child: const LocalLibraryPage(),
+                        ),
+                        routes: [
+                          GoRoute(
+                            // A fixed segment beats the `:id` route below in
+                            // go_router's matching, so "new" is a new article
+                            // and not an article whose id happens to be "new".
+                            path: RouteSegments.localEditorNew,
+                            builder: (context, state) => BlocProvider(
+                              create: (_) =>
+                                  serviceLocator<LocalEditorCubit>(),
+                              child: const LocalEditorPage(),
+                            ),
+                          ),
+                          GoRoute(
+                            path: RouteSegments.localArticleId,
+                            builder: (context, state) {
+                              final id = state.pathParameters[
+                                  RouteSegments.idParam
+                              ];
+                              return BlocProvider(
+                                create: (_) =>
+                                    serviceLocator<LocalEditorCubit>(),
+                                child: LocalEditorPage(
+                                  articleId: id == null
+                                      ? null
+                                      : Uri.decodeComponent(id),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                   GoRoute(
                     path: RouteSegments.authors,

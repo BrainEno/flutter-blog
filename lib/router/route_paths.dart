@@ -66,6 +66,23 @@ abstract final class RouteSegments {
   static const publishQueue = 'publish-queue';
   static const sessions = 'sessions';
 
+  /// The unified content sources: switching between the device, no-wave and
+  /// Notion. A search-tab page because it needs no session at all.
+  static const contentSources = 'content-sources';
+
+  /// The device's own articles (the local library).
+  static const localLibrary = 'local-library';
+
+  /// One device article in the local editor. `:id` is the local id, below the
+  /// local library.
+  static const localArticleId = ':id';
+
+  /// A new device article.
+  static const localEditorNew = 'new';
+
+  /// The Notion connection, database and field mapping settings.
+  static const notionSettings = 'notion-settings';
+
   /// The editorial featured shelf (#377). A profile child rather than a tab:
   /// it is reached from the account menu, and it needs a session.
   static const featuredShelf = 'featured-shelf';
@@ -146,6 +163,21 @@ abstract final class RoutePaths {
   static const searchOfflineLibrary = '$search/${RouteSegments.offlineLibrary}';
   static const searchAuthors = '$search/${RouteSegments.authors}';
   static const searchCategories = '$search$categories';
+  static const searchContentSources = '$search/${RouteSegments.contentSources}';
+  static const localLibrary =
+      '$searchContentSources/${RouteSegments.localLibrary}';
+  static const notionSettingsPage =
+      '$searchContentSources/${RouteSegments.notionSettings}';
+
+  /// The local editor for a new device article.
+  static const newLocalArticle = '$localLibrary/${RouteSegments.localEditorNew}';
+
+  /// The local editor for device article [id]. The id is percent-encoded: a
+  /// restored backup may carry an id with characters a path cannot hold raw.
+  static String localEditor(String id) =>
+      '$localLibrary/${Uri.encodeComponent(id)}';
+
+
 
   /// The category catalog relative to a branch; resolve it with
   /// `shellBranchLocation`. Only the search branch defines it.

@@ -42,6 +42,14 @@ abstract final class AppDurations {
   /// past what the server would accept; the server's check stays authoritative.
   static const Duration notionImportPlanLifetime = Duration(minutes: 15);
 
+  /// How long one source's status report may take during a source switch.
+  ///
+  /// A status read for the remote sources can touch the store (secure storage
+  /// on Notion, the session snapshot for no-wave). A wedged keychain must not
+  /// hold the source screen: after this bound the source reports itself
+  /// unavailable and the other sources are still shown.
+  static const Duration sourceStatusTimeout = Duration(seconds: 5);
+
   /// How long the health probe may take before the result is inconclusive.
   static const Duration healthProbeTimeout = Duration(seconds: 3);
 

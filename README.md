@@ -33,6 +33,7 @@ REST `/api/v1`，SQLite/Postgres）。支持离线缓存阅读、本地草稿、
 | 文章 | 传统 Markdown 编辑器发布 / 编辑 / 删除，与 no-wave v0/v1 正文无损互转；格式工具栏、图片上传、专注模式；无法无损表示的正文引导到网页端 | [编辑器路线图](docs/editor-architecture-roadmap.md)、[语言版本](docs/article-editions.md) |
 | 浏览 | 分页 Feed（最新 / 精选 / 收藏榜 / 关注）、标签与分类、文章搜索（登录后记住最近搜索）、文末相关阅读 | [首页分页](docs/latest-feed-cursor.md) |
 | 离线 | SQLite 缓存可离线阅读；搜索页「离线书库」按服务器与内容语言有界检索 | [离线书库](docs/offline-library.md)、[SQLite 存储](docs/sqlite-storage.md) |
+| 内容源 | 本机（不需要账号、离线可写）/ no-wave（需要账号）/ Notion（只用自己的集成 token）三源可切换；跨源复制与发布、冲突确认、MD/TXT/DOCX/JSON 导入导出与损失提示 | [统一内容源](docs/unified-content-sources.md) |
 | 编辑 | 首页「精选」书架的策展：按内容语言整份替换、上限 20 篇、服务端拒绝会读回来而不是重发 | [精选书架](docs/featured-curation.md) |
 | 编辑 | 分类目录的维护：读一页目录、新建、删除；服务端不区分的地方界面不替它挑理由 | [分类目录维护](docs/taxonomy-maintenance.md) |
 | 互动 | 点赞（乐观更新 + 服务端校准）、收藏列表、纯文本嵌套评论（幂等发送，未发出的评论按账号留在本机） | [评论线程](docs/comments.md) |
@@ -59,15 +60,21 @@ REST `/api/v1`，SQLite/Postgres）。支持离线缓存阅读、本地草稿、
 - **已实现**：编辑器内由用户显式发起的 Notion bundle **导入 / 导出**，经 no-wave
   后端处理（`lib/features/blog/data/notion_import/`、
   `lib/features/blog/data/notion_export/`，入口在
-  `lib/features/blog/presentation/editor/editor_notion_coordinator.dart`）。App 不直连
-  Notion API、不保存 Notion token。
+  `lib/features/blog/presentation/editor/editor_notion_coordinator.dart`）。这条路径
+  不使用 Notion API，也不使用 Notion token；下面那个独立的运行时源才有自己的 token。
 - **导入的预览计划保护（#308）**：导入需要支持预览计划保护的 no-wave 服务端；
   旧服务端预览不返回计划时不允许确认。计划只在内存中使用，选择或账号变化、过期
   或失败后需重新预览。服务端按作品保护，多作品可能部分成功；超时或断线后先检查
   文章再预览，不会自动重发。
-- **未实现**：把 Notion 数据库作为第二个**运行时文章内容源**（直接读取 Notion 数据库
-  的文章列表与正文）。方案、风险与分期见
-  [Notion 内容源评估](docs/notion-content-source-assessment.md)；现有 no-wave 行为不受影响。
+- **已写好代码、未在真实工作区验证**：把 Notion 数据库作为**运行时文章内容源**
+  （读列表、读正文、写页面）。实现在 `lib/features/blog/data/notion/` 与
+  `lib/features/blog/data/sources/notion_article_source.dart`，接入方式、认证选择与
+  已知限制见 [统一内容源](docs/unified-content-sources.md)。认证使用作者自己的
+  **Notion Integration token**（存安全存储），**没有**内置 OAuth 客户端密钥；
+  要「点一下就连上」需要先有能保管 secret 的服务端。现有 no-wave 行为不受影响，
+  Notion 的 401 不会让 App 退出或影响其它源。
+- **仍未验证**：`flutter analyze` / `flutter test` / CI 与真机都没有跑过，也没有对真实
+  Notion 工作区发过请求；不能据本文声称该功能可用。
 
 ## 快速开始
 
