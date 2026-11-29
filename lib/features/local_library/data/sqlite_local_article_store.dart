@@ -6,6 +6,20 @@ import 'package:drift/drift.dart';
 
 /// SQLite implementation of the Local article library. It depends only on
 /// [AppDatabase] and never on an account, backend or network state.
+///
+/// Two rules shape every write below, because this table is the only copy of
+/// what the author typed:
+///
+/// * **A write is a compare-and-swap.** [update] and [commit] name the revision
+///   they were typed against and the database decides; a row that moved on
+///   answers [LocalArticleConflictException], and a row that is gone answers
+///   [LocalArticleMissingException]. Neither is retried here, and neither is
+///   reported as a success.
+/// * **Multi-row changes are one transaction.** [create], [commit] and [delete]
+///   touch `local_articles` and `local_article_autosaves` together, so a process
+///   killed mid-write cannot leave an article without its buffer or a buffer
+///   without its article - which is the difference between "an autosave arrived
+///   late" and "a deleted article grew back".
 class SqliteLocalArticleStore {
   final AppDatabase _db;
   const SqliteLocalArticleStore(this._db);
@@ -53,24 +67,46 @@ class SqliteLocalArticleStore {
   }
 
   /// Inserts a new article at revision 0. The id must be a Local id.
+  ///
+  /// An id that is already taken is a [LocalArticleConflictException], not a
+  /// SQLite unique-constraint crash: two saves of the same never-yet-written
+  /// article can reach here (the editor creates the row on the first keystroke
+  /// and the debounced save follows it), and the loser must be able to tell the
+  /// author that instead of showing a storage error.
   Future<LocalArticle> create(LocalArticle article) async {
-    if (!LocalArticleIds.isLocalId(article.id)) {
-      throw ArgumentError.value(article.id, 'id', 'not a Local id');
-    }
-    await _db.customStatement(
-      'INSERT INTO local_articles (id, title, body, summary, tags, folder, '
-      'created_at, updated_at, revision) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)',
-      _values(article),
-    );
-    return article.copyWith(revision: 0);
+    LocalArticleIds.ensureLocalId(article.id);
+    return _db.transaction(() async {
+      final existing = await _db
+          .customSelect(
+            'SELECT 1 FROM local_articles WHERE id = ?',
+            variables: [Variable<String>(article.id)],
+          )
+          .get();
+      if (existing.isNotEmpty) {
+        throw LocalArticleConflictException(article.id, article.revision);
+      }
+      await _db.customStatement(
+        'INSERT INTO local_articles (id, title, body, summary, tags, folder, '
+        'created_at, updated_at, revision) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)',
+        _values(article),
+      );
+      return article.copyWith(revision: 0);
+    });
   }
 
   /// Saves [article] only if the stored revision still equals
   /// [expectedRevision]. Returns the article at the next revision.
+  ///
+  /// A write that changed nothing re-reads the row to say *why*: a newer
+  /// revision is a conflict, a vanished row is a missing article. Guessing
+  /// "conflict" for both would tell the author to reconcile with a text that no
+  /// longer exists anywhere, and an autosave arriving after a delete must never
+  /// be treated as "retry me".
   Future<LocalArticle> update(
     LocalArticle article, {
     required int expectedRevision,
   }) async {
+    LocalArticleIds.ensureLocalId(article.id);
     final changed = await _db.customUpdate(
       'UPDATE local_articles SET title = ?, body = ?, summary = ?, tags = ?, '
       'folder = ?, updated_at = ?, revision = revision + 1 '
@@ -87,19 +123,29 @@ class SqliteLocalArticleStore {
       ],
     );
     if (changed == 0) {
-      throw LocalArticleConflictException(article.id, expectedRevision);
+      final stillThere = await get(article.id);
+      throw stillThere == null
+          ? LocalArticleMissingException(article.id)
+          : LocalArticleConflictException(article.id, expectedRevision);
     }
     return article.copyWith(revision: expectedRevision + 1);
   }
 
-  /// Deletes the article and its autosave buffer. Callers must confirm with
-  /// the author first; this method does not ask.
+  /// Deletes the article and its autosave buffer as one step.
+  ///
+  /// The buffer goes first and both statements share a transaction, so there is
+  /// no moment a crash can leave a buffer whose article is gone: that buffer
+  /// would be restored on the next open as a "new" article, which is a deleted
+  /// text coming back to life. Callers must confirm with the author first; this
+  /// method does not ask.
   Future<void> delete(String id) async {
-    await _db.customStatement(
-      'DELETE FROM local_article_autosaves WHERE article_id = ?',
-      [id],
-    );
-    await _db.customStatement('DELETE FROM local_articles WHERE id = ?', [id]);
+    LocalArticleIds.ensureLocalId(id);
+    await _db.transaction(() async {
+      await clearAutosave(id);
+      await _db.customStatement('DELETE FROM local_articles WHERE id = ?', [
+        id,
+      ]);
+    });
   }
 
   /// Stores an unsaved buffer. Call before attempting [commit]; the buffer
@@ -110,6 +156,7 @@ class SqliteLocalArticleStore {
   /// therefore cannot leave an orphan buffer behind, and cannot bring the
   /// article back. Returns false when nothing was stored.
   Future<bool> putAutosave(LocalAutosave autosave) async {
+    LocalArticleIds.ensureLocalId(autosave.articleId);
     final changed = await _db.customUpdate(
       'INSERT INTO local_article_autosaves '
       '(article_id, title, body, base_revision, saved_at) '
@@ -133,12 +180,25 @@ class SqliteLocalArticleStore {
   /// Saves [article] and clears its autosave buffer in one transaction, so a
   /// reader can never see the new text together with a stale buffer, or the
   /// reverse. A conflict rolls both back.
+  ///
+  /// The buffer is cleared *only when it still holds exactly what was written*.
+  /// The author may have kept typing while this commit was in flight, and that
+  /// newer text lives in the buffer: clearing it because "a save succeeded"
+  /// would delete the only durable copy of it.
   Future<LocalArticle> commit(
     LocalArticle article, {
     required int expectedRevision,
   }) => _db.transaction(() async {
     final saved = await update(article, expectedRevision: expectedRevision);
-    await clearAutosave(article.id);
+    await _db.customUpdate(
+      'DELETE FROM local_article_autosaves WHERE article_id = ? '
+      'AND title = ? AND body = ?',
+      variables: [
+        Variable<String>(article.id),
+        Variable<String>(article.title),
+        Variable<String>(article.body),
+      ],
+    );
     return saved;
   });
 
@@ -180,13 +240,12 @@ class SqliteLocalArticleStore {
   ];
 
   LocalArticle _fromRow(QueryRow row) {
-    final tags = (jsonDecode(row.read<String>('tags')) as List).cast<String>();
     return LocalArticle(
       id: row.read<String>('id'),
       title: row.read<String>('title'),
       body: row.read<String>('body'),
       summary: row.read<String>('summary'),
-      tags: tags,
+      tags: _decodeTags(row.read<String>('tags')),
       folder: row.read<String?>('folder'),
       createdAt: DateTime.fromMillisecondsSinceEpoch(
         row.read<int>('created_at'),
@@ -198,5 +257,25 @@ class SqliteLocalArticleStore {
       ),
       revision: row.read<int>('revision'),
     );
+  }
+
+  /// One unreadable cell must not cost the author the whole library.
+  ///
+  /// `tags` is a JSON array, but this table can also hold a row written by an
+  /// older build, a restored file or a hand-repaired database. Decoding it
+  /// strictly used to throw out of [list], so a single bad row made every
+  /// article unreadable in the UI while the text beside it was intact; the tags
+  /// are then read as none, and the body survives to be saved again.
+  static List<String> _decodeTags(String stored) {
+    try {
+      final decoded = jsonDecode(stored);
+      if (decoded is! List) return const [];
+      return [
+        for (final tag in decoded)
+          if (tag is String) tag else tag.toString(),
+      ];
+    } on FormatException {
+      return const [];
+    }
   }
 }
