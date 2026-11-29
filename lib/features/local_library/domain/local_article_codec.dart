@@ -125,9 +125,7 @@ abstract final class LocalArticleCodec {
   static LocalArticle _readArticle(Map<String, Object?> raw, int index) {
     final id = _requireString(raw, 'id', index);
     if (!LocalArticleIds.isLocalId(id)) {
-      throw LocalArticleFormatException(
-        'article $index: id is not a Local id',
-      );
+      throw LocalArticleFormatException('article $index: id is not a Local id');
     }
     final tagsRaw = raw['tags'];
     if (tagsRaw is! List || tagsRaw.any((tag) => tag is! String)) {
@@ -234,20 +232,24 @@ abstract final class LocalArticleCodec {
               folder = _decodeScalar(value);
             default:
               notes.add(
-                ConversionNote(ConversionNoteCode.unknownKey, 'front matter: $key'),
+                ConversionNote(
+                  ConversionNoteCode.unknownKey,
+                  'front matter: $key',
+                ),
               );
           }
         }
-        body = lines.sublist(close + 1).join('\n').replaceFirst(RegExp(r'^\n'), '');
+        body = lines
+            .sublist(close + 1)
+            .join('\n')
+            .replaceFirst(RegExp(r'^\n'), '');
       }
     }
 
     if (title.isEmpty) {
       final heading = RegExp(r'^#\s+(.+)$', multiLine: true).firstMatch(body);
       title = heading?.group(1)?.trim() ?? _firstNonEmptyLine(body);
-      notes.add(
-        ConversionNote(ConversionNoteCode.titleInferred, title),
-      );
+      notes.add(ConversionNote(ConversionNoteCode.titleInferred, title));
     }
 
     return ConversionResult(
@@ -299,7 +301,9 @@ abstract final class LocalArticleCodec {
 
   static ConversionResult<String> encodeText(LocalArticle article) {
     final notes = <ConversionNote>[];
-    if (article.tags.isNotEmpty || article.summary.isNotEmpty || article.folder != null) {
+    if (article.tags.isNotEmpty ||
+        article.summary.isNotEmpty ||
+        article.folder != null) {
       notes.add(
         const ConversionNote(
           ConversionNoteCode.metadataDropped,
@@ -307,7 +311,10 @@ abstract final class LocalArticleCodec {
         ),
       );
     }
-    if (RegExp(r'^(#{1,6}\s|[*-]\s|>\s|```|\|)', multiLine: true).hasMatch(article.body) ||
+    if (RegExp(
+          r'^(#{1,6}\s|[*-]\s|>\s|```|\|)',
+          multiLine: true,
+        ).hasMatch(article.body) ||
         RegExp(r'[*_`\[\]]').hasMatch(article.body)) {
       notes.add(
         const ConversionNote(
@@ -330,7 +337,10 @@ abstract final class LocalArticleCodec {
     final title = titleIndex < 0 ? '' : lines[titleIndex].trim();
     final body = titleIndex < 0
         ? ''
-        : lines.sublist(titleIndex + 1).join('\n').replaceFirst(RegExp(r'^\n+'), '');
+        : lines
+              .sublist(titleIndex + 1)
+              .join('\n')
+              .replaceFirst(RegExp(r'^\n+'), '');
     return ConversionResult(
       LocalArticle(
         id: newId,

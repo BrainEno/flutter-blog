@@ -228,7 +228,7 @@ void main() {
         'user_version',
       ),
       // The upgrade runs every later step too, so this is the current schema.
-      22,
+      23,
     );
 
     await db.close();

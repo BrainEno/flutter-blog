@@ -80,16 +80,18 @@ void main() {
       );
     });
 
-    test('rejects a non-Local id so no-wave slugs cannot be imported as Local',
-        () {
-      final text = LocalArticleCodec.encodeBackup([
-        _article(id: 'local:x'),
-      ], _now).replaceFirst('local:x', 'my-slug');
-      expect(
-        () => LocalArticleCodec.decodeBackup(text),
-        throwsA(isA<LocalArticleFormatException>()),
-      );
-    });
+    test(
+      'rejects a non-Local id so no-wave slugs cannot be imported as Local',
+      () {
+        final text = LocalArticleCodec.encodeBackup([
+          _article(id: 'local:x'),
+        ], _now).replaceFirst('local:x', 'my-slug');
+        expect(
+          () => LocalArticleCodec.decodeBackup(text),
+          throwsA(isA<LocalArticleFormatException>()),
+        );
+      },
+    );
 
     test('rejects invalid JSON', () {
       expect(
@@ -118,20 +120,19 @@ void main() {
       expect(read.body, original.body);
     });
 
-    test('a file without front matter takes its title from the first heading',
-        () {
-      final result = LocalArticleCodec.decodeMarkdown(
-        '# 标题\n\n段落',
-        newId: 'local:n',
-        now: _now,
-      );
-      expect(result.value.title, '标题');
-      expect(result.value.body, '# 标题\n\n段落');
-      expect(
-        result.notes.single.code,
-        ConversionNoteCode.titleInferred,
-      );
-    });
+    test(
+      'a file without front matter takes its title from the first heading',
+      () {
+        final result = LocalArticleCodec.decodeMarkdown(
+          '# 标题\n\n段落',
+          newId: 'local:n',
+          now: _now,
+        );
+        expect(result.value.title, '标题');
+        expect(result.value.body, '# 标题\n\n段落');
+        expect(result.notes.single.code, ConversionNoteCode.titleInferred);
+      },
+    );
 
     test('an unknown front-matter key is reported, not silently kept', () {
       final result = LocalArticleCodec.decodeMarkdown(
@@ -159,10 +160,13 @@ void main() {
       final result = LocalArticleCodec.encodeText(_article());
       expect(result.value, startsWith('第一篇\n\n'));
       final codes = result.notes.map((n) => n.code).toSet();
-      expect(codes, containsAll([
-        ConversionNoteCode.metadataDropped,
-        ConversionNoteCode.formatFlattened,
-      ]));
+      expect(
+        codes,
+        containsAll([
+          ConversionNoteCode.metadataDropped,
+          ConversionNoteCode.formatFlattened,
+        ]),
+      );
     });
 
     test('a plain body with no tags or Markdown reports nothing', () {
