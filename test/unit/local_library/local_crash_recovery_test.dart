@@ -7,6 +7,7 @@ import 'package:belog/features/local_library/domain/local_article_repository.dar
 import 'package:belog/features/local_library/presentation/local_editor_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
+
 import '../../support/local_test_database.dart';
 
 /// Family C - what the author finds when the app comes back.
@@ -58,6 +59,7 @@ void main() {
         fail('expected success, got ${failure.code}: ${failure.message}'),
     (value) => value,
   );
+
   test(
     'a buffer newer than the row is restored and shown as unsaved',
     () async {
@@ -87,6 +89,7 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 20)),
   );
+
   test(
     'a buffer typed against an older revision never overwrites the row',
     () async {
@@ -120,6 +123,7 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 20)),
   );
+
   test(
     'a save interrupted mid-flight leaves the row and the buffer consistent',
     () async {
@@ -158,6 +162,7 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 20)),
   );
+
   test(
     'a database that cannot be read is a failure, not a crash or a false saved',
     () async {
@@ -186,6 +191,7 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 20)),
   );
+
   test(
     'the second launch sees what the first one committed',
     () async {
@@ -196,10 +202,11 @@ void main() {
       // relaunch reads is the committed row, not a per-handle cache of it.
       final second = await harness.open();
       expect(right(await repositoryOver(second).get(id))!.body, '第一个进程写的');
-      await right(
-        await repositoryOver(
-          second,
-        ).commit(article(body: '第二个进程改的', revision: 1), expectedRevision: 1),
+      right(
+        await repositoryOver(second).commit(
+          article(body: '第二个进程改的', revision: 1),
+          expectedRevision: 1,
+        ),
       );
       expect(right(await repositoryOver(first).get(id))!.body, '第二个进程改的');
       // The first process still holds revision 0 in its editor, so its own
@@ -215,6 +222,7 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 20)),
   );
+
   test(
     'the first keystroke of a new article puts a row on disk before any save',
     () async {
@@ -243,6 +251,7 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 20)),
   );
+
   test(
     'an abandoned editor page keeps the pending text in the buffer',
     () async {
@@ -267,6 +276,7 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 20)),
   );
+
   test(
     'a deleted article stays deleted through a reopen',
     () async {

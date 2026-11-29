@@ -68,7 +68,7 @@ class LocalTestDatabase {
     try {
       build(db);
     } finally {
-      db.dispose();
+      db.close();
     }
   }
 
@@ -84,10 +84,10 @@ class LocalTestDatabase {
             "SELECT name FROM sqlite_master WHERE type IN ('table','view') "
             'ORDER BY name',
           )
-          .map((row) => row[0] as String)
+          .map((row) => row.values.first as String)
           .toList();
     } finally {
-      db.dispose();
+      db.close();
     }
   }
 
@@ -99,7 +99,7 @@ class LocalTestDatabase {
     try {
       return db.select(sql).single.values.first as int;
     } finally {
-      db.dispose();
+      db.close();
     }
   }
 }

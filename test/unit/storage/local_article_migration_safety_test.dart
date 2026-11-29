@@ -1,6 +1,7 @@
 import 'package:belog/core/storage/app_database.dart';
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:flutter_test/flutter_test.dart';
+
 import '../../support/local_test_database.dart';
 
 /// Migrations as the author's file actually experiences them: an old database,
@@ -69,6 +70,7 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 20)),
   );
+
   test(
     'a build killed between the rename and the drop recovers the stranded table',
     () async {
@@ -105,6 +107,7 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 20)),
   );
+
   test(
     'a stranded reading history is recovered, because nothing can re-fetch it',
     () async {
@@ -140,6 +143,7 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 20)),
   );
+
   test(
     'v1 migrates all the way to the current schema without losing a row',
     () async {
@@ -203,6 +207,7 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 20)),
   );
+
   test(
     're-opening a migrated file re-runs nothing and changes nothing',
     () async {
@@ -236,6 +241,7 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 20)),
   );
+
   test(
     'the Local tables carry the indexes and defaults the store relies on',
     () async {

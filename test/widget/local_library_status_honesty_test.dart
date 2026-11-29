@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/features/local_library/domain/local_article.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
@@ -9,10 +11,13 @@ import 'package:belog/router/route_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
+
 import '../support/settle.dart';
 
 final _zh = lookupAppLocalizations(const Locale('zh'));
+
 final _t0 = DateTime.utc(2026, 11, 29, 8);
+
 const _id = 'local:0123456789abcdef';
 
 /// Family E - what the screen claims versus what the storage did.
@@ -46,6 +51,7 @@ void main() {
     baseRevision: baseRevision,
     savedAt: _t0,
   );
+
   testWidgets(
     'a failed write is reported as a failure, never as saved',
     (tester) async {
@@ -87,6 +93,7 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 30)),
   );
+
   testWidgets(
     'a conflict is named, and the next successful save clears it',
     (tester) async {
@@ -120,6 +127,7 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 30)),
   );
+
   testWidgets(
     'an article deleted elsewhere opens as missing, not as an empty draft',
     (tester) async {
@@ -134,6 +142,7 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 30)),
   );
+
   testWidgets(
     'a buffer from before the close is shown as recovered',
     (tester) async {
@@ -149,6 +158,7 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 30)),
   );
+
   testWidgets(
     'a buffer that no longer applies is kept and announced, not discarded',
     (tester) async {
@@ -171,6 +181,7 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 30)),
   );
+
   testWidgets(
     'a delete that fails leaves the article listed and says so',
     (tester) async {
@@ -221,10 +232,14 @@ Future<void> _pumpEditor(
     ),
   );
   await settle(tester);
-  router.push(
-    articleId == null
-        ? RoutePaths.localNew
-        : RoutePaths.localArticle(articleId),
+  // `push`'s future completes when the route is popped, so awaiting it here
+  // would wait for the test to leave the page - which is what comes next.
+  unawaited(
+    router.push<void>(
+      articleId == null
+          ? RoutePaths.localNew
+          : RoutePaths.localArticle(articleId),
+    ),
   );
   await settle(tester);
 }

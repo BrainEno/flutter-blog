@@ -7,9 +7,10 @@ import 'package:belog/features/local_library/data/local_article_repository_impl.
 import 'package:belog/features/local_library/data/sqlite_local_article_store.dart';
 import 'package:belog/features/local_library/domain/local_article.dart';
 import 'package:belog/features/local_library/presentation/local_editor_cubit.dart';
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
+
 import '../support/local_test_database.dart';
 
 /// Family D - the Local library against accounts and sessions.
@@ -71,6 +72,7 @@ void main() {
   Future<List<String>> localIds(SqliteLocalArticleStore store) async => [
     for (final a in await store.list()) a.id,
   ];
+
   test('清掉账号作用域的缓存，一篇本地文章都不会少', () async {
     final harness = await LocalTestDatabase.create('isolation-cleanup');
     final db = await harness.open();
@@ -92,6 +94,7 @@ void main() {
     );
     expect(right(await store.get('local:one'))!.title, '我的随笔');
   }, timeout: const Timeout(Duration(seconds: 20)));
+
   test('换到另一个账号：读到同一批文章，也写进同一批文章', () async {
     final harness = await LocalTestDatabase.create('isolation-switch');
     var db = await harness.open();
@@ -110,6 +113,7 @@ void main() {
       reason: '本地库是设备的，不因登录者不同而分裂成两份',
     );
   }, timeout: const Timeout(Duration(seconds: 20)));
+
   test('会话状态变化不打断正在进行的本地保存', () async {
     final harness = await LocalTestDatabase.create('isolation-session');
     final db = await harness.open();
@@ -138,9 +142,10 @@ void main() {
     final stored = await SqliteLocalArticleStore(db).list();
     expect(stored.map((a) => a.title), ['正在写']);
   }, timeout: const Timeout(Duration(seconds: 20)));
+
   test('旧会话里留下的异步写落到设备库，而不是某个账号的私有区', () async {
     final harness = await LocalTestDatabase.create('isolation-late-write');
-    final db = await harness.open();
+    var db = await harness.open();
     final store = SqliteLocalArticleStore(db);
     await store.create(article('local:late', title: '切换前起的头'));
     // 一个「属于上一个账号那段时间」的编辑器实例，在切换之后才把缓冲区落盘。
@@ -160,6 +165,7 @@ void main() {
     expect(buffer?.body, '迟到的补充段落', reason: '缓冲区没有账号维度：它是设备上的未存文本，不是别人的数据');
     expect((await next.get('local:late'))!.body, '正文');
   }, timeout: const Timeout(Duration(seconds: 20)));
+
   test('另一个来源的 id 读不到本地行', () async {
     final harness = await LocalTestDatabase.create('isolation-namespace');
     final db = await harness.open();
@@ -174,12 +180,11 @@ void main() {
     expect(await store.get('local:not-shared'), isNotNull);
     expect(await store.get('not-shared'), isNull);
     expect(await store.getAutosave('not-shared'), isNull);
-    expect(
-      await cacheIds(db, apiOrigin: 'https://a.invalid'),
-      ['local:not-shared'],
-      reason: '缓存那边的同名字符串与本地行毫无关系，各自独立',
-    );
+    expect(await cacheIds(db, apiOrigin: 'https://a.invalid'), [
+      'local:not-shared',
+    ], reason: '缓存那边的同名字符串与本地行毫无关系，各自独立');
   }, timeout: const Timeout(Duration(seconds: 20)));
+
   test('登出与登录之间，本地库的可见集合不变', () async {
     final harness = await LocalTestDatabase.create('isolation-visibility');
     final db = await harness.open();

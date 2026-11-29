@@ -6,10 +6,13 @@ import 'package:belog/features/local_library/domain/local_article.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
+
 import '../../support/local_test_database.dart';
 
 final _t0 = DateTime.utc(2026, 11, 29, 8);
+
 const _id = 'local:0123456789abcdef';
+
 LocalArticle _article({
   String id = _id,
   String title = 'T',
@@ -23,6 +26,7 @@ LocalArticle _article({
   updatedAt: _t0,
   revision: revision,
 );
+
 LocalAutosave _buffer(String body, {int baseRevision = 0, String? id}) =>
     LocalAutosave(
       articleId: id ?? _id,
@@ -53,6 +57,7 @@ void main() {
   late AppDatabase db;
   late SqliteLocalArticleStore store;
   late LocalArticleRepository repository;
+
   setUp(() async {
     harness = await LocalTestDatabase.create('concurrency');
     db = await harness.open();
@@ -68,6 +73,7 @@ void main() {
     (failure) => failure,
     (value) => fail('expected a failure, got $value'),
   );
+
   test(
     'two editors on one revision: only one advances it, the other conflicts',
     () async {
@@ -96,6 +102,7 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 20)),
   );
+
   test(
     'a stale save that arrives late is refused and changes nothing',
     () async {
@@ -108,6 +115,7 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 20)),
   );
+
   test(
     'a save does not clear a buffer that already holds newer typing',
     () async {
@@ -128,6 +136,7 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 20)),
   );
+
   test(
     'a burst of saves advances the revision one step at a time',
     () async {
@@ -147,6 +156,7 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 20)),
   );
+
   test(
     'a late autosave after a delete leaves neither a buffer nor a row',
     () async {
@@ -167,6 +177,7 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 20)),
   );
+
   test(
     'a delete racing a save never leaves a buffer without its article',
     () async {
@@ -185,6 +196,7 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 20)),
   );
+
   test(
     'the same new article built twice: the loser conflicts, it does not crash',
     () async {
@@ -212,6 +224,7 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 20)),
   );
+
   test(
     'deleting twice is not an error, so a double tap is not data loss',
     () async {
@@ -229,6 +242,7 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 20)),
   );
+
   test(
     'an id outside the Local namespace is refused by every write path',
     () async {
