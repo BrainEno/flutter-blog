@@ -61,7 +61,7 @@ void main() {
                 () => Navigator.of(hostContext).push(
                   MaterialPageRoute<void>(
                     builder: (_) => BlocProvider<LocalLibraryCubit>(
-                      create: () => LocalLibraryCubit(repository),
+                      create: (_) => LocalLibraryCubit(repository),
                       child: LocalArticleEditorPage(
                         repository: repository,
                         onExit: (changed) {

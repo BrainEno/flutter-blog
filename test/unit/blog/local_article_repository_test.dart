@@ -98,7 +98,7 @@ void main() {
     final failure = lateSave.asFailure;
     expect(failure, isNotNull);
     expect(failure!.code, 'localArticle.staleWrite');
-    final conflict = failure!.cause! as LocalArticleSaveConflict;
+    final conflict = failure!.cause as LocalArticleSaveConflict;
     expect(conflict.outcome, LocalArticleSaveOutcome.stale);
     expect(conflict.current?.content, '别人的编辑');
   });

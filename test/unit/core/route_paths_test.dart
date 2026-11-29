@@ -50,7 +50,8 @@ void main() {
       // have loosened the account-bound ones.
       expect(RoutePaths.isProtected(RoutePaths.editor), isTrue);
       expect(RoutePaths.isProtected(RoutePaths.saved), isTrue);
-      expect(RoutePaths.isProtected(RoutePaths.profile('someone')), isTrue);
+      expect(RoutePaths.isProtected(RoutePaths.profile), isTrue);
+      expect(RoutePaths.isProtected('${RoutePaths.profile}/me'), isTrue);
     });
   });
 

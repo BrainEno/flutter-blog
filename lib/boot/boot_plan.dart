@@ -44,12 +44,14 @@ class BootPlan {
   ///
   /// Asking a local-only plan for it is a wiring bug, and it fails here with the
   /// reason rather than handing a caller a null to swallow.
-  Uri requireApiBaseUrl() =>
-      apiBaseUrl ??
-      throw StateError(
-        'This build has no configured API origin; only the local library is '
-        'available. Set API_BASE_URL to enable the no-wave source.',
-      );
+  Uri requireApiBaseUrl() {
+    final origin = apiBaseUrl;
+    if (origin != null) return origin;
+    throw StateError(
+      'This build has no configured API origin; only the local library is '
+      'available. Set API_BASE_URL to enable the no-wave source.',
+    );
+  }
 
   /// Resolves the plan from the compiled-in value.
   ///

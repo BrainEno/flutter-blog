@@ -174,9 +174,10 @@ class _LocalArticleEditorPageState extends State<LocalArticleEditorPage> {
       confirmLabel: l10n.actionDelete,
     );
     if (!confirmed || !mounted) return;
-    final removed = (await _repository.delete(saved.id)).getOrElse(
-      () => false,
-    );
+    final deleted = await _repository.delete(saved.id);
+    // A refusal is a failed delete, not a successful no-op: fold reads it that
+    // way so the editor only stops writing when the row really went away.
+    final removed = deleted.fold<bool>((_) => false, (gone) => gone);
     if (!mounted) return;
     if (!removed && _everSaved) {
       showSnackBar(context, l10n.localLibraryDeleteFailed);

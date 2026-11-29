@@ -4,7 +4,9 @@ import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/features/blog/data/datasources/sqlite_local_article_store.dart';
 import 'package:belog/features/blog/domain/entities/local_article.dart';
 import 'package:belog/features/blog/domain/entities/local_article_id.dart';
-import 'package:drift/drift.dart';
+// drift and flutter_test both export `isNull` / `isNotNull`; the drift one is a
+// query-builder helper, so the matchers win and drift's are hidden.
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 

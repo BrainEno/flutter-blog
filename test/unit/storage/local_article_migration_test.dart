@@ -82,10 +82,9 @@ void main() {
       23,
     );
     expect(
-      await db
-          .customSelect('SELECT COUNT(*) AS n FROM blog_cache')
-          .getSingle()
-          .read<int>('n'),
+      (await db
+              .customSelect('SELECT COUNT(*) AS n FROM blog_cache')
+              .getSingle()).read<int>('n'),
       1,
       reason: '迁移不得动别人的行',
     );
@@ -118,10 +117,9 @@ void main() {
       reason: '升级被打断时重建表会把人写过的东西清掉',
     );
     expect(
-      await db
-          .customSelect('SELECT COUNT(*) AS n FROM local_articles')
-          .getSingle()
-          .read<int>('n'),
+      (await db
+              .customSelect('SELECT COUNT(*) AS n FROM local_articles')
+              .getSingle()).read<int>('n'),
       1,
     );
   });
