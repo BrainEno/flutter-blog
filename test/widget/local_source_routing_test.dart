@@ -18,15 +18,6 @@ import 'package:get_it/get_it.dart';
 
 import '../support/either_peek.dart';
 
-/// The guard, at the two ends of the requirement.
-///
-/// A build with no configured backend must reach the local library and nothing
-/// else - and must not be *routed into* a page whose collaborators do not
-/// exist. A build with a backend must keep the local library open while signed
-/// out, and a session dropping underneath an open local editor must not evict
-/// the author from it. The no-wave guard is checked in the same file, because
-/// "local routes are open" is only worth anything if "remote routes still
-/// aren't" stays true.
 /// A bounded stand-in for `pumpAndSettle`.
 ///
 /// `pumpAndSettle` waits up to ten minutes for the frame budget to go quiet, so
@@ -40,6 +31,15 @@ Future<void> settle(WidgetTester tester) async {
   }
 }
 
+/// The guard, at the two ends of the requirement.
+///
+/// A build with no configured backend must reach the local library and nothing
+/// else - and must not be *routed into* a page whose collaborators do not
+/// exist. A build with a backend must keep the local library open while signed
+/// out, and a session dropping underneath an open local editor must not evict
+/// the author from it. The no-wave guard is checked in the same file, because
+/// "local routes are open" is only worth anything if "remote routes still
+/// aren't" stays true.
 void main() {
   late Directory dir;
   late AppDatabase db;
@@ -109,6 +109,7 @@ void main() {
       expect(find.byType(LocalLibraryPage), findsOneWidget);
       expect(find.byType(LoginPage), findsNothing);
     },
+    timeout: const Timeout(Duration(seconds: 20)),
   );
 
   testWidgets('a signed-out reader opens the library and the local editor', (

@@ -16,13 +16,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/either_peek.dart';
 
-/// The local-first chain, end to end: library → editor → storage → back → list
-/// → reopen, with no session, no connectivity check and no router in the tree.
-///
-/// The widget tree deliberately has nothing to log into: there is no `AuthBloc`
-/// and no `AppUserCubit` above these pages, which is how "a signed-out reader
-/// can write" is shown rather than claimed. The store is a real SQLite file in
-/// a temp directory, so what the pages show is what was written to disk.
 /// A bounded stand-in for `pumpAndSettle`.
 ///
 /// `pumpAndSettle` waits up to ten minutes for the frame budget to go quiet, so
@@ -36,6 +29,13 @@ Future<void> settle(WidgetTester tester) async {
   }
 }
 
+/// The local-first chain, end to end: library → editor → storage → back → list
+/// → reopen, with no session, no connectivity check and no router in the tree.
+///
+/// The widget tree deliberately has nothing to log into: there is no `AuthBloc`
+/// and no `AppUserCubit` above these pages, which is how "a signed-out reader
+/// can write" is shown rather than claimed. The store is a real SQLite file in
+/// a temp directory, so what the pages show is what was written to disk.
 void main() {
   late Directory dir;
   late File file;
