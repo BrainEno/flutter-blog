@@ -50,12 +50,13 @@ LocalArticle _article({
 LocalEditorCubit _editor(
   LocalArticleRepository repository, {
   String? id = _id,
+  String newId = _id,
 }) => LocalEditorCubit(
   repository: repository,
   articleId: id,
   debounce: _debounce,
   now: () => _t0,
-  newId: () => _id,
+  newId: () => newId,
 );
 
 void main() {
@@ -234,7 +235,7 @@ void main() {
   });
 
   test(
-    'J. concurrent writers: one wins, the other is refused, nothing is lost',
+    'J1. a second editor of one article is read-only, not a rival',
     () async {
       _ok(await repository.create(_article(body: 'base')));
       final a = _editor(repository);
@@ -244,14 +245,42 @@ void main() {
       await a.load();
       await b.load();
 
-      a.edit(title: 'Title', body: 'from A');
+      expect(b.state.openElsewhere, isTrue);
       b.edit(title: 'Title', body: 'from B');
-      final results = await Future.wait([a.flush(), b.flush()]);
+      a.edit(title: 'Title', body: 'from A');
+      expect(await a.flush(), isTrue);
+      expect(await b.flush(), isTrue);
 
-      expect(results.where((ok) => ok).length, 1);
       final stored = _ok(await repository.get(_id));
-      expect(['from A', 'from B'], contains(stored?.body));
+      expect(stored?.body, 'from A');
       expect(stored?.revision, 1);
+      expect(_ok(await repository.list()), hasLength(1));
+    },
+  );
+
+  test(
+    'J2. a write that loses a race becomes a copy, nothing is lost',
+    () async {
+      _ok(await repository.create(_article(body: 'base')));
+      final a = _editor(repository, newId: 'local:fedcba9876543210');
+      addTearDown(a.close);
+      await a.load();
+
+      // Another writer, outside this editor, commits first.
+      _ok(
+        await repository.commit(
+          _article(body: 'from other'),
+          expectedRevision: 0,
+        ),
+      );
+
+      a.edit(title: 'Title', body: 'from A');
+      expect(await a.flush(), isTrue);
+      expect(a.state.savedAsCopy, isTrue);
+
+      expect(_ok(await repository.get(_id))?.body, 'from other');
+      final copies = _ok(await repository.list()).where((x) => x.id != _id);
+      expect(copies.map((x) => x.body), ['from A']);
     },
   );
 }

@@ -138,11 +138,7 @@ class SqliteLocalArticleStore {
     required int expectedRevision,
   }) => _db.transaction(() async {
     final saved = await update(article, expectedRevision: expectedRevision);
-    await clearAutosave(
-      article.id,
-      title: article.title,
-      body: article.body,
-    );
+    await clearAutosave(article.id, title: article.title, body: article.body);
     return saved;
   });
 

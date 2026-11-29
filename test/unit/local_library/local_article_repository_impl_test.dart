@@ -79,9 +79,11 @@ void main() {
           ),
         ),
       );
+      // The buffer holds the text this commit writes, so it is cleared.
+      // A buffer with other text is kept (see the sqlite store tests).
       final saved = _right(
         await repository.commit(
-          _article(body: 'committed'),
+          _article(body: 'buffered'),
           expectedRevision: 0,
         ),
       );

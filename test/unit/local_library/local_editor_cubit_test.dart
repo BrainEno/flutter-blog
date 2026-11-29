@@ -300,10 +300,7 @@ void main() {
       await cubit.load();
       // Another writer, outside this editor, commits first.
       _ok(
-        await repository.commit(
-          _seed(body: 'from other'),
-          expectedRevision: 0,
-        ),
+        await repository.commit(_seed(body: 'from other'), expectedRevision: 0),
       );
 
       cubit.edit(title: 'Title', body: 'from B');

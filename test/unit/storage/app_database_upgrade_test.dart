@@ -79,7 +79,7 @@ int _onDiskVersion(File file) {
   try {
     return db.select('PRAGMA user_version').single['user_version'] as int;
   } finally {
-    db.dispose();
+    db.close();
   }
 }
 
@@ -88,7 +88,7 @@ List<Map<String, Object?>> _rows(String sql, File file) {
   try {
     return [for (final row in db.select(sql)) Map.of(row)];
   } finally {
-    db.dispose();
+    db.close();
   }
 }
 
@@ -109,9 +109,7 @@ void main() {
     final db = _legacyDatabase(file);
 
     // Any query opens the file, and opening it runs the upgrade.
-    final version = await db
-        .customSelect('PRAGMA user_version')
-        .getSingle();
+    final version = await db.customSelect('PRAGMA user_version').getSingle();
     expect(version.read<int>('user_version'), 23);
     await db.close();
 
@@ -246,7 +244,7 @@ void main() {
         "'Kept', 'Kept body', '[]', 5000)",
       )
       ..execute('PRAGMA user_version = 22');
-    db.dispose();
+    db.close();
 
     final upgraded = AppDatabase(NativeDatabase(file));
     await upgraded.customSelect('SELECT 1').get();

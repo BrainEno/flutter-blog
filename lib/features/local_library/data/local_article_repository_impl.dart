@@ -103,9 +103,7 @@ class LocalArticleRepositoryImpl implements LocalArticleRepository {
     String id, {
     required String title,
     required String body,
-  }) => _guard(
-    () => _store.clearAutosave(id, title: title, body: body),
-  );
+  }) => _guard(() => _store.clearAutosave(id, title: title, body: body));
 
   @override
   Future<Either<Failure, void>> delete(String id) =>
