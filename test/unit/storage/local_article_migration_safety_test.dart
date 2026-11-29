@@ -299,12 +299,22 @@ void main() {
         for (final row in columns)
           row.read<String>('name'): row.read<int>('notnull') == 1,
       };
-      expect(notNull['article_id'], isTrue);
+      final primaryKey = {
+        for (final row in columns)
+          row.read<String>('name'): row.read<int>('pk'),
+      };
+      // SQLite 的历史包袱：只有 `INTEGER PRIMARY KEY` 顺带 NOT NULL，TEXT 主键列在
+      // table_info 里 notnull 就是 0。因此这里断言「主键标记 + 唯一性本身」（下面那条
+      // 重复插入必须失败）与其余列的 NOT NULL，不去断言一个 SQLite 本来就不给的约束。
+      expect(primaryKey['article_id'], 1, reason: '一篇文章只能有一份缓冲区');
+      expect(notNull['title'], isTrue);
+      expect(notNull['body'], isTrue);
       expect(
         notNull['base_revision'],
         isTrue,
         reason: '缓冲区必须能说出它改自哪一版，否则无法判断是否新鲜',
       );
+      expect(notNull['saved_at'], isTrue);
       // One buffer per article, enforced by the primary key: the editor writes
       // it on every save cycle, and two rows would make "restore the pending
       // text" a matter of which one SQLite happens to return.
