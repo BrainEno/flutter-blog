@@ -62,7 +62,7 @@ class AuthFrame extends StatelessWidget {
         title: const NoWaveMasthead(),
         actions: [
           if (languageMenu) const LanguageMenuButton(),
-          if (action != null) action!,
+          ?action,
           const SizedBox(width: NoWaveSpacing.small),
         ],
       ),
