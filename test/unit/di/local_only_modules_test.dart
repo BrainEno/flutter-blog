@@ -1,0 +1,40 @@
+import 'package:belog/core/nowave/nowave_api_client.dart';
+import 'package:belog/core/nowave/nowave_session.dart';
+import 'package:belog/core/storage/app_database.dart';
+import 'package:belog/di/local_only_modules.dart';
+import 'package:belog/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:belog/features/local_library/domain/local_article_repository.dart';
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get_it/get_it.dart';
+
+void main() {
+  late AppDatabase database;
+  late GetIt locator;
+
+  setUp(() {
+    database = AppDatabase(NativeDatabase.memory());
+    locator = GetIt.asNewInstance();
+  });
+
+  tearDown(() async {
+    await locator.reset();
+    await database.close();
+  });
+
+  test(
+    'the local-only container has the Local library and no no-wave wiring',
+    () {
+      registerLocalOnlyModules(locator, database);
+
+      expect(locator.isRegistered<LocalArticleRepository>(), isTrue);
+      expect(locator<LocalArticleRepository>(), isNotNull);
+
+      // The Local source cannot reach no-wave: the client, the session and the
+      // auth bloc are simply not in this container.
+      expect(locator.isRegistered<NowaveApiClient>(), isFalse);
+      expect(locator.isRegistered<NowaveSessionManager>(), isFalse);
+      expect(locator.isRegistered<AuthBloc>(), isFalse);
+    },
+  );
+}

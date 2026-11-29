@@ -114,6 +114,11 @@ class _LoginPageState extends State<LoginPage> {
             title: l10n.loginTitle,
             companion: l10n.loginHeadingCompanion,
             languageMenu: true,
+            action: IconButton(
+              tooltip: l10n.localEntryLabel,
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => context.go(RoutePaths.localLibrary),
+            ),
             child: Form(
               key: formKey,
               child: Column(

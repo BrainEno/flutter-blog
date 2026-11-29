@@ -7,6 +7,7 @@ import 'package:belog/core/l10n/locale_bloc.dart';
 import 'package:belog/boot/boot_sequence.dart';
 import 'package:belog/boot/no_wave_splash_screen.dart';
 import 'package:belog/boot/startup_failure_app.dart';
+import 'package:belog/boot/startup_mode.dart';
 import 'package:belog/core/theme/app_palette.dart';
 import 'package:belog/core/theme/theme_bloc.dart';
 import 'package:belog/core/utils/app_logger.dart';
@@ -92,6 +93,17 @@ class _NoWaveBootAppState extends State<NoWaveBootApp> {
   Widget _buildApp() {
     final builder = widget.appBuilder;
     if (builder != null) return builder();
+    if (serviceLocator<StartupMode>() == StartupMode.localOnly) {
+      // No account and no session exist in this mode, so the providers that
+      // read them are not created at all.
+      return MultiBlocProvider(
+        providers: [
+          BlocProvider<ThemeBloc>.value(value: serviceLocator<ThemeBloc>()),
+          BlocProvider<LocaleBloc>.value(value: serviceLocator<LocaleBloc>()),
+        ],
+        child: const NoWaveApp(localOnly: true),
+      );
+    }
     return MultiBlocProvider(
       providers: [
         // These are GetIt lazy singletons. `create` would make each provider

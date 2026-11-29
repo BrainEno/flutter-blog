@@ -1,0 +1,254 @@
+import 'dart:async';
+
+import 'package:belog/core/config/app_durations.dart';
+import 'package:belog/core/design/components/no_wave_confirm_dialog.dart';
+import 'package:belog/core/design/components/no_wave_loading_label.dart';
+import 'package:belog/core/design/design_tokens.dart';
+import 'package:belog/core/l10n/l10n.dart';
+import 'package:belog/core/utils/show_snackbar.dart';
+import 'package:belog/features/local_library/domain/local_article_repository.dart';
+import 'package:belog/features/local_library/presentation/local_editor_cubit.dart';
+import 'package:belog/router/route_paths.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+
+/// Writes one Local article. Autosaves after a short pause and flushes when
+/// the author leaves or the app is backgrounded.
+///
+/// A new article has no [articleId] until its first save. A missing or
+/// deleted article shows a message instead of an empty editor, so a late
+/// autosave can never bring it back.
+class LocalEditorPage extends StatelessWidget {
+  const LocalEditorPage({super.key, required this.repository, this.articleId});
+
+  final LocalArticleRepository repository;
+  final String? articleId;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => LocalEditorCubit(
+        repository: repository,
+        articleId: articleId,
+        debounce: AppDurations.localAutosaveDebounce,
+      )..load(),
+      child: const _LocalEditorView(),
+    );
+  }
+}
+
+class _LocalEditorView extends StatefulWidget {
+  const _LocalEditorView();
+
+  @override
+  State<_LocalEditorView> createState() => _LocalEditorViewState();
+}
+
+class _LocalEditorViewState extends State<_LocalEditorView>
+    with WidgetsBindingObserver {
+  final _title = TextEditingController();
+  final _body = TextEditingController();
+  bool _filled = false;
+  bool _leaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _title.dispose();
+    _body.dispose();
+    super.dispose();
+  }
+
+  /// Backgrounding is the last reliable moment on mobile: save now rather
+  /// than wait for the debounce to fire after the process is suspended.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
+      unawaited(context.read<LocalEditorCubit>().flush());
+    }
+  }
+
+  void _onEdit() {
+    context.read<LocalEditorCubit>().edit(title: _title.text, body: _body.text);
+  }
+
+  /// Leaves only when the text is on disk, or when the author accepts losing
+  /// it after being told so.
+  Future<void> _leave() async {
+    if (_leaving) return;
+    _leaving = true;
+    try {
+      final saved = await context.read<LocalEditorCubit>().flush();
+      if (!mounted) return;
+      if (!saved) {
+        final l10n = context.l10n;
+        final discard = await showNoWaveConfirmDialog(
+          context,
+          title: l10n.localEditorLeaveTitle,
+          message: l10n.localEditorLeaveMessage,
+          cancelLabel: l10n.actionCancel,
+          confirmLabel: l10n.localEditorLeaveAnyway,
+        );
+        if (!discard || !mounted) return;
+      }
+      _close();
+    } finally {
+      _leaving = false;
+    }
+  }
+
+  void _close() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(RoutePaths.localLibrary);
+    }
+  }
+
+  Future<void> _delete() async {
+    final l10n = context.l10n;
+    final confirmed = await showNoWaveConfirmDialog(
+      context,
+      title: l10n.localEditorDeleteTitle,
+      message: l10n.localEditorDeleteMessage,
+      cancelLabel: l10n.actionCancel,
+      confirmLabel: l10n.actionDelete,
+    );
+    if (!confirmed || !mounted) return;
+    final deleted = await context.read<LocalEditorCubit>().deleteArticle();
+    if (!mounted) return;
+    if (deleted) {
+      _close();
+    } else {
+      showSnackBar(context, l10n.localEditorDeleteFailed);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return BlocConsumer<LocalEditorCubit, LocalEditorState>(
+      listenWhen: (previous, current) =>
+          !_filled && !previous.loading && !current.loading,
+      listener: (context, state) {
+        // The first text the cubit settles on (stored or recovered) goes into
+        // the fields once; after that the fields are the author's own input.
+        _filled = true;
+        _title.text = state.title;
+        _body.text = state.body;
+      },
+      builder: (context, state) {
+        return PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) unawaited(_leave());
+          },
+          child: Scaffold(
+            appBar: AppBar(
+              title: Text(l10n.localEditorTitle),
+              leading: IconButton(
+                tooltip: l10n.actionBack,
+                icon: const BackButtonIcon(),
+                onPressed: _leave,
+              ),
+              actions: [
+                if (!state.loading && !state.missing)
+                  IconButton(
+                    tooltip: l10n.actionDelete,
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: _delete,
+                  ),
+              ],
+            ),
+            body: _content(context, state),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _content(BuildContext context, LocalEditorState state) {
+    final l10n = context.l10n;
+    if (state.loading) {
+      return const Center(child: NoWaveLoadingLabel());
+    }
+    if (state.missing) {
+      return Center(child: Text(l10n.localEditorErrorNotFound));
+    }
+    return Padding(
+      padding: const EdgeInsets.all(NoWaveSpacing.large),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _SaveStatus(state: state),
+          if (state.recovered) ...[
+            const SizedBox(height: NoWaveSpacing.small),
+            Text(l10n.localEditorRecovered),
+          ],
+          const SizedBox(height: NoWaveSpacing.medium),
+          TextField(
+            controller: _title,
+            onChanged: (_) => _onEdit(),
+            decoration: InputDecoration(hintText: l10n.localEditorTitleHint),
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: NoWaveSpacing.medium),
+          Expanded(
+            child: TextField(
+              controller: _body,
+              onChanged: (_) => _onEdit(),
+              maxLines: null,
+              expands: true,
+              textAlignVertical: TextAlignVertical.top,
+              decoration: InputDecoration(
+                hintText: l10n.localEditorBodyHint,
+                border: InputBorder.none,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The honest save indicator: `saved` appears only after the repository
+/// confirmed the write, and a failure is shown as a failure.
+class _SaveStatus extends StatelessWidget {
+  const _SaveStatus({required this.state});
+
+  final LocalEditorState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final text = switch (state.status) {
+      LocalSaveStatus.idle => '',
+      LocalSaveStatus.unsaved => l10n.localEditorStatusUnsaved,
+      LocalSaveStatus.saving => l10n.localEditorStatusSaving,
+      LocalSaveStatus.saved => l10n.localEditorStatusSaved,
+      LocalSaveStatus.failed => l10n.localEditorStatusFailed,
+    };
+    final error = switch (state.error) {
+      LocalEditorError.conflict => l10n.localEditorErrorConflict,
+      LocalEditorError.notFound => l10n.localEditorErrorNotFound,
+      LocalEditorError.storage => l10n.localEditorErrorStorage,
+      null => null,
+    };
+    return Semantics(
+      liveRegion: true,
+      child: Text(
+        error == null ? text : '$text\n$error',
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+    );
+  }
+}

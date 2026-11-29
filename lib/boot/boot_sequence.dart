@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:belog/core/config/app_durations.dart';
 import 'package:belog/core/l10n/locale_bloc.dart';
+import 'package:belog/boot/startup_mode.dart';
 import 'package:belog/core/utils/app_logger.dart';
 import 'package:belog/features/auth/auth_session_sync.dart';
 import 'package:belog/features/auth/presentation/bloc/auth_bloc.dart';
@@ -46,6 +47,12 @@ Future<void> runBootSequence() async {
   } on TimeoutException {
     AppLogger.debug('language restore timed out; continuing boot');
   }
+
+  // A Local-only launch has no account to restore, no backend to sync with and
+  // no reader text size to apply: the device library is ready as soon as the
+  // database is open. Skipping the no-wave steps here is what keeps them from
+  // touching the network or the (unregistered) session.
+  if (serviceLocator<StartupMode>() == StartupMode.localOnly) return;
 
   // Restore the persisted no-wave session before the first route, so the
   // router's auth redirect and tab visibility see the correct user state

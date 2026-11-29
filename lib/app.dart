@@ -9,9 +9,12 @@ import 'package:belog/core/utils/article_deep_link.dart';
 import 'package:belog/core/utils/global_snackbar.dart';
 import 'package:belog/init_dependencies.dart';
 import 'package:belog/l10n/app_localizations.dart';
+import 'package:belog/features/local_library/domain/local_article_repository.dart';
 import 'package:belog/router/app_router.dart';
+import 'package:belog/router/local_only_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 /// Root widget: theme, localization and routing.
 ///
@@ -29,25 +32,42 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 /// purpose - an unmatched device locale (say Japanese) falls back to
 /// Chinese, the product's primary language, not to English.
 class NoWaveApp extends StatefulWidget {
-  const NoWaveApp({super.key});
+  const NoWaveApp({super.key, this.localOnly = false});
+
+  /// True for a launch without `API_BASE_URL`: only the Local routes exist,
+  /// and the no-wave providers were never created (see `StartupMode`).
+  final bool localOnly;
 
   @override
   State<NoWaveApp> createState() => _NoWaveAppState();
 }
 
 class _NoWaveAppState extends State<NoWaveApp> {
-  late final AppRouterHandle _router = createAppRouter(
-    appUserCubit: serviceLocator<AppUserCubit>(),
-    // A cold start from `nowave://article/<slug>` arrives here as the whole
-    // URL (issue #21); the reader is the first frame, not a 404.
-    initialLocation: initialLocationForRoute(
-      PlatformDispatcher.instance.defaultRouteName,
-    ),
-  );
+  late final AppRouterHandle? _nowaveRouter = widget.localOnly
+      ? null
+      : createAppRouter(
+          appUserCubit: serviceLocator<AppUserCubit>(),
+          // A cold start from `nowave://article/<slug>` arrives here as the
+          // whole URL (issue #21); the reader is the first frame, not a 404.
+          initialLocation: initialLocationForRoute(
+            PlatformDispatcher.instance.defaultRouteName,
+          ),
+        );
+
+  late final GoRouter _router =
+      _nowaveRouter?.router ??
+      createLocalOnlyRouter(
+        repository: () => serviceLocator<LocalArticleRepository>(),
+      );
 
   @override
   void dispose() {
-    _router.dispose();
+    final nowaveRouter = _nowaveRouter;
+    if (nowaveRouter != null) {
+      nowaveRouter.dispose();
+    } else {
+      _router.dispose();
+    }
     super.dispose();
   }
 
@@ -59,7 +79,7 @@ class _NoWaveAppState extends State<NoWaveApp> {
           builder: (context, state) {
             return MaterialApp.router(
               debugShowCheckedModeBanner: false,
-              routerConfig: _router.router,
+              routerConfig: _router,
               scaffoldMessengerKey: rootScaffoldMessengerKey,
               themeMode: state.themeMode,
               theme: AppTheme.lightThemeMode,
