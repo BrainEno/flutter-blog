@@ -52,14 +52,24 @@ class _LocalEditorViewState extends State<_LocalEditorView>
   bool _filled = false;
   bool _leaving = false;
 
+  /// The cubit is captured once: `dispose()` runs while the provider above is
+  /// still mounted, but `context` must not be read from there.
+  late final LocalEditorCubit _cubit;
+
   @override
   void initState() {
     super.initState();
+    _cubit = context.read<LocalEditorCubit>();
     WidgetsBinding.instance.addObserver(this);
   }
 
   @override
   void dispose() {
+    // Not every way out of this page goes through `_leave`: a router that
+    // replaces the stack or a discarded view just unmounts it. The buffer write
+    // is the cheap safety net for that path - it never touches the article row,
+    // so a late completion cannot overwrite anything the author did next.
+    unawaited(_cubit.bufferOnExit());
     WidgetsBinding.instance.removeObserver(this);
     _title.dispose();
     _body.dispose();
