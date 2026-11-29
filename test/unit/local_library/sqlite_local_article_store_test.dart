@@ -33,8 +33,9 @@ LocalAutosave _buffer(String articleId, String body) => LocalAutosave(
   savedAt: _t0,
 );
 
-Future<List<String>> _ids(SqliteLocalArticleStore store) async =>
-    [for (final article in await store.list()) article.id];
+Future<List<String>> _ids(SqliteLocalArticleStore store) async => [
+  for (final article in await store.list()) article.id,
+];
 
 void main() {
   late AppDatabase db;
