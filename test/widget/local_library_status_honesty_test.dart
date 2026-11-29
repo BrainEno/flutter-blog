@@ -91,9 +91,7 @@ void main() {
         '写到一半',
         reason: '取消离开之后，编辑器里的字必须还在',
       );
-    },
-    timeout: const Timeout(Duration(seconds: 30)),
-  );
+    }, timeout: const Timeout(Duration(seconds: 30)));
 
   testWidgets(
     'a conflict is named, and the next successful save clears it',
@@ -125,9 +123,7 @@ void main() {
         4,
         reason: '重试必须基于当前版，而不是把 revision 写回旧值',
       );
-    },
-    timeout: const Timeout(Duration(seconds: 30)),
-  );
+    }, timeout: const Timeout(Duration(seconds: 30)));
 
   testWidgets(
     'an article deleted elsewhere opens as missing, not as an empty draft',
@@ -140,9 +136,7 @@ void main() {
         findsNothing,
         reason: '空编辑器会被当成一篇新文章，接着就把已删的 id 写回去',
       );
-    },
-    timeout: const Timeout(Duration(seconds: 30)),
-  );
+    }, timeout: const Timeout(Duration(seconds: 30)));
 
   testWidgets(
     'a buffer from before the close is shown as recovered',
@@ -156,9 +150,7 @@ void main() {
         tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
         '没存就断了',
       );
-    },
-    timeout: const Timeout(Duration(seconds: 30)),
-  );
+    }, timeout: const Timeout(Duration(seconds: 30)));
 
   testWidgets(
     'a buffer that no longer applies is kept and announced, not discarded',
@@ -179,9 +171,7 @@ void main() {
         '我这里的旧稿',
         reason: '提示之后还要留得住那份文本，否则作者连取回的机会都没有',
       );
-    },
-    timeout: const Timeout(Duration(seconds: 30)),
-  );
+    }, timeout: const Timeout(Duration(seconds: 30)));
 
   testWidgets(
     'a delete that fails leaves the article listed and says so',
@@ -209,9 +199,7 @@ void main() {
       await settle(tester);
       expect(find.text('留着我'), findsOneWidget, reason: '删不掉就不能从列表里消失');
       expect(find.text(_zh.localLibraryLoadFailed), findsOneWidget);
-    },
-    timeout: const Timeout(Duration(seconds: 30)),
-  );
+    }, timeout: const Timeout(Duration(seconds: 30)));
 }
 
 /// Pumps the real Local routes, so the back button, the leave guard and the

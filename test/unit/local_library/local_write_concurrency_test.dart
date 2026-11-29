@@ -99,9 +99,7 @@ void main() {
       expect([stored.body], contains(written.single.body));
       expect(refused.single.id, _id);
       expect(refused.single.expectedRevision, 0, reason: '冲突要说清输给的是哪一版');
-    },
-    timeout: const Timeout(Duration(seconds: 20)),
-  );
+    }, timeout: const Timeout(Duration(seconds: 20)));
 
   test(
     'a stale save that arrives late is refused and changes nothing',
@@ -112,9 +110,7 @@ void main() {
       );
       expect(stale.code, LocalArticleFailureCodes.conflict);
       expect((await store.get(_id))!.body, '新正文');
-    },
-    timeout: const Timeout(Duration(seconds: 20)),
-  );
+    }, timeout: const Timeout(Duration(seconds: 20)));
 
   test(
     'a save cycle keeps the buffer it just wrote, and clears it with the row',
@@ -141,9 +137,7 @@ void main() {
         '下一次按键',
         reason: '被拒绝的写不能顺手清掉缓冲区，那是唯一一份未落盘的字',
       );
-    },
-    timeout: const Timeout(Duration(seconds: 20)),
-  );
+    }, timeout: const Timeout(Duration(seconds: 20)));
 
   test('a burst of saves advances the revision one step at a time', () async {
     for (var i = 1; i <= 20; i++) {
@@ -159,9 +153,7 @@ void main() {
     expect(stored.body, '第 20 次');
     expect(stored.title, 'T20');
     expect(stored.createdAt, _t0, reason: '保存不能改写创建时间');
-  },
-  timeout: const Timeout(Duration(seconds: 20)),
-);
+  }, timeout: const Timeout(Duration(seconds: 20)));
 
   test(
     'a late autosave after a delete leaves neither a buffer nor a row',
@@ -180,9 +172,7 @@ void main() {
         0,
         reason: '孤儿缓冲区会在下次打开时被当成新文章恢复',
       );
-    },
-    timeout: const Timeout(Duration(seconds: 20)),
-  );
+    }, timeout: const Timeout(Duration(seconds: 20)));
 
   test(
     'a delete racing a save never leaves a buffer without its article',
@@ -199,9 +189,7 @@ void main() {
       } else {
         expect(row.revision, 1);
       }
-    },
-    timeout: const Timeout(Duration(seconds: 20)),
-  );
+    }, timeout: const Timeout(Duration(seconds: 20)));
 
   test(
     'the same new article built twice: the loser conflicts, it does not crash',
@@ -227,9 +215,7 @@ void main() {
         LocalArticleFailureCodes.conflict,
       ], reason: '撞号要说成冲突，报成存储故障等于告诉作者文章丢了');
       expect(await harness.countRows('local_articles'), 2);
-    },
-    timeout: const Timeout(Duration(seconds: 20)),
-  );
+    }, timeout: const Timeout(Duration(seconds: 20)));
 
   test(
     'deleting twice is not an error, so a double tap is not data loss',
@@ -245,9 +231,7 @@ void main() {
         (_) {},
       );
       expect(await harness.countRows('local_articles'), 0);
-    },
-    timeout: const Timeout(Duration(seconds: 20)),
-  );
+    }, timeout: const Timeout(Duration(seconds: 20)));
 
   test(
     'an id outside the Local namespace is refused by every write path',
@@ -276,7 +260,5 @@ void main() {
         1,
         reason: '越界请求不能牵连库里已有的那一行',
       );
-    },
-    timeout: const Timeout(Duration(seconds: 20)),
-  );
+    }, timeout: const Timeout(Duration(seconds: 20)));
 }

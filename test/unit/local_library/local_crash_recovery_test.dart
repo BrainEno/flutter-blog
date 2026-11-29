@@ -89,9 +89,7 @@ void main() {
       expect(cubit.state.recovered, isTrue);
       expect(cubit.state.body, '打完但没存下来的段落');
       expect(right(await repositoryOver(db).get(id))!.body, '打完但没存下来的段落');
-    },
-    timeout: const Timeout(Duration(seconds: 20)),
-  );
+    }, timeout: const Timeout(Duration(seconds: 20)));
 
   test(
     'a buffer typed against an older revision never overwrites the row',
@@ -128,9 +126,7 @@ void main() {
         '我这里还没更新的旧字',
         reason: '未经确认就丢掉缓冲区，丢的可能是唯一的一份',
       );
-    },
-    timeout: const Timeout(Duration(seconds: 20)),
-  );
+    }, timeout: const Timeout(Duration(seconds: 20)));
 
   test(
     'a save interrupted mid-flight leaves the row and the buffer consistent',
@@ -167,9 +163,7 @@ void main() {
         isTrue,
         reason: '缓冲区要么已随提交清掉，要么仍是那份更新的文本，不能是提交内容的残渣',
       );
-    },
-    timeout: const Timeout(Duration(seconds: 20)),
-  );
+    }, timeout: const Timeout(Duration(seconds: 20)));
 
   test(
     'a database that cannot be read is a failure, not a crash or a false saved',
@@ -196,9 +190,7 @@ void main() {
         reason: '读不到就是读不到，界面不能显示「已保存」',
       );
       expect(cubit.state.error, LocalEditorError.storage);
-    },
-    timeout: const Timeout(Duration(seconds: 20)),
-  );
+    }, timeout: const Timeout(Duration(seconds: 20)));
 
   test('the second launch sees what the first one committed', () async {
     final harness = await LocalTestDatabase.create('double-start');
@@ -237,9 +229,7 @@ void main() {
       reason: '过期版本必须被拒，否则上一次的修改被无声退回',
     );
     expect(right(await repositoryOver(third).get(id))!.body, '第二个进程改的');
-  },
-  timeout: const Timeout(Duration(seconds: 20)),
-);
+  }, timeout: const Timeout(Duration(seconds: 20)));
 
   test(
     'the first keystroke of a new article puts a row on disk before any save',
@@ -276,9 +266,7 @@ void main() {
       } else {
         expect(articles.single.body, '只打了这一句');
       }
-    },
-    timeout: const Timeout(Duration(seconds: 20)),
-  );
+    }, timeout: const Timeout(Duration(seconds: 20)));
 
   test(
     'an abandoned editor page keeps the pending text in the buffer',
@@ -305,9 +293,7 @@ void main() {
       final next = await openedEditor(repositoryOver(db), articleId: id);
       expect(next.state.recovered, isTrue);
       expect(next.state.body, '没按保存就离开了');
-    },
-    timeout: const Timeout(Duration(seconds: 20)),
-  );
+    }, timeout: const Timeout(Duration(seconds: 20)));
 
   test('a deleted article stays deleted through a reopen', () async {
     final harness = await LocalTestDatabase.create('deleted-stays');
@@ -334,7 +320,5 @@ void main() {
       reason: '删除是两张表一起提交的，重启后不该只剩缓冲区来「复活」它',
     );
     expect(await reopened.list(), isEmpty);
-  },
-  timeout: const Timeout(Duration(seconds: 20)),
-);
+  }, timeout: const Timeout(Duration(seconds: 20)));
 }
