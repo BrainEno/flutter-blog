@@ -2,7 +2,8 @@ import 'dart:convert';
 
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/features/blog/data/notion/notion_api_client.dart';
-import 'package:belog/features/blog/data/notion/notion_connection_manager.dart';
+import 'package:belog/features/blog/data/notion/notion_connection_manager.dart'
+    hide NotionConnectionState;
 import 'package:belog/features/blog/data/notion/notion_token_store.dart';
 import 'package:belog/features/blog/domain/notion/notion_connection_port.dart';
 import 'package:flutter_test/flutter_test.dart';

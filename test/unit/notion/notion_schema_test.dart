@@ -149,7 +149,7 @@ void main() {
       tagsProperty: 'Tags',
       draftProperty: 'Status',
     );
-    final restored = NotionFieldMapping.fromJson(mapping.toJson());
+    final restored = NotionFieldMapping.fromJson('ds-1', mapping.toJson());
     expect(restored.titleProperty, 'Name');
     expect(restored.tagsProperty, 'Tags');
     expect(restored.draftProperty, 'Status');

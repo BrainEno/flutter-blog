@@ -4,6 +4,7 @@ import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/features/blog/data/local/sqlite_local_article_store.dart';
 import 'package:belog/features/blog/domain/entities/article.dart';
 import 'package:belog/features/blog/domain/sources/article_source.dart';
+import 'package:belog/features/blog/data/sources/local_article_source.dart';
 import 'package:belog/features/blog/domain/sources/article_source_port.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,7 +39,7 @@ void main() {
     body: body,
     summary: summary,
     tags: tags,
-    folder: folder,
+    folder: folder ?? '',
     isDraft: isDraft,
     contentFormat: ArticleContentFormat.markdown,
   );
@@ -64,7 +65,7 @@ void main() {
     final article = saved.getRight().toNullable()!;
     expect(article.title, 'Edited');
     expect(article.tags, ['a', 'b']);
-    expect(article.updatedAt.isAfter(article.createdAt), isTrue);
+    expect(article.updatedAt.isAfter(article.createdAt!), isTrue);
   });
 
   test('saving an article that no longer exists is a failure, not a create', () async {

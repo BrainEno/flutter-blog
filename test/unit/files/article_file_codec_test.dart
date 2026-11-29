@@ -21,7 +21,7 @@ void main() {
     String body = 'First paragraph.\n\nSecond paragraph.',
     String summary = 'A summary',
     List<String> tags = const ['one', 'two'],
-    String? folder = 'Writing',
+    String folder = 'Writing',
     bool isDraft = false,
     ContentLoss loss = ContentLoss.none,
   }) => Article(
@@ -161,7 +161,7 @@ void main() {
     });
 
     test('"Title" style becomes the title and leaves the body', () {
-      final writer = _TitleStyledDocx();
+      final writer = titleStyledDocx();
       final imported = codec.read(
         ArticleFileFormat.docx,
         writer,
@@ -246,7 +246,7 @@ String latin1String(List<int> bytes) =>
     String.fromCharCodes(bytes.where((byte) => byte < 128));
 
 /// A DOCX whose first paragraph is a Word "Title" style paragraph.
-List<int> _TitleStyledDocx() {
+List<int> titleStyledDocx() {
   const document =
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'

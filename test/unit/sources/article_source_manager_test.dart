@@ -31,8 +31,11 @@ void main() {
       defaultSource: defaultSource,
       sources: {
         ArticleSourceId.local: local,
-        if (nowave != null) ArticleSourceId.nowave: nowave,
-        if (notion != null) ArticleSourceId.notion: notion,
+        // Null-aware map elements: the lint (`use_null_aware_elements`)
+        // prefers `?value` to an `if (x != null)` entry, and so does the
+        // analyzer gate.
+        ArticleSourceId.nowave: ?nowave,
+        ArticleSourceId.notion: ?notion,
       },
     );
   }
