@@ -1,0 +1,155 @@
+# 多来源、本地优先：程序评估与分期计划
+
+> 状态：draft ｜ 最后核对：2026-11-29 @ bd202d0
+
+本页回答一个问题：**「把本 App 升级成支持 no-wave / Notion / 本地三种独立内容源的统一
+写作客户端」这件事，在当前代码里到底缺什么、什么已经在了、什么必须 owner 先决定**。
+它不是愿望清单，也不宣告任何功能完成：文中每条「已有」都指向仓库里存在的文件，每条
+「未验证」都写明白为什么没验。
+
+配套决策记录：[ADR-0002 本地存储按来源命名空间](adr/0002-source-namespaced-local-storage.md)、
+[ADR-0003 内容源用能力声明而非分支](adr/0003-capability-declared-content-sources.md)。
+更早的可行性评估（Notion 侧的硬约束、限流、签名 URL、三种形态的成本）在
+[notion-content-source-assessment.md](notion-content-source-assessment.md)，本页不重复它，
+只更新它已被代码改变的那部分结论。
+
+## 一、当前事实（逐条核对过）
+
+| 需求点 | 现状 | 证据 |
+| --- | --- | --- |
+| 没有 no-wave **账户**也能启动并使用 | 已成立 | `lib/boot/boot_sequence.dart` 的会话恢复有超时兜底，超时只写一行 debug 日志；`article (guest)` 是 persona sweep 的常规一屏 |
+| 没有配置 no-wave **后端**也能启动 | **不成立** | `runBootSequence()` 的第一句就是 `initDependencies()`，而它缺 `API_BASE_URL` 会抛错，由 `lib/boot/startup_failure_app.dart` 渲染成整屏失败 |
+| 本地数据不依赖 no-wave token | 已成立 | 草稿/发布队列/离线库/缓存/阅读历史全部落在 SQLite（`lib/core/storage/app_database.dart`，schema v22），读写不经过 token |
+| 本地行不会被另一个后端串读 | 已成立，且比旧评估更完整 | `blog_cache` 与 `reading_history` 的主键已含 `backend`；每个写入方在构造时 `_backend = backendKeyOf(apiBaseUrl)`，而 `backendKeyOf` 对非 HTTP(S) 直接抛错，所以没有 `''` 命名空间可漏 |
+| 离线可写、可恢复、可续写 | 已成立 | `docs/publish-queue.md`、`docs/unclaimed-drafts.md`、`docs/offline-library.md` 与各自测试 |
+| Markdown 原生编辑 | 已成立 | `lib/features/blog/domain/authoring/article_markdown.dart` 与自研渲染器（`pubspec.yaml` 注释说明了为什么不用第三方 markdown widget） |
+| 正文的无损转换边界 | 已成立，且方向正确 | `lib/features/blog/domain/entities/article_document.dart` + `Blog.editableBody`：**只有**「解析回去得到完全相同的 block 列表」才允许旧编辑器改；否则明确「不可编辑」而不是猜 |
+| 「内容源」这个概念 | 不存在 | `lib` 内没有 `ContentSourceId` / `WriteScope` / 能力声明；`BlogRepository` 只有一个实现 |
+| Notion 作为运行时内容源 | 不存在 | 已有的是**文件交换**：`lib/features/blog/data/notion_import/`、`notion_export/`（经 no-wave 后端的 bundle 导入/导出），它不读 Notion API、不存 token |
+| Notion OAuth / token 存储 | 不存在 | `flutter_secure_storage` 已在依赖里（no-wave 会话用它），但没有 Notion 侧的任何东西 |
+| DOCX 导入/导出 | 不存在 | 全仓库无 docx 读写代码，也无相关依赖 |
+| 跨源迁移/发布（Local→no-wave 等） | 不存在 | 发布队列只做「本地草稿 → 当前 no-wave 后端」，且带幂等键（`docs/publish-queue.md`） |
+| 同步冲突（远端也改了） | 半成立，且形状可复用 | 服务端修订号已被建模成不透明值：`ArticleRevision`（`Blog.authoringRevision`）+ 写前校验；「冲突」目前只到「拒绝写并提示」，没有合并 |
+
+一句话总结：**读侧与安全边界远比「再加一个 API」成熟；缺的是「源」这一层抽象本身、
+Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
+
+## 二、旧评估里那 8 个前置（本次复核后的状态）
+
+| 编号 | 内容 | 复核结果 |
+| --- | --- | --- |
+| B1 | 领域契约里带 no-wave 类型（`NowaveSessionFence`） | **仍在**，但旧评估写「风险：低」**低估了**：实测 `NowaveSessionFence` 在 `lib/` 出现 175 次、涉及 65 个文件，另有 40 个测试文件引用它。它不是机械替换，需要按层拆成若干 PR |
+| B2 | 启动只允许一个后端 | 仍在（见上表）；`CONTENT_SOURCE` 类配置不存在 |
+| B3 | 本地缓存身份里没有「源」 | **已做**（`backend` 进主键，v17 原子重建；v22 现状）。要做的只是把「backend = API origin」泛化成「namespace = 每个源自己给」 |
+| B4 | 文章 id 同时是三样东西 | 部分改善：`Blog.id`（slug 寻址）与 `authoringArticleId`（服务端 UUID）已经分开，且注释写明各自用途；仍没有 `source` 维度，深链/分享仍只认 no-wave 形状 |
+| B5 | 正文模型是 no-wave 的 block 版本 | 仍成立，但性质是**好消息**：`document == null` 时回退 Markdown 渲染，所以「Notion → Markdown」这条路本来就有落点 |
+| B6 | UI 假设所有能力都存在 | 仍在：没有能力声明，`评论/点赞/关注/回收站/服务端搜索/媒体上传` 都是直接接的 |
+| B7 | 探针/诊断/分享写死 no-wave 形状 | 仍在（`api_connection_checker.dart` 打 `/api/v1/health`，分享用 `WEB_BASE_URL`） |
+| B8 | token 绝不能进 bundle | 方向已有一半：`AppSecrets` 是编译期常量，所以 Notion token **不能**走这条路；`config-contract / no bundled secrets` 这道 CI 关在，但没有专门针对 `ntn_`/`secret_` 形态的扫描 |
+
+## 二·附 Notion 侧硬约束的再核对（2026-11-29）
+
+旧评估是按文档推导的，本次重新查证，结论一致，并补两条它没写的：
+
+- `Notion-Version` 仍是每次请求必填，最新仍是 `2026-03-11`；
+- 限流按**连接**算：非 Business/Enterprise 是 180 请求/分钟（平均 3/s），Business/Enterprise
+  600/分钟；数据源查询另有约 3 请求/秒；超限 429 + `Retry-After`。旧评估说的「额度可能被
+  别人用完」有正式名字：还有一个**按工作区共享**的额度，Notion 未公布具体数字，
+  `Retry-After` 可超过 60 秒；
+- 单次请求上限 1000 个 block 元素 / 500 KB，列表单页最多 100 条（`page_size`），
+  富文本单条 2000 字符——这三条直接决定了转换器与分页的实现边界；
+- 查询走 `POST /v1/data_sources/{id}/query`，database id 不能当 data source id 用，
+  需先 `GET /v1/databases/{id}` 取 `data_sources[]`（与旧评估一致）；
+- **新增**：Free 工作区若成员超过 1 人，有 1,000 block 的**终身**上限——个人自用够用，
+  但它意味着「把 Notion 当主写作台」在免费档位上有硬天花板。
+
+出处：Notion 官方 reference（`developers.notion.com/reference/query-a-data-source`）与
+2026-10/11 三份限流汇总（we.inc、ivgraph.com、lilachbullock.com、autonoly.com）。这些是
+**文档级**核对，不是对真实工作区的实测；实测需要 §六 的凭据。
+
+## 三、需求里的 23 条验收，按「谁能做」分堆
+
+**A. 现在就能在仓库里做完并让 CI 判定**（不需要任何外部凭据）
+
+1. 本地数据不依赖 token、离线可编辑可保存、重启仍在、迁移与备份恢复 —— 大多已有，缺的是
+   **把它们对「三源并存」也成立地钉住**（命名空间泛化 + 守卫测试）。
+2. 「Local 是一等数据源」的读侧：本地文章列表、搜索、分类/标签、删除前确认、编辑恢复。
+3. JSON 备份/恢复（结构化、含版本与校验和）与 TXT 导入导出——纯本地，可完整实现并测试。
+4. 能力声明 + 路由/入口按能力渲染；「当前源不支持」必须有说法而不是一个会失败的按钮。
+5. `source` 维度的身份（`ArticleRef {source, id}`）与缓存/阅读历史命名空间打通。
+6. 认证隔离的可测部分：一个源的 401/离线不影响另一个源与本地；切源不清另一个源的数据。
+7. 回归网：§9 列的场景中不依赖真机的部分（A、B、E、J 及「401 不变成写」一类）。
+
+**B. 需要先由 owner 决定形态，代码才有正确形状**
+
+8. 运行时三源切换 vs 构建期选一源发布（影响 env 契约、诊断、发布流程）。
+9. 「不配置远端 origin 也能启动」以什么形式成立：放宽启动门禁，还是产出一个 `local` 构建
+   （后者不削弱「release 包不能悄悄连错后端」这条既有安全性质）。
+10. Notion 写入（方案 C）做不做：做 = 成本翻倍，且要重设计发布流程、封面链路、块级冲突。
+11. 同步语义的边界：`Copy / Publish / Sync` 三种跨源操作里，`Sync`（持续关联）是否在本期。
+12. 冲突策略：目前只有「拒绝写 + 提示」。要不要「保留双方 + 让用户选」，以及把什么当基准。
+
+**C. 需要外部凭据或环境，仓库内只能做到 Mock 一层**
+
+13. Notion OAuth 授权流程与 token 生命周期（需要 Notion 侧注册 integration、redirect URI、
+    `Notion-owner-id`）。**我不会伪造任何真实调用成功的记录**。
+14. 「动态读取 Database Schema / 字段映射」要对着真实库才能验收集（旧评估 §7 Q4 至今未答）。
+15. Notion 图片签名 URL 1 小时过期、180 req/min 限流的真实表现。
+16. DOCX 的排版保真：只能对样本文件比对，样本需要 owner 提供（且要决定支持到哪个子集）。
+17. 真机、TalkBack/VoiceOver、系统最大字号（#365）。
+
+## 四、分期（每格都能单独合并、单独验收）
+
+**P0 地基（4 个 PR，无行为变化）**
+
+- P0-1 存储命名空间泛化：`backendKeyOf` → 每个源自己提供 namespace；`blog_cache`、
+  `reading_history`、草稿、发布队列的构造参数改名为语义正确的名字；schema 不需要新列
+  （值域变化 + 迁移仅在未来引入第二个远端源时才需要）。
+- P0-2 `ContentSourceId` + `ContentSourceCapabilities`（现在只有 `nowave` 一个实现，全部
+  能力为真），领域与 DI 按源装配；`init_dependencies` 拆成「按激活源装配」。
+- P0-3 启动门禁按源：未选远端源时不再要求 `API_BASE_URL`；选了就必须校验（保留诊断行
+  `describeApiOrigin` 的语义）。`tool/ci/check_env_asset_contract.sh` 与
+  `docs/startup.md` 同步。
+- P0-4 B1 的第一段：`NowaveSessionFence` 从**领域接口**签名里退化成不透明 `WriteScope`
+  （`lib/features/blog/domain/repositories/blog_repository.dart` 等 4 个接口先走，
+  presentation 层与 40 个测试文件的适配按接口分片跟进，每片保持断言不变）。
+
+**P1 Local 成为一等数据源（3 个 PR）**
+
+- P1-1 本地文章表（或复用 `blog_cache` + 显式 `origin='local'`）：列表、搜索、分类/标签、
+  删除（带确认）、编辑恢复；全部离线可用。
+- P1-2 JSON 备份/恢复（带 `version` 与校验和；导入前 diff 预览，拒绝静默覆盖）与 TXT 导入导出。
+- P1-3 统一文章列表 UI：显示「当前源 / 账户或工作区 / 来源 / 保存状态 / 网络状态」，
+  切源不丢正在编辑的内容（这条要在 P1 就测，别等 Notion）。
+
+**P2 Notion 只读源（旧评估 §4 的 P1，5 个 PR）**：`NotionClient`（钉 `Notion-Version`、
+429/529 按 `Retry-After` 有上限退避、游标原样回传、错误映射成稳定 code）→ 可配置 property
+映射 → blocks→Markdown（未知 block 显式占位，不静默丢）→ `NotionBlogRepository`（只读，
+其余返回 `source.unsupported`）→ 设置页与安全存储 + token 撤销说明。
+
+**P3 跨源流转（2–3 个 PR）**：`Copy` 与 `Publish`（幂等键、目标失败不动原始文章、成功后记
+目标远程 id、重复操作不产生副本）；`Sync` 只在 §三 B.11 决定要做时才开。
+
+**P4 DOCX（1 个 PR，需先定支持子集）**：导入用真实解析而不是改扩展名，导出走
+OOXML 最小结构；**内容损失必须列成清单给用户看**，解析不了的结构明确拒绝。
+
+## 五、明确不做 / 不在本程序里
+
+- 不伪造真实 Notion/OAuth 集成结果；凡未跑真机的格子在文档与本表中都写成未验证。
+- 不把 `if (isNotion)` 塞进 UI（见 ADR-0003）。
+- 不把 Notion token 或任何 integration secret 写进代码、`env.json`、`--dart-define`、
+  测试固件或 CI 日志。
+- 不把双向实时同步包装成已完成：读侧是 N+1 请求（每个 block 层一次，单次上限 100 个）
+  外加分钟级限流，任何「持续同步」都得先回答配额与增量策略（旧评估 §1.2、§1.3）。
+- 不为了绿色 CI 关测试、降 lint、删旧功能；B1 那类改动**不得**顺手放松既有断言。
+- 不假设所有源的字段一致：映射缺就写「未映射」，不用 title 兜底造一个 slug。
+
+## 六、需要 owner 提供的东西（缺了就只能做到 Mock 层）
+
+| 项 | 用途 | 备注 |
+| --- | --- | --- |
+| Notion integration 的 OAuth client id + redirect URI（**不要给 secret 明文**，走你自己的密钥管理） | P2 授权链路 | 需要能配进 CI 的 secret 或本地 `--dart-define` 之外的运行时输入 |
+| 目标 Database 的属性名与类型清单 + 一篇样本页面的 blocks JSON（脱敏） | property 映射与转换器固定样本 | 旧评估 §7 Q4，至今未答 |
+| 形态决定（§三 B 的 8–12 五条） | 决定 P0-3、P2、P3 的形状 | 我可以按「最保守」的读法先做 P0-1/P0-2，但那五条迟早要定 |
+| DOCX 支持子集与 3–5 份真实样本 | P4 | 没有样本就只能实现 OOXML 的一个自说自话子集 |
+| 真实部署与设备 | §三 C 全部 | 与 #365、#369 剩下的格子同源 |
