@@ -7,7 +7,10 @@ Future<void> pumpFailure(
   WidgetTester tester,
   String message, {
   bool storageBusy = false,
-  Future<void> Function()? onRetry,
+  // 与控件字段同型：`StartupFailureApp.onRetry` 就是 `VoidCallback?`。写成
+  // `Future<void> Function()` 会让 `() => taps++` 变成
+  // `return_of_invalid_type_from_closure`（CI 的 analyze 红过一次）。
+  VoidCallback? onRetry,
 }) {
   return tester.pumpWidget(
     StartupFailureApp(
