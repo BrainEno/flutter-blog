@@ -412,9 +412,12 @@ void main() {
   test(
     'a launch that only had to wait out a short migration reports nothing',
     () async {
-      // 迁移是一次事务，锁早晚会放。这里要的是"等得起"：探针每次 60 ms、最多六次，
-      // 而占锁的一方 200 ms 后提交，中间必然有一次成功。断言只写最终状态——第几次
-      // 成功是调度，不是契约。
+      // 迁移是一次事务，锁早晚会放。这里要的是"等得起"，而**退避的间隔**才是盖住
+      // 锁的那一层：CI 实测，锁被握着时最先抛的是 `setup` 里的
+      // `PRAGMA journal_mode = WAL`，那条不吃 `busy_timeout`、当场失败（探针因此几
+      // 毫秒内连败六次）。所以每次重试之间必须真的等一会儿：50 ms 起、倍增封顶，六次
+      // 累计超过一秒，才够到占锁方 150 ms 后的提交。断言只写最终状态——第几次成功是
+      // 调度，不是契约。
       harness = await LocalTestDatabase.create('launch-retry');
       writeV6Cache(harness, rows: 3);
       final holder = raw.sqlite3.open(harness.file.path);
@@ -422,12 +425,14 @@ void main() {
       holder.execute('PRAGMA busy_timeout = 100');
       holder.execute('BEGIN IMMEDIATE');
       unawaited(
-        Future<void>.delayed(const Duration(milliseconds: 200), () {
+        Future<void>.delayed(const Duration(milliseconds: 150), () {
           holder.execute('COMMIT');
         }),
       );
 
-      final launched = await harness.launchLikeTheApp();
+      final launched = await harness.launchLikeTheApp(
+        initialDelay: const Duration(milliseconds: 50),
+      );
       expect(
         await harness.userVersion(),
         23,

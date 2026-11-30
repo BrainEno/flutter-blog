@@ -48,7 +48,7 @@ void main() {
     await pumpFailure(tester, _busyMessage, storageBusy: true);
 
     expect(find.text('存储暂时繁忙 · Storage is busy'), findsOneWidget);
-    expect(find.textContaining('正在使用本地存储'), findsOneWidget);
+    expect(find.textContaining('本机的数据文件正被另一个窗口占用'), findsOneWidget);
     expect(
       find.textContaining('env.example.json'),
       findsNothing,

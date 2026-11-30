@@ -155,14 +155,15 @@ void main() {
     expect(
       find.byType(StartupFailureApp),
       findsNothing,
-      reason: '重跑期间幕布回来，报错页必须跟着下去',
+      reason: '重跑期间报错页必须跟着下去',
     );
+    // 这里不断言幕布：第二次 boot 已经成功，`_ready` 一旦为真，app 就先进树、
+    // 幕布只是还没抬完（CI 第一轮红的就是我去猜幕布状态）。断言只挑这条接线保证
+    // 得了的两件事：boot 又跑了一次，失败页让位给了 app。
     expect(
-      find.byType(NoWaveSplashScreen),
+      find.text('app'),
       findsOneWidget,
-      reason:
-          '这一次是真的在重试启动：这里不能 pumpAndSettle，'
-          '开场动画的周期 ticker 永不空闲；成功后的渲染由上面那条用例覆盖',
+      reason: '这一次不是只把幕布掀开：boot 成功之后 app 已经插在占位层上',
     );
   });
 

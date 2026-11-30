@@ -32,6 +32,10 @@ void main() {
         'every configured wait: timeouts, debounces, dwell, retention (#295)',
     'core/utils/retry_on_connection_closed.dart':
         'jitter computed from the configured initial delay',
+    'core/storage/database_busy_retry.dart':
+        'the launch retry\'s backoff, deliberately the same shape as the HTTP '
+        'one: jitter computed from the configured initial delay, every number '
+        'itself in AppDurations (#295)',
     'features/blog/data/datasources/latest_feed_cursor.dart':
         'cursor arithmetic: one millisecond of inclusive bound',
     'features/blog/presentation/read_aloud/read_aloud_sleep_timer.dart':
