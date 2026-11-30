@@ -147,14 +147,13 @@ void main() {
   );
 
   test(
-    'a stale number below the target still replays safely',
+    'a stale number below the target replays the rest of the ladder safely',
     () async {
-      // 上一条例子只把号码退回、形状仍是最新，`_skipMigration` 一眼就认得出来，
-      // 于是它证明不了逐步守卫。这一条把形状做成"比号码新、但比目标旧"：探针帮不上忙
-      // （`local_articles` 不在，目标形状不成立），v7..v23 必须自己走完而不炸——
-      // v7 认列、v8 认表，一个都不能少。这是构造
-      // 形态——真实世界里它来自手工改号或旧构建的崩溃窗口——但它钉住的是那条不变式：
-      // 任何一步都必须能对着已经有东西的库重跑。
+      // 上一条例子里 `_skipMigration` 一眼就认得出形状已是终态，所以它证明不了逐步
+      // 守卫。这一条把形状做成"比号码新、但比目标旧"：`local_articles` 不在，探针
+      // 帮不上忙，v7..v23 必须自己走完而不炸——v7 认列、v8 认表，一个都不能少。
+      // 真实世界里这个形态来自手工改号或旧构建的崩溃窗口，是构造出来的；它钉住的是
+      // 那条不变式：任何一步都能对着"已经有东西"的库重跑。
       final db = await LocalTestDatabase.create('mid-replay');
       final migrated = await db.openLikeTheApp();
       await migrated.customStatement(

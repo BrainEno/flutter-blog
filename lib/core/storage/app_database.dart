@@ -437,31 +437,29 @@ class AppDatabase extends GeneratedDatabase {
   /// The probe below describes the v23 shape only. A later migration that
   /// changes the ladder's endpoint must extend it, which is why it is not
   /// written as "does everything look new-ish".
-  Future<bool> _skipMigration(int target, {required int from}) async {
+  Future<bool> _skipMigration(int target) async {
     final stamped = await customSelect('PRAGMA user_version').getSingle();
-    final upToDate = stamped.read<int>('user_version') >= target;
-    if (!upToDate && target == schemaVersion && await _hasTargetShape()) {
-      // The shape is current but the number lies: fix the number, because a
-      // file that stays at v6 pays for this probe on every launch forever.
+    if (stamped.read<int>('user_version') >= target) {
+      // The number is already current: another connection migrated the file
+      // while this one waited on the write lock. Nothing to do - and on a
+      // downgrade, where the stored number is newer than this build's, this
+      // branch is also what keeps us from writing the lower number back.
+      return true;
+    }
+    if (target == schemaVersion && await _hasTargetShape()) {
+      // Shape current, number behind: repair the number, or the file pays for
+      // this probe on every launch from now on.
       await _stampUserVersion();
       return true;
     }
-    return upToDate &&
-        (from >= target || await _stampUserVersionIfStale(from, target));
+    return false;
   }
 
-  /// `local_articles` (v23) plus `blog_cache.article_revision` (v18): the two
-  /// markers that only a fully upgraded file has together.
+  /// `local_articles` (v23) together with `blog_cache.article_revision`
+  /// (v18): the pair only a fully upgraded file has.
   Future<bool> _hasTargetShape() async =>
       await _tableExists('local_articles') &&
       await _columnExists('blog_cache', 'article_revision');
-
-  Future<bool> _stampUserVersionIfStale(int from, int target) async {
-    if (from >= target)
-      return true; // a downgrade: leave the newer number alone.
-    await _stampUserVersion(); // another connection migrated while we waited.
-    return true;
-  }
 
   Future<bool> _tableExists(String table) async {
     final rows = await customSelect(

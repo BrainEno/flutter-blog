@@ -71,6 +71,13 @@ SQLite 的锁按打开的句柄计，同进程内两个句柄、或两个 isolat
 4. **文档里的版本号由门禁看住。** `tool/ci/check_doc_claims.sh` 现在把
    `docs/sqlite-storage.md` 的句子（`` `schemaVersion` is N ``）与版本表的最大行号一起对着
    `AppDatabase` 里的数字比。存储文档此前整整一轮停在 22，而 CI 全绿——这类漂移不该靠人记得去核。
+   比较只在两侧文件都在时进行：那个脚本自己有两套最小夹具（`tool/ci/test_ci_scripts.sh` 的 heredoc
+   与 `tool/ci/test_check_doc_claims.py` 的 `TemporaryDirectory`），先试的方案是往 heredoc 里补上
+   `app_database.dart`/`sqlite-storage.md`，结果只修好了一套、另一套仍红，还顺手把 shell 引号弄坏过一次。
+   真正的形状是"这一项比对的是两份文档，任一份不在就不比"——夹具不必假装是仓库；而真仓库里删掉任何一侧
+   都会被同一个脚本的引用检查接住（`docs/sqlite-storage.md` 用反引号点了 `lib/core/storage/app_database.dart`）。
+   正反例都在 `tool/ci/test_check_doc_claims.py`：一致放行、句子漂移拒、版本表短一行拒、两侧缺一放行、
+   代码里查不到 `int get schemaVersion => N;` 要**报**而不是抛 traceback。
 
 ## 否决的方案
 

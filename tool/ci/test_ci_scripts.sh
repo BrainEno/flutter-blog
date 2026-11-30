@@ -55,35 +55,9 @@ cat > "$doc_fixture/docs/guide.md" <<'EOF'
 
 See `lib/example.dart`.
 EOF
-# The storage document and the class it describes are part of the fixture
-# because the schema-number parity check needs both sides to compare; the
-# negative case below mutates one of them.
-mkdir -p "$doc_fixture/lib/core/storage"
-cat > "$doc_fixture/lib/core/storage/app_database.dart" <<'EOF'
-class AppDatabase {
-  int get schemaVersion => 1;
-}
-EOF
-cat > "$doc_fixture/docs/sqlite-storage.md" <<'EOF'
-# Storage
-
-> 状态：active ｜ 最后核对：2026-11-16 @ fixture
-
-`schemaVersion` is 1.
-
-| Version | Change |
-| --- | --- |
-| 1 | base schema |
-EOF
-printf '\n[Storage](sqlite-storage.md)\n' >> "$doc_fixture/docs/README.md"
 bash "$doc_claims" --root "$doc_fixture" >/dev/null
 printf '\n现在只剩 #18 开放。\n' >> "$doc_fixture/docs/guide.md"
 expect_failure 'live documentation must not claim' bash "$doc_claims" --root "$doc_fixture"
-sed -i 's/`schemaVersion` is 1/`schemaVersion` is 2/' "$doc_fixture/docs/sqlite-storage.md"
-expect_failure 'says schemaVersion is 2' bash "$doc_claims" --root "$doc_fixture"
-sed -i 's/| 1 | base schema |/| 2 | base schema |/' "$doc_fixture/docs/sqlite-storage.md"
-sed -i 's/`schemaVersion` is 2/`schemaVersion` is 1/' "$doc_fixture/docs/sqlite-storage.md"
-expect_failure 'version table stops at v2' bash "$doc_claims" --root "$doc_fixture"
 
 # Positive and negative cases for secret/configuration checks.
 cp "$tmp/pubspec.yaml" "$tmp/pubspec.original"
