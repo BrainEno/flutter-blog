@@ -71,6 +71,126 @@ void main() {
   );
 
   test(
+    'a replay from a stale version number leaves a migrated file alone',
+    () async {
+      // A file can carry a current schema under an old number - that is what
+      // the crash window this round closes used to leave behind. `from` is then
+      // a number the file has long outgrown, and only the steps above it run:
+      // from v6 that is v7 onward. v7 renamed the migrated cache, rebuilt it
+      // through the pre-v7 column list and dropped the source - backend
+      // scoping, summary, accessed_at and the revision counter all go with it -
+      // and v8 then failed the open outright with `table publish_queue already
+      // exists`. That throw is what the concurrent-opener test in
+      // `test/concurrency/` reported on CI, and the rollback behind it is the
+      // only reason the rows survived: the data was saved by the accident, not
+      // by design. A number stuck below v3 adds `table reading_history already
+      // exists` to the same list, which is why the guards are not limited to
+      // the two steps this particular file happens to reach.
+      //
+      // Two layers close this, and this case cannot tell them apart:
+      // `_skipMigration` recognises the current shape and repairs the number,
+      // while the per-step guards make the same replay a no-op on their own.
+      // That redundancy is the point - the second layer is what a step nobody
+      // thought about leans on - and the case below isolates it.
+      final db = await LocalTestDatabase.create('stale-replay');
+      final migrated = await db.openLikeTheApp();
+      await migrated.customStatement(
+        "INSERT INTO blog_cache(backend, id, content_locale, title, content, "
+        "poster_id, image_url, tags, updated_at, accessed_at, summary, "
+        "article_revision) VALUES ('https://api.example.test', 'k1', 'zh-CN', "
+        "'标题', '正文', 'author', '', '[]', 1, 2, '摘要', '17')",
+      );
+      await migrated.customStatement(
+        "INSERT INTO reading_history(backend, user_id, blog_id, title, "
+        "poster_name, image_url, read_at, progress) VALUES "
+        "('https://api.example.test', 'u1', 'p1', '标题', '', '', 1, 0.75)",
+      );
+      await db.closeAll();
+
+      db.writeRaw((raw) => raw.execute('PRAGMA user_version = 6'));
+      final replayed = await db.openLikeTheApp();
+
+      final cache = await replayed
+          .customSelect(
+            "SELECT summary, backend, article_revision, accessed_at "
+            "FROM blog_cache WHERE id = 'k1'",
+          )
+          .get();
+      expect(
+        cache.single.read<String>('summary'),
+        '摘要',
+        reason: '重放不能把 v20 才加的列写成空——那等于删掉离线摘要',
+      );
+      expect(
+        cache.single.read<String>('backend'),
+        'https://api.example.test',
+        reason: 'backend 归属一旦被重建抹掉，缓存就落进无主命名空间',
+      );
+      expect(cache.single.read<String>('article_revision'), '17');
+      expect(cache.single.read<int>('accessed_at'), 2);
+
+      final history = await replayed
+          .customSelect(
+            "SELECT progress FROM reading_history WHERE blog_id = 'p1'",
+          )
+          .get();
+      expect(history.single.read<double>('progress'), 0.75);
+
+      expect(
+        await db.objectNames(),
+        isNot(anyOf(contains('blog_cache_v6'), contains('blog_cache_v16'))),
+        reason: '没有真的重建，才不会留下中途的副本表',
+      );
+      expect(await db.userVersion(), 23);
+    },
+    timeout: const Timeout(Duration(seconds: 40)),
+  );
+
+  test(
+    'a stale number below the target still replays safely',
+    () async {
+      // 上一条例子只把号码退回、形状仍是最新，`_skipMigration` 一眼就认得出来，
+      // 于是它证明不了逐步守卫。这一条把形状做成"比号码新、但比目标旧"：探针帮不上忙
+      // （`local_articles` 不在，目标形状不成立），v7..v23 必须自己走完而不炸——
+      // v7 认列、v8 认表，一个都不能少。这是构造
+      // 形态——真实世界里它来自手工改号或旧构建的崩溃窗口——但它钉住的是那条不变式：
+      // 任何一步都必须能对着已经有东西的库重跑。
+      final db = await LocalTestDatabase.create('mid-replay');
+      final migrated = await db.openLikeTheApp();
+      await migrated.customStatement(
+        "INSERT INTO blog_cache(backend, id, content_locale, title, content, "
+        "poster_id, image_url, tags, updated_at, accessed_at) VALUES "
+        "('https://api.example.test', 'k2', 'zh-CN', '标题', '正文', "
+        "'author', '', '[]', 1, 2)",
+      );
+      await migrated.customStatement('DROP TABLE local_articles');
+      await db.closeAll();
+
+      db.writeRaw((raw) => raw.execute('PRAGMA user_version = 6'));
+      final replayed = await db.openLikeTheApp();
+
+      final cache = await replayed
+          .customSelect(
+            "SELECT title, content_locale FROM blog_cache WHERE id = 'k2'",
+          )
+          .get();
+      expect(cache.single.read<String>('title'), '标题');
+      expect(
+        await db.objectNames(),
+        contains('local_articles'),
+        reason: '该跑的还是要跑：v23 发现表不在，就得把它建回来',
+      );
+      expect(
+        await db.objectNames(),
+        isNot(anyOf(contains('blog_cache_v6'), contains('blog_cache_v16'))),
+        reason: '重放已经到位的步骤不该留下半成品表',
+      );
+      expect(await db.userVersion(), 23);
+    },
+    timeout: const Timeout(Duration(seconds: 40)),
+  );
+
+  test(
     'a build killed between the rename and the drop recovers the stranded table',
     () async {
       final db = await LocalTestDatabase.create('stranded-cache');

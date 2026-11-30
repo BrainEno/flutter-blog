@@ -67,6 +67,7 @@ class AppDatabase extends GeneratedDatabase {
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => transaction(() async {
+      if (await _skipMigration(schemaVersion)) return;
       await customStatement(
         'CREATE TABLE metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
       );
@@ -86,18 +87,32 @@ class AppDatabase extends GeneratedDatabase {
       await _stampUserVersion();
     }),
     onUpgrade: (m, from, to) => transaction(() async {
+      if (await _skipMigration(to)) return;
       if (from < 2) {
         // v2 adds the no-wave server article id. Existing rows keep their
         // Supabase-era identifiers (their `id` no longer resolves on the
         // new backend, but the rows stay readable as offline history).
-        await customStatement(
-          'ALTER TABLE blog_cache ADD COLUMN article_id TEXT NOT NULL DEFAULT \'\'',
-        );
+        // Guarded by shape, not just by `from`: a file can outlive its number
+        // (see `_skipMigration`), and an unguarded ADD COLUMN then fails the
+        // whole open with `duplicate column name`.
+        if (!await _columnExists('blog_cache', 'article_id')) {
+          await customStatement(
+            'ALTER TABLE blog_cache ADD COLUMN article_id TEXT NOT NULL DEFAULT \'\'',
+          );
+        }
       }
       if (from < 3) {
         // v3 adds the device-local reading history (issue #22). Pure
-        // addition: no existing table is touched.
-        await _createReadingHistory();
+        // addition: no existing table is touched. The existence check is not
+        // decoration: a number stuck below this step replays it against a file
+        // that already has the table, and the bare CREATE used to fail the
+        // whole open with `table reading_history already exists`. Same reason
+        // for the v2, v5, v6 and v8 guards: one step that is not replay-safe
+        // makes the whole ladder unusable after a bad stamp, and the ladder is
+        // exactly what `_skipMigration` cannot always recognise - see there.
+        if (!await _tableExists('reading_history')) {
+          await _createReadingHistory();
+        }
       }
       if (from < 4) {
         // v4 added only an index. The v7 step below rebuilds the table and
@@ -110,17 +125,25 @@ class AppDatabase extends GeneratedDatabase {
         // cannot know whether formatting or images were lost. Mark them as
         // potentially incomplete until refreshed, without changing content.
         // Pre-no-wave/Isar rows without a server article id remain Markdown.
-        await customStatement(
-          'ALTER TABLE blog_cache ADD COLUMN document_json TEXT',
-        );
-        await customStatement(
-          '''UPDATE blog_cache SET document_json = '{"version":null,"blocks":[]}' WHERE length(article_id) > 0''',
-        );
+        // Both statements belong to the same guard. The UPDATE is the reason:
+        // run against a file that already has the column, it would overwrite
+        // every real cached document with the empty sentinel - silently, where
+        // the ALTER at least threw.
+        if (!await _columnExists('blog_cache', 'document_json')) {
+          await customStatement(
+            'ALTER TABLE blog_cache ADD COLUMN document_json TEXT',
+          );
+          await customStatement(
+            '''UPDATE blog_cache SET document_json = '{"version":null,"blocks":[]}' WHERE length(article_id) > 0''',
+          );
+        }
       }
       if (from < 6) {
         // Pre-v6 drafts have no provable owner. Keep the old table intact,
         // but never read or assign those rows as any signed-in user's drafts.
-        await _createAccountDrafts();
+        if (!await _tableExists('account_drafts')) {
+          await _createAccountDrafts();
+        }
       }
       if (from < 7) {
         // v7 makes the content language part of the cache identity (#108):
@@ -144,7 +167,13 @@ class AppDatabase extends GeneratedDatabase {
             'FROM blog_cache_v6',
           );
           await customStatement('DROP TABLE blog_cache_v6');
-        } else if (await _tableExists('blog_cache')) {
+        } else if (await _tableExists('blog_cache') &&
+            !await _columnExists('blog_cache', 'content_locale')) {
+          // `content_locale` is exactly what this step adds, so its presence
+          // means the rebuild already happened - replaying it would rename the
+          // migrated table away, rebuild it through the pre-v7 column list and
+          // drop the source, which quietly discards every column added since
+          // (backend scoping, summary, accessed_at, revisions).
           await customStatement(
             'ALTER TABLE blog_cache RENAME TO blog_cache_v6',
           );
@@ -169,7 +198,9 @@ class AppDatabase extends GeneratedDatabase {
         // v8 adds the publish queue (issue #23): the durable record of a
         // publish the server has not accepted yet. Pure addition - no existing
         // table is touched, and an empty queue behaves exactly like before.
-        await _createPublishQueue();
+        if (!await _tableExists('publish_queue')) {
+          await _createPublishQueue();
+        }
       }
       if (from < 9) {
         // v9 remembers the cover a queued send already uploaded, so a retry
@@ -383,6 +414,54 @@ class AppDatabase extends GeneratedDatabase {
   /// into the statement cannot carry anything but a literal.
   Future<void> _stampUserVersion() =>
       customStatement('PRAGMA user_version = $schemaVersion');
+
+  /// Whether the ladder must not run, and if so, brings the stamp up to date.
+  ///
+  /// Two ways the number on disk stops describing the file:
+  ///
+  /// * drift reads `user_version` *before* it takes the write lock, so a
+  ///   connection that finished migrating while another one waited on that
+  ///   lock resumes holding a number that is no longer true. Re-reading inside
+  ///   the transaction is the only moment the answer cannot change underneath
+  ///   us - the write lock is held, so nothing can commit between the read and
+  ///   the first statement.
+  /// * a build from before [`_stampUserVersion`] committed the new schema and
+  ///   then died before drift wrote the number. Such a file is left at, say,
+  ///   v6 with the v23 shape, and replaying from v6 is fatal long before it is
+  ///   wasteful: `from < 2` adds a column that is already there. The app is
+  ///   then bricked, and no amount of per-step guards fixes every version, so
+  ///   this build recognises the one shape the old window could actually
+  ///   produce - the ladder always ran to `schemaVersion` in a single
+  ///   transaction - and repairs the number instead of replaying.
+  ///
+  /// The probe below describes the v23 shape only. A later migration that
+  /// changes the ladder's endpoint must extend it, which is why it is not
+  /// written as "does everything look new-ish".
+  Future<bool> _skipMigration(int target, {required int from}) async {
+    final stamped = await customSelect('PRAGMA user_version').getSingle();
+    final upToDate = stamped.read<int>('user_version') >= target;
+    if (!upToDate && target == schemaVersion && await _hasTargetShape()) {
+      // The shape is current but the number lies: fix the number, because a
+      // file that stays at v6 pays for this probe on every launch forever.
+      await _stampUserVersion();
+      return true;
+    }
+    return upToDate &&
+        (from >= target || await _stampUserVersionIfStale(from, target));
+  }
+
+  /// `local_articles` (v23) plus `blog_cache.article_revision` (v18): the two
+  /// markers that only a fully upgraded file has together.
+  Future<bool> _hasTargetShape() async =>
+      await _tableExists('local_articles') &&
+      await _columnExists('blog_cache', 'article_revision');
+
+  Future<bool> _stampUserVersionIfStale(int from, int target) async {
+    if (from >= target)
+      return true; // a downgrade: leave the newer number alone.
+    await _stampUserVersion(); // another connection migrated while we waited.
+    return true;
+  }
 
   Future<bool> _tableExists(String table) async {
     final rows = await customSelect(

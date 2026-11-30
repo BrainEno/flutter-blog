@@ -92,6 +92,21 @@ skips the v14–v16 steps rather than creating a table only to drop it.
 而「半提交」不是其中之一。`test/concurrency/local_migration_contention_test.dart` 用两个真句柄与
 两个 isolate 把这两种结局都跑了一遍，顺带钉住第二条连接的 CAS 必须看到赢家写的 revision。
 
+**并发把一件被当成已解决的事问了出来。** 排队等锁那一方手里的 `from` 是抢锁*之前*读到的旧号码；号码
+落后不会让整段阶梯重跑，只会让它**之上**的步骤跑一遍，所以杀伤面随号码而变。停在 v6 的文件（本轮 CI 上
+真实出现的形态）走 v7..v23：v7 把已经带 `backend`/`summary`/`accessed_at`/`article_revision` 的表改名、
+按 v7 之前的 12 列清单重建、复制、删掉源表——不报错，只是把 v17..v21 加过的列值抹掉；紧接着 v8 的裸
+`CREATE TABLE publish_queue` 抛 `table publish_queue already exists`，整个打开失败（CI 红的就是它）。
+顺序要反过来读一遍：是后面那步的抛错回滚了前面那步的破坏，数据还在纯属侥幸。第 10 轮说的「每一步都能
+重跑」当时验的是版本戳正确时的重开（那时 drift 根本不会调用 `onUpgrade`），不是号码落后时的重放。
+
+现在补了三层：进事务先 `_skipMigration(to)` 重读号码，到位就直接返回（降级时它也不把更新的号码写回去）；
+号码落后于目标而形状已是终态（`local_articles` + `blog_cache.article_revision` 同时在）就把号码补上并
+返回——旧窗口能造出的坏文件只有这一种形态，因为阶梯是在一条事务里一口气跑到 `schemaVersion` 的；号码
+停在半途的，v2/v3/v5/v6/v7/v8 各自认表认列，那一趟阶梯自己走完也只是空转。
+`test/unit/storage/local_article_migration_safety_test.dart` 里两条新例子分别钉住第一层与第二层。详见
+[ADR 0006](adr/0006-version-stamp-in-transaction-and-real-concurrent-openers.md)。
+
 Recent searches need no migration: each signed-in account's list (at most 8,
 newest first) is one JSON array in `metadata`, under a key naming the backend
 and the user, so another backend or account never reads it.

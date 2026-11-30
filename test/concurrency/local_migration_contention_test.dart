@@ -92,7 +92,10 @@ void main() {
   /// or `Future.wait` would fail the race and hide what the other opener saw.
   Future<String> openAndReport() async {
     try {
-      return await _describe(await harness.openLikeTheApp());
+      return await _within(
+        _describe(await harness.openLikeTheApp()),
+        ifLate: 'busy: gave up waiting for the write lock',
+      );
     } on Object catch (error) {
       final text = error.toString();
       return text.contains('locked') ? 'busy: $text' : 'error: $text';
@@ -220,25 +223,31 @@ void main() {
       ]);
       final reports = await raced.timeout(const Duration(seconds: 60));
 
+      // 失败信息里带上现场。这条用例只在 CI 上跑，本地复现不了；只留一行
+      // expect 断言的话，下一个读日志的人什么也看不见。
+      final evidence =
+          'reports=$reports '
+          'userVersion=${await harness.userVersion()} '
+          'rows=${await harness.countRows('blog_cache')} '
+          'objects=${await harness.objectNames()}';
       for (final report in reports) {
-        expect(
-          report,
-          anyOf(startsWith('ok'), startsWith('busy')),
-          reason: '每个 opener 要么看到完整迁移，要么干净地等到；报告是 $report',
-        );
+        if (!report.startsWith('ok') && !report.startsWith('busy')) {
+          fail(
+            '每个 opener 要么看到完整迁移、要么干净地等到；实际：$report\n'
+            '$evidence',
+          );
+        }
       }
-      expect(
-        reports.where((report) => report.startsWith('ok')),
-        isNotEmpty,
-        reason: '至少一个 opener 真的读到了迁移后的内容',
-      );
-      expect(await harness.userVersion(), 23);
+      if (!reports.any((report) => report.startsWith('ok'))) {
+        fail('至少一个 opener 要真读到迁移后的内容\n$evidence');
+      }
+      expect(await harness.userVersion(), 23, reason: evidence);
       expect(
         await harness.objectNames(),
         isNot(contains('blog_cache_v6')),
-        reason: '并发迁移不能留下无人认领的副本表',
+        reason: '并发迁移不能留下无人认领的副本表\n$evidence',
       );
-      expect(await harness.countRows('blog_cache'), 5);
+      expect(await harness.countRows('blog_cache'), 5, reason: evidence);
     },
     timeout: const Timeout(Duration(seconds: 90)),
   );
@@ -362,17 +371,28 @@ void main() {
 /// and nothing else, so neither the harness nor a widget binding comes along.
 Future<String> _openAndReport(String path) async {
   final db = AppDatabase.open(File(path));
+  String report;
   try {
-    return await _describe(db);
+    report = await _within(
+      _describe(db),
+      ifLate: 'busy: gave up waiting for the write lock',
+    );
   } on Object catch (error) {
     // A busy timeout is a legitimate answer for the loser of a migration race.
     // Anything else is a bug, and the report carries the text for the test.
     final text = error.toString();
-    return text.contains('locked') ? 'busy: $text' : 'error: $text';
-  } finally {
-    await db.close();
+    report = text.contains('locked') ? 'busy: $text' : 'error: $text';
   }
+  // 关闭也必须有界：一次失败的 open 能把 drift 的 close 卡在没人在等的队列上，
+  // 而那个 isolate 不结束、`Isolate.run` 就永不返回，父侧会跟着一起挂到最后只留
+  // 一次作业超时。这里宁可带一句 "(close did not finish)" 回来。
+  final closed = await _within(db.close().then((_) => true), ifLate: false);
+  return closed ? report : '$report (close did not finish)';
 }
+
+/// Gives [work] a bound and answers [ifLate] instead of waiting forever.
+Future<T> _within<T>(Future<T> work, {required T ifLate}) =>
+    work.timeout(const Duration(seconds: 20), onTimeout: () => ifLate);
 
 /// `ok v<版本> n<行数>`, read through the handle the caller just opened.
 Future<String> _describe(AppDatabase db) async {
