@@ -113,4 +113,78 @@ void main() {
       reason: 'the old purple seed is what this screen is being rescued from',
     );
   });
+
+  testWidgets('a busy store is retried, and the retry does reach boot again', (
+    tester,
+  ) async {
+    // 分类发生在启动层，重试也从这里发起：视图不认识 SQLite，只负责把
+    // "可以再试一次"这句话变成一个按钮。
+    var attempts = 0;
+    await tester.pumpWidget(
+      NoWaveBootApp(
+        boot: () async {
+          attempts++;
+          if (attempts == 1) {
+            throw StateError(
+              'SqliteException(5): while executing, database is locked (code 5)',
+            );
+          }
+        },
+        appBuilder: _stubApp,
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byType(StartupFailureApp), findsOneWidget);
+    expect(find.text('数据库繁忙 · Database busy'), findsOneWidget);
+    expect(
+      find.textContaining('env.example.json'),
+      findsNothing,
+      reason: '这一次坏的不是配置',
+    );
+
+    await tester.tap(find.text('重试 · Retry'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(attempts, 2, reason: '按钮按下必须重跑 boot，而不是只把幕布掀开');
+    expect(
+      find.byType(StartupFailureApp),
+      findsNothing,
+      reason: '重跑期间幕布回来，报错页必须跟着下去',
+    );
+    expect(
+      find.byType(NoWaveSplashScreen),
+      findsOneWidget,
+      reason:
+          '这一次是真的在重试启动：这里不能 pumpAndSettle，'
+          '开场动画的周期 ticker 永不空闲；成功后的渲染由上面那条用例覆盖',
+    );
+  });
+
+  testWidgets('a config failure keeps its own advice and no retry button', (
+    tester,
+  ) async {
+    var attempts = 0;
+    await tester.pumpWidget(
+      NoWaveBootApp(
+        boot: () async {
+          attempts++;
+          throw StateError('API_BASE_URL is missing');
+        },
+        appBuilder: _stubApp,
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(
+      find.textContaining('env.example.json'),
+      findsOneWidget,
+      reason: '分类只在报错像存储占用时才改文案；其余一切照原样',
+    );
+    expect(find.text('重试 · Retry'), findsNothing);
+    expect(attempts, 1);
+  });
 }

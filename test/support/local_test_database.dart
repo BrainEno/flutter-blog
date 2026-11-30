@@ -68,6 +68,51 @@ class LocalTestDatabase {
   /// connection would on a device; and without WAL two writers on one file
   /// contend on a `database is locked` that production never shows. Anything
   /// that claims to describe two openers has to use this one.
+  /// Opens through [AppDatabase.openForLaunch] - the launch path, with its
+  /// probe and its bounded retries - and registers the handle so teardown owns
+  /// the close. [openLikeTheApp] is the plain handle; this is the one a real
+  /// cold start uses, which is the only way to test what a launch does when the
+  /// lock is taken.
+  ///
+  /// The short [busyTimeout] is what makes the failure half of that testable:
+  /// with production's 5 s wait the test would just wait, and an assertion that
+  /// passes because nothing failed fast enough is not an assertion.
+  Future<AppDatabase> launchLikeTheApp({
+    Duration busyTimeout = const Duration(milliseconds: 60),
+    int maxRetries = 6,
+    Duration initialDelay = Duration.zero,
+  }) async {
+    final db = await _bounded(
+      AppDatabase.openForLaunch(
+        file,
+        busyTimeout: busyTimeout,
+        maxRetries: maxRetries,
+        initialDelay: initialDelay,
+      ),
+      'a production launch did not settle (is it still waiting on a lock?)',
+    );
+    _open.add(db);
+    return db;
+  }
+
+  /// [AppDatabase.openForLaunch] on a path the test must not await: used where
+  /// the *failure* is the subject, so the helper's own handle closing is what is
+  /// being proved and a registered handle would hide it.
+  Future<Object> launchFailure() async {
+    try {
+      final db = await AppDatabase.openForLaunch(
+        file,
+        busyTimeout: const Duration(milliseconds: 60),
+        maxRetries: 1,
+        initialDelay: Duration.zero,
+      );
+      await db.close();
+      return 'opened';
+    } on Object catch (error) {
+      return error;
+    }
+  }
+
   Future<AppDatabase> openLikeTheApp() async {
     final db = AppDatabase.open(file);
     _open.add(db);

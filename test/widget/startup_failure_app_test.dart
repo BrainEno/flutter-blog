@@ -3,9 +3,23 @@ import 'package:belog/core/theme/app_palette.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Future<void> pumpFailure(WidgetTester tester, String message) {
-  return tester.pumpWidget(StartupFailureApp(message: message));
+Future<void> pumpFailure(
+  WidgetTester tester,
+  String message, {
+  bool storageBusy = false,
+  Future<void> Function()? onRetry,
+}) {
+  return tester.pumpWidget(
+    StartupFailureApp(
+      message: message,
+      storageBusy: storageBusy,
+      onRetry: onRetry,
+    ),
+  );
 }
+
+const _busyMessage =
+    'SqliteException(5): while executing, database is locked (code 5)';
 
 void main() {
   testWidgets('a startup failure is shown instead of a blank window', (
@@ -21,6 +35,49 @@ void main() {
     expect(find.textContaining('API base URL not configured'), findsOneWidget);
     expect(find.textContaining('env.example.json'), findsOneWidget);
     expect(find.textContaining('scripts/run_android.cmd'), findsOneWidget);
+  });
+
+  testWidgets('a busy store says wait, and never mentions the config', (
+    tester,
+  ) async {
+    // 这条测试的由来：暂时占用曾经与配置错误共用同一句"你的配置坏了"，
+    // 用户照着复制 env.example.json、重启 app，然后撞上同一个锁。
+    await pumpFailure(tester, _busyMessage, storageBusy: true);
+
+    expect(find.text('数据库繁忙 · Database busy'), findsOneWidget);
+    expect(find.textContaining('正在使用本地存储'), findsOneWidget);
+    expect(
+      find.textContaining('env.example.json'),
+      findsNothing,
+      reason: '叫一个只是被占用的存储去重装，是最坏的一种建议',
+    );
+    expect(
+      find.textContaining('你的配置坏了'),
+      findsNothing,
+      reason: '原因不同的失败不能共用一句结论',
+    );
+    expect(find.text(_busyMessage), findsOneWidget);
+  });
+
+  testWidgets('the retry button appears only where retrying can help', (
+    tester,
+  ) async {
+    var taps = 0;
+    await pumpFailure(
+      tester,
+      _busyMessage,
+      storageBusy: true,
+      onRetry: () async => taps++,
+    );
+    expect(find.text('重试 · Retry'), findsOneWidget);
+    await tester.tap(find.text('重试 · Retry'));
+    await tester.pump();
+    expect(taps, 1, reason: '重试必须真的重跑一次启动，不是让用户杀进程');
+
+    // 配置坏了按了也一样坏，所以那一侧连按钮都不给。
+    await pumpFailure(tester, 'API_BASE_URL is missing');
+    expect(find.text('重试 · Retry'), findsNothing);
+    expect(find.textContaining('env.example.json'), findsOneWidget);
   });
 
   testWidgets('the screen is paper on ink, not a Material seed', (
