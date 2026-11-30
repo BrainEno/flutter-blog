@@ -218,4 +218,28 @@ void main() {
       expect((await _listed(tester, repository)).single.title, 'Still writing');
     },
   );
+
+  testWidgets(
+    'a stale no-wave link in a Local-only launch lands on the library',
+    (tester) async {
+      final router = localRouter();
+      await _pumpLocalApp(tester, router);
+
+      for (final location in [
+        RoutePaths.login,
+        '${RoutePaths.login}?${RoutePaths.redirectQuery}=/editor',
+        RoutePaths.saved,
+        RoutePaths.view('hello-world'),
+        RoutePaths.editor,
+      ]) {
+        router.go(location);
+        await settle(tester);
+        expect(
+          find.text(_zh.localLibraryNew),
+          findsOneWidget,
+          reason: location,
+        );
+      }
+    },
+  );
 }
