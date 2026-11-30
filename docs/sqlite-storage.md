@@ -100,11 +100,13 @@ skips the v14–v16 steps rather than creating a table only to drop it.
 顺序要反过来读一遍：是后面那步的抛错回滚了前面那步的破坏，数据还在纯属侥幸。第 10 轮说的「每一步都能
 重跑」当时验的是版本戳正确时的重开（那时 drift 根本不会调用 `onUpgrade`），不是号码落后时的重放。
 
-现在补了三层：进事务先 `_skipMigration(to)` 重读号码，到位就直接返回（降级时它也不把更新的号码写回去）；
-号码落后于目标而形状已是终态（`local_articles` + `blog_cache.article_revision` 同时在）就把号码补上并
-返回——旧窗口能造出的坏文件只有这一种形态，因为阶梯是在一条事务里一口气跑到 `schemaVersion` 的；号码
-停在半途的，v2/v3/v5/v6/v7/v8 各自认表认列，那一趟阶梯自己走完也只是空转。
-`test/unit/storage/local_article_migration_safety_test.dart` 里两条新例子分别钉住第一层与第二层。详见
+现在补了两处，都不动阶梯本身：`onCreate`/`onUpgrade` 的最后一条语句自己写版本号（`_stampUserVersion`），
+窗口从此关掉；进事务的第一件事是 `_skipMigration(to)` 重读号码，到位就直接返回（等锁期间别人已经迁完、
+以及降级两种情形都由这一条挡下）。阶梯的每一步**照旧**：把每步改成"认形状再动手"、或号码落后时认终态
+形状跳过整段，两条都实现过、都被既有测试否决——前者会改掉真·老文件该走的 v7→v17 重建链，后者会在
+`test/unit/storage/sqlite_feed_paging_test.dart` 那种"标记齐全但表缺着"的库上把该补的迁移吞掉。号码撒谎
+的文件于是仍然响亮地失败并整体回滚，这是**决定保留的行为**，A 族的
+「a number that lies about the shape fails the open and changes nothing」把它钉住；详见
 [ADR 0006](adr/0006-version-stamp-in-transaction-and-real-concurrent-openers.md)。
 
 Recent searches need no migration: each signed-in account's list (at most 8,

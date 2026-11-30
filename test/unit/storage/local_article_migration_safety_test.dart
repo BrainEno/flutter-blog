@@ -71,28 +71,20 @@ void main() {
   );
 
   test(
-    'a replay from a stale version number leaves a migrated file alone',
+    'a number that lies about the shape fails the open and changes nothing',
     () async {
-      // A file can carry a current schema under an old number - that is what
-      // the crash window this round closes used to leave behind. `from` is then
-      // a number the file has long outgrown, and only the steps above it run:
-      // from v6 that is v7 onward. v7 renamed the migrated cache, rebuilt it
-      // through the pre-v7 column list and dropped the source - backend
-      // scoping, summary, accessed_at and the revision counter all go with it -
-      // and v8 then failed the open outright with `table publish_queue already
-      // exists`. That throw is what the concurrent-opener test in
-      // `test/concurrency/` reported on CI, and the rollback behind it is the
-      // only reason the rows survived: the data was saved by the accident, not
-      // by design. A number stuck below v3 adds `table reading_history already
-      // exists` to the same list, which is why the guards are not limited to
-      // the two steps this particular file happens to reach.
+      // 号码比形状落后（v23 的形状、user_version 还写着 6）是本轮之前那个崩溃窗口
+      // 能留下的状态。这里的期望值不是"能修好"，而是"响，且不带走任何东西"：
+      // 重放到 v7 会照 main 的语义重建缓存表，紧接着 v8 的裸
+      // `CREATE TABLE publish_queue` 抛 `already exists`，整条事务回滚——那一步
+      // 的抛错正是 rows 与 v17..v21 的列值还能留下的原因。
       //
-      // Two layers close this, and this case cannot tell them apart:
-      // `_skipMigration` recognises the current shape and repairs the number,
-      // while the per-step guards make the same replay a no-op on their own.
-      // That redundancy is the point - the second layer is what a step nobody
-      // thought about leans on - and the case below isolates it.
-      final db = await LocalTestDatabase.create('stale-replay');
+      // 为什么不把每一步都改成认形状：那样这个文件能悄悄打开，代价是真·老文件的
+      // 迁移语义也一起变了（`test/unit/storage/sqlite_feed_paging_test.dart` 就
+      // 依赖 v7/v17 重建把行归到无主命名空间），而"号码撒谎"这件事没有任何版本
+      // 检查能*识别*——它只发生在旧构建留下的文件上，本轮已经把这个窗口关掉。
+      // 两个被否决的修法记在 ADR 0006。
+      final db = await LocalTestDatabase.create('stale-stamp');
       final migrated = await db.openLikeTheApp();
       await migrated.customStatement(
         "INSERT INTO blog_cache(backend, id, content_locale, title, content, "
@@ -100,91 +92,42 @@ void main() {
         "article_revision) VALUES ('https://api.example.test', 'k1', 'zh-CN', "
         "'标题', '正文', 'author', '', '[]', 1, 2, '摘要', '17')",
       );
-      await migrated.customStatement(
-        "INSERT INTO reading_history(backend, user_id, blog_id, title, "
-        "poster_name, image_url, read_at, progress) VALUES "
-        "('https://api.example.test', 'u1', 'p1', '标题', '', '', 1, 0.75)",
-      );
       await db.closeAll();
-
       db.writeRaw((raw) => raw.execute('PRAGMA user_version = 6'));
-      final replayed = await db.openLikeTheApp();
 
-      final cache = await replayed
-          .customSelect(
-            "SELECT summary, backend, article_revision, accessed_at "
-            "FROM blog_cache WHERE id = 'k1'",
-          )
-          .get();
+      Object? failure;
+      try {
+        await db.openLikeTheApp();
+      } on Object catch (error) {
+        failure = error;
+      }
+      expect(failure, isNotNull, reason: '对着已经迁移好的库重放必须响，不能当成成功');
       expect(
-        cache.single.read<String>('summary'),
-        '摘要',
-        reason: '重放不能把 v20 才加的列写成空——那等于删掉离线摘要',
+        failure.toString(),
+        contains('already exists'),
+        reason: '要看见的是"这一步做不下去"，实际：$failure',
       );
-      expect(
-        cache.single.read<String>('backend'),
-        'https://api.example.test',
-        reason: 'backend 归属一旦被重建抹掉，缓存就落进无主命名空间',
-      );
-      expect(cache.single.read<String>('article_revision'), '17');
-      expect(cache.single.read<int>('accessed_at'), 2);
-
-      final history = await replayed
-          .customSelect(
-            "SELECT progress FROM reading_history WHERE blog_id = 'p1'",
-          )
-          .get();
-      expect(history.single.read<double>('progress'), 0.75);
-
+      // 回滚把一切都留在原处：号码没被改写，列没被抹掉，中途的副本表不存在。
+      expect(await db.userVersion(), 6, reason: '失败的迁移不许把版本号推上去');
+      final survivors = await db.columnNames('blog_cache');
+      for (final column in [
+        'backend',
+        'summary',
+        'accessed_at',
+        'article_revision',
+      ]) {
+        expect(
+          survivors,
+          contains(column),
+          reason: 'v7 的改名-重建-删源必须整体回滚，$column 不能不见',
+        );
+      }
       expect(
         await db.objectNames(),
         isNot(anyOf(contains('blog_cache_v6'), contains('blog_cache_v16'))),
-        reason: '没有真的重建，才不会留下中途的副本表',
+        reason: '回滚不能留下任何一份改名后的残骸',
       );
-      expect(await db.userVersion(), 23);
-    },
-    timeout: const Timeout(Duration(seconds: 40)),
-  );
-
-  test(
-    'a stale number below the target replays the rest of the ladder safely',
-    () async {
-      // 上一条例子里 `_skipMigration` 一眼就认得出形状已是终态，所以它证明不了逐步
-      // 守卫。这一条把形状做成"比号码新、但比目标旧"：`local_articles` 不在，探针
-      // 帮不上忙，v7..v23 必须自己走完而不炸——v7 认列、v8 认表，一个都不能少。
-      // 真实世界里这个形态来自手工改号或旧构建的崩溃窗口，是构造出来的；它钉住的是
-      // 那条不变式：任何一步都能对着"已经有东西"的库重跑。
-      final db = await LocalTestDatabase.create('mid-replay');
-      final migrated = await db.openLikeTheApp();
-      await migrated.customStatement(
-        "INSERT INTO blog_cache(backend, id, content_locale, title, content, "
-        "poster_id, image_url, tags, updated_at, accessed_at) VALUES "
-        "('https://api.example.test', 'k2', 'zh-CN', '标题', '正文', "
-        "'author', '', '[]', 1, 2)",
-      );
-      await migrated.customStatement('DROP TABLE local_articles');
-      await db.closeAll();
-
-      db.writeRaw((raw) => raw.execute('PRAGMA user_version = 6'));
-      final replayed = await db.openLikeTheApp();
-
-      final cache = await replayed
-          .customSelect(
-            "SELECT title, content_locale FROM blog_cache WHERE id = 'k2'",
-          )
-          .get();
-      expect(cache.single.read<String>('title'), '标题');
-      expect(
-        await db.objectNames(),
-        contains('local_articles'),
-        reason: '该跑的还是要跑：v23 发现表不在，就得把它建回来',
-      );
-      expect(
-        await db.objectNames(),
-        isNot(anyOf(contains('blog_cache_v6'), contains('blog_cache_v16'))),
-        reason: '重放已经到位的步骤不该留下半成品表',
-      );
-      expect(await db.userVersion(), 23);
+      expect(await db.countRows('blog_cache'), 1);
     },
     timeout: const Timeout(Duration(seconds: 40)),
   );

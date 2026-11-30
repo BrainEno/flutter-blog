@@ -141,6 +141,21 @@ class LocalTestDatabase {
   Future<bool> hasObject(String name) async =>
       (await objectNames()).contains(name);
 
+  /// Column names of [table], read from the file rather than through a drift
+  /// handle: after a migration that failed, the handle is exactly the thing
+  /// that cannot be trusted to answer.
+  Future<List<String>> columnNames(String table) async {
+    final db = raw.sqlite3.open(file.path);
+    try {
+      return db
+          .select('PRAGMA table_info($table)')
+          .map((row) => row['name'] as String)
+          .toList();
+    } finally {
+      db.close();
+    }
+  }
+
   Future<int> _scalar(String sql) async {
     final db = raw.sqlite3.open(file.path);
     try {

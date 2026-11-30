@@ -29,6 +29,13 @@
 2. **每一步都要能重跑，并且认得出中断残留。** 建表用 `IF NOT EXISTS`，可能重复建立的索引同样
    如此，改列前查 `_columnExists`；v7/v17 先找 `_v6` / `_v16` 遗留表并把行搬回去（`INSERT OR IGNORE`：装不进
    新表的行跳过，不让一行坏数据废掉整次升级）。
+   第 11 轮把这条的**适用范围**写清：它说的是"同一份文件被重开时不会从半成品接着编"，不是"号码错了
+   也能整段重放"。`user_version` 撒谎（形状比号码新）时阶梯会重放 `from` 之上的步骤，而那时"建表用
+   `IF NOT EXISTS`"救不了 `ALTER ADD COLUMN` 的重复列、也救不了 v7 的改名-重建-删源。当时的证据是
+   `test/concurrency/` 那条两个 isolate 抢同一份文件的用例：CI 先红在 v8 的
+   `table publish_queue already exists` 上——正是这条抛错回滚了 v7 的破坏。修法选在号码一侧（进事务
+   先重读、并把版本号写进事务），而不是把二十步迁移集体改成容忍；理由与被否决的两种写法见
+   [ADR 0006](0006-version-stamp-in-transaction-and-real-concurrent-openers.md)。
 3. **跨两张表的写入必须同事务，清缓冲区要说清清了哪些。** `create()`（查占号 + 插入）、
    `delete()`（缓冲区 + 文章）、`commit()`（更新 + 清缓冲区）各自一个事务。`commit()` 仍然默认
    无条件清掉该文章的缓冲区——「成功后清」是既有契约
