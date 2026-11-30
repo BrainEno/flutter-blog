@@ -1,6 +1,6 @@
 # SQLite storage
 
-> 状态：active ｜ 最后核对：2026-11-19 @ ed34a86
+> 状态：active ｜ 最后核对：2026-11-30 @ 5f66205
 
 Drift on SQLite is the **only** local store: theme preference, drafts, the
 bounded article cache, reading history, read-aloud preferences, the no-wave
@@ -77,6 +77,20 @@ skips the v14–v16 steps rather than creating a table only to drop it.
 
 由 `test/unit/storage/local_article_migration_safety_test.dart` 用真实的旧版本文件驱动，
 包括「迁移中途失败后文件与失败前逐字节同构」这条。
+
+### 版本号在事务里，并发打开按真实连接测
+
+迁移回调返回之后 drift 才写 `PRAGMA user_version`（`_runMigrations` → `setSchemaVersion`），
+于是表结构与版本号是两个提交点：中间被杀掉，文件就变成「已经是 23 的形状、还挂着 16 的号」，
+下一次启动对着已建好的 schema 把整段阶梯重放一遍。步骤可重跑保证了不损坏数据，但白干与错答都
+留着。现在 `onCreate`/`onUpgrade` 的最后一条语句自己写版本号，SQLite 把它存在头页里，随事务一起
+提交或回滚；drift 随后再写一次同样的数字，是无操作。
+
+另一个连接看到的到底是什么，本轮不再靠推断：drift 2.35 的 sqlite3 执行器把 `transactionDelegate`
+覆盖为 `NoTransactionDelegate(start: 'BEGIN IMMEDIATE')`，写锁在第一条语句前就取到，`AppDatabase.open`
+另配 `PRAGMA busy_timeout = 5000`。因此并发打开只有两种结局——等到，或者干净地报 SQLITE_BUSY——
+而「半提交」不是其中之一。`test/concurrency/local_migration_contention_test.dart` 用两个真句柄与
+两个 isolate 把这两种结局都跑了一遍，顺带钉住第二条连接的 CAS 必须看到赢家写的 revision。
 
 Recent searches need no migration: each signed-in account's list (at most 8,
 newest first) is one JSON array in `metadata`, under a key naming the backend

@@ -37,6 +37,51 @@ if not index.is_file():
 if not (root / "README.md").is_file():
     problems.append("README.md: repository README is missing")
 
+# The schema number the storage document advertises has to be the number the app
+# ships with. `docs/sqlite-storage.md` spent a whole round saying 22 while
+# `AppDatabase` said 23, and nothing went red: a stale version in prose is how a
+# migration review reads the wrong ladder, and the storage document is exactly
+# what a reader trusts when the code is not open. Checked both ways - the
+# sentence and the version table, because a table one row short reads as current.
+database_source = (root / "lib/core/storage/app_database.dart").read_text(
+    encoding="utf-8"
+)
+declared = re.search(r"int get schemaVersion => (\d+);", database_source)
+if declared is None:
+    problems.append(
+        "lib/core/storage/app_database.dart: no `int get schemaVersion => N;` "
+        "to check the documents against",
+    )
+else:
+    schema_version = int(declared.group(1))
+    storage_doc = docs / "sqlite-storage.md"
+    if not storage_doc.is_file():
+        problems.append("docs/sqlite-storage.md: storage document is missing")
+    else:
+        storage_text = storage_doc.read_text(encoding="utf-8")
+        sentence = re.search(r"`schemaVersion` is (\d+)", storage_text)
+        if sentence is None:
+            problems.append(
+                "docs/sqlite-storage.md: no `schemaVersion` is N claim to check",
+            )
+        elif int(sentence.group(1)) != schema_version:
+            problems.append(
+                "docs/sqlite-storage.md: says schemaVersion is "
+                f"{sentence.group(1)}, but AppDatabase says {schema_version}",
+            )
+        tabled = [
+            int(value) for value in re.findall(r"^\| (\d+) \|", storage_text, re.M)
+        ]
+        if not tabled:
+            problems.append(
+                "docs/sqlite-storage.md: no version table to compare with the code",
+            )
+        elif max(tabled) != schema_version:
+            problems.append(
+                "docs/sqlite-storage.md: its version table stops at v"
+                f"{max(tabled)} while AppDatabase is at {schema_version}",
+            )
+
 if problems:
     print("\n".join(problems), file=sys.stderr)
     raise SystemExit(1)

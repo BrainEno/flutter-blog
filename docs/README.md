@@ -1,6 +1,6 @@
 # 文档索引
 
-> 状态：active ｜ 最后核对：2026-11-19 @ de5e8bc
+> 状态：active ｜ 最后核对：2026-11-30 @ 5f66205
 
 以当前源码和 GitHub issue/PR 状态为准。审计文件固定在所列快照，不是自动更新
 的部署或生产验收报告；未合并 PR 不代表主线功能。根 [README](../README.md)
@@ -33,6 +33,7 @@
   [0003 内容源用能力声明](adr/0003-capability-declared-content-sources.md)（proposed）。
 - [0004 本地优先启动与认证隔离](adr/0004-local-first-startup-and-auth-isolation.md)（proposed）。
 - [0005 本地写入的原子性与拒绝原因区分](adr/0005-local-write-atomicity-and-conflict-reporting.md)（proposed）。
+- [0006 版本戳进迁移事务与真实并发打开](adr/0006-version-stamp-in-transaction-and-real-concurrent-openers.md)（proposed）。
 - [多来源、本地优先：程序评估与分期计划](multi-source-program.md)：23 条验收按「谁能做」
   分堆、旧评估 8 个前置的复核结果、P0–P4 分期，以及需要 owner 提供的五项外部输入。
 - [朗读功能](read-aloud.md)：操作、平台语音和设备/隐私边界。
