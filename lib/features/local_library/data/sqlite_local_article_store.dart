@@ -185,16 +185,26 @@ class SqliteLocalArticleStore {
   /// buffer is the record of "there is text not in the row", and this is the
   /// only place allowed to say it is no longer true.
   ///
-  /// Caveat worth knowing before a second editor window exists: the clear is
-  /// unconditional, so text another window buffered *after* this one read the
-  /// row is dropped with it. One editor per article avoids that window entirely -
-  /// its own save cycle always buffers the text it is about to write.
+  /// [absorbsAutosaveSavedAtOrBefore] bounds the clear: without it every buffer
+  /// of this article goes, including one another window wrote while this commit
+  /// was in flight. A caller that knows which buffer its write absorbed passes
+  /// that buffer's `savedAt`, and only buffers up to that instant are dropped -
+  /// later text survives as the recovery record it is. `LocalEditorCubit` passes
+  /// the timestamp of the autosave it wrote moments earlier, which is exactly
+  /// its own buffer; callers that cannot tell leave it null and keep the
+  /// coarser contract.
   Future<LocalArticle> commit(
     LocalArticle article, {
     required int expectedRevision,
+    DateTime? absorbsAutosaveSavedAtOrBefore,
   }) => _db.transaction(() async {
     final saved = await update(article, expectedRevision: expectedRevision);
-    await clearAutosave(article.id);
+    final absorbs = absorbsAutosaveSavedAtOrBefore;
+    if (absorbs == null) {
+      await clearAutosave(article.id);
+    } else {
+      await clearAutosaveUpTo(article.id, absorbs);
+    }
     return saved;
   });
 
@@ -223,6 +233,19 @@ class SqliteLocalArticleStore {
     'DELETE FROM local_article_autosaves WHERE article_id = ?',
     [articleId],
   );
+
+  /// Drops the buffered text [articleId] had at or before [savedAtOrBefore].
+  ///
+  /// `saved_at` is the writer's own claim about when the buffer was taken, and
+  /// the row's `updated_at` is set from the same clock in the same statement, so
+  /// comparing them is a comparison of two writes by one process - not a
+  /// comparison against a wall clock another writer might be running ahead of.
+  Future<void> clearAutosaveUpTo(String articleId, DateTime savedAtOrBefore) =>
+      _db.customStatement(
+        'DELETE FROM local_article_autosaves WHERE article_id = ? '
+        'AND saved_at <= ?',
+        [articleId, savedAtOrBefore.toUtc().millisecondsSinceEpoch],
+      );
 
   List<Object?> _values(LocalArticle article) => [
     article.id,

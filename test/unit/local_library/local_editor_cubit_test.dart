@@ -24,6 +24,9 @@ class _CountingRepository implements LocalArticleRepository {
   int commits = 0;
   bool failCommits = false;
 
+  /// 最近一次提交声明"吸收到这里"的时刻；null 表示走的是旧的粗契约。
+  DateTime? lastAbsorbedAt;
+
   @override
   Future<Either<Failure, List<LocalArticle>>> list({
     String? folder,
@@ -41,8 +44,10 @@ class _CountingRepository implements LocalArticleRepository {
   Future<Either<Failure, LocalArticle>> commit(
     LocalArticle article, {
     required int expectedRevision,
+    DateTime? absorbsAutosaveSavedAtOrBefore,
   }) async {
     commits++;
+    lastAbsorbedAt = absorbsAutosaveSavedAtOrBefore;
     if (failCommits) {
       return left(
         const Failure(
@@ -152,6 +157,23 @@ void main() {
     expect(counting.commits, 1);
     expect(cubit.state.status, LocalSaveStatus.saved);
     expect(_ok(await repository.get(_id))?.body, 'draft 5');
+  });
+
+  test('a save bounds the buffer clear to the instant it absorbed', () async {
+    // 编辑器用同一个 `now` 写缓冲与文章行。把那个时刻交给仓储，清除范围就
+    // 到此为止——别人更晚写下的缓冲不会被这次提交顺手带走。
+    await seed();
+    final cubit = editorFor(counting);
+    addTearDown(cubit.close);
+    await cubit.load();
+    cubit.edit(body: 'typed');
+    expect(await cubit.flush(), isTrue);
+    expect(counting.commits, 1);
+    expect(
+      counting.lastAbsorbedAt,
+      _t0,
+      reason: 'cubit 的时钟是 _t0，边界必须就是它写入缓冲的那一刻',
+    );
   });
 
   test('a failed save shows failed, keeps the text, and retries', () async {

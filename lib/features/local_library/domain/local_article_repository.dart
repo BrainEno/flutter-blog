@@ -29,9 +29,15 @@ abstract interface class LocalArticleRepository {
   /// Saves [article] only at [expectedRevision]; clears its autosave buffer
   /// in the same step. Fails with `conflict` when another writer saved first
   /// and with `notFound` when the article was deleted.
+  ///
+  /// [absorbsAutosaveSavedAtOrBefore] narrows that clear to the buffers this
+  /// write really absorbed: pass the `savedAt` of the buffer the caller just
+  /// committed, and any buffer saved later stays. Null - the coarse contract -
+  /// drops the article's whole buffer.
   Future<Either<Failure, LocalArticle>> commit(
     LocalArticle article, {
     required int expectedRevision,
+    DateTime? absorbsAutosaveSavedAtOrBefore,
   });
 
   /// Keeps an unsaved buffer. Fails with `notFound` for a deleted article,
