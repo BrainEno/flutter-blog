@@ -67,7 +67,7 @@ void main() {
       tester,
       _busyMessage,
       storageBusy: true,
-      onRetry: () async => taps++,
+      onRetry: () => taps++,
     );
     expect(find.text('重试 · Retry'), findsOneWidget);
     await tester.tap(find.text('重试 · Retry'));

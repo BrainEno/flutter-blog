@@ -102,10 +102,13 @@ void main() {
         maxRetries: 2,
         initialDelay: Duration.zero,
       ),
+      // `predicate` 没有 reason 参数（CI 的 analyze 就是这么红的）；`having`
+      // 自带描述位，失败时会把实际文本打出来，比"真假"有用。
       throwsA(
-        predicate<Object>(
-          (error) => '$error'.contains('attempt 3'),
-          reason: '放弃时报的是最后一次失败，不是第一次的旧文本',
+        isA<_Failure>().having(
+          (error) => error.text,
+          '放弃时报的应该是最后一次失败，不是第一次的旧文本',
+          contains('attempt 3'),
         ),
       ),
     );

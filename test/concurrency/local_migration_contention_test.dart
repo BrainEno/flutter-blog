@@ -388,7 +388,7 @@ void main() {
       final failure = await harness.launchFailure();
       expect(failure, isNot('opened'), reason: '锁还握着，启动就该失败；悄悄成功才是问题');
       expect(
-        isDatabaseBusy(failure as Object),
+        isDatabaseBusy(failure),
         isTrue,
         reason: '认不出这次 BUSY，启动页就会把"稍等"说成"安装坏了"：$failure',
       );
