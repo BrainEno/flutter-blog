@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
@@ -28,7 +29,9 @@ const _id = 'local:0123456789abcdef';
 /// - or two isolates - on one file contend the way two launches of the app
 /// would. [LocalTestDatabase.openLikeTheApp] gives those handles the production
 /// `setup` (WAL and `PRAGMA busy_timeout = 5000`), which is what makes a loser
-/// wait and then fail rather than hang forever.
+/// wait and then fail rather than hang forever. `launchLikeTheApp` is the same
+/// handle with the shorter probe timeout a real launch opens with, plus the
+/// retries around it - which is where "the launch says wait" gets tested.
 ///
 /// The boundary that did not move: a connection cannot be killed. Dropping a
 /// handle leaves it locked and mid-transaction inside this process, which is the

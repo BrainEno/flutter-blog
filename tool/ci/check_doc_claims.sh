@@ -71,17 +71,97 @@ if storage_doc.is_file() and database_file.is_file():
                 f"{sentence.group(1)}, but AppDatabase says {schema_version}",
             )
         tabled = [
-            int(value) for value in re.findall(r"^\| (\d+) \|", storage_text, re.M)
+            (int(number), text)
+            for number, text in re.findall(r"^\| (\d+) \| (.+) \|$", storage_text, re.M)
         ]
         if not tabled:
             problems.append(
                 "docs/sqlite-storage.md: no version table to compare with the code",
             )
-        elif max(tabled) != schema_version:
-            problems.append(
-                "docs/sqlite-storage.md: its version table stops at v"
-                f"{max(tabled)} while AppDatabase is at {schema_version}",
+        else:
+            top = max(number for number, _ in tabled)
+            if top != schema_version:
+                problems.append(
+                    "docs/sqlite-storage.md: its version table stops at v"
+                    f"{top} while AppDatabase is at {schema_version}",
+                )
+            if 1 not in [number for number, _ in tabled]:
+                problems.append(
+                    "docs/sqlite-storage.md: the version table does not state v1, "
+                    "the baseline `onCreate` builds",
+                )
+            duplicated = sorted(
+                {
+                    number
+                    for number in (n for n, _ in tabled)
+                    if [n for n, _ in tabled].count(number) > 1
+                }
             )
+            for number in duplicated:
+                problems.append(
+                    f"docs/sqlite-storage.md: v{number} appears in the version table twice"
+                )
+
+            # The per-step half of the parity, which the aggregate check above
+            # cannot see. `onUpgrade` and the table have to agree version by
+            # version, and the two directions are deliberately not symmetric:
+            #
+            #   a step must have a row. The ladder is what runs, so every version
+            # it migrates through has to be described - "one row short" is
+            # precisely how a bump gets reviewed against the wrong history.
+            #
+            #   a row may lack a step, but only while it says why. v1 is the
+            # `onCreate` baseline, and a step a later release removed leaves its
+            # row behind (v14-v16 are that case). Silently allowing those would
+            # also silently allow a row invented for a migration nobody wrote, so
+            # the exemption is a claim the gate can check: the row has to name a
+            # version that really is a step (`dropped in v22`).
+            steps = sorted(
+                {int(n) for n in re.findall(r"if \(from < (\d+)\)", database_source)}
+            )
+            documented = {number for number, _ in tabled}
+            for step in steps:
+                if step < 2 or step > schema_version:
+                    problems.append(
+                        "lib/core/storage/app_database.dart: `if (from < "
+                        f"{step})` is outside 2..{schema_version} - the versions "
+                        "a ladder may own (v1 belongs to `onCreate`)",
+                    )
+                elif step not in documented:
+                    problems.append(
+                        "docs/sqlite-storage.md: AppDatabase migrates through v"
+                        f"{step} but the version table has no row for it",
+                    )
+            for number, text in tabled:
+                if number in steps or number == 1:
+                    continue
+                dropped = re.search(r"\bdropped in v(\d+)\b", text)
+                if dropped is None:
+                    problems.append(
+                        f"docs/sqlite-storage.md: row v{number} has no migration "
+                        "step and no `dropped in vN` explanation"
+                    )
+                elif int(dropped.group(1)) not in steps:
+                    problems.append(
+                        f"docs/sqlite-storage.md: row v{number} says v"
+                        f"{dropped.group(1)} dropped it, and the ladder has no "
+                        "such step"
+                    )
+
+            # Renumbering the ladder without its prose is the same mistake
+            # wearing the code's clothes, so a step that opens by naming its own
+            # version has to name the right one. Only the opening line is read:
+            # a step may legitimately mention another version (v4's comment
+            # explains what v7 will rebuild).
+            for match in re.finditer(
+                r"if \(from < (\d+)\) \{\n\s*// v(\d+)\b", database_source
+            ):
+                if match.group(1) != match.group(2):
+                    problems.append(
+                        "lib/core/storage/app_database.dart: a `// v"
+                        f"{match.group(2)}` comment sits inside the `from < "
+                        f"{match.group(1)}` step",
+                    )
 
 if problems:
     print("\n".join(problems), file=sys.stderr)

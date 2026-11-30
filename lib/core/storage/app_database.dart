@@ -60,6 +60,7 @@ class AppDatabase extends GeneratedDatabase {
       final db = AppDatabase.open(file, busyTimeout: busyTimeout);
       try {
         await db.ensureReady();
+        await db.useRuntimeBusyTimeout();
         return db;
       } on Object {
         // A handle owns the locks it took, and a handle whose migration failed
@@ -79,6 +80,18 @@ class AppDatabase extends GeneratedDatabase {
     },
     maxRetries: maxRetries,
     initialDelay: initialDelay,
+  );
+
+  /// Raises this connection's busy timeout to what a running app waits with.
+  ///
+  /// [openForLaunch] probes with a deliberately short timeout, and the handle it
+  /// returns is the one the whole session then runs on - so leaving the probe's
+  /// value in place would make every later write give up after 750 ms instead of
+  /// [AppDurations.storageBusyTimeout]. `busy_timeout` is per connection, and
+  /// writing it again is how a connection changes it. This is not a retry knob:
+  /// it is the reason the launch may use a short probe at all.
+  Future<void> useRuntimeBusyTimeout() => customStatement(
+    'PRAGMA busy_timeout = ${AppDurations.storageBusyTimeout.inMilliseconds}',
   );
 
   /// Runs the first statement, which is where the open and the migration

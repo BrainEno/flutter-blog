@@ -1,6 +1,6 @@
 # SQLite storage
 
-> 状态：active ｜ 最后核对：2026-11-30 @ 5f66205
+> 状态：active ｜ 最后核对：2026-11-30 @ 09907d0
 
 Drift on SQLite is the **only** local store: theme preference, drafts, the
 bounded article cache, reading history, read-aloud preferences, the no-wave
@@ -38,12 +38,19 @@ removed local block editor (v14–v16). No screen has read it since the
 traditional editor replaced that prototype; an upgrade from before v14 now
 skips the v14–v16 steps rather than creating a table only to drop it.
 
+Four rows below have no `onUpgrade` step, and saying so is part of the contract:
+v1 is the baseline `onCreate` builds, and v14–v16 are the recovery store whose
+steps v22 removed. `tool/ci/check_doc_claims.sh` reads both sides of this table
+version by version - a step without a row fails it, and so does a row that has
+no step without naming the version that dropped it - so a bump cannot quietly
+document one version and migrate another.
+
 | Version | Change |
 | --- | --- |
 | 1 | Initial SQLite schema: `metadata`, `theme`, `drafts`, `blog_cache` |
 | 2 | `blog_cache.article_id` |
-| 3 | Feed index on `blog_cache(updated_at DESC, id DESC)` |
-| 4 | `reading_history` |
+| 3 | `reading_history`: the device-local reading history (issue #22) |
+| 4 | The feed ordering index on `blog_cache`; v7 rebuilds the table and recreates the index, so this step has nothing to do on its own |
 | 5 | `blog_cache.document_json` (structured bodies) and read-aloud preferences |
 | 6 | `account_drafts`, backend/owner columns for drafts, profile cache |
 | 7 | `blog_cache.content_locale`: both content languages cached side by side (#108) |
@@ -91,6 +98,15 @@ skips the v14–v16 steps rather than creating a table only to drop it.
 另配 `PRAGMA busy_timeout = 5000`。因此并发打开只有两种结局——等到，或者干净地报 SQLITE_BUSY——
 而「半提交」不是其中之一。`test/concurrency/local_migration_contention_test.dart` 用两个真句柄与
 两个 isolate 把这两种结局都跑了一遍，顺带钉住第二条连接的 CAS 必须看到赢家写的 revision。
+
+**排队的那一方在启动时说什么，是另一件事。** `lib/init_dependencies.dart` 里 `await
+AppDatabase.open(file)` 返回的是一个还没打开任何东西的句柄——`createInBackground` 把打开与迁移推到第一条
+语句——所以"等不到锁"这件事在启动路径上本来根本不被看见，看见时已经落在某个页面上，而启动失败屏只有一句
+「你的配置坏了」。现在启动走 `AppDatabase.openForLaunch`：先 `ensureReady()` 探一次（一条 `SELECT 1`），
+只有错误像 SQLITE_BUSY/LOCKED 才按短预算重试（探针 750 ms × 最多 5 次加退避，总等待仍短于上面那一次
+5000 ms 的 `busy_timeout`——重试要买的是多几次机会，不是更久），放弃时先关掉那个仍持有文件的句柄再抛。
+分不出来的错误一律照原样抛：坏文件、只读目录、schema 不认，都还是那一次失败、那一句提示。
+`AppDatabase.open(file)` 因此只允许被 `openForLaunch` 调用，源码扫描盯着这一点。
 
 **并发把一件被当成已解决的事问了出来。** 排队等锁那一方手里的 `from` 是抢锁*之前*读到的旧号码；号码
 落后不会让整段阶梯重跑，只会让它**之上**的步骤跑一遍，所以杀伤面随号码而变。停在 v6 的文件（本轮 CI 上

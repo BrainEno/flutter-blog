@@ -27,3 +27,4 @@
 | [0004](0004-local-first-startup-and-auth-isolation.md) | 本地优先启动模式与认证隔离 | proposed |
 | [0005](0005-local-write-atomicity-and-conflict-reporting.md) | 本地写入的原子性与「为什么被拒」的区分 | proposed |
 | [0006](0006-version-stamp-in-transaction-and-real-concurrent-openers.md) | 版本戳进迁移事务，并发打开用真实连接验证 | proposed |
+| [0007](0007-launch-time-storage-contention-and-per-version-doc-parity.md) | 启动时先探一次存储，把「被占用」与「配置坏了」分开 | proposed |
