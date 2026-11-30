@@ -17,25 +17,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import '../support/settle.dart';
+
 final _zh = lookupAppLocalizations(const Locale('zh'));
 final _t0 = DateTime.utc(2026, 11, 29, 8);
 const _id = 'local:0123456789abcdef';
-
-/// Lets real database futures finish. Drift runs on the real event loop, so
-/// the test has to step outside the fake clock to see its results.
-///
-/// It also runs out the route and dialog transitions with fixed pumps.
-/// `pumpAndSettle` is avoided on purpose: a focused text field keeps a cursor
-/// animation running, so it would never settle.
-Future<void> settle(WidgetTester tester) async {
-  for (var i = 0; i < 10; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 10)),
-    );
-    await tester.pump(const Duration(milliseconds: 10));
-  }
-  await tester.pump(const Duration(milliseconds: 400));
-}
 
 Future<List<LocalArticle>> _listed(
   WidgetTester tester,

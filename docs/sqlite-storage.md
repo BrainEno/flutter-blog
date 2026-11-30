@@ -17,7 +17,7 @@ session copy, profile cache and app metadata all live in `belog.sqlite`.
 
 ## Schema versions
 
-`schemaVersion` is 22. The v17 migration rebuilds cache and history tables to
+`schemaVersion` is 23. The v17 migration rebuilds cache and history tables to
 add backend keys while retaining all old row values in an unattributed
 namespace. It does not assign these rows to the currently configured server.
 The v18 migration adds nullable TEXT `article_revision` / `expected_revision`
@@ -62,6 +62,21 @@ skips the v14–v16 steps rather than creating a table only to drop it.
 | 20 | `blog_cache.summary`: the server summary, for the excerpt under each title in an offline feed |
 | 21 | `account_drafts.summary`, `publish_queue.summary` and `publish_queue.publish`: the author's summary and server drafts ([发布队列](publish-queue.md)) |
 | 22 | Drops `structured_body_drafts`: the removed local block editor's recovery store |
+| 23 | `local_articles` and `local_article_autosaves`: the Local source's own tables, with no account column（见 [多来源程序评估](multi-source-program.md)） |
+
+### 迁移是一个事务，而且必须能重跑
+
+`AppDatabase` 手写每条 `customStatement`，`onCreate` 与 `onUpgrade` 整体包在
+`transaction()` 里。理由不是风格：v7 与 v17 会把表改名、复制、再删掉旧表，逐条自动提交
+时，一个在「改名之后、复制之前」被杀掉的进程会留下 `blog_cache_v6`、`blog_cache_v16`、
+`reading_history_v16` 这类谁也不会再读的表——旧版本数据还在磁盘上，但没有任何版本的界面
+能看到它。因此除事务之外，这两步还先认出遗留临时表并把行搬回去（`INSERT OR IGNORE`：
+装不下的行跳过，不让一行坏数据废掉整次升级），而每一步都用 `_tableExists` /
+`_columnExists` 与 `IF NOT EXISTS` 守住可重跑：`user_version` 落后于表结构时，重跑必须
+是空操作，不能抛「table already exists」把启动卡死。
+
+由 `test/unit/storage/local_article_migration_safety_test.dart` 用真实的旧版本文件驱动，
+包括「迁移中途失败后文件与失败前逐字节同构」这条。
 
 Recent searches need no migration: each signed-in account's list (at most 8,
 newest first) is one JSON array in `metadata`, under a key naming the backend

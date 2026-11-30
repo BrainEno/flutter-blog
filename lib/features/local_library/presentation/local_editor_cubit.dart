@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:belog/core/error/failures.dart';
+import 'package:belog/core/utils/app_logger.dart';
 import 'package:belog/features/local_library/domain/local_article.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
 import 'package:equatable/equatable.dart';
@@ -96,7 +97,14 @@ class LocalEditorState extends Equatable {
 ///   the write. A failure shows `failed` and keeps the text dirty.
 /// * **Recovery.** Each debounced save first keeps the text as an autosave
 ///   buffer; a successful save clears it in the same transaction. A buffer
-///   left by a crash is restored on the next open, if it still applies.
+///   left by a crash is restored on the next open, if it still applies. A
+///   buffer that no longer applies - typed against a revision that has moved
+///   on - is kept and reported, never written over and never silently dropped.
+/// * **A new article gets a row on the first keystroke**, before the debounce
+///   elapses, because a buffer needs an article to hang on: without it, text
+///   typed into a brand-new article lives only in memory and a crash costs the
+///   whole article. Leaving the page the usual way flushes; a page torn down
+///   without one still keeps its text through [bufferOnExit].
 /// * **Delete wins.** After [deleteArticle], queued and scheduled saves do
 ///   nothing, and the repository refuses to revive the row.
 class LocalEditorCubit extends Cubit<LocalEditorState> {
@@ -125,6 +133,16 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
   String _latestBody = '';
   bool _dirty = false;
   bool _deleted = false;
+
+  /// The id handed to a brand-new article the moment the author starts typing.
+  /// Kept apart from `state.articleId` so the page still knows the article has
+  /// no saved row yet until the create actually lands.
+  String? _pendingId;
+
+  /// One leading-edge create per editor session, whether it succeeded or not:
+  /// after a failure the debounced save owns the retry, so a broken database
+  /// must not turn every keystroke into another write attempt.
+  bool _leadCreateDone = false;
   Timer? _timer;
   Future<void> _queue = Future<void>.value();
 
@@ -177,6 +195,8 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
       _dirty = true;
       recovered = true;
     }
+    final staleBuffer =
+        buffer != null && !recovered && buffer.baseRevision != article.revision;
     _set(
       state.copyWith(
         loading: false,
@@ -184,6 +204,12 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
         body: body,
         recovered: recovered,
         status: recovered ? LocalSaveStatus.unsaved : LocalSaveStatus.saved,
+        // A buffer typed against a revision that is no longer current cannot be
+        // told apart from text someone else replaced, so it is not written over
+        // the row and not deleted either - it is named. Silence here used to
+        // mean the author found an old buffer gone on their next open.
+        error: staleBuffer ? LocalEditorError.conflict : null,
+        clearError: !staleBuffer,
       ),
     );
     if (recovered) _scheduleSave();
@@ -196,7 +222,49 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
     _latestBody = body;
     _dirty = true;
     _set(state.copyWith(status: LocalSaveStatus.unsaved, clearError: true));
+    _leadCreate();
     _scheduleSave();
+  }
+
+  /// Gives a brand-new article a row on the first keystroke.
+  ///
+  /// The autosave buffer is keyed by an existing article, so before the first
+  /// write there is nothing a buffer can attach to: without this, text typed
+  /// into a new article lived only in memory, and a crash - or a save that
+  /// fails - cost the whole article. The debounced commit still follows with
+  /// the latest text, so a burst of typing stays one update per save cycle.
+  void _leadCreate() {
+    if (_leadCreateDone || state.articleId != null) return;
+    if (_latestTitle.trim().isEmpty && _latestBody.trim().isEmpty) return;
+    _leadCreateDone = true;
+    final run = _queue.then((_) async {
+      if (_deleted || state.articleId != null) return;
+      final id = _pendingId ??= _newId();
+      final now = _now();
+      // The text as it stands when this run starts, not as it was on the first
+      // keystroke: typing that happened while the queue was busy is written too,
+      // so the row is never left holding a strictly older draft than the buffer.
+      final created = await _repository.create(
+        LocalArticle(
+          id: id,
+          title: _latestTitle,
+          body: _latestBody,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      if (isClosed || _deleted) return;
+      final failure = created.fold<Failure?>((f) => f, (_) => null);
+      if (failure != null) {
+        // The article is not on disk yet; say so instead of showing `saved`.
+        _fail(failure);
+        return;
+      }
+      _base = created.fold<LocalArticle?>((_) => null, (a) => a);
+      _revision = _base?.revision ?? 0;
+      _set(state.copyWith(articleId: id));
+    });
+    _queue = run.then<void>((_) {}, onError: (_) {});
   }
 
   void _scheduleSave() {
@@ -212,6 +280,36 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
     final run = _queue.then((_) => _saveOnce());
     _queue = run.then<void>((_) {}, onError: (_) {});
     return run;
+  }
+
+  /// Best-effort durable copy of the pending text for a teardown that never
+  /// reached [flush] - a router replacing the page, a view discarded by the
+  /// system. Only the buffer is written, never the article row, and no state is
+  /// emitted, so it is safe (and pointless to await) after the cubit is closed.
+  ///
+  /// A failure here is logged rather than shown: the page is going away and
+  /// there is no author to read a banner. The text is still in the article row
+  /// if any save succeeded, and the next open restores this buffer if it did
+  /// not.
+  Future<void> bufferOnExit() async {
+    if (_deleted || !_dirty || state.missing) return;
+    final id = state.articleId;
+    if (id == null) return;
+    final result = await _repository.putAutosave(
+      LocalAutosave(
+        articleId: id,
+        title: _latestTitle,
+        body: _latestBody,
+        baseRevision: _revision,
+        savedAt: _now(),
+      ),
+    );
+    result.fold<void>(
+      (failure) => AppLogger.debug(
+        'local editor: unsaved buffer not kept (${failure.code})',
+      ),
+      (_) {},
+    );
   }
 
   /// Saves any pending text and reports whether everything is on disk. The
@@ -241,7 +339,7 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
         _set(state.copyWith(status: LocalSaveStatus.idle));
         return;
       }
-      final newId = _newId();
+      final newId = _pendingId ??= _newId();
       final created = await _repository.create(
         LocalArticle(
           id: newId,

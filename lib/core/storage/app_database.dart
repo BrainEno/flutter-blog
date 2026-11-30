@@ -28,9 +28,19 @@ class AppDatabase extends GeneratedDatabase {
   @override
   Iterable<TableInfo<Table, Object?>> get allTables => const [];
 
+  /// Every schema change runs inside one transaction.
+  ///
+  /// The steps below rename tables, copy rows and drop the old ones. SQLite
+  /// applies each statement on its own, so a device killed - or a disk that
+  /// fills - halfway through used to leave the file in a state no version of
+  /// the app recognises: the old table gone under a temporary name, the new one
+  /// empty. `user_version` is only written after the callback returns, so the
+  /// next launch re-ran the same steps against the wreckage. Inside a
+  /// transaction the whole migration is a single commit point: it either
+  /// happened or it did not, and a retry starts from the database the user had.
   @override
   MigrationStrategy get migration => MigrationStrategy(
-    onCreate: (m) async {
+    onCreate: (m) => transaction(() async {
       await customStatement(
         'CREATE TABLE metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
       );
@@ -47,8 +57,8 @@ class AppDatabase extends GeneratedDatabase {
       await _createScopedReadingHistory();
       await _createPublishQueue();
       await _createLocalArticles();
-    },
-    onUpgrade: (m, from, to) async {
+    }),
+    onUpgrade: (m, from, to) => transaction(() async {
       if (from < 2) {
         // v2 adds the no-wave server article id. Existing rows keep their
         // Supabase-era identifiers (their `id` no longer resolves on the
@@ -90,7 +100,24 @@ class AppDatabase extends GeneratedDatabase {
         // one slug can be cached in Chinese and in English, and a row written
         // for one language must never be served for the other. Every earlier
         // build requested zh-CN, so existing rows are Chinese.
-        if (await _tableExists('blog_cache')) {
+        if (await _tableExists('blog_cache_v6')) {
+          // A build that died between the rename and the drop left the cache
+          // under its old name with nothing reading it. Recover it instead of
+          // starting from an empty table: those rows are someone's offline
+          // library, and re-fetching them needs the network this cache exists
+          // to survive without. Rows that cannot fit the new table are skipped
+          // rather than fatal: one bad cached row must not fail the whole upgrade.
+          if (!await _tableExists('blog_cache')) await _createBlogCache();
+          await customStatement(
+            'INSERT OR IGNORE INTO blog_cache (id, article_id, title, content, '
+            'poster_id, image_url, tags, updated_at, poster_name, '
+            'poster_avatar, document_json, content_locale) '
+            'SELECT id, article_id, title, content, poster_id, image_url, '
+            "tags, updated_at, poster_name, poster_avatar, document_json, 'zh-CN' "
+            'FROM blog_cache_v6',
+          );
+          await customStatement('DROP TABLE blog_cache_v6');
+        } else if (await _tableExists('blog_cache')) {
           await customStatement(
             'ALTER TABLE blog_cache RENAME TO blog_cache_v6',
           );
@@ -312,7 +339,7 @@ class AppDatabase extends GeneratedDatabase {
         // is touched.
         await _createLocalArticles();
       }
-    },
+    }),
   );
 
   Future<bool> _tableExists(String table) async {
@@ -348,22 +375,17 @@ class AppDatabase extends GeneratedDatabase {
     );
   }
 
-  /// Publishes waiting for the server (issue #23).
+  /// Device-only articles for the Local source, in tables of their own: no
+  /// account column and no backend, so nothing a sign-out or an account switch
+  /// can clear or strand (ADR 0002 and ADR 0004). `revision` is the optimistic
+  /// concurrency token the store compares on every write (see
+  /// `LocalArticle.revision`).
   ///
-  /// `backend` and `user_id` fence an entry to the API origin and the account
-  /// that queued it; `idempotency_key` is sent on every attempt so a retry
-  /// replays the article the server may already have created. `cover_file` is
-  /// a file name inside the app's own `publish_queue/` directory, never the
-  /// picker's temporary path; `cover_url` is where an earlier attempt uploaded
-  /// those bytes, so a retry reuses the asset instead of uploading it again.
-  /// `kind` separates a new article from an edit of an existing one, whose
-  /// public id is `target_id`; `locale` is the language edition an edit
-  /// writes, so a retry cannot rewrite a different translation.
-  /// Device-only articles for the Local source. `revision` is the optimistic
-  /// concurrency token (see `LocalArticle.revision`). `local_article_autosaves`
-  /// holds one unsaved buffer per article: an autosave is written here first
-  /// and only cleared after the article row is saved, so a crash between the
-  /// two cannot lose the text.
+  /// `local_article_autosaves` keeps one unsaved buffer per article: an autosave
+  /// is written there first and cleared only once the article row is saved, so a
+  /// crash between the two cannot lose the text. A delete removes the buffer and
+  /// the row in the same transaction, which is what stops a deleted article from
+  /// growing back out of its own buffer.
   Future<void> _createLocalArticles() async {
     await customStatement(
       'CREATE TABLE IF NOT EXISTS local_articles ('
@@ -387,6 +409,17 @@ class AppDatabase extends GeneratedDatabase {
     );
   }
 
+  /// Publishes waiting for the server (issue #23).
+  ///
+  /// `backend` and `user_id` fence an entry to the API origin and the account
+  /// that queued it; `idempotency_key` is sent on every attempt so a retry
+  /// replays the article the server may already have created. `cover_file` is
+  /// a file name inside the app's own `publish_queue/` directory, never the
+  /// picker's temporary path; `cover_url` is where an earlier attempt uploaded
+  /// those bytes, so a retry reuses the asset instead of uploading it again.
+  /// `kind` separates a new article from an edit of an existing one, whose
+  /// public id is `target_id`; `locale` is the language edition an edit
+  /// writes, so a retry cannot rewrite a different translation.
   Future<void> _createPublishQueue() async {
     await customStatement(
       'CREATE TABLE publish_queue ('
@@ -418,7 +451,7 @@ class AppDatabase extends GeneratedDatabase {
   /// Supports stable, per-language feed pagination without sorting all cached
   /// article bodies.
   Future<void> _createBlogCacheFeedIndex() => customStatement(
-    'CREATE INDEX blog_cache_feed_order ON blog_cache(content_locale, updated_at DESC, id ASC)',
+    'CREATE INDEX IF NOT EXISTS blog_cache_feed_order ON blog_cache(content_locale, updated_at DESC, id ASC)',
   );
 
   /// Device-local reading history (issue #22), scoped per signed-in
@@ -442,7 +475,22 @@ class AppDatabase extends GeneratedDatabase {
   /// a nonempty origin and cannot read or evict them. A later version may
   /// offer an explicit recovery flow without silently assigning ownership.
   Future<void> _scopeUnattributedCacheAndHistory() async {
-    if (!await _tableExists('blog_cache')) {
+    if (await _tableExists('blog_cache_v16')) {
+      // Same wreckage, same recovery: an interrupted v17 rebuild leaves the
+      // unscoped cache behind a name nothing reads.
+      if (!await _tableExists('blog_cache')) await _createScopedBlogCache();
+      await customStatement(
+        "INSERT OR IGNORE INTO blog_cache (backend, id, content_locale, "
+        "article_id, title, content, poster_id, image_url, tags, updated_at, "
+        "poster_name, poster_avatar, document_json, categories_json, "
+        "accessed_at) SELECT '', id, content_locale, article_id, title, "
+        "content, poster_id, image_url, tags, updated_at, poster_name, "
+        "poster_avatar, document_json, categories_json, updated_at "
+        "FROM blog_cache_v16",
+      );
+      await customStatement('DROP TABLE blog_cache_v16');
+      await _createScopedBlogCacheIndexes();
+    } else if (!await _tableExists('blog_cache')) {
       await _createScopedBlogCache();
       await _createScopedBlogCacheIndexes();
     } else if (!await _columnExists('blog_cache', 'backend')) {
@@ -460,7 +508,19 @@ class AppDatabase extends GeneratedDatabase {
       await customStatement('DROP TABLE blog_cache_v16');
       await _createScopedBlogCacheIndexes();
     }
-    if (!await _tableExists('reading_history')) {
+    if (await _tableExists('reading_history_v16')) {
+      // Reading history is not re-fetchable: it is the one table here whose
+      // stranded copy would be a permanent loss rather than a cold cache.
+      if (!await _tableExists('reading_history')) {
+        await _createScopedReadingHistory();
+      }
+      await customStatement(
+        "INSERT OR IGNORE INTO reading_history(backend, user_id, blog_id, "
+        "title, poster_name, image_url, read_at) SELECT '', user_id, blog_id, "
+        "title, poster_name, image_url, read_at FROM reading_history_v16",
+      );
+      await customStatement('DROP TABLE reading_history_v16');
+    } else if (!await _tableExists('reading_history')) {
       await _createScopedReadingHistory();
     } else if (!await _columnExists('reading_history', 'backend')) {
       await customStatement('DROP INDEX IF EXISTS reading_history_by_user');
@@ -489,10 +549,10 @@ class AppDatabase extends GeneratedDatabase {
 
   Future<void> _createScopedBlogCacheIndexes() async {
     await customStatement(
-      'CREATE INDEX blog_cache_feed_order ON blog_cache(backend, content_locale, updated_at DESC, id ASC)',
+      'CREATE INDEX IF NOT EXISTS blog_cache_feed_order ON blog_cache(backend, content_locale, updated_at DESC, id ASC)',
     );
     await customStatement(
-      'CREATE INDEX blog_cache_eviction ON blog_cache(backend, content_locale, accessed_at DESC, id ASC)',
+      'CREATE INDEX IF NOT EXISTS blog_cache_eviction ON blog_cache(backend, content_locale, accessed_at DESC, id ASC)',
     );
   }
 

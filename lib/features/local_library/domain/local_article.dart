@@ -100,12 +100,38 @@ abstract final class LocalArticleIds {
 
   static bool isLocalId(String id) => id.startsWith(prefix);
 
+  /// The check every *write* path uses, so a no-wave slug or a hand-written
+  /// location can never address a row here. Throwing (rather than returning
+  /// false) is deliberate: these ids come from routes and import files, and a
+  /// caller that got one has a bug to report, not a row to skip.
+  static void ensureLocalId(String id) {
+    if (!isLocalId(id)) {
+      throw ArgumentError.value(id, 'id', 'not a Local id');
+    }
+  }
+
   static String fromRandomHex(String hex) {
     if (hex.isEmpty || !RegExp(r'^[0-9a-f]+$').hasMatch(hex)) {
       throw ArgumentError.value(hex, 'hex', 'must be lowercase hex');
     }
     return '$prefix$hex';
   }
+}
+
+/// Thrown when a write names an article that is no longer in the library -
+/// deleted while the editor was open, or after a late autosave.
+///
+/// Distinct from [LocalArticleConflictException] because the two need different
+/// answers: a conflict means someone else's text is on disk and the author can
+/// choose; a missing article means there is nothing to update, and writing
+/// anyway would resurrect a row the author deleted on purpose. The repository
+/// port promises exactly this split (`notFound` for a deleted article).
+class LocalArticleMissingException implements Exception {
+  final String id;
+  const LocalArticleMissingException(this.id);
+
+  @override
+  String toString() => 'LocalArticleMissingException($id)';
 }
 
 /// Thrown when a save names a revision older than the stored one: another

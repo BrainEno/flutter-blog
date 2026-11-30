@@ -17,6 +17,18 @@ class LocalArticleRepositoryImpl implements LocalArticleRepository {
   Future<Either<Failure, T>> _guard<T>(Future<T> Function() action) async {
     try {
       return right(await action());
+    } on LocalArticleMissingException catch (error) {
+      // The row is gone, so there is nothing to merge with and nothing to
+      // retry into: the port promises `notFound` here, and the editor stops
+      // writing instead of recreating an article the author deleted.
+      return left(
+        Failure(
+          'Local article no longer exists',
+          kind: FailureKind.validation,
+          code: LocalArticleFailureCodes.notFound,
+          cause: error,
+        ),
+      );
     } on LocalArticleConflictException catch (error) {
       return left(
         Failure(
@@ -62,18 +74,15 @@ class LocalArticleRepositoryImpl implements LocalArticleRepository {
   Future<Either<Failure, LocalArticle>> commit(
     LocalArticle article, {
     required int expectedRevision,
-  }) async {
-    final lookup = await _guard(() => _store.get(article.id));
-    return lookup.fold<Future<Either<Failure, LocalArticle>>>(
-      (failure) async => left(failure),
-      (found) async {
-        if (found == null) return left(_notFound);
-        return _guard(
-          () => _store.commit(article, expectedRevision: expectedRevision),
-        );
-      },
-    );
-  }
+  }) => _guard(
+    // No existence check first. Reading the row to decide whether to write it
+    // cannot help - the answer is one event loop tick stale either way, and a
+    // delete landing in that window is precisely the case this must get right.
+    // The store's compare-and-swap re-reads *inside* its transaction and names
+    // the reason it refused, so one path covers "someone else saved" and "the
+    // article is gone" without a second opinion.
+    () => _store.commit(article, expectedRevision: expectedRevision),
+  );
 
   @override
   Future<Either<Failure, void>> putAutosave(LocalAutosave autosave) async {

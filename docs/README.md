@@ -27,11 +27,12 @@
 
 ## 架构决策与多来源
 
-- [架构决策记录索引](adr/README.md)：客户端为什么开始记 ADR、约定是什么、现有四条。
+- [架构决策记录索引](adr/README.md)：客户端为什么开始记 ADR、约定是什么、现有五条。
 - [0001 引入 ADR](adr/0001-record-architecture-decisions.md)、
   [0002 本地存储按来源命名空间](adr/0002-source-namespaced-local-storage.md)、
   [0003 内容源用能力声明](adr/0003-capability-declared-content-sources.md)（proposed）。
 - [0004 本地优先启动与认证隔离](adr/0004-local-first-startup-and-auth-isolation.md)（proposed）。
+- [0005 本地写入的原子性与拒绝原因区分](adr/0005-local-write-atomicity-and-conflict-reporting.md)（proposed）。
 - [多来源、本地优先：程序评估与分期计划](multi-source-program.md)：23 条验收按「谁能做」
   分堆、旧评估 8 个前置的复核结果、P0–P4 分期，以及需要 owner 提供的五项外部输入。
 - [朗读功能](read-aloud.md)：操作、平台语音和设备/隐私边界。

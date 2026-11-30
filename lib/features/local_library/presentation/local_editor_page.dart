@@ -52,14 +52,47 @@ class _LocalEditorViewState extends State<_LocalEditorView>
   bool _filled = false;
   bool _leaving = false;
 
+  /// The cubit is captured once: `dispose()` runs while the provider above is
+  /// still mounted, but `context` must not be read from there.
+  late final LocalEditorCubit _cubit;
+
   @override
   void initState() {
     super.initState();
+    _cubit = context.read<LocalEditorCubit>();
     WidgetsBinding.instance.addObserver(this);
+  }
+
+  /// Seeds the fields from the state exactly once, when the first read settles.
+  ///
+  /// The editor owns its `TextEditingController`s, so whoever fills them is the
+  /// only thing the author can type into. Doing it only from the `BlocConsumer`
+  /// listener missed the common case: `load()` finishes before this view is
+  /// built (the page is pushed with the repository already resolved), so there
+  /// was no later change to listen for, the fields stayed empty - and the first
+  /// keystroke then sent an almost-empty article to the store, overwriting the
+  /// text on disk with one character. `didChangeDependencies` covers the state
+  /// that is already settled; the listener covers the one still arriving.
+  void _fillFrom(LocalEditorState state) {
+    if (_filled || state.loading) return;
+    _filled = true;
+    _title.text = state.title;
+    _body.text = state.body;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _fillFrom(context.read<LocalEditorCubit>().state);
   }
 
   @override
   void dispose() {
+    // Not every way out of this page goes through `_leave`: a router that
+    // replaces the stack or a discarded view just unmounts it. The buffer write
+    // is the cheap safety net for that path - it never touches the article row,
+    // so a late completion cannot overwrite anything the author did next.
+    unawaited(_cubit.bufferOnExit());
     WidgetsBinding.instance.removeObserver(this);
     _title.dispose();
     _body.dispose();
@@ -136,14 +169,11 @@ class _LocalEditorViewState extends State<_LocalEditorView>
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return BlocConsumer<LocalEditorCubit, LocalEditorState>(
-      listenWhen: (previous, current) =>
-          !_filled && !previous.loading && !current.loading,
+      listenWhen: (previous, current) => !_filled && !current.loading,
       listener: (context, state) {
         // The first text the cubit settles on (stored or recovered) goes into
         // the fields once; after that the fields are the author's own input.
-        _filled = true;
-        _title.text = state.title;
-        _body.text = state.body;
+        _fillFrom(state);
       },
       builder: (context, state) {
         return PopScope(

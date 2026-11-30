@@ -97,6 +97,9 @@ class _LocalLibraryViewState extends State<_LocalLibraryView> {
                 onChanged: _reload,
               ),
               const SizedBox(height: NoWaveSpacing.medium),
+              // A failed action is not an empty library: the rows below are what
+              // is actually on disk, and hiding them made a refused delete look
+              // like every article had been removed.
               if (state.status == LocalLibraryStatus.failed) ...[
                 Text(l10n.localLibraryLoadFailed),
                 const SizedBox(height: NoWaveSpacing.small),
@@ -104,18 +107,21 @@ class _LocalLibraryViewState extends State<_LocalLibraryView> {
                   label: l10n.actionRetry,
                   onPressed: () => _reload(state.query),
                 ),
-              ] else if (state.articles.isEmpty)
-                Text(l10n.localLibraryEmpty)
-              else
-                for (final article in state.articles)
-                  _ArticleTile(
-                    article: article,
-                    subtitle: formatDate(locale, article.updatedAt),
-                    onOpen: () => unawaited(
-                      _openEditor(RoutePaths.localArticle(article.id)),
-                    ),
-                    onDelete: () => _confirmDelete(article),
+                if (state.articles.isNotEmpty)
+                  const SizedBox(height: NoWaveSpacing.medium),
+              ],
+              if (state.status != LocalLibraryStatus.failed &&
+                  state.articles.isEmpty)
+                Text(l10n.localLibraryEmpty),
+              for (final article in state.articles)
+                _ArticleTile(
+                  article: article,
+                  subtitle: formatDate(locale, article.updatedAt),
+                  onOpen: () => unawaited(
+                    _openEditor(RoutePaths.localArticle(article.id)),
                   ),
+                  onDelete: () => _confirmDelete(article),
+                ),
             ],
           );
         },
