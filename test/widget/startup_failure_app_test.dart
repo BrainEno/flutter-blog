@@ -73,6 +73,9 @@ void main() {
       onRetry: () => taps++,
     );
     expect(find.text('重试 · Retry'), findsOneWidget);
+    // 先滚到按钮再点：这块屏在 800x600 的测试画布上刚好可能把按钮挤出可视区，
+    // 而被 `SingleChildScrollView` 裁掉的部分是点不到的。
+    await tester.ensureVisible(find.text('重试 · Retry'));
     await tester.tap(find.text('重试 · Retry'));
     await tester.pump();
     expect(taps, 1, reason: '重试必须真的重跑一次启动，不是让用户杀进程');

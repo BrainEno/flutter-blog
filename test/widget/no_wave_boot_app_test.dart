@@ -144,6 +144,9 @@ void main() {
       reason: '这一次坏的不是配置',
     );
 
+    // 只在报错屏还挂着的时候滚动：那一支没有幕布的周期 ticker，
+    // `ensureVisible` 内部的 settle 才敢用（重试之后就不敢了）。
+    await tester.ensureVisible(find.text('重试 · Retry'));
     await tester.tap(find.text('重试 · Retry'));
     await tester.pump();
     await tester.pump();
