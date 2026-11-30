@@ -92,8 +92,12 @@ void main() {
   /// or `Future.wait` would fail the race and hide what the other opener saw.
   Future<String> openAndReport() async {
     try {
+      // 有界必须罩住 open 本身，不是它后面的那次读：drift 的排队发生在第一次查询上，
+      // 而 `openLikeTheApp()` 里的 `SELECT 1` 就是那一次查询——写成
+      // `_describe(await openLikeTheApp())` 时 `await` 在 `_within` 之外求值，
+      // 界限管不到会卡住的那一步。
       return await _within(
-        _describe(await harness.openLikeTheApp()),
+        harness.openLikeTheApp().then(_describe),
         ifLate: 'busy: gave up waiting for the write lock',
       );
     } on Object catch (error) {
