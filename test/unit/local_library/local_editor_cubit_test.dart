@@ -166,7 +166,7 @@ void main() {
     final cubit = editorFor(counting);
     addTearDown(cubit.close);
     await cubit.load();
-    cubit.edit(body: 'typed');
+    cubit.edit(title: 'Title', body: 'typed');
     expect(await cubit.flush(), isTrue);
     expect(counting.commits, 1);
     expect(
