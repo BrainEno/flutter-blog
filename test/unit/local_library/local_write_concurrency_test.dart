@@ -47,11 +47,12 @@ LocalAutosave _buffer(String body, {int baseRevision = 0, String? id}) =>
 /// Test boundary, stated plainly: these run against one `AppDatabase` handle in
 /// one isolate, which is the shape the app actually has - the editor page, the
 /// library page and the autosave buffer share one connection, so "two editors"
-/// means two interleaved writers on it. A second *process* holding the same
-/// file cannot be reproduced from `flutter test` without an isolate fighting the
-/// 5-second `busy_timeout`, so that is not claimed here; what that case rests on
-/// is the compare-and-swap itself, plus the reopen-after-a-dropped-handle tests
-/// in `local_crash_recovery_test.dart`.
+/// here means two interleaved writers on it. What they cannot show is a second
+/// *connection*: that moved to `test/concurrency/`, where two handles and two
+/// isolates fight over one file for real, WAL and `busy_timeout` included. What
+/// neither place shows is a connection being killed mid-write, which no test in
+/// this process can do; `local_crash_recovery_test.dart` covers the closest
+/// thing to it, reopening a file a dropped handle left behind.
 void main() {
   late LocalTestDatabase harness;
   late AppDatabase db;

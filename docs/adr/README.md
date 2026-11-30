@@ -1,6 +1,6 @@
 # 架构决策记录（ADR）
 
-> 状态：active ｜ 最后核对：2026-11-29 @ bd202d0
+> 状态：active ｜ 最后核对：2026-11-30 @ 5f66205
 
 本目录记的是**已经决定的事**：为什么这样决定、否决过哪些替代方案、代价是什么。
 每条一个文件，编号递增，文件名 `NNNN-短横线标题.md`。
@@ -26,3 +26,4 @@
 | [0003](0003-capability-declared-content-sources.md) | 内容源用能力声明，不在 UI 里分叉 | proposed |
 | [0004](0004-local-first-startup-and-auth-isolation.md) | 本地优先启动模式与认证隔离 | proposed |
 | [0005](0005-local-write-atomicity-and-conflict-reporting.md) | 本地写入的原子性与「为什么被拒」的区分 | proposed |
+| [0006](0006-version-stamp-in-transaction-and-real-concurrent-openers.md) | 版本戳进迁移事务，并发打开用真实连接验证 | proposed |

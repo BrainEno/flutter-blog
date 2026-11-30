@@ -74,6 +74,7 @@ class LocalArticleRepositoryImpl implements LocalArticleRepository {
   Future<Either<Failure, LocalArticle>> commit(
     LocalArticle article, {
     required int expectedRevision,
+    DateTime? absorbsAutosaveSavedAtOrBefore,
   }) => _guard(
     // No existence check first. Reading the row to decide whether to write it
     // cannot help - the answer is one event loop tick stale either way, and a
@@ -81,7 +82,11 @@ class LocalArticleRepositoryImpl implements LocalArticleRepository {
     // The store's compare-and-swap re-reads *inside* its transaction and names
     // the reason it refused, so one path covers "someone else saved" and "the
     // article is gone" without a second opinion.
-    () => _store.commit(article, expectedRevision: expectedRevision),
+    () => _store.commit(
+      article,
+      expectedRevision: expectedRevision,
+      absorbsAutosaveSavedAtOrBefore: absorbsAutosaveSavedAtOrBefore,
+    ),
   );
 
   @override

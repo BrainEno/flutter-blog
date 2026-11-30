@@ -380,9 +380,13 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
         return;
       }
 
+      // `now` is the timestamp this cycle gave its own buffer, so the clear
+      // covers exactly the text that is now in the row. A buffer written later
+      // belongs to somebody else - it stays, and the next open offers it back.
       final committed = await _repository.commit(
         base.copyWith(title: title, body: body, updatedAt: now),
         expectedRevision: _revision,
+        absorbsAutosaveSavedAtOrBefore: now,
       );
       if (isClosed) return;
       final failure = committed.fold<Failure?>((f) => f, (_) => null);

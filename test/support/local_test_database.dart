@@ -15,12 +15,21 @@ import 'package:sqlite3/sqlite3.dart' as raw;
 /// - and reads the file through plain sqlite3 so an assertion can inspect what
 /// a *killed* process left behind, not just what a polite one flushed.
 ///
-/// The boundary this cannot cross: the app cannot be killed from a test, so a
-/// lost write is simulated by dropping a handle without closing it, leaving the
-/// file in whatever state the last committed transaction put it in. That is the
-/// same recovery point a process death gives the real database - it is not a
-/// substitute for testing power loss, signal handling, or a disk that fails
-/// mid-write.
+/// What it can and cannot stand in for, since the round that added
+/// [openLikeTheApp] moved the boundary:
+///
+/// - Contention between two openers is reproducible for real. SQLite tracks
+///   file locks per open handle, so two handles in this isolate block each
+///   other the way two processes would, and [openLikeTheApp] adds a second
+///   isolate with its own production `setup`. `test/concurrency/` relies on
+///   exactly that.
+/// - A *death* is not. Dropping a handle without closing it leaves the
+///   connection alive inside the test process: its locks stay held and its
+///   transaction stays open, which is nothing like a killed process (the
+///   operating system releases both and SQLite rolls back on the next open).
+///   So a lost write is still simulated the old way - read what the last
+///   committed transaction left in the file - and power loss, signal handling
+///   and a disk failing mid-write remain outside this suite.
 class LocalTestDatabase {
   LocalTestDatabase._(this.file, this._directory);
 
@@ -46,6 +55,25 @@ class LocalTestDatabase {
     await _bounded(
       db.customSelect('SELECT 1').get(),
       'the migration on this handle did not reach a queryable state',
+    );
+    return db;
+  }
+
+  /// Opens the way the app does, on purpose: `AppDatabase.open` runs the real
+  /// factory, so this handle gets the production `setup` - WAL and
+  /// `PRAGMA busy_timeout = 5000` - and its executor lives in its own isolate.
+  ///
+  /// `open()` above cannot stand in for those tests. It has no busy timeout, so
+  /// a blocked statement waits forever instead of failing the way a second
+  /// connection would on a device; and without WAL two writers on one file
+  /// contend on a `database is locked` that production never shows. Anything
+  /// that claims to describe two openers has to use this one.
+  Future<AppDatabase> openLikeTheApp() async {
+    final db = AppDatabase.open(file);
+    _open.add(db);
+    await _bounded(
+      db.customSelect('SELECT 1').get(),
+      'a production-shaped open did not reach a queryable state',
     );
     return db;
   }
@@ -112,6 +140,21 @@ class LocalTestDatabase {
 
   Future<bool> hasObject(String name) async =>
       (await objectNames()).contains(name);
+
+  /// Column names of [table], read from the file rather than through a drift
+  /// handle: after a migration that failed, the handle is exactly the thing
+  /// that cannot be trusted to answer.
+  Future<List<String>> columnNames(String table) async {
+    final db = raw.sqlite3.open(file.path);
+    try {
+      return db
+          .select('PRAGMA table_info($table)')
+          .map((row) => row['name'] as String)
+          .toList();
+    } finally {
+      db.close();
+    }
+  }
 
   Future<int> _scalar(String sql) async {
     final db = raw.sqlite3.open(file.path);

@@ -71,6 +71,68 @@ void main() {
   );
 
   test(
+    'a number that lies about the shape fails the open and changes nothing',
+    () async {
+      // 号码比形状落后（v23 的形状、user_version 还写着 6）是本轮之前那个崩溃窗口
+      // 能留下的状态。这里的期望值不是"能修好"，而是"响，且不带走任何东西"：
+      // 重放到 v7 会照 main 的语义重建缓存表，紧接着 v8 的裸
+      // `CREATE TABLE publish_queue` 抛 `already exists`，整条事务回滚——那一步
+      // 的抛错正是 rows 与 v17..v21 的列值还能留下的原因。
+      //
+      // 为什么不把每一步都改成认形状：那样这个文件能悄悄打开，代价是真·老文件的
+      // 迁移语义也一起变了（`test/unit/storage/sqlite_feed_paging_test.dart` 就
+      // 依赖 v7/v17 重建把行归到无主命名空间），而"号码撒谎"这件事没有任何版本
+      // 检查能*识别*——它只发生在旧构建留下的文件上，本轮已经把这个窗口关掉。
+      // 两个被否决的修法记在 ADR 0006。
+      final db = await LocalTestDatabase.create('stale-stamp');
+      final migrated = await db.openLikeTheApp();
+      await migrated.customStatement(
+        "INSERT INTO blog_cache(backend, id, content_locale, title, content, "
+        "poster_id, image_url, tags, updated_at, accessed_at, summary, "
+        "article_revision) VALUES ('https://api.example.test', 'k1', 'zh-CN', "
+        "'标题', '正文', 'author', '', '[]', 1, 2, '摘要', '17')",
+      );
+      await db.closeAll();
+      db.writeRaw((raw) => raw.execute('PRAGMA user_version = 6'));
+
+      Object? failure;
+      try {
+        await db.openLikeTheApp();
+      } on Object catch (error) {
+        failure = error;
+      }
+      expect(failure, isNotNull, reason: '对着已经迁移好的库重放必须响，不能当成成功');
+      expect(
+        failure.toString(),
+        contains('already exists'),
+        reason: '要看见的是"这一步做不下去"，实际：$failure',
+      );
+      // 回滚把一切都留在原处：号码没被改写，列没被抹掉，中途的副本表不存在。
+      expect(await db.userVersion(), 6, reason: '失败的迁移不许把版本号推上去');
+      final survivors = await db.columnNames('blog_cache');
+      for (final column in [
+        'backend',
+        'summary',
+        'accessed_at',
+        'article_revision',
+      ]) {
+        expect(
+          survivors,
+          contains(column),
+          reason: 'v7 的改名-重建-删源必须整体回滚，$column 不能不见',
+        );
+      }
+      expect(
+        await db.objectNames(),
+        isNot(anyOf(contains('blog_cache_v6'), contains('blog_cache_v16'))),
+        reason: '回滚不能留下任何一份改名后的残骸',
+      );
+      expect(await db.countRows('blog_cache'), 1);
+    },
+    timeout: const Timeout(Duration(seconds: 40)),
+  );
+
+  test(
     'a build killed between the rename and the drop recovers the stranded table',
     () async {
       final db = await LocalTestDatabase.create('stranded-cache');

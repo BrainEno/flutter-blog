@@ -28,7 +28,8 @@ class AppDatabase extends GeneratedDatabase {
   @override
   Iterable<TableInfo<Table, Object?>> get allTables => const [];
 
-  /// Every schema change runs inside one transaction.
+  /// Every schema change runs inside one transaction, and that transaction now
+  /// carries the new `user_version` with it.
   ///
   /// The steps below rename tables, copy rows and drop the old ones. SQLite
   /// applies each statement on its own, so a device killed - or a disk that
@@ -38,9 +39,48 @@ class AppDatabase extends GeneratedDatabase {
   /// next launch re-ran the same steps against the wreckage. Inside a
   /// transaction the whole migration is a single commit point: it either
   /// happened or it did not, and a retry starts from the database the user had.
+  ///
+  /// Two facts about drift 2.35 decide how far that protection reaches, and
+  /// both were read out of the package source rather than assumed:
+  ///
+  /// - The transaction is real and it takes the write lock early. The sqlite3
+  ///   executor overrides `transactionDelegate` with
+  ///   `NoTransactionDelegate(start: 'BEGIN IMMEDIATE')`
+  ///   (`drift/lib/src/sqlite3/database.dart`), so a second connection opening
+  ///   the same file while a migration runs blocks rather than walking into a
+  ///   half-built schema; `AppDatabase.open` gives it
+  ///   `PRAGMA busy_timeout = 5000` to wait on. What it does not get is a
+  ///   queue: after five seconds SQLite reports SQLITE_BUSY and that open
+  ///   fails. `test/concurrency/local_migration_contention_test.dart` pins
+  ///   both outcomes, because "fails" and "half-migrated" are different
+  ///   promises and only one of them is acceptable.
+  /// - drift reads `user_version` *before* it takes that lock and stamps it
+  ///   only *after* `beforeOpen` returns (`_runMigrations` in
+  ///   `drift/lib/src/runtime/executor/helpers/engines.dart`). That leaves two
+  ///   things to fix, and they are not the same thing:
+  ///   * the connection that queued behind a migration resumes with a `from`
+  ///     that is no longer true and replays every step above it against the
+  ///     file the winner just finished. `_skipMigration` re-reads the number
+  ///     inside the transaction, which is the only moment it cannot change
+  ///     underneath us.
+  ///   * a kill between the migration's commit and drift's stamp leaves a file
+  ///     with the new schema and the old number. `_stampUserVersion` moves the
+  ///     write inside the transaction, so that window closes for this and
+  ///     every later version; drift then writes the same number again, a
+  ///     no-op.
+  ///
+  /// Note what is *not* claimed: the steps are not "idempotent, so a replay is
+  /// harmless". v5 would flatten cached documents and v7 would rebuild the
+  /// cache table through its pre-v7 column list, discarding every column added
+  /// since. A file whose number is wrong fails its next open loudly at the
+  /// first such step and rolls back - which is inherited behaviour, kept on
+  /// purpose: teaching twenty steps to tolerate a lying version number changes
+  /// what a genuine old file gets, and `test/unit/storage/sqlite_feed_paging_test.dart`
+  /// depends on that (ADR 0006 records both rejected repairs).
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => transaction(() async {
+      if (await _skipMigration(schemaVersion)) return;
       await customStatement(
         'CREATE TABLE metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
       );
@@ -57,8 +97,11 @@ class AppDatabase extends GeneratedDatabase {
       await _createScopedReadingHistory();
       await _createPublishQueue();
       await _createLocalArticles();
+      await _stampUserVersion();
     }),
     onUpgrade: (m, from, to) => transaction(() async {
+      // Re-read rather than trust `from`: see the second bullet above.
+      if (await _skipMigration(to)) return;
       if (from < 2) {
         // v2 adds the no-wave server article id. Existing rows keep their
         // Supabase-era identifiers (their `id` no longer resolves on the
@@ -339,8 +382,38 @@ class AppDatabase extends GeneratedDatabase {
         // is touched.
         await _createLocalArticles();
       }
+      await _stampUserVersion();
     }),
   );
+
+  /// Publishes the schema number as part of the migration transaction.
+  ///
+  /// SQLite keeps `user_version` in the database header page, so this write
+  /// commits or rolls back with the DDL next to it - which is what removes the
+  /// "new schema, old number" kill window drift otherwise leaves open.
+  /// `schemaVersion` is a compile-time int here, so the interpolation cannot
+  /// carry anything but a literal.
+  Future<void> _stampUserVersion() =>
+      customStatement('PRAGMA user_version = $schemaVersion');
+
+  /// Whether the ladder must not run because the file is already at [target].
+  ///
+  /// drift reads `user_version` before it takes the write lock, so a connection
+  /// that queued behind another one's migration holds a `from` that is no
+  /// longer true. Reading again here is sound because the write lock is held:
+  /// nothing can commit between this read and the first statement.
+  ///
+  /// It also covers a downgrade, where the stored number is newer than this
+  /// build's - skipping is what stops an older APK from writing its lower
+  /// number over a schema it does not understand.
+  ///
+  /// Deliberately *not* here: recognising a current shape from a sample of
+  /// tables and columns to forgive a stale number. Two versions of that were
+  /// tried and both broke real behaviour - see ADR 0006.
+  Future<bool> _skipMigration(int target) async {
+    final stamped = await customSelect('PRAGMA user_version').getSingle();
+    return stamped.read<int>('user_version') >= target;
+  }
 
   Future<bool> _tableExists(String table) async {
     final rows = await customSelect(

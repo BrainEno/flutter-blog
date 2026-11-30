@@ -1,6 +1,6 @@
 # SQLite storage
 
-> 状态：active ｜ 最后核对：2026-11-19 @ ed34a86
+> 状态：active ｜ 最后核对：2026-11-30 @ 5f66205
 
 Drift on SQLite is the **only** local store: theme preference, drafts, the
 bounded article cache, reading history, read-aloud preferences, the no-wave
@@ -77,6 +77,37 @@ skips the v14–v16 steps rather than creating a table only to drop it.
 
 由 `test/unit/storage/local_article_migration_safety_test.dart` 用真实的旧版本文件驱动，
 包括「迁移中途失败后文件与失败前逐字节同构」这条。
+
+### 版本号在事务里，并发打开按真实连接测
+
+迁移回调返回之后 drift 才写 `PRAGMA user_version`（`_runMigrations` → `setSchemaVersion`），
+于是表结构与版本号是两个提交点：中间被杀掉，文件就变成「已经是 23 的形状、还挂着 16 的号」，
+下一次启动对着已建好的 schema 把整段阶梯重放一遍。步骤可重跑保证了不损坏数据，但白干与错答都
+留着。现在 `onCreate`/`onUpgrade` 的最后一条语句自己写版本号，SQLite 把它存在头页里，随事务一起
+提交或回滚；drift 随后再写一次同样的数字，是无操作。
+
+另一个连接看到的到底是什么，本轮不再靠推断：drift 2.35 的 sqlite3 执行器把 `transactionDelegate`
+覆盖为 `NoTransactionDelegate(start: 'BEGIN IMMEDIATE')`，写锁在第一条语句前就取到，`AppDatabase.open`
+另配 `PRAGMA busy_timeout = 5000`。因此并发打开只有两种结局——等到，或者干净地报 SQLITE_BUSY——
+而「半提交」不是其中之一。`test/concurrency/local_migration_contention_test.dart` 用两个真句柄与
+两个 isolate 把这两种结局都跑了一遍，顺带钉住第二条连接的 CAS 必须看到赢家写的 revision。
+
+**并发把一件被当成已解决的事问了出来。** 排队等锁那一方手里的 `from` 是抢锁*之前*读到的旧号码；号码
+落后不会让整段阶梯重跑，只会让它**之上**的步骤跑一遍，所以杀伤面随号码而变。停在 v6 的文件（本轮 CI 上
+真实出现的形态）走 v7..v23：v7 把已经带 `backend`/`summary`/`accessed_at`/`article_revision` 的表改名、
+按 v7 之前的 12 列清单重建、复制、删掉源表——不报错，只是把 v17..v21 加过的列值抹掉；紧接着 v8 的裸
+`CREATE TABLE publish_queue` 抛 `table publish_queue already exists`，整个打开失败（CI 红的就是它）。
+顺序要反过来读一遍：是后面那步的抛错回滚了前面那步的破坏，数据还在纯属侥幸。第 10 轮说的「每一步都能
+重跑」当时验的是版本戳正确时的重开（那时 drift 根本不会调用 `onUpgrade`），不是号码落后时的重放。
+
+现在补了两处，都不动阶梯本身：`onCreate`/`onUpgrade` 的最后一条语句自己写版本号（`_stampUserVersion`），
+窗口从此关掉；进事务的第一件事是 `_skipMigration(to)` 重读号码，到位就直接返回（等锁期间别人已经迁完、
+以及降级两种情形都由这一条挡下）。阶梯的每一步**照旧**：把每步改成"认形状再动手"、或号码落后时认终态
+形状跳过整段，两条都实现过、都被既有测试否决——前者会改掉真·老文件该走的 v7→v17 重建链，后者会在
+`test/unit/storage/sqlite_feed_paging_test.dart` 那种"标记齐全但表缺着"的库上把该补的迁移吞掉。号码撒谎
+的文件于是仍然响亮地失败并整体回滚，这是**决定保留的行为**，A 族的
+「a number that lies about the shape fails the open and changes nothing」把它钉住；详见
+[ADR 0006](adr/0006-version-stamp-in-transaction-and-real-concurrent-openers.md)。
 
 Recent searches need no migration: each signed-in account's list (at most 8,
 newest first) is one JSON array in `metadata`, under a key naming the backend

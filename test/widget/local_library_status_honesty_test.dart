@@ -277,6 +277,7 @@ class _ScriptedRepository implements LocalArticleRepository {
   Future<Either<Failure, LocalArticle>> commit(
     LocalArticle article, {
     required int expectedRevision,
+    DateTime? absorbsAutosaveSavedAtOrBefore,
   }) async {
     commits++;
     final failure = commitFailure;
@@ -302,6 +303,8 @@ class _ScriptedRepository implements LocalArticleRepository {
     }
     final saved = article.copyWith(revision: expectedRevision + 1);
     rows[article.id] = saved;
+    // 这个 fake 只建模 UI 会观察到的部分：内容一致才清。有界清除的时间判据属
+    // 于真存储，由存储层与 `test/concurrency/` 的用例负责。
     final buffer = buffers[article.id];
     if (buffer != null &&
         buffer.title == article.title &&
