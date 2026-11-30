@@ -1,4 +1,5 @@
 import 'package:belog/core/common/widgets/no_wave_wordmark.dart';
+import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/theme/app_palette.dart';
 import 'package:flutter/material.dart';
@@ -19,11 +20,31 @@ import 'package:flutter/material.dart';
 /// corners. A purple Material default here would read as a different app at the
 /// exact moment the user is already worried.
 class StartupFailureApp extends StatelessWidget {
-  const StartupFailureApp({super.key, required this.message});
+  const StartupFailureApp({
+    super.key,
+    required this.message,
+    this.storageBusy = false,
+    this.onRetry,
+  });
 
   /// Why startup stopped. Text from our own validation or a storage error;
   /// client configuration carries no secrets by contract.
   final String message;
+
+  /// Whether the cause is another connection holding the local store.
+  ///
+  /// The advice below is written for a missing `API_BASE_URL`, and no file can
+  /// be copied into a device to release a lock. Before this flag, a launch that
+  /// merely lost a race with a migration told the user to go edit their build
+  /// configuration - the one response that cannot help. The flag switches the
+  /// advice rather than appending to it, because a screen holding two
+  /// explanations reads as neither.
+  final bool storageBusy;
+
+  /// Offered only for the failure that can clear by itself. A missing config
+  /// does not: a retry button there is an invitation to press the same dead end
+  /// again.
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -56,20 +77,39 @@ class StartupFailureApp extends StatelessWidget {
                     const SizedBox(height: NoWaveSpacing.small),
                     SelectableText(message, style: theme.textTheme.bodyMedium),
                     const SizedBox(height: NoWaveSpacing.large),
-                    Text(
-                      '复制 env.example.json 为 env.json，填入模拟器或真机可访问的 '
-                      'API_BASE_URL 后重新运行；也可以直接使用 '
-                      'scripts/run_android.cmd 或 scripts/run_ios.sh。',
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                    const SizedBox(height: NoWaveSpacing.small),
-                    const SelectableText(
-                      'flutter run --debug --dart-define-from-file=env.json',
-                      style: TextStyle(
-                        fontFamily: 'monospace',
-                        color: AppPalette.mutedOnInk,
+                    if (storageBusy) ...[
+                      Text(
+                        '本机的数据文件正被另一个窗口占用（多半是它还有一次升级没做完）。'
+                        '等那个窗口结束后再试一次就行，不用改动任何配置。',
+                        style: theme.textTheme.bodyMedium,
                       ),
-                    ),
+                      const SizedBox(height: NoWaveSpacing.small),
+                      Text(
+                        'Local storage is busy: another window is opening it, '
+                        'probably finishing an upgrade. Wait for it, then retry - '
+                        'nothing about this build is misconfigured.',
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                      if (onRetry != null) ...[
+                        const SizedBox(height: NoWaveSpacing.large),
+                        NoWaveButton(label: '重试 · Retry', onPressed: onRetry),
+                      ],
+                    ] else ...[
+                      Text(
+                        '复制 env.example.json 为 env.json，填入模拟器或真机可访问的 '
+                        'API_BASE_URL 后重新运行；也可以直接使用 '
+                        'scripts/run_android.cmd 或 scripts/run_ios.sh。',
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                      const SizedBox(height: NoWaveSpacing.small),
+                      const SelectableText(
+                        'flutter run --debug --dart-define-from-file=env.json',
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          color: AppPalette.mutedOnInk,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

@@ -58,7 +58,14 @@ Future<void> initDependencies() async {
   }
 
   final directory = await getApplicationDocumentsDirectory();
-  final database = AppDatabase.open(File('${directory.path}/belog.sqlite'));
+  // Opened through the launch path, not `AppDatabase.open`: that one defers the
+  // real work to whoever queries first, so a store that cannot be opened would
+  // surface three taps deep with no way to explain it. This probes, and it waits
+  // out a competing connection instead of reporting a lock as a broken
+  // installation (see `AppDatabase.openForLaunch`).
+  final database = await AppDatabase.openForLaunch(
+    File('${directory.path}/belog.sqlite'),
+  );
   // Isar is no longer supported (#107). A leftover `default.isar` is left in
   // place untouched; tell the log once so a developer knows why local drafts
   // from a pre-SQLite build did not show up.

@@ -60,6 +60,25 @@ abstract final class AppDurations {
     milliseconds: 500,
   );
 
+  // --- Local storage ------------------------------------------------------
+
+  /// How long an ordinary connection waits on a write lock before reporting
+  /// it. The value is a policy, not a guess: it has to outlast a migration,
+  /// which is one transaction over twenty-odd steps.
+  static const Duration storageBusyTimeout = Duration(seconds: 5);
+
+  /// The shorter wait used while *launching*, where the app would rather fail
+  /// fast and try again than sit behind one long wait. Five of these still cost
+  /// less than [storageBusyTimeout] does on its own, which is the whole reason
+  /// the launch retry exists: it buys retries without buying latency.
+  static const Duration storageLaunchProbeTimeout = Duration(milliseconds: 750);
+
+  /// First pause between launch-open retries while another connection holds the
+  /// write lock; later ones double it (capped) and add up to the same jitter.
+  static const Duration databaseBusyRetryInitialDelay = Duration(
+    milliseconds: 60,
+  );
+
   // --- Session ------------------------------------------------------------
 
   /// How early an access token is refreshed before it expires.

@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:belog/core/config/app_durations.dart';
+import 'package:belog/core/storage/database_busy_retry.dart';
+import 'package:belog/core/utils/app_logger.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 
@@ -11,16 +14,79 @@ import 'package:drift/native.dart';
 class AppDatabase extends GeneratedDatabase {
   AppDatabase(super.executor);
 
-  factory AppDatabase.open(File file) => AppDatabase(
+  factory AppDatabase.open(
+    File file, {
+    Duration busyTimeout = AppDurations.storageBusyTimeout,
+  }) => AppDatabase(
     NativeDatabase.createInBackground(
       file,
       setup: (database) {
         // Per-connection busy timeout must be set before migrations begin.
-        database.execute('PRAGMA busy_timeout = 5000');
+        // A duration's millisecond count is an int, so nothing but a number can
+        // reach the statement.
+        database.execute('PRAGMA busy_timeout = ${busyTimeout.inMilliseconds}');
         database.execute('PRAGMA journal_mode = WAL');
       },
     ),
   );
+
+  /// Opens the store the way the app does at launch, and returns only once it
+  /// answers.
+  ///
+  /// Two things separate this from [AppDatabase.open]:
+  ///
+  /// * it *probes*. `createInBackground` defers everything - the isolate, the
+  ///   open, the migration - to the first statement, so `open` "succeeds" even
+  ///   when the file cannot be opened at all, and the failure lands on whichever
+  ///   feature happens to query first. [ensureReady] moves the bad news back to
+  ///   the one place that can still explain it: the boot screen.
+  /// * it waits for a competing connection instead of reporting it. A second
+  ///   window opening the file while a migration runs is transient - the
+  ///   migration is one commit - and used to end the launch with "copy
+  ///   env.example.json", advice for a different problem entirely. See
+  ///   [retryWhileDatabaseBusy] for the budget and [isDatabaseBusy] for what
+  ///   counts as transient.
+  ///
+  /// The three knobs exist for the tests in `test/concurrency/`, which need a
+  /// probe short enough to lose deterministically. Production calls this with no
+  /// arguments; [AppDurations] owns every number a launch actually waits on.
+  static Future<AppDatabase> openForLaunch(
+    File file, {
+    Duration busyTimeout = AppDurations.storageLaunchProbeTimeout,
+    int maxRetries = 4,
+    Duration initialDelay = AppDurations.databaseBusyRetryInitialDelay,
+  }) => retryWhileDatabaseBusy(
+    () async {
+      final db = AppDatabase.open(file, busyTimeout: busyTimeout);
+      try {
+        await db.ensureReady();
+        return db;
+      } on Object {
+        // A handle owns the locks it took, and a handle whose migration failed
+        // still holds the file: leaving it open would make the next attempt wait
+        // on this one. Closed even though boot is the only path that reaches
+        // here, so no retry inherits a wedged store.
+        try {
+          await db.close();
+        } on Object catch (closeError) {
+          AppLogger.debug(
+            'the failed storage handle did not close cleanly; the launch error '
+            'below is the one that matters ($closeError)',
+          );
+        }
+        rethrow;
+      }
+    },
+    maxRetries: maxRetries,
+    initialDelay: initialDelay,
+  );
+
+  /// Runs the first statement, which is where the open and the migration
+  /// actually happen. Returns nothing worth reading: completing it is what
+  /// "the store is usable" means.
+  Future<void> ensureReady() async {
+    await customSelect('SELECT 1').get();
+  }
 
   @override
   int get schemaVersion => 23;

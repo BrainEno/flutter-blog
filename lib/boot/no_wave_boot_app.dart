@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:belog/app.dart';
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/l10n/l10n.dart';
+import 'package:belog/core/storage/database_busy_retry.dart';
 import 'package:belog/core/l10n/locale_bloc.dart';
 import 'package:belog/boot/boot_sequence.dart';
 import 'package:belog/boot/no_wave_splash_screen.dart';
@@ -59,6 +60,9 @@ class _NoWaveBootAppState extends State<NoWaveBootApp> {
   bool _curtainGone = false;
   String? _failure;
 
+  /// Whether the failure behind [_failure] is the kind that clears by itself.
+  bool _failureIsStorageBusy = false;
+
   @override
   void initState() {
     super.initState();
@@ -71,7 +75,14 @@ class _NoWaveBootAppState extends State<NoWaveBootApp> {
     } catch (error, stackTrace) {
       _logBootFailure(error, stackTrace);
       if (!mounted) return;
-      setState(() => _failure = '$error');
+      setState(() {
+        _failure = '$error';
+        // Classified here, not in the view: the screen should not learn
+        // SQLite's error text, and the storage layer already owns that
+        // vocabulary - the launch retry uses this same predicate, so the two
+        // cannot disagree about what counted as transient.
+        _failureIsStorageBusy = isDatabaseBusy(error);
+      });
       return;
     }
     if (!mounted) return;
@@ -83,6 +94,20 @@ class _NoWaveBootAppState extends State<NoWaveBootApp> {
   /// failure that is being reported.
   void _logBootFailure(Object error, StackTrace stackTrace) {
     AppLogger.error('Startup failed', error: error, stackTrace: stackTrace);
+  }
+
+  /// Runs boot again, for the one failure expected to clear on its own.
+  ///
+  /// Safe to re-run because the failure this offers it for happens before the
+  /// injector registers anything: `openForLaunch` is the first storage step of
+  /// `initDependencies`, so there is no half-built container to unwind.
+  void _retryBoot() {
+    if (!mounted) return;
+    setState(() {
+      _failure = null;
+      _failureIsStorageBusy = false;
+    });
+    unawaited(_run());
   }
 
   void _handleCurtainFinished() {
@@ -121,7 +146,14 @@ class _NoWaveBootAppState extends State<NoWaveBootApp> {
   @override
   Widget build(BuildContext context) {
     final failure = _failure;
-    if (failure != null) return StartupFailureApp(message: failure);
+    if (failure != null) {
+      final busy = _failureIsStorageBusy;
+      return StartupFailureApp(
+        message: failure,
+        storageBusy: busy,
+        onRetry: busy ? _retryBoot : null,
+      );
+    }
 
     // Both children keep their position across rebuilds: the app is inserted
     // where the ink placeholder was, and the curtain is only removed once it
