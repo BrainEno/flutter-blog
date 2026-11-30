@@ -44,7 +44,7 @@ void main() {
     // 用户照着复制 env.example.json、重启 app，然后撞上同一个锁。
     await pumpFailure(tester, _busyMessage, storageBusy: true);
 
-    expect(find.text('数据库繁忙 · Database busy'), findsOneWidget);
+    expect(find.text('存储暂时繁忙 · Storage is busy'), findsOneWidget);
     expect(find.textContaining('正在使用本地存储'), findsOneWidget);
     expect(
       find.textContaining('env.example.json'),

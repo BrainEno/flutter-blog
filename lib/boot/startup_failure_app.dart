@@ -71,7 +71,11 @@ class StartupFailureApp extends StatelessWidget {
                     ),
                     const SizedBox(height: NoWaveSpacing.section),
                     Text(
-                      '无法启动 · Unable to start',
+                      // 标题跟着原因换：一次几百毫秒就能过去的等待被写成
+                      // "无法启动"，用户读到的仍然是"这台机器上的 app 坏了"。
+                      storageBusy
+                          ? '存储暂时繁忙 · Storage is busy'
+                          : '无法启动 · Unable to start',
                       style: theme.textTheme.headlineSmall,
                     ),
                     const SizedBox(height: NoWaveSpacing.small),

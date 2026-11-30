@@ -137,7 +137,7 @@ void main() {
     await tester.pump();
 
     expect(find.byType(StartupFailureApp), findsOneWidget);
-    expect(find.text('数据库繁忙 · Database busy'), findsOneWidget);
+    expect(find.text('存储暂时繁忙 · Storage is busy'), findsOneWidget);
     expect(
       find.textContaining('env.example.json'),
       findsNothing,
