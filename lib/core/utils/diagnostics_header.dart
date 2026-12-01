@@ -13,6 +13,7 @@ String buildDiagnosticsHeader({
   String? osVersion,
   required String locale,
   String? apiOrigin,
+  String? contentSources,
 }) {
   return [
     'app $appName $version',
@@ -25,5 +26,13 @@ String buildDiagnosticsHeader({
     // answered here: a CI QA build carries `https://example.invalid`, and a
     // release/profile build cannot use a plain-HTTP origin at all.
     if (apiOrigin != null && apiOrigin.isNotEmpty) apiOrigin,
+    // Which content sources this build actually wired, at namespace
+    // granularity: "this build has no remote backend" and "it is pointed at
+    // the wrong one" look identical from the origin line alone, and they need
+    // opposite fixes. `ContentSourceRegistry.describe()` emits `id ->
+    // namespace`, and a namespace is `scheme://host[:port]/base` - never a
+    // credential, so nothing sensitive rides into a pasted report.
+    if (contentSources != null && contentSources.isNotEmpty)
+      'sources $contentSources',
   ].join('\n');
 }

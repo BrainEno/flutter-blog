@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 import 'package:belog/core/common/widgets/no_wave_action_row.dart';
 import 'package:belog/core/common/widgets/no_wave_menu_group.dart';
 import 'package:belog/core/config/app_durations.dart';
+import 'package:belog/core/content_source/content_source_registry.dart';
 import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/l10n/l10n.dart';
@@ -15,6 +16,7 @@ import 'package:belog/core/utils/diagnostics_file_export.dart';
 import 'package:belog/core/utils/diagnostics_header.dart';
 import 'package:belog/core/utils/diagnostics_report.dart';
 import 'package:belog/core/utils/show_snackbar.dart';
+import 'package:belog/init_dependencies.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -93,6 +95,7 @@ class _AboutPageState extends State<AboutPage> {
       osVersion: kIsWeb ? null : Platform.operatingSystemVersion,
       locale: WidgetsBinding.instance.platformDispatcher.locale.toString(),
       apiOrigin: _apiOriginLine(),
+      contentSources: _contentSourcesLine(),
     );
   }
 
@@ -105,6 +108,22 @@ class _AboutPageState extends State<AboutPage> {
     final uri = Uri.tryParse(configured);
     if (uri == null || !uri.hasAuthority) return null;
     return describeApiOrigin(uri, debugBuild: kDebugMode);
+  }
+
+  /// Which content sources this launch wired, next to the origin line above.
+  ///
+  /// The two together are what separate "this build has no remote backend"
+  /// from "it is pointed at the wrong one" - the origin line alone cannot tell
+  /// them apart, and the fixes are opposite. Read from the container rather
+  /// than recomputed from `AppSecrets`, because the registry is what the rest
+  /// of the app uses to decide that; the guard is for a report produced before
+  /// boot completed (or in a widget test that never ran it), where throwing
+  /// would turn a partial report into no report.
+  String _contentSourcesLine() {
+    if (!serviceLocator.isRegistered<ContentSourceRegistry>()) {
+      return 'unknown (boot did not complete)';
+    }
+    return serviceLocator<ContentSourceRegistry>().describe();
   }
 
   Future<void> _openLink(BuildContext context, Uri uri) async {

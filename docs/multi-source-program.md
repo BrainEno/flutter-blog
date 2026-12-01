@@ -141,6 +141,17 @@ Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
   由 `ContentSourceStatus` 说出「来源：这台设备」+（若有）后端 namespace，保存状态仍由既有的
   `localLibraryAccountNote` 承担，两个分支都有文案测试
   （`test/unit/local_library/local_library_source_line_test.dart`）。
+  同一行现在也出现在**编辑器**里（紧挨 `_SaveStatus`，因为「这条会不会被上传」是在光标所在处
+  被问的）与**诊断报告首段**（`sources nowave -> … , local -> local (device)`，由
+  `tool/ci/` 之外的 `about_page` 从容器读取；容器未就绪时明确写 `unknown (boot did not
+  complete)` 而不是抛异常——半份报告胜过硬邦邦的空白）。
+  三个 builder 都显式传 `sourceStatus()`（`localNew` 一度漏掉，被这条测试逮住：`deviceOnly`
+  是**默认值**，而默认值在一个有后端的 build 里不是「少一句话」，是「多一句假话」）。
+  装配点那个 thunk 本身也必须**全函数**：`createAppRouter` 里直接 `serviceLocator<…>()` 会让
+  「容器还没注册源层」变成整片本机库空白（CI 里先炸的是既有的 `/local/new` 保活测试，它只注册
+  repository）。所以那条路读不到注册表时回 `deviceOnly`——那正是「这个容器没接任何远端源」的
+  真话，而不是把异常咽掉。
+  渲染层由 `test/widget/local_library_source_row_test.dart` 钉住，文案层由上面那份单测钉住。
   「网络状态」**故意不做**：可达性是实时值，写在「内容存在哪」那一行旁边会被读成承诺。
   「切源不丢正在编辑的内容」也还没做——它需要一个真正的第二个源或一个可切的编辑器入口。
 
