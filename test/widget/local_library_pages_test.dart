@@ -267,7 +267,14 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('local-library-export')));
     await settle(tester);
 
-    expect(find.text(_zh.localExportEmpty), findsOneWidget);
+    // 「还没有可导出的文章」这句在空库正文里本来就有一行，所以只认 snackbar。
+    expect(
+      find.descendant(
+        of: find.byType(SnackBar),
+        matching: find.text(_zh.localExportEmpty),
+      ),
+      findsOneWidget,
+    );
     expect(exporter.calls, isEmpty, reason: '写一个空库的文件只是让作者以为自己有东西可看');
     expect(
       find.byKey(const ValueKey('local-export-format-text')),
