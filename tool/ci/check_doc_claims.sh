@@ -221,6 +221,37 @@ for document in live_documents:
             "import/export"
         )
 
+# Dependency-pin parity. `sqlite3` is a dev-only pin whose floor is documented in
+# prose (docs/troubleshooting.md, docs/local-development.md): the number there is what a
+# developer pastes when `flutter pub get` fails to solve. A bump that forgets the prose
+# leaves a working-looking instruction that no longer matches pubspec - which is exactly
+# what #397 nearly shipped. The rule is coarse on purpose: per *paragraph*, and only about
+# the constraint that is currently declared, so writing history next to the truth
+# ("it used to sit at ^3.5.2, for a reason that is gone") stays free.
+pin_pattern = re.compile(r"^  sqlite3: (\^[\d.]+)$", re.MULTILINE)
+pubspec = root / "pubspec.yaml"
+declared_pin = pin_pattern.search(
+    pubspec.read_text(encoding="utf-8")
+    if pubspec.exists()
+    else ""
+)
+if declared_pin is not None:
+    caret_claim = re.compile(r"`(\^\d+\.\d+\.\d+)`")
+    for document in live_documents:
+        text = document.read_text(encoding="utf-8")
+        for paragraph in re.split(r"\n[ \t]*\n", text):
+            if "sqlite3" not in paragraph:
+                continue
+            claims = caret_claim.findall(paragraph)
+            if not claims or declared_pin.group(1) in claims:
+                continue
+            relative = document.relative_to(root).as_posix()
+            problems.append(
+                f"{relative}: a paragraph about `sqlite3` quotes {', '.join(claims)} "
+                f"but pubspec.yaml declares {declared_pin.group(1)}; a bump must "
+                f"rewrite the prose in the same commit"
+            )
+
 # Only backticked repository paths are checked. URLs and prose that happen to
 # contain a slash are deliberately outside this small contract. A glob or an
 # angle-bracket placeholder is documentation notation rather than one concrete
