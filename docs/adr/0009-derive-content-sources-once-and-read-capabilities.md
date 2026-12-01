@@ -1,6 +1,6 @@
 # 0009 「源」是一等对象：注册表给能力与命名空间，启动模式不再被比较
 
-> 状态：active ｜ 最后核对：2026-12-01 @ 4fe24af
+> 状态：active ｜ 最后核对：2026-12-01 @ f22f585
 
 本决策：proposed（只有「注册表 + 能力消费」这段已落地）｜ 日期：2026-12-01 ｜
 相关：[0003 内容源用能力声明](0003-capability-declared-content-sources.md)、
@@ -32,7 +32,9 @@
 3. 消费者问能力，不问模式：`registry.requiresSessionRestore`（boot_sequence）、
    `registry.providesRemoteRoutes`（no_wave_boot_app）。行为逐字节不变——这两处原来就是
    「有没有远端源」的同义反复。
-4. 命名空间是源的数据：`ContentSource.namespace`。远端用 `backendKeyOf(origin)`（与
+4. 命名空间是源的数据：`ContentSource.namespace`，而**推导本身也归源层所有**——
+   `nowaveNamespaceFor` 是 `backendKeyOf` 在 `lib/` 里唯一的门（六个 `sqlite_*` 数据源
+   改为经它取值，守卫见 `content_source_guard_test.dart`）。远端用 `backendKeyOf(origin)`（与
    磁盘上现有值恒等，`content_source_registry_test.dart` 钉死了这四个 origin 的字符串），
    本机库用常量 `local`，两者不可能相撞。
 5. `test/unit/core/content_source_guard_test.dart` 两条守卫：`lib/` 里除模式本身与

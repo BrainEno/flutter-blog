@@ -1,9 +1,9 @@
 import 'dart:convert';
 
 import 'package:belog/core/config/app_limits.dart';
+import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/l10n/content_locale.dart';
 import 'package:belog/core/storage/app_database.dart';
-import 'package:belog/core/storage/backend_key.dart';
 import 'package:belog/features/blog/data/datasources/article_document_codec.dart';
 import 'package:belog/features/blog/data/datasources/blog_local_data_source.dart';
 import 'package:belog/features/blog/data/models/blog_model.dart';
@@ -27,7 +27,7 @@ class SqliteBlogCache implements BlogLocalDataSource {
     required Uri apiBaseUrl,
     this.contentLocale,
     DateTime Function()? now,
-  }) : _backend = backendKeyOf(apiBaseUrl),
+  }) : _backend = nowaveNamespaceFor(apiBaseUrl),
        _now = now ?? DateTime.now;
 
   final String _backend;

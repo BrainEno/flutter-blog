@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:belog/core/config/app_limits.dart';
+import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/storage/app_database.dart';
-import 'package:belog/core/storage/backend_key.dart';
 import 'package:belog/features/blog/domain/repositories/comment_draft_store.dart';
 
 /// [CommentDraftStore] in the app's `metadata` key/value table: one JSON list
@@ -15,7 +15,7 @@ import 'package:belog/features/blog/domain/repositories/comment_draft_store.dart
 /// draft.
 class SqliteCommentDraftStore implements CommentDraftStore {
   SqliteCommentDraftStore(this.database, {required Uri apiBaseUrl})
-    : _backend = backendKeyOf(apiBaseUrl);
+    : _backend = nowaveNamespaceFor(apiBaseUrl);
 
   final AppDatabase database;
   final String _backend;

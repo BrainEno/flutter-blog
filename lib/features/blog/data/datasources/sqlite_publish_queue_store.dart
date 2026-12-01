@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:belog/core/common/entities/image_upload.dart';
+import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/storage/app_database.dart';
-import 'package:belog/core/storage/backend_key.dart';
 import 'package:belog/core/utils/app_logger.dart';
 import 'package:belog/features/blog/domain/entities/article_revision.dart';
 import 'package:belog/features/blog/domain/entities/publish_queue_entry.dart';
@@ -22,7 +22,7 @@ class SqlitePublishQueueStore implements PublishQueueStore {
     required Uri apiBaseUrl,
     required Directory directory,
     Uuid? uuid,
-  }) : _backend = backendKeyOf(apiBaseUrl),
+  }) : _backend = nowaveNamespaceFor(apiBaseUrl),
        _directory = directory,
        _uuid = uuid ?? const Uuid();
 

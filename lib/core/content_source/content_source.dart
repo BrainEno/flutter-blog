@@ -106,6 +106,16 @@ class ContentSource {
 /// leave the local rows alone.
 const String localSourceNamespace = 'local';
 
+/// The namespace the no-wave source stores under, for an origin.
+///
+/// The six `sqlite_*` datasources call this instead of `backendKeyOf` so the
+/// derivation has exactly one caller set: the source layer. What they still pass
+/// is a `Uri`, because that is their current signature - moving the namespace
+/// into the constructor parameters is the mechanical remainder of P0-1, and it
+/// touches 63 call sites across four DI modules and twelve test files.
+String nowaveNamespaceFor(Uri origin) =>
+    contentSourceNamespaceFor(id: ContentSourceId.nowave, origin: origin);
+
 /// The namespace a source's rows belong to, given its origin.
 ///
 /// A remote source has no namespace without a valid HTTP origin - that is

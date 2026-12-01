@@ -1,7 +1,7 @@
 import 'dart:convert';
 
+import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/storage/app_database.dart';
-import 'package:belog/core/storage/backend_key.dart';
 import 'package:belog/features/blog/domain/entities/article_revision.dart';
 import 'package:belog/features/blog/domain/repositories/blog_draft_store.dart';
 import 'package:belog/features/blog/domain/entities/blog_draft.dart';
@@ -11,7 +11,7 @@ import 'package:drift/drift.dart';
 /// for an account: no version of that table recorded an owner.
 class SqliteBlogDraftStore implements BlogDraftStore {
   SqliteBlogDraftStore(this.database, {required Uri apiBaseUrl})
-    : _backend = backendKeyOf(apiBaseUrl);
+    : _backend = nowaveNamespaceFor(apiBaseUrl);
 
   final AppDatabase database;
   final String _backend;
