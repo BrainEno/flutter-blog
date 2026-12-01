@@ -30,12 +30,11 @@ List<RouteBase> localLibraryRoutes({
   GoRoute(
     path: RoutePaths.localLibrary,
     parentNavigatorKey: parentNavigatorKey,
-    builder: (context, state) =>
-        LocalLibraryPage(
-          repository: repository(),
-          exporter: exporter(),
-          sourceStatus: sourceStatus(),
-        ),
+    builder: (context, state) => LocalLibraryPage(
+      repository: repository(),
+      exporter: exporter(),
+      sourceStatus: sourceStatus(),
+    ),
   ),
   GoRoute(
     path: RoutePaths.localNew,

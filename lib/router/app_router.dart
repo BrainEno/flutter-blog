@@ -201,9 +201,8 @@ AppRouterHandle createAppRouter({
       ...localLibraryRoutes(
         repository: () => serviceLocator<LocalArticleRepository>(),
         exporter: () => serviceLocator<LocalArticleExporter>(),
-        sourceStatus: () => ContentSourceStatus.of(
-          serviceLocator<ContentSourceRegistry>(),
-        ),
+        sourceStatus: () =>
+            ContentSourceStatus.of(serviceLocator<ContentSourceRegistry>()),
         parentNavigatorKey: rootNavigatorKey,
       ),
       // Public on purpose: the diagnostics report is exactly what a user

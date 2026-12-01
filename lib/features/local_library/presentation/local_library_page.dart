@@ -51,10 +51,7 @@ class LocalLibraryPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) => LocalLibraryCubit(repository)..load(),
-      child: _LocalLibraryView(
-        exporter: exporter,
-        sourceStatus: sourceStatus,
-      ),
+      child: _LocalLibraryView(exporter: exporter, sourceStatus: sourceStatus),
     );
   }
 }

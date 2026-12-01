@@ -1,6 +1,7 @@
 import 'package:belog/core/content_source/content_source_status.dart';
 import 'package:belog/features/local_library/presentation/local_library_source_line.dart';
 import 'package:belog/l10n/app_localizations.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The row that tells an author which content source this build has.
@@ -22,7 +23,10 @@ void main() {
     final tag = l10n.localeName;
 
     test('$tag says the list is the device in both cases', () {
-      final device = localLibrarySourceLine(l10n, ContentSourceStatus.deviceOnly);
+      final device = localLibrarySourceLine(
+        l10n,
+        ContentSourceStatus.deviceOnly,
+      );
       final withBackend = localLibrarySourceLine(
         l10n,
         const ContentSourceStatus(remoteNamespace: backend),
@@ -37,10 +41,7 @@ void main() {
         contains(tag == 'zh' ? '这台设备' : 'this device'),
         reason: '$tag: 来源那一行必须先把「读自哪里」说清楚',
       );
-      expect(
-        withBackend,
-        contains(tag == 'zh' ? '这台设备' : 'this device'),
-      );
+      expect(withBackend, contains(tag == 'zh' ? '这台设备' : 'this device'));
       expect(withBackend, isNot(device), reason: '$tag: 两个分支必须不同');
     });
 
@@ -58,7 +59,10 @@ void main() {
     });
 
     test('$tag keeps the two locales from drifting into each other', () {
-      final device = localLibrarySourceLine(l10n, ContentSourceStatus.deviceOnly);
+      final device = localLibrarySourceLine(
+        l10n,
+        ContentSourceStatus.deviceOnly,
+      );
 
       expect(_hasHan(device), tag == 'zh', reason: '$tag: 语言没对上');
     });
