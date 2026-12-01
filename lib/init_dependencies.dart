@@ -16,6 +16,7 @@ import 'package:belog/core/utils/app_logger.dart';
 import 'package:belog/di/api_base_url_setting.dart';
 import 'package:belog/di/app_modules.dart';
 import 'package:belog/di/app_preferences_module.dart';
+import 'package:belog/di/content_source_module.dart';
 import 'package:belog/di/dependency_context.dart';
 import 'package:belog/di/local_only_modules.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -76,6 +77,11 @@ Future<void> initDependencies() async {
     );
   }
   registerStartupMode(serviceLocator, mode);
+  // Which sources exist follows from the same parsed origin the mode was
+  // chosen from, so nothing downstream has to re-derive it from `mode` - and
+  // an origin that is present but invalid has already thrown above, so this
+  // never sees a half-configured remote source (ADR 0009).
+  registerContentSources(serviceLocator, apiOrigin: uri);
   if (uri == null) {
     registerLocalOnlyModules(serviceLocator, database);
     return;

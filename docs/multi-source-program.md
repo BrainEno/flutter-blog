@@ -1,6 +1,6 @@
 # 多来源、本地优先：程序评估与分期计划
 
-> 状态：draft ｜ 最后核对：2026-11-29 @ bd202d0
+> 状态：draft ｜ 最后核对：2026-12-01 @ 4fe24af
 
 本页回答一个问题：**「把本 App 升级成支持 no-wave / Notion / 本地三种独立内容源的统一
 写作客户端」这件事，在当前代码里到底缺什么、什么已经在了、什么必须 owner 先决定**。
@@ -20,11 +20,11 @@
 | 没有 no-wave **账户**也能启动并使用 | 已成立 | `lib/boot/boot_sequence.dart` 的会话恢复有超时兜底，超时只写一行 debug 日志；`article (guest)` 是 persona sweep 的常规一屏 |
 | 没有配置 no-wave **后端**也能启动 | **不成立** | `runBootSequence()` 的第一句就是 `initDependencies()`，而它缺 `API_BASE_URL` 会抛错，由 `lib/boot/startup_failure_app.dart` 渲染成整屏失败 |
 | 本地数据不依赖 no-wave token | 已成立 | 草稿/发布队列/离线库/缓存/阅读历史全部落在 SQLite（`lib/core/storage/app_database.dart`，schema v22），读写不经过 token |
-| 本地行不会被另一个后端串读 | 已成立，且比旧评估更完整 | `blog_cache` 与 `reading_history` 的主键已含 `backend`；每个写入方在构造时 `_backend = backendKeyOf(apiBaseUrl)`，而 `backendKeyOf` 对非 HTTP(S) 直接抛错，所以没有 `''` 命名空间可漏 |
+| 本地行不会被另一个后端串读 | 已成立，且比旧评估更完整；命名空间也成了「源」的数据 | `blog_cache` 与 `reading_history` 的主键已含 `backend`；每个写入方在构造时 `_backend = backendKeyOf(apiBaseUrl)`，而 `backendKeyOf` 对非 HTTP(S) 直接抛错，所以没有 `''` 命名空间可漏 |
 | 离线可写、可恢复、可续写 | 已成立 | `docs/publish-queue.md`、`docs/unclaimed-drafts.md`、`docs/offline-library.md` 与各自测试 |
 | Markdown 原生编辑 | 已成立 | `lib/features/blog/domain/authoring/article_markdown.dart` 与自研渲染器（`pubspec.yaml` 注释说明了为什么不用第三方 markdown widget） |
 | 正文的无损转换边界 | 已成立，且方向正确 | `lib/features/blog/domain/entities/article_document.dart` + `Blog.editableBody`：**只有**「解析回去得到完全相同的 block 列表」才允许旧编辑器改；否则明确「不可编辑」而不是猜 |
-| 「内容源」这个概念 | 不存在 | `lib` 内没有 `ContentSourceId` / `WriteScope` / 能力声明；`BlogRepository` 只有一个实现 |
+| 「内容源」这个概念 | **地基已有**（12-01） | `lib/core/content_source/`：`ContentSourceId`（稳定 wire name）、`ContentSourceCapabilities`、`ContentSource.namespace`，以及由组合根派生的 `ContentSourceRegistry`（ADR 0009）。仍**不完整**：只有两个能力位（各有读者，由守卫强制），`BlogRepository` 仍只有一个实现，UI 入口未按能力渲染 |
 | Notion 作为运行时内容源 | 不存在 | 已有的是**文件交换**：`lib/features/blog/data/notion_import/`、`notion_export/`（经 no-wave 后端的 bundle 导入/导出），它不读 Notion API、不存 token |
 | Notion OAuth / token 存储 | 不存在 | `flutter_secure_storage` 已在依赖里（no-wave 会话用它），但没有 Notion 侧的任何东西 |
 | DOCX 导入/导出 | 不存在 | 全仓库无 docx 读写代码，也无相关依赖；导出走 JSON/Markdown/TXT，见 `docs/local-library-export.md` |
@@ -80,6 +80,7 @@ Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
    已在 codec 里并带测试），是撞库策略与冲突 UI。校验和这一项也没做：备份文件里没有 checksum，
    损坏由 JSON 解析失败与 `format`/`version` 检查兜。
 4. 能力声明 + 路由/入口按能力渲染；「当前源不支持」必须有说法而不是一个会失败的按钮。
+   **声明这半边已做**（且守卫要求每位都有读者，防止先建矩阵）；入口渲染未做。
 5. `source` 维度的身份（`ArticleRef {source, id}`）与缓存/阅读历史命名空间打通。
 6. 认证隔离的可测部分：一个源的 401/离线不影响另一个源与本地；切源不清另一个源的数据。
 7. 回归网：§9 列的场景中不依赖真机的部分（A、B、E、J 及「401 不变成写」一类）。
@@ -112,9 +113,13 @@ Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
 
 - P0-1 存储命名空间泛化：`backendKeyOf` → 每个源自己提供 namespace；`blog_cache`、
   `reading_history`、草稿、发布队列的构造参数改名为语义正确的名字；schema 不需要新列
-  （值域变化 + 迁移仅在未来引入第二个远端源时才需要）。
-- P0-2 `ContentSourceId` + `ContentSourceCapabilities`（现在只有 `nowave` 一个实现，全部
-  能力为真），领域与 DI 按源装配；`init_dependencies` 拆成「按激活源装配」。
+  （值域变化 + 迁移仅在未来引入第二个远端源时才需要）。**前半已做**：`ContentSource.namespace`
+  是这件事的真相来源，`content_source_registry_test.dart` 钉死了它对四种 origin 与
+  `backendKeyOf` 逐字节相同；六个 store 仍在自己算，改构造签名与固件是下半段。
+- P0-2 **已合并**（ADR 0009）：`ContentSourceId` + `ContentSourceCapabilities` +
+  `ContentSourceRegistry`，两个源（`nowave`、`local`）经 `registerContentSources` 在组合根
+  注册；`boot_sequence` 与 `no_wave_boot_app` 改成问能力而不是比模式。「按激活源装配每个领域
+  仓储」仍未做——它排在 P0-4 之后，因为领域签名里还带着 `NowaveSessionFence`。
 - P0-3 启动门禁按源：未选远端源时不再要求 `API_BASE_URL`；选了就必须校验（保留诊断行
   `describeApiOrigin` 的语义）。`tool/ci/check_env_asset_contract.sh` 与
   `docs/startup.md` 同步。

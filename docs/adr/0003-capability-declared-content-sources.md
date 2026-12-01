@@ -37,3 +37,6 @@
   `test/unit/blog/taxonomy_admin_guard_test.dart` 的做法同形）。
 - 状态是 proposed：**在形态（读-only 还是含写回）定下来之前，不实现它**，否则能力矩阵的
   形状会按错的假设长出来。
+- 2026-12-01 更新：**注册表与「能力位必须有读者」已落地**（[ADR 0009](0009-derive-content-sources-once-and-read-capabilities.md)），
+  落法正是按上面这条担心的方向收着做的：只声明有读者的两个位。「入口按能力渲染」与 Notion
+  相关的位仍未实现，所以本 ADR 保持 proposed，不是 accepted。

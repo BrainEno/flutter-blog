@@ -1,0 +1,65 @@
+# 0009 「源」是一等对象：注册表给能力与命名空间，启动模式不再被比较
+
+> 状态：active ｜ 最后核对：2026-12-01 @ 4fe24af
+
+本决策：proposed（只有「注册表 + 能力消费」这段已落地）｜ 日期：2026-12-01 ｜
+相关：[0003 内容源用能力声明](0003-capability-declared-content-sources.md)、
+[0002 本地存储按来源命名空间](0002-source-namespaced-local-storage.md)
+
+## 背景
+
+`docs/multi-source-program.md` §一 把「『内容源』这个概念」列为**不存在**，而
+§三 A 的第 4、5 条要的就是它。当时的事实是：`StartupMode`（`lib/boot/startup_mode.dart`）
+只回答「编译期有没有 `API_BASE_URL`」，然后每个消费者各自把它翻译回自己想要的东西：
+
+- `lib/boot/boot_sequence.dart` 用它决定要不要恢复会话、同步阅读字号；
+- `lib/boot/no_wave_boot_app.dart` 用它决定要不要转发 no-wave 的 bloc providers；
+- 六个 `lib/features/blog/data/datasources/sqlite_*.dart` 各自调
+  `backendKeyOf(apiBaseUrl)` 算出自己那一份命名空间。
+
+这三处都不是「模式」问题，而是「这个源能不能做这件事」问题。把它们写成模式比较，代价在
+第二、第三个远端源出现时才付：`if (mode == StartupMode.localOnly)` 会散落在十几个文件里，
+每加一个源都要重找一遍——正是 0003 否决 `if (isNotion)` 的那个形状，只是换了个变量名。
+
+## 决策
+
+1. `lib/core/content_source/` 成为唯一的「源」层：`ContentSourceId`（带稳定 wire name）、
+   `ContentSourceCapabilities`（一能力一布尔）、`ContentSource`（id + namespace + 能力 +
+   可选 origin）、`ContentSourceRegistry`。
+2. 注册表**只由组合根派生**：`registerContentSources(locator, apiOrigin: uri)`，输入就是
+   已经解析过的 origin。它不读环境变量、不做二次解析，所以「解析失败」仍旧在
+   `parseApiBaseUrlSetting` 抛出，永不出半个远端源。
+3. 消费者问能力，不问模式：`registry.requiresSessionRestore`（boot_sequence）、
+   `registry.providesRemoteRoutes`（no_wave_boot_app）。行为逐字节不变——这两处原来就是
+   「有没有远端源」的同义反复。
+4. 命名空间是源的数据：`ContentSource.namespace`。远端用 `backendKeyOf(origin)`（与
+   磁盘上现有值恒等，`content_source_registry_test.dart` 钉死了这四个 origin 的字符串），
+   本机库用常量 `local`，两者不可能相撞。
+5. `test/unit/core/content_source_guard_test.dart` 两条守卫：`lib/` 里除模式本身与
+   装配层（`lib/di/`、组合根）外**不得**出现 `[!=]= StartupMode.`；能力位必须在 `lib/`
+   有读者，否则不许声明。
+
+## 否决的方案
+
+- **能力探测做成运行时试探**（0003 已否决，这里补一条实测理由）：注册表是启动期一次性
+  构造，任何网络试探都会把「源有没有评论」变成首帧延迟的一部分。
+- **把 `StartupMode` 直接删掉、只留注册表**：模式还承担「present-but-invalid origin 不算
+  local launch」这条语义（`startupModeFor` 的文档写明了它不降级），而注册表刻意不参与
+  解析。删掉它会把那条例外的归属挪到一个刻意不做决定的对象上。等 §三 B.9 定案（构建期
+  选源 vs 运行时切源）再合并不迟。
+- **一次把六个 store 改成接收 namespace**：这是 P0-1 的下半段，改的是六个构造签名加
+  它们的测试固件，混进本 PR 会让「无行为变化」这条不再可核。先把恒等式钉住，下一轮改。
+- **先声明 `comments/likes/follows/trash/serverSearch/mediaUpload` 六个位**：0003 的后果
+  一节说「加了没人读的能力位会长期存在」。所以本 PR 只声明**有读者的那两个**，其余随各自
+  入口同 PR 落地，由守卫强制这个顺序。
+
+## 后果
+
+- 能力位的字段名从这一刻起是契约：改名等于同时改 boot 侧的读法与守卫。
+- 加第三个源 = 一个 `ContentSourceId` 值 + 一份能力声明 + 注册它的那一行；不需要动
+  `lib/features/**` 与 `lib/boot/**`（守卫证明没有别处读模式）。
+- `ContentSourceRegistry.describe()` 是给日志与诊断报告用的那一行；它只含 origin，
+  不含凭据。真正的用户可见「当前在哪个源」仍然缺（P1-3），本 ADR **不**声称已解决。
+- 状态标 proposed：`§三 B.8/B.9`（运行时切源 vs 构建期选源）没有定案，注册表先按
+  「启动期一次决定」实现；若 owner 选运行时切源，改的是注册表的构造时机与重新注册
+  （`GetIt` 的 `allowReassignment`），接口与守卫不变。
