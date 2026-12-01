@@ -1,6 +1,6 @@
 # CI Validation and Observability
 
-> 状态：active ｜ 最后核对：2026-11-25 @ facf5ad
+> 状态：active ｜ 最后核对：2026-12-01 @ 10b2808
 
 ## Validation layers
 
@@ -142,3 +142,36 @@ mock 控制流测试，并在 macOS 上编译 iOS debug 模拟器版本、运行
 envelope/401 刷新重放、会话刷新单飞、contentBlocks 编解码、Markdown 渲染
 （结构/样式/原始 HTML 惰性/javascript: 链接不可点）、阅读历史（去重/排序/
 按账号隔离/清空/v2→v3 升级）、导出文档形状、分享 URL 构造等。
+
+## `with_build_retry.sh`：构建重试的边界（2026-12-01）
+
+`package:sqlite3` 从 3.6.0 起不再自带 SQLite：每次原生构建时，它的 build hook 会
+**下载**预编译的 `libsqlite3.*.dylib/.so`（GitHub Releases → 一个带短期签名的重定向），
+且上游只发一次请求、不重试。排队较久的 macOS/Windows runner 因此会拿到
+
+```
+Target build_hooks failed: Building native assets failed
+Original cause: Unexpected response code: 618 jwt:expired
+```
+
+2026-12-01 一天里它红了三次，每次都在几分钟内重跑即绿——同一天同一棵树在 06:54Z 绿、
+07:06Z 红，中间只有一个测试文件的格式化 diff。这不是提交性质，是排队性质。
+
+现在的政策写在 `tool/ci/with_build_retry.sh` 里，所有 9 个原生构建步骤都经它执行：
+
+- **只认签名的失败**才重试（`jwt:expired` / `Unexpected response code: NNN` /
+  `CouldNotDownloadException` 一类）。编译错误、链接错误、权限、断言一律不匹配，
+  第一次就失败并按原样标注（`tool/ci/annotate_failure.sh` 逻辑不变）。
+- 上限默认 **2 次尝试**，可用 `BELOG_BUILD_ATTEMPTS` 覆盖；重试前 `sleep
+  BELOG_BUILD_RETRY_DELAY`（默认 5 秒）。用完仍失败就报错并在日志里点名「先看
+  GitHub Releases 是否可用」，而不是静悄悄变绿。
+- 日志里**只保留最后一次尝试**（`tee` 在循环内）。否则 annotation 会指到上一次尝试
+  的错误行——那种 annotation 比没有 annotation 更坏。
+- 这是 `tool/ci/test_ci_scripts.sh` 里的 fixture 自测：transient→重试且第二次成功、
+  真实编译错误→只跑一次、成功→只跑一次、持续故障→两次后失败并给出说明、参数非法→
+  `Usage`/退出码校验。
+
+没有采用的两种「更彻底」的做法，理由记在这里以免重复讨论：把 `sqlite3.source` 改成
+`system` 会让发布产物改用**系统自带**的 SQLite（换掉的是运行库，不只是 CI），而在
+workflow 上加 `continue-on-error: true` 被 `tool/ci/validate_agent_contract.sh` 明令禁止，
+也不该禁——它会连带放过真错误。

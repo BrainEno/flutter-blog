@@ -355,13 +355,9 @@ jobs:
           set -o pipefail
           mkdir -p build/reports
           set +e
-          flutter build apk --release --dart-define-from-file=env.json --verbose 2>&1 | tee build/reports/android-release-build.log
-          statuses=("${PIPESTATUS[@]}")
-          status=${statuses[0]}
+          bash tool/ci/with_build_retry.sh build/reports/android-release-build.log -- flutter build apk --release --dart-define-from-file=env.json --verbose
+          status=$?
           set -e
-          if (( status == 0 && statuses[1] != 0 )); then
-            status=${statuses[1]}
-          fi
           if (( status != 0 )); then
             bash tool/ci/annotate_failure.sh android build/reports/android-release-build.log
           fi

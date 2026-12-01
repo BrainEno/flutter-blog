@@ -117,10 +117,10 @@ jobs:
           set -o pipefail
           mkdir -p build/reports
           set +e
-          bash tool/mobile/build_ios_package.sh "$RUNNER_TEMP/belog-mobile-env.json" "$BUILD_NAME" "$BUILD_NUMBER" 2>&1 | tee build/reports/ios-mobile.log
-          statuses=("${PIPESTATUS[@]}")
+          bash tool/ci/with_build_retry.sh build/reports/ios-mobile.log -- bash tool/mobile/build_ios_package.sh "$RUNNER_TEMP/belog-mobile-env.json" "$BUILD_NAME" "$BUILD_NUMBER"
+          status=$?
           set -e
-          if (( statuses[0] != 0 || statuses[1] != 0 )); then
+          if (( status != 0 )); then
             bash tool/ci/annotate_failure.sh analyze build/reports/ios-mobile.log
             exit 1
           fi
@@ -200,10 +200,10 @@ jobs:
           set -o pipefail
           mkdir -p build/reports
           set +e
-          bash tool/mobile/build_android_package.sh "$RUNNER_TEMP/belog-mobile-env.json" "$BUILD_NAME" "$BUILD_NUMBER" personal "$ANDROID_RELEASE_CERT_SHA256" 2>&1 | tee build/reports/android-mobile-fixture.log
-          statuses=("${PIPESTATUS[@]}")
+          bash tool/ci/with_build_retry.sh build/reports/android-mobile-fixture.log -- bash tool/mobile/build_android_package.sh "$RUNNER_TEMP/belog-mobile-env.json" "$BUILD_NAME" "$BUILD_NUMBER" personal "$ANDROID_RELEASE_CERT_SHA256"
+          status=$?
           set -e
-          if (( statuses[0] != 0 || statuses[1] != 0 )); then
+          if (( status != 0 )); then
             bash tool/ci/annotate_failure.sh android build/reports/android-mobile-fixture.log
             exit 1
           fi
@@ -261,10 +261,10 @@ jobs:
           set -o pipefail
           mkdir -p build/reports
           set +e
-          bash tool/mobile/build_android_package.sh "$RUNNER_TEMP/belog-mobile-env.json" "$BUILD_NAME" "$BUILD_NUMBER" debug - 2>&1 | tee build/reports/android-mobile-debug-fixture.log
-          statuses=("${PIPESTATUS[@]}")
+          bash tool/ci/with_build_retry.sh build/reports/android-mobile-debug-fixture.log -- bash tool/mobile/build_android_package.sh "$RUNNER_TEMP/belog-mobile-env.json" "$BUILD_NAME" "$BUILD_NUMBER" debug -
+          status=$?
           set -e
-          if (( statuses[0] != 0 || statuses[1] != 0 )); then
+          if (( status != 0 )); then
             bash tool/ci/annotate_failure.sh android build/reports/android-mobile-debug-fixture.log
             exit 1
           fi

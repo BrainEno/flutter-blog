@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Run a Flutter build once, and a second time only for the one failure that is
+# known to be environmental.
+#
+# `package:sqlite3` (from 3.6.0, which is what this app builds against for
+# Drift) no longer links a bundled SQLite: its build hook *downloads* a
+# prebuilt `libsqlite3.*.dylib/.so` from GitHub Releases during every native
+# build, with no retry of its own (`_fetchFromSource` in
+# `sqlite3/lib/src/hook/compile/description.dart` is a single `HttpClient.getUrl`
+# that turns any non-200 into `CouldNotDownloadException`). GitHub answers a
+# release-download URL with a redirect to a short-lived signed URL, so a request
+# that sits in a queue long enough - macOS arm64 runners do, under capacity
+# pressure - comes back as:
+#
+#   Target build_hooks failed: Building native assets failed
+#   Unexpected response code: 618 jwt:expired
+#
+# That is a timing accident, not a property of the commit: on 2026-12-01 the
+# same tree was green at 06:54Z and red at 07:06Z with nothing but a test-file
+# reformat in between. Before this wrapper, the answer was "someone reads the
+# log, sees it, and clicks Re-run", which turns a network hiccup into a human
+# step and makes a dependency bump look like a regression.
+#
+# So: retry once, and only when the log carries that signature. A real compile
+# or linking error does not match, prints its own output unchanged, and fails on
+# the first attempt - this is not `continue-on-error` in disguise.
+#
+# Usage:
+#   with_build_retry.sh LOG_FILE -- COMMAND [ARGS...]
+# Environment:
+#   BELOG_BUILD_ATTEMPTS  total attempts, default 2 (1 retry)
+#   BELOG_BUILD_RETRY_DELAY  seconds to wait before a retry, default 5
+set -euo pipefail
+
+if [[ $# -lt 3 || "$2" != "--" ]]; then
+  echo 'Usage: with_build_retry.sh LOG_FILE -- COMMAND [ARGS...]' >&2
+  exit 2
+fi
+
+log=$1
+shift 2
+attempts=${BELOG_BUILD_ATTEMPTS:-2}
+delay=${BELOG_BUILD_RETRY_DELAY:-5}
+if [[ ! "$attempts" =~ ^[1-9][0-9]*$ ]]; then
+  echo "BELOG_BUILD_ATTEMPTS must be a positive integer, got: $attempts" >&2
+  exit 2
+fi
+
+# The lines a transient fetch of the prebuilt SQLite produces. Narrow on
+# purpose: `Building native assets failed` alone would also cover a genuine
+# toolchain problem, so the download-specific text is what earns the retry.
+transient='jwt:expired|Unexpected response code: [0-9]{3}|CouldNotDownloadException|could not download SQLite|failed to download precompiled|Downloading libsqlite3.*failed'
+
+# `tee` is inside the retry loop, so the log holds only the last attempt:
+# `tool/ci/annotate_failure.sh` reads this file, and an annotation that mixes two
+# attempts would point at a stale error line.
+for ((attempt = 1; attempt <= attempts; attempt++)); do
+  set +o pipefail
+  "$@" 2>&1 | tee "$log"
+  status=${PIPESTATUS[0]}
+  set -o pipefail
+  if ((status == 0)); then
+    if ((attempt > 1)); then
+      echo "[with_build_retry] attempt ${attempt}/${attempts} succeeded (log: $log)"
+    fi
+    exit 0
+  fi
+  if ((attempt < attempts)) && grep -qE "$transient" "$log"; then
+    echo "[with_build_retry] attempt ${attempt}/${attempts} failed on a transient" \
+      "SQLite asset download; retrying once. Exit status ${status}."
+    sleep "$delay"
+    continue
+  fi
+  break
+done
+
+if grep -qE "$transient" "$log"; then
+  echo "[with_build_retry] giving up after ${attempts} attempts; the last attempt" \
+    "still reports the asset download. Check GitHub Releases availability before" \
+    "suspecting this commit (docs/ci-observability.md)." >&2
+fi
+exit "$status"
