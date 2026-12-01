@@ -37,6 +37,11 @@ jobs:
         run: bash tool/ci/test_ci_scripts.sh
       - name: Check documentation claims
         run: bash tool/ci/check_doc_claims.sh
+      # Both directions of gate drift: docs must not cite a script that never
+      # landed, and no `tool/ci/check_*` may land without a fixture that proves
+      # it still bites (docs/ci-observability.md).
+      - name: Check CI tooling self-consistency
+        run: python3 tool/ci/check_ci_tooling.py
       - name: Test release validation rules
         run: python3 -m unittest discover -s tool/release -p 'test_*.py' -v
       - name: Test 16 KiB ELF validation
