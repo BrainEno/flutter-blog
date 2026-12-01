@@ -113,4 +113,82 @@ void main() {
       reason: 'the old purple seed is what this screen is being rescued from',
     );
   });
+
+  testWidgets('a busy store is retried, and the retry does reach boot again', (
+    tester,
+  ) async {
+    // 分类发生在启动层，重试也从这里发起：视图不认识 SQLite，只负责把
+    // "可以再试一次"这句话变成一个按钮。
+    var attempts = 0;
+    await tester.pumpWidget(
+      NoWaveBootApp(
+        boot: () async {
+          attempts++;
+          if (attempts == 1) {
+            throw StateError(
+              'SqliteException(5): while executing, database is locked (code 5)',
+            );
+          }
+        },
+        appBuilder: _stubApp,
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byType(StartupFailureApp), findsOneWidget);
+    expect(find.text('存储暂时繁忙 · Storage is busy'), findsOneWidget);
+    expect(
+      find.textContaining('env.example.json'),
+      findsNothing,
+      reason: '这一次坏的不是配置',
+    );
+
+    // 只在报错屏还挂着的时候滚动：那一支没有幕布的周期 ticker，
+    // `ensureVisible` 内部的 settle 才敢用（重试之后就不敢了）。
+    await tester.ensureVisible(find.text('重试 · Retry'));
+    await tester.tap(find.text('重试 · Retry'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(attempts, 2, reason: '按钮按下必须重跑 boot，而不是只把幕布掀开');
+    expect(
+      find.byType(StartupFailureApp),
+      findsNothing,
+      reason: '重跑期间报错页必须跟着下去',
+    );
+    // 这里不断言幕布：第二次 boot 已经成功，`_ready` 一旦为真，app 就先进树、
+    // 幕布只是还没抬完（CI 第一轮红的就是我去猜幕布状态）。断言只挑这条接线保证
+    // 得了的两件事：boot 又跑了一次，失败页让位给了 app。
+    expect(
+      find.text('app'),
+      findsOneWidget,
+      reason: '这一次不是只把幕布掀开：boot 成功之后 app 已经插在占位层上',
+    );
+  });
+
+  testWidgets('a config failure keeps its own advice and no retry button', (
+    tester,
+  ) async {
+    var attempts = 0;
+    await tester.pumpWidget(
+      NoWaveBootApp(
+        boot: () async {
+          attempts++;
+          throw StateError('API_BASE_URL is missing');
+        },
+        appBuilder: _stubApp,
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(
+      find.textContaining('env.example.json'),
+      findsOneWidget,
+      reason: '分类只在报错像存储占用时才改文案；其余一切照原样',
+    );
+    expect(find.text('重试 · Retry'), findsNothing);
+    expect(attempts, 1);
+  });
 }

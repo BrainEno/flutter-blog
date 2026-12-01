@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/storage/app_database.dart';
+import 'package:belog/core/storage/database_busy_retry.dart';
 import 'package:belog/features/local_library/data/local_article_repository_impl.dart';
 import 'package:belog/features/local_library/data/sqlite_local_article_store.dart';
 import 'package:belog/features/local_library/domain/local_article.dart';
@@ -27,7 +29,9 @@ const _id = 'local:0123456789abcdef';
 /// - or two isolates - on one file contend the way two launches of the app
 /// would. [LocalTestDatabase.openLikeTheApp] gives those handles the production
 /// `setup` (WAL and `PRAGMA busy_timeout = 5000`), which is what makes a loser
-/// wait and then fail rather than hang forever.
+/// wait and then fail rather than hang forever. `launchLikeTheApp` is the same
+/// handle with the shorter probe timeout a real launch opens with, plus the
+/// retries around it - which is where "the launch says wait" gets tested.
 ///
 /// The boundary that did not move: a connection cannot be killed. Dropping a
 /// handle leaves it locked and mid-transaction inside this process, which is the
@@ -364,6 +368,78 @@ void main() {
       );
       ok(await saverRepo.commit(article(body: '第二次提交'), expectedRevision: 1));
       expect(await otherStore.getAutosave(_id), isNull);
+    },
+    timeout: const Timeout(Duration(seconds: 60)),
+  );
+
+  test(
+    'a launch that cannot get the lock names the lock instead of the install',
+    () async {
+      // 启动页靠 `isDatabaseBusy` 决定给哪一句指引，所以这个谓词必须对**真的**
+      // drift/sqlite3 报错成立——手写的字符串想让它是真的它就是真的，那一条留给
+      // 单元测试去钉形状，这里钉的是现实。
+      harness = await LocalTestDatabase.create('launch-busy');
+      writeV6Cache(harness);
+      final holder = raw.sqlite3.open(harness.file.path);
+      addTearDown(holder.close);
+      holder.execute('PRAGMA busy_timeout = 100');
+      holder.execute('BEGIN IMMEDIATE');
+
+      final failure = await harness.launchFailure();
+      expect(failure, isNot('opened'), reason: '锁还握着，启动就该失败；悄悄成功才是问题');
+      expect(
+        isDatabaseBusy(failure),
+        isTrue,
+        reason: '认不出这次 BUSY，启动页就会把"稍等"说成"安装坏了"：$failure',
+      );
+
+      // 放弃的那一次不许把文件卡住：锁仍然只属于持有者，它提交之后一次正常启动
+      // 就能打开并把迁移做完——这才是"失败时先关句柄"那条注释的实际后果。
+      holder.execute('COMMIT');
+      final launched = await harness.launchLikeTheApp();
+      expect(await harness.userVersion(), 23);
+      expect(await harness.countRows('blog_cache'), 2);
+      expect(
+        await harness.objectNames(),
+        isNot(contains('blog_cache_v6')),
+        reason: '重来的这一次必须干净地收尾，不能带着上一次的残骸',
+      );
+      expect(launched.schemaVersion, 23);
+    },
+    timeout: const Timeout(Duration(seconds: 60)),
+  );
+
+  test(
+    'a launch that only had to wait out a short migration reports nothing',
+    () async {
+      // 迁移是一次事务，锁早晚会放。这里要的是"等得起"，而**退避的间隔**才是盖住
+      // 锁的那一层：CI 实测，锁被握着时最先抛的是 `setup` 里的
+      // `PRAGMA journal_mode = WAL`，那条不吃 `busy_timeout`、当场失败（探针因此几
+      // 毫秒内连败六次）。所以每次重试之间必须真的等一会儿：50 ms 起、倍增封顶，六次
+      // 累计超过一秒，才够到占锁方 150 ms 后的提交。断言只写最终状态——第几次成功是
+      // 调度，不是契约。
+      harness = await LocalTestDatabase.create('launch-retry');
+      writeV6Cache(harness, rows: 3);
+      final holder = raw.sqlite3.open(harness.file.path);
+      addTearDown(holder.close);
+      holder.execute('PRAGMA busy_timeout = 100');
+      holder.execute('BEGIN IMMEDIATE');
+      unawaited(
+        Future<void>.delayed(const Duration(milliseconds: 150), () {
+          holder.execute('COMMIT');
+        }),
+      );
+
+      final launched = await harness.launchLikeTheApp(
+        initialDelay: const Duration(milliseconds: 50),
+      );
+      expect(
+        await harness.userVersion(),
+        23,
+        reason: '重试把一次暂时的占用变成了没人需要知道的一次等待',
+      );
+      expect(await harness.countRows('blog_cache'), 3);
+      expect(launched, isA<AppDatabase>());
     },
     timeout: const Timeout(Duration(seconds: 60)),
   );

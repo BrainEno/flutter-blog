@@ -146,6 +146,198 @@ class DocumentationClaimCheckTest(unittest.TestCase):
             f"# Docs\n\n{STATUS}\n[Guide](guide.md)\n[Storage](sqlite-storage.md)\n",
         )
 
+    def give_ladder(
+        self,
+        code_version: int,
+        doc_version: int,
+        steps: list[int],
+        rows: list[tuple[int, str]],
+    ) -> None:
+        """Writes the two sides the per-step parity compares.
+
+        [steps] are the versions `onUpgrade` migrates through; [rows] are the
+        version table's entries, so a fixture can put a row where the ladder has
+        no step (or the other way round) and see which of the two files the gate
+        blames.
+        """
+        ladder = "\n".join(
+            f"      if (from < {step}) {{" for step in sorted(steps)
+        )
+        body = "\n".join(f"| {number} | {text} |" for number, text in rows)
+        self.write(
+            "lib/core/storage/app_database.dart",
+            "class AppDatabase {\n"
+            f"  int get schemaVersion => {code_version};\n"
+            "  Migration get migration => Migration(\n"
+            "    onUpgrade: (m, from, to) => transaction(() async {\n"
+            f"{ladder}\n"
+            "      }),\n"
+            "    );\n"
+            "}\n",
+        )
+        self.write(
+            "docs/sqlite-storage.md",
+            f"# Storage\n\n{STATUS}\n"
+            f"`schemaVersion` is {doc_version}.\n\n"
+            "| Version | Change |\n"
+            "| --- | --- |\n"
+            f"{body}\n",
+        )
+        self.write(
+            "docs/README.md",
+            f"# Docs\n\n{STATUS}\n[Guide](guide.md)\n[Storage](sqlite-storage.md)\n",
+        )
+
+    def test_step_without_a_row_is_rejected(self) -> None:
+        # The whole point of going per-version: a table that ends at the right
+        # number can still be missing the row a reviewer would have read.
+        self.give_ladder(3, 3, [2, 3], [(1, "Initial SQLite schema"), (2, "v2 row")])
+
+        result = self.run_check()
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(
+            "docs/sqlite-storage.md: AppDatabase migrates through v3 but the "
+            "version table has no row for it",
+            result.stderr,
+        )
+
+    def test_row_without_a_step_needs_a_drop_note(self) -> None:
+        # A row for a version nobody migrates through is only honest while it says
+        # why - otherwise it reads like a migration that got lost.
+        self.give_ladder(
+            4,
+            4,
+            [2, 4],
+            [
+                (1, "Initial SQLite schema"),
+                (2, "v2 row"),
+                (3, "A recovery store nobody rebuilt"),
+                (4, "v4 row"),
+            ],
+        )
+
+        result = self.run_check()
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(
+            "docs/sqlite-storage.md: row v3 has no migration step and no "
+            "`dropped in vN` explanation",
+            result.stderr,
+        )
+
+    def test_drop_note_must_point_at_a_step_that_exists(self) -> None:
+        # The exemption is a claim, not a keyword: naming a version the ladder
+        # does not have is exactly as misleading as naming nothing.
+        self.give_ladder(
+            4,
+            4,
+            [2, 4],
+            [
+                (1, "Initial SQLite schema"),
+                (2, "v2 row"),
+                (3, "v3 row (dropped in v9)"),
+                (4, "v4 row"),
+            ],
+        )
+
+        result = self.run_check()
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(
+            "row v3 says v9 dropped it, and the ladder has no such step",
+            result.stderr,
+        )
+
+    def test_row_without_a_step_but_a_real_drop_note_passes(self) -> None:
+        # The shape of the repository's own v14-v16 rows: kept, explained, and
+        # pointing at v22, which is a step.
+        self.give_ladder(
+            4,
+            4,
+            [2, 4],
+            [
+                (1, "Initial SQLite schema"),
+                (2, "v2 row"),
+                (3, "v3 row (dropped in v4)"),
+                (4, "v4 row"),
+            ],
+        )
+
+        result = self.run_check()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_ladder_comment_naming_the_wrong_version_is_rejected(self) -> None:
+        self.give_ladder(
+            3,
+            3,
+            [2, 3],
+            [(1, "Initial SQLite schema"), (2, "v2 row"), (3, "v3 row")],
+        )
+        # Renumbering the ladder without its prose: both files still agree about
+        # the numbers, and only the code contradicts itself.
+        self.write(
+            "lib/core/storage/app_database.dart",
+            "class AppDatabase {\n"
+            "  int get schemaVersion => 3;\n"
+            "  Migration get migration => Migration(\n"
+            "    onUpgrade: (m, from, to) => transaction(() async {\n"
+            "      if (from < 2) {\n"
+            "        // v2 adds a column.\n"
+            "      }\n"
+            "      if (from < 3) {\n"
+            "        // v4 added only an index.\n"
+            "      }\n"
+            "    }),\n"
+            "  );\n"
+            "}\n",
+        )
+
+        result = self.run_check()
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(
+            "lib/core/storage/app_database.dart: a `// v4` comment sits inside "
+            "the `from < 3` step",
+            result.stderr,
+        )
+
+    def test_duplicate_and_missing_baseline_rows_are_rejected(self) -> None:
+        # Two rows for one version read as coverage while hiding a hole, and a
+        # table that never states v1 has nothing for the other rows to count from.
+        self.give_ladder(
+            2,
+            2,
+            [2],
+            [(2, "v2 row"), (2, "v2 row again")],
+        )
+
+        result = self.run_check()
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("v2 appears in the version table twice", result.stderr)
+        self.assertIn("does not state v1, the baseline", result.stderr)
+
+    def test_step_beyond_the_declared_version_is_rejected(self) -> None:
+        # A ladder that migrates past its own `schemaVersion` cannot be
+        # documented into consistency, so the gate says so instead of comparing.
+        self.give_ladder(
+            2,
+            2,
+            [2, 5],
+            [(1, "Initial SQLite schema"), (2, "v2 row")],
+        )
+
+        result = self.run_check()
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(
+            "lib/core/storage/app_database.dart: `if (from < 5)` is outside "
+            "2..2 - the versions a ladder may own",
+            result.stderr,
+        )
+
     def test_matching_schema_version_passes(self) -> None:
         self.give_storage_pair(1, 1, 1)
 
