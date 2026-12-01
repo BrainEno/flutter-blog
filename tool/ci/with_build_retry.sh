@@ -57,8 +57,16 @@ transient='jwt:expired|Unexpected response code: [0-9]{3}|CouldNotDownloadExcept
 for ((attempt = 1; attempt <= attempts; attempt++)); do
   set +o pipefail
   "$@" 2>&1 | tee "$log"
-  status=${PIPESTATUS[0]}
+  statuses=("${PIPESTATUS[@]}")
+  status=${statuses[0]}
   set -o pipefail
+  if (( status == 0 && statuses[1] != 0 )); then
+    # The build was fine but the log could not be written - and the log is what
+    # `annotate_failure.sh` and the uploaded artifact are made of. ci.yml already
+    # treated that as a failure before this wrapper existed; `tool/mobile/
+    # test_workflow_contract.py` is the test that says so.
+    status=${statuses[1]}
+  fi
   if ((status == 0)); then
     if ((attempt > 1)); then
       echo "[with_build_retry] attempt ${attempt}/${attempts} succeeded (log: $log)"

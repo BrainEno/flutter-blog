@@ -344,6 +344,11 @@ EOF
 chmod +x "$tmp/build_outage.sh"
 expect_failure 'giving up after 2 attempts' env FAKE_CALLS="$tmp/calls-outage" BELOG_BUILD_RETRY_DELAY=0 bash "$retry" "$tmp/retry.log" -- bash "$tmp/build_outage.sh"
 [[ "$(grep -c attempt "$tmp/calls-outage")" == 2 ]]
+# A build that succeeds but cannot write its log still fails: the log is the
+# evidence, and `tool/mobile/test_workflow_contract.py` depends on that rule.
+: > "$tmp/calls-tailog"
+expect_failure 'No such file or directory' env FAKE_CALLS="$tmp/calls-tailog" \
+  bash "$retry" "$tmp/missing-dir/retry.log" -- bash "$tmp/build_ok.sh"
 expect_failure 'Usage:' bash "$retry" "$tmp/retry.log"
 expect_failure 'BELOG_BUILD_ATTEMPTS must be a positive integer'   env BELOG_BUILD_ATTEMPTS=0 bash "$retry" "$tmp/retry.log" -- bash "$tmp/build_ok.sh"
 

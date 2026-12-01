@@ -167,6 +167,10 @@ Original cause: Unexpected response code: 618 jwt:expired
   GitHub Releases 是否可用」，而不是静悄悄变绿。
 - 日志里**只保留最后一次尝试**（`tee` 在循环内）。否则 annotation 会指到上一次尝试
   的错误行——那种 annotation 比没有 annotation 更坏。
+- `tee` 自己失败仍算失败：wrapper 里保留 `statuses=("${PIPESTATUS[@]}")` 双状态检查
+  （构建与写日志都要为 0），因为日志就是 annotation 与 artifact 的全部材料。这条原本写在
+  ci.yml 的步骤里，现在由 wrapper 承担，而 `tool/mobile/test_workflow_contract.py` 改为
+  在被委派时**回头读 wrapper** 确认这件事仍然成立——它没有放松，只是换了地方钉。
 - 这是 `tool/ci/test_ci_scripts.sh` 里的 fixture 自测：transient→重试且第二次成功、
   真实编译错误→只跑一次、成功→只跑一次、持续故障→两次后失败并给出说明、参数非法→
   `Usage`/退出码校验。
