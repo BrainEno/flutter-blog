@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 
+import '../support/recording_local_exporter.dart';
 import '../support/settle.dart';
 
 final _zh = lookupAppLocalizations(const Locale('zh'));
@@ -182,6 +183,45 @@ void main() {
     },
   );
 
+  testWidgets('export refuses to call a failed read an empty library', (
+    tester,
+  ) async {
+    final repository = _ScriptedRepository()
+      ..rows[_id] = article(title: '还在盘上')
+      ..listFailure = const Failure(
+        'locked',
+        kind: FailureKind.storage,
+        code: LocalArticleFailureCodes.storage,
+      );
+    final exporter = RecordingLocalArticleExporter();
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: LocalLibraryPage(repository: repository, exporter: exporter),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('local-library-export')));
+    await settle(tester);
+    // 读失败时列表上方本来就印着同一句话，所以这里只认 snackbar 里那一条。
+    expect(
+      find.descendant(
+        of: find.byType(SnackBar),
+        matching: find.text(_zh.localLibraryLoadFailed),
+      ),
+      findsOneWidget,
+      reason: '「还没有可导出的文章」在这种情形下是假话：行可能都还在盘上',
+    );
+    expect(exporter.calls, isEmpty);
+    expect(
+      find.byKey(const ValueKey('local-export-format-backup')),
+      findsNothing,
+      reason: '读都读不到，就不该问作者要哪种格式',
+    );
+  }, timeout: const Timeout(Duration(seconds: 30)));
+
   testWidgets('a delete that fails leaves the article listed and says so', (
     tester,
   ) async {
@@ -197,7 +237,10 @@ void main() {
         locale: const Locale('zh'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: LocalLibraryPage(repository: repository),
+        home: LocalLibraryPage(
+          repository: repository,
+          exporter: RecordingLocalArticleExporter(),
+        ),
       ),
     );
     await settle(tester);
@@ -219,7 +262,10 @@ Future<void> _pumpEditor(
   required LocalArticleRepository repository,
   String? articleId,
 }) async {
-  final router = createLocalOnlyRouter(repository: () => repository);
+  final router = createLocalOnlyRouter(
+    repository: () => repository,
+    exporter: () => RecordingLocalArticleExporter(),
+  );
   addTearDown(router.dispose);
   await tester.pumpWidget(
     MaterialApp.router(
@@ -251,6 +297,7 @@ class _ScriptedRepository implements LocalArticleRepository {
   Failure? commitFailure;
   Failure? createFailure;
   Failure? deleteFailure;
+  Failure? listFailure;
   int commits = 0;
   @override
   Future<Either<Failure, List<LocalArticle>>> list({
@@ -259,6 +306,8 @@ class _ScriptedRepository implements LocalArticleRepository {
   }) async {
     // Filtering is the store's job and is tested there; the UI only needs a
     // list to render, so an unused parameter is not re-implemented here.
+    final listError = listFailure;
+    if (listError != null) return left(listError);
     return right(rows.values.toList());
   }
 

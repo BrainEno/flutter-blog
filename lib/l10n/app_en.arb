@@ -1432,5 +1432,21 @@
   "localEditorLeaveAnyway": "Leave anyway",
   "localEditorDeleteTitle": "Delete this article?",
   "localEditorDeleteMessage": "This removes the article from this device. This cannot be undone.",
-  "localEntryLabel": "Write locally"
+  "localEntryLabel": "Write locally",
+  "localLibraryExportAction": "Export as a file",
+  "localExportTitle": "Which file should this become?",
+  "localExportHint": "One file for the whole library; where it goes is up to the share sheet.",
+  "localExportBackupName": "JSON backup",
+  "localExportBackupShape": "Every field of every article, and this app can read it back.",
+  "localExportMarkdownName": "Markdown",
+  "localExportMarkdownShape": "One block per article, with the title, summary, tags and folder in front matter.",
+  "localExportTextName": "Plain text",
+  "localExportTextShape": "Titles and bodies only; tags, summary and folder are not written.",
+  "localExportNoteMetadataDropped": "tags, summary and folder are not in this format",
+  "localExportNoteFormatFlattened": "Markdown markers were written as plain characters",
+  "localExportLossHeader": "What this file does not carry",
+  "localExportDone": "The file is with the share sheet",
+  "localExportFailed": "Nothing was written; your library is untouched.",
+  "localExportEmpty": "There is nothing to export yet.",
+  "localExportShareTitle": "Local article library export"
 }

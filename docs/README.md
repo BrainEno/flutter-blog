@@ -27,7 +27,7 @@
 
 ## 架构决策与多来源
 
-- [架构决策记录索引](adr/README.md)：客户端为什么开始记 ADR、约定是什么、现有七条。
+- [架构决策记录索引](adr/README.md)：客户端为什么开始记 ADR、约定是什么、现有八条。
 - [0001 引入 ADR](adr/0001-record-architecture-decisions.md)、
   [0002 本地存储按来源命名空间](adr/0002-source-namespaced-local-storage.md)、
   [0003 内容源用能力声明](adr/0003-capability-declared-content-sources.md)（proposed）。
@@ -35,6 +35,7 @@
 - [0005 本地写入的原子性与拒绝原因区分](adr/0005-local-write-atomicity-and-conflict-reporting.md)（proposed）。
 - [0006 版本戳进迁移事务与真实并发打开](adr/0006-version-stamp-in-transaction-and-real-concurrent-openers.md)（proposed）。
 - [0007 启动时的存储占用与逐版文档门禁](adr/0007-launch-time-storage-contention-and-per-version-doc-parity.md)（proposed）。
+- [0008 本机库导出的形状与损失说明](adr/0008-local-library-export-shape-and-loss-reporting.md)（proposed）。
 - [多来源、本地优先：程序评估与分期计划](multi-source-program.md)：23 条验收按「谁能做」
   分堆、旧评估 8 个前置的复核结果、P0–P4 分期，以及需要 owner 提供的五项外部输入。
 - [朗读功能](read-aloud.md)：操作、平台语音和设备/隐私边界。
@@ -56,6 +57,8 @@
   一页的目录、一个布尔收据给措辞划的上限，以及不给服务端替它补理由的界面。
 - [离线书库](offline-library.md)：有界本地全文搜索、backend/语言隔离、清空范围与
   存储估算。
+- [本机文章库的导出](local-library-export.md)：整库一个文件的三种格式、有损转换怎么把丢
+  了什么说出来、以及为什么没有导入和 DOCX。
 - [发布队列](publish-queue.md)：离线/失败后的安全重试、幂等键、账号与后端隔离和
   已知限制。
 - [SQLite 存储](sqlite-storage.md)：schema 版本、迁移、Isar 移除与降级限制。

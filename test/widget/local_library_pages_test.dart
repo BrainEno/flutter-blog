@@ -5,6 +5,8 @@ import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/features/local_library/data/local_article_repository_impl.dart';
 import 'package:belog/features/local_library/data/sqlite_local_article_store.dart';
 import 'package:belog/features/local_library/domain/local_article.dart';
+import 'package:belog/features/local_library/domain/local_article_codec.dart';
+import 'package:belog/features/local_library/domain/local_article_export.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
 import 'package:belog/features/local_library/presentation/local_editor_page.dart';
 import 'package:belog/init_dependencies.dart';
@@ -17,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import '../support/recording_local_exporter.dart';
 import '../support/settle.dart';
 
 final _zh = lookupAppLocalizations(const Locale('zh'));
@@ -47,9 +50,14 @@ void main() {
   late AppDatabase database;
   late LocalArticleRepository repository;
 
+  /// The share sheet is not in this process: the page talks to the
+  /// [LocalArticleExporter] port, and this records what the author asked for.
+  late RecordingLocalArticleExporter exporter;
+
   setUp(() {
     database = AppDatabase(NativeDatabase.memory());
     repository = LocalArticleRepositoryImpl(SqliteLocalArticleStore(database));
+    exporter = RecordingLocalArticleExporter();
   });
 
   tearDown(() async {
@@ -57,7 +65,10 @@ void main() {
   });
 
   GoRouter localRouter() {
-    final router = createLocalOnlyRouter(repository: () => repository);
+    final router = createLocalOnlyRouter(
+      repository: () => repository,
+      exporter: () => exporter,
+    );
     addTearDown(router.dispose);
     return router;
   }
@@ -204,4 +215,144 @@ void main() {
       expect((await _listed(tester, repository)).single.title, 'Still writing');
     },
   );
+
+  testWidgets('export asks for a format and hands over exactly one file', (
+    tester,
+  ) async {
+    await tester.runAsync(
+      () => repository.create(
+        LocalArticle(
+          id: _id,
+          title: '要导出的稿子',
+          body: '正文',
+          createdAt: _t0,
+          updatedAt: _t0,
+        ),
+      ),
+    );
+    await _pumpLocalApp(tester, localRouter());
+    expect(find.text('要导出的稿子'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('local-library-export')));
+    await settle(tester);
+    for (final format in LocalLibraryExportFormat.values) {
+      expect(
+        find.byKey(ValueKey('local-export-format-${format.name}')),
+        findsOneWidget,
+        reason: '选择表里三种格式都要能被点到',
+      );
+    }
+
+    await tester.tap(
+      find.byKey(const ValueKey('local-export-format-markdown')),
+    );
+    await settle(tester);
+
+    expect(exporter.calls, hasLength(1));
+    expect(exporter.calls.single.format, LocalLibraryExportFormat.markdown);
+    expect(
+      exporter.calls.single.articles,
+      hasLength(1),
+      reason: '导出的就是列表里那一份，不是第二次查询的结果',
+    );
+    expect(exporter.calls.single.articles.single.title, '要导出的稿子');
+    expect(exporter.calls.single.shareTitle, _zh.localExportShareTitle);
+    expect(find.text(_zh.localExportDone), findsOneWidget);
+  });
+
+  testWidgets('an empty library says so instead of writing a file', (
+    tester,
+  ) async {
+    await _pumpLocalApp(tester, localRouter());
+
+    await tester.tap(find.byKey(const ValueKey('local-library-export')));
+    await settle(tester);
+
+    // 「还没有可导出的文章」这句在空库正文里本来就有一行，所以只认 snackbar。
+    expect(
+      find.descendant(
+        of: find.byType(SnackBar),
+        matching: find.text(_zh.localExportEmpty),
+      ),
+      findsOneWidget,
+    );
+    expect(exporter.calls, isEmpty, reason: '写一个空库的文件只是让作者以为自己有东西可看');
+    expect(
+      find.byKey(const ValueKey('local-export-format-text')),
+      findsNothing,
+      reason: '没有内容时不该再问格式',
+    );
+  });
+
+  testWidgets('what the file could not carry stays on the screen', (
+    tester,
+  ) async {
+    await tester.runAsync(
+      () => repository.create(
+        LocalArticle(
+          id: _id,
+          title: '带标签的',
+          body: '正文',
+          tags: const ['随笔'],
+          createdAt: _t0,
+          updatedAt: _t0,
+        ),
+      ),
+    );
+    exporter.file = const LocalExportFile(
+      fileName: 'belog-local-text-20261130-070502.txt',
+      contents: 'x',
+      notes: [ConversionNote(ConversionNoteCode.metadataDropped, 'detail')],
+    );
+    await _pumpLocalApp(tester, localRouter());
+
+    await tester.tap(find.byKey(const ValueKey('local-library-export')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('local-export-format-text')));
+    await settle(tester);
+
+    // 一条 snackbar 会自己消失；这份说明描述的是作者可能还在分享的同一个文件，
+    // 所以留在列表上方。
+    expect(find.byKey(const ValueKey('local-export-notes')), findsOneWidget);
+    expect(find.textContaining(_zh.localExportLossHeader), findsOneWidget);
+    expect(
+      find.textContaining(_zh.localExportNoteMetadataDropped),
+      findsOneWidget,
+      reason: '要说的是这个格式装不下什么，不是 codec 的英文 detail',
+    );
+    expect(
+      find.textContaining('detail'),
+      findsNothing,
+      reason: 'codec 的英文说明不进界面',
+    );
+  });
+
+  testWidgets('a failed export says nothing was written', (tester) async {
+    await tester.runAsync(
+      () => repository.create(
+        LocalArticle(
+          id: _id,
+          title: '写不出去的',
+          body: '正文',
+          createdAt: _t0,
+          updatedAt: _t0,
+        ),
+      ),
+    );
+    exporter.failure = StateError('no share target');
+    await _pumpLocalApp(tester, localRouter());
+
+    await tester.tap(find.byKey(const ValueKey('local-library-export')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('local-export-format-backup')));
+    await settle(tester);
+
+    expect(find.text(_zh.localExportFailed), findsOneWidget);
+    expect(
+      find.text(_zh.localExportDone),
+      findsNothing,
+      reason: '同一件事不能既报成功又报失败',
+    );
+    expect(exporter.calls, hasLength(1));
+  });
 }
