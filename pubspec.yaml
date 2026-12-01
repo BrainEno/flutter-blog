@@ -85,12 +85,19 @@ dev_dependencies:
   # Raw SQLite handle for building pre-migration database fixtures in
   # storage tests (the app itself only talks to Drift).
   #
-  # Keep the floor low on purpose. sqlite3 >=3.6.0 depends on hooks ^2.2.0,
-  # which pulls record_use and therefore meta ^1.19.0; an older local Flutter
-  # SDK pins an older meta, so `flutter pub get` fails before anything can
-  # run (the pinned CI SDK keeps the locked 3.8.0). Drift itself accepts
-  # sqlite3 ^3.4.0, so 3.5.2 resolves with the older SDK's meta.
-  sqlite3: ^3.5.2
+  # The floor is the version CI locks, deliberately. It used to sit at ^3.5.2
+  # so that an older local Flutter SDK could still resolve: sqlite3 >=3.6.0
+  # needs hooks ^2.2.0 -> record_use -> meta ^1.19.0, and pub solved to 3.5.2
+  # there - a combination no CI job ever ran. The lock carries meta 1.19.0 and
+  # hooks 2.2.0 anyway, so pinning and floor now agree; an SDK too old for that
+  # meta should be upgraded rather than the floor lowered (docs/troubleshooting.md).
+  #
+  # "dev-only" describes who *declares* it, not what it reaches: pub resolves one
+  # version, Drift's runtime accepts sqlite3 ^3.4.0 and shares that version, and
+  # sqlite3 >=3.6.0 loads its native library through a build hook - so a bump
+  # here also changes what the mobile builds ship. That is why a sqlite3 change
+  # is reviewed on the Android/iOS jobs, not on `flutter test` alone.
+  sqlite3: ^3.9.2
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is

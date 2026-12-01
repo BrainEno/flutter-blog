@@ -1,6 +1,6 @@
 # SQLite storage
 
-> 状态：active ｜ 最后核对：2026-11-30 @ 09907d0
+> 状态：active ｜ 最后核对：2026-12-01 @ ba13882
 
 Drift on SQLite is the **only** local store: theme preference, drafts, the
 bounded article cache, reading history, read-aloud preferences, the no-wave
@@ -109,6 +109,12 @@ AppDatabase.open(file)` 返回的是一个还没打开任何东西的句柄—�
 `busy_timeout`、当场失败，所以覆盖它的是**重试之间的退避**，而不是探针时长；探针时长管的是等锁发生在查询/
 迁移阶段那一半。分不出来的错误一律照原样抛：坏文件、只读目录、schema 不认，都还是那一次失败、那一句提示。
 `AppDatabase.open(file)` 因此只允许被 `openForLaunch` 调用，源码扫描盯着这一点。
+
+**那条「先关掉句柄」的收尾，版本号也算一个前提。** `createInBackground` 的句柄活在 worker isolate 里，
+而放弃重试时主 isolate 会去关它——`sqlite3.dart` 3.9.2 修的正是这个形状：isolate 在语句/数据库正被关闭时被
+杀掉，native finalizer 会在已释放的句柄上再跑一次，崩在 `sqlite3_finalize`。本仓库没有复现过这个崩溃，
+写在这里是为了说清 #397 那次 bump 的位置：`pubspec.lock` 里只有一个 `sqlite3`，它同时是 Drift 运行期与
+移动端 build hook 用的那一个，所以「dev 依赖」只说明谁声明它，不说明它够不着产物。
 
 **并发把一件被当成已解决的事问了出来。** 排队等锁那一方手里的 `from` 是抢锁*之前*读到的旧号码；号码
 落后不会让整段阶梯重跑，只会让它**之上**的步骤跑一遍，所以杀伤面随号码而变。停在 v6 的文件（本轮 CI 上

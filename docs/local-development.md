@@ -1,6 +1,6 @@
 # 本地开发
 
-> 状态：active ｜ 最后核对：2026-11-19 @ 949a967
+> 状态：active ｜ 最后核对：2026-12-01 @ ba13882
 
 > 从根 README 移出（#298）。根 README 只保留「快速开始」；常见启动阻塞见
 > [本地启动排障](troubleshooting.md)。
@@ -135,9 +135,10 @@ flutter pub upgrade --major-versions # 或逐个改 pubspec.yaml
 flutter pub get
 ```
 
-`drift`（当前精确锁定，见 `docs/sqlite-storage.md`）和 `sqlite3`（下限故意放低，
-旧 SDK 才能求解，见 `pubspec.yaml` 注释与 [本地启动排障](troubleshooting.md)）的约束
-都有原因，不要顺手改高下限。`flutter_lints` 没有这类限制：2026-11 已升到 6
+`drift`（当前精确锁定，见 `docs/sqlite-storage.md`）和 `sqlite3` 的约束都有原因：后者
+的下限是 `^3.9.2`，与 CI 锁定的那一版相同（#397 起）。之前它压到 `^3.5.2` 去迁就更旧的
+本地 SDK，理由与影响面见 `pubspec.yaml` 注释与 [本地启动排障](troubleshooting.md)——
+要支持更旧的 SDK 请升 SDK，别把下限降回去。`flutter_lints` 没有这类限制：2026-11 已升到 6
 （`lints` 6.1），新规则 `use_null_aware_elements`（`if (x != null) x` 写成 `?x`）与
 `unnecessary_underscores`（`__` 写成 `_`）已在全仓库修完。`go_router` 同月从 14 升到 18：
 路径从 15 起区分大小写（应用内路径都是小写常量，深链统一改写成 `/view/<slug>`，

@@ -42,6 +42,62 @@ class DocumentationClaimCheckTest(unittest.TestCase):
             text=True,
         )
 
+    def test_stale_dependency_pin_claim_in_prose_is_reported(self) -> None:
+        # The number a developer pastes when `flutter pub get` cannot solve must
+        # be the one pubspec declares; a bump that forgets the prose is a lie
+        # that still looks like an instruction.
+        self.write("pubspec.yaml", "dev_dependencies:\n  sqlite3: ^3.9.2\n")
+        self.write(
+            "docs/guide.md",
+            f"# Guide\n\n{STATUS}\n"
+            "When `sqlite3` fails to solve, the floor is `^3.5.2` on purpose.\n",
+        )
+
+        result = self.run_check()
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("but pubspec.yaml declares ^3.9.2", result.stderr)
+        self.assertIn("docs/guide.md", result.stderr)
+
+    def test_history_written_next_to_the_current_pin_passes(self) -> None:
+        # Prose may explain why the floor moved by naming the old value, as long
+        # as the paragraph also carries the one that is true now.
+        self.write("pubspec.yaml", "dev_dependencies:\n  sqlite3: ^3.9.2\n")
+        self.write(
+            "docs/guide.md",
+            f"# Guide\n\n{STATUS}\n"
+            "`sqlite3` sits at `^3.9.2`; it used to be `^3.5.2` to help old SDKs.\n",
+        )
+
+        result = self.run_check()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_prose_about_the_package_without_a_constraint_is_untouched(self) -> None:
+        self.write("pubspec.yaml", "dev_dependencies:\n  sqlite3: ^3.9.2\n")
+        self.write(
+            "docs/guide.md",
+            f"# Guide\n\n{STATUS}\n"
+            "`sqlite3` >=3.6.0 loads its native library through a build hook.\n",
+        )
+
+        result = self.run_check()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_pin_check_skips_when_the_fixture_has_no_pubspec(self) -> None:
+        # Every other fixture in this file has no pubspec.yaml; the pin rule must
+        # stay silent rather than invent a default constraint.
+        self.write(
+            "docs/guide.md",
+            f"# Guide\n\n{STATUS}\nThe `sqlite3` floor is `^1.2.3`.\n",
+        )
+
+        result = self.run_check()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+
     def test_valid_living_and_archived_documents_pass(self) -> None:
         self.write(
             "docs/archive/review.md",

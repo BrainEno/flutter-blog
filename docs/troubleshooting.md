@@ -1,6 +1,6 @@
 # 本地启动排障
 
-> 状态：active ｜ 最后核对：2026-11-19 @ de5e8bc
+> 状态：active ｜ 最后核对：2026-12-01 @ ba13882
 
 > 从根 README 移出（#298）。配置与脚本用法见 [本地开发](local-development.md)，
 > 连通性证据的边界见 [API 连通性证据](api-connectivity-evidence.md)。
@@ -24,16 +24,30 @@
   哈希或关闭校验；`run_android.cmd` 会在明确的哈希不符时向官方 `https://pub.dev`
   重试一次，继续使用 Pub 的锁文件完整性校验，随后以 `flutter run --no-pub` 启动，
   避免再次访问坏镜像。若机器无法访问 `pub.dev`，需要恢复官方源连通性，或换用能返回
-  锁定原始归档的可信镜像；
-  `FLUTTER_STORAGE_BASE_URL`（Flutter SDK/引擎下载源）不受影响。
+  锁定原始归档的可信镜像：`PUB_HOSTED_URL`（包下载镜像）与 `FLUTTER_STORAGE_BASE_URL`
+  （Flutter SDK/引擎下载源）都只是开发机上的环境变量，仓库不给它们设默认值。别把
+  「CI 也是这样配的」当成前提：`.github/workflows/flutter-test.yml` 里唯一设置
+  `PUB_HOSTED_URL` 的作业是 `env-contract`，它存在的目的恰恰是断言「镜像覆盖真的生效」，
+  而 `flutter-test`、`flutter-analyze`、`android-release-check` 都不设 Pub 源、直连
+  `pub.dev`。也就是说 PR 的红/绿与你本地用哪个镜像无关，反过来也一样——不要把自己
+  机器上的 `PUB_HOSTED_URL` 顺手写进 PR 的 workflow，那会让「CI 绿」不再等价于
+  「官方源可用」。
 - **`flutter pub get` 版本求解失败（`sqlite3` / `hooks` / `record_use` / `meta`）**：
-  旧 Flutter SDK 把 `meta` 固定在旧版本，而 `sqlite3 >=3.6.0` 经 `hooks`
-  → `record_use` 要求 `meta ^1.19.0`，于是报 `version solving failed`。dev-only 的
-  `sqlite3` 约束已放宽到 `^3.5.2`（应用本身只用 Drift，它接受 `^3.4.0`），pub 会在
-  旧 SDK 上解析到 3.5.2；固定版本的 CI 仍按 `pubspec.lock` 使用 3.8.0。若本地 lock
-  仍按旧约束卡住，运行一次 `flutter pub upgrade sqlite3` 再启动，不要为了本地调试
-  改回更高的下限。注意 CI 只在固定版本上验证，3.5.2 这一组合没有 CI 作业覆盖；
-  出现构建钩子（native assets）错误时仍应升级到固定版本。
+  `sqlite3 >=3.6.0` 经 `hooks` → `record_use` 要求 `meta ^1.19.0`。dev-only 的
+  `sqlite3` 下限现在就是 `^3.9.2`，与 `pubspec.lock` 锁定的那一个版本相同——这是 2026-12
+  起有意的选择。在此之前它被压到 `^3.5.2`，只是为了让更旧的本地 SDK 也能求解，
+  代价是换来一个 CI 从来没跑过的组合。上限这条不会挡任何人：`sqlite3` 3.9.2 要求
+  `sdk >=3.10.0`，而本仓库的 `environment.sdk` 下限也是 `>=3.10.0`，能构建这个 app 的
+  SDK 就能装它。所以遇到求解失败请升级 Flutter/Dart SDK，**不要**把下限改回去。
+  另一条不用动的理由：pub 只解析出一个 `sqlite3` 版本，Drift 的运行期与它共用，而
+  `sqlite3 >=3.6.0` 的原生库由 build hook（native assets）提供——也就是说这个 dev
+  依赖同样影响移动端产物，验证它的不是只有 `flutter test`，还有 Android/iOS 作业。
+  若在 CI 里看到 `Target build_hooks failed: Building native assets failed`，先去日志里找
+  `Unexpected response code: 618 jwt:expired`：build hook 是用 runner 的 GitHub 令牌去
+  `github.com/simolus3/sqlite3.dart/releases` 取预编译的 `libsqlite3.*.dylib/.so`，令牌在执行
+  中途过期就会这样失败。看到它是**重跑**，不是改版本或加超时（3.9.1 只是把这条下载失败的
+  报错信息写清楚了，改不了过期本身）。本地若被旧 lock 卡住，跑一次
+  `flutter pub get`（不是 `pub upgrade`，锁文件已是真相）。
 - **启动后白屏**：现在不会再白屏。缺少 `API_BASE_URL`、地址非法或本地存储
   打不开时，首帧显示“无法启动 · Unable to start”，包含原始原因和修复命令
   （复制 `env.example.json` 为 `env.json`，或用启动脚本运行；启动脚本首次会
