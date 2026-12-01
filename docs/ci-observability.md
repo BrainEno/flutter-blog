@@ -1,6 +1,6 @@
 # CI Validation and Observability
 
-> 状态：active ｜ 最后核对：2026-12-01 @ 10b2808
+> 状态：active ｜ 最后核对：2026-12-01 @ a7b06d7
 
 ## Validation layers
 
@@ -142,6 +142,23 @@ mock 控制流测试，并在 macOS 上编译 iOS debug 模拟器版本、运行
 envelope/401 刷新重放、会话刷新单飞、contentBlocks 编解码、Markdown 渲染
 （结构/样式/原始 HTML 惰性/javascript: 链接不可点）、阅读历史（去重/排序/
 按账号隔离/清空/v2→v3 升级）、导出文档形状、分享 URL 构造等。
+
+## `check_ci_tooling.py`：门的门（2026-12-01）
+
+`tool/ci/check_ci_tooling.py` 只管两件事，都是这个 session 里真实踩过的：
+
+- **文档不许引用不存在的脚本**（R1）。范围是 `AGENTS.md`、`docs/ci-observability.md`、
+  `docs/architecture.md`、`docs/sqlite-storage.md`、`docs/releasing.md` 与 `docs/adr/*.md`；
+  同一行写了「拟/尚未/proposed」的按「计划」放行。`docs/archive/**`、`docs/code-audit.md`
+  与两份规划文档（`multi-source-program.md`、`notion-content-source-assessment.md`）**不在范围内**：
+  前两者是某天的快照，为了让检查变绿去改记录等于把它毁掉；后者的工作正是点出一个
+  未来 PR 该新增哪个脚本。
+- **每个 `tool/ci/check_*` 必须自带自测**（R2）：要么有 `tool/ci/test_<名>.py`（CI 用
+  `python3 -m unittest discover -s tool/ci -p 'test_check*.py' -v` 跑），要么在
+  `tool/ci/test_ci_scripts.sh` 里有 fixture。没人演过的门，和已经坏掉的门，从外部看一模一样。
+
+两条都由 `tool/ci/test_check_ci_tooling.py` 自测（11 例，含「快照目录豁免」这条也被钉住）。
+本仓库今天对 R1 是干净的——这条规则的存在是为了让它保持干净，不是为了修旧账。
 
 ## `with_build_retry.sh`：构建重试的边界（2026-12-01）
 
