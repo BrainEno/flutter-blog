@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:belog/app.dart';
+import 'package:belog/core/content_source/content_source_registry.dart';
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/l10n/locale_bloc.dart';
@@ -8,7 +9,6 @@ import 'package:belog/core/storage/database_busy_retry.dart';
 import 'package:belog/boot/boot_sequence.dart';
 import 'package:belog/boot/no_wave_splash_screen.dart';
 import 'package:belog/boot/startup_failure_app.dart';
-import 'package:belog/boot/startup_mode.dart';
 import 'package:belog/core/theme/app_palette.dart';
 import 'package:belog/core/theme/theme_bloc.dart';
 import 'package:belog/core/utils/app_logger.dart';
@@ -118,8 +118,8 @@ class _NoWaveBootAppState extends State<NoWaveBootApp> {
   Widget _buildApp() {
     final builder = widget.appBuilder;
     if (builder != null) return builder();
-    if (serviceLocator<StartupMode>() == StartupMode.localOnly) {
-      // No account and no session exist in this mode, so the providers that
+    if (!serviceLocator<ContentSourceRegistry>().providesRemoteRoutes) {
+      // No account and no session exist in this launch, so the providers that
       // read them are not created at all.
       return MultiBlocProvider(
         providers: [

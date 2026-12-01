@@ -288,6 +288,70 @@ expect_failure 'Expected debug and release APKs' run_android_debug_fixture MOCK_
 rm "$tmp/android/gradlew"
 expect_failure 'Gradle wrapper is missing' run_android_debug_fixture
 
+# The build wrapper may re-run exactly the transient SQLite-asset failure, and
+# must never swallow a real one. `package:sqlite3`'s hook downloads the
+# prebuilt library with no retry of its own, and GitHub answers a queued
+# release-asset request with a 618 `jwt:expired` - the same tree was green and
+# then red minutes apart on 2026-12-01, which is why this exists.
+retry="$tmp/tool/ci/with_build_retry.sh"
+cat > "$tmp/build_transient.sh" <<'EOF'
+#!/usr/bin/env bash
+printf 'attempt\n' >> "$FAKE_CALLS"
+if (( $(grep -c attempt "$FAKE_CALLS") < 2 )); then
+  echo 'Target build_hooks failed: Building native assets failed' >&2
+  echo 'Original cause: Unexpected response code: 618 jwt:expired' >&2
+  exit 1
+fi
+echo 'built after a retry'
+EOF
+cat > "$tmp/build_real.sh" <<'EOF'
+#!/usr/bin/env bash
+printf 'attempt\n' >> "$FAKE_CALLS"
+echo "lib/main.dart:3:10: Error: Method not found: 'gone'." >&2
+exit 1
+EOF
+cat > "$tmp/build_ok.sh" <<'EOF'
+#!/usr/bin/env bash
+printf 'attempt\n' >> "$FAKE_CALLS"
+echo 'built'
+EOF
+chmod +x "$tmp/build_transient.sh" "$tmp/build_real.sh" "$tmp/build_ok.sh"
+run_retry() {
+  env FAKE_CALLS="$1" BELOG_BUILD_RETRY_DELAY=0 bash "$retry" "$tmp/retry.log" --     bash "$2"
+}
+: > "$tmp/calls-transient"
+run_retry "$tmp/calls-transient" "$tmp/build_transient.sh" >/dev/null
+[[ "$(grep -c attempt "$tmp/calls-transient")" == 2 ]]
+grep -Fxq 'built after a retry' "$tmp/retry.log"
+# The log holds only the attempt that mattered, so annotate_failure.sh cannot
+# point at a stale error line from the first try.
+! grep -Fq 'jwt:expired' "$tmp/retry.log"
+: > "$tmp/calls-real"
+expect_failure "Method not found: 'gone'" run_retry "$tmp/calls-real" "$tmp/build_real.sh"
+[[ "$(grep -c attempt "$tmp/calls-real")" == 1 ]]
+: > "$tmp/calls-ok"
+run_retry "$tmp/calls-ok" "$tmp/build_ok.sh" >/dev/null
+[[ "$(grep -c attempt "$tmp/calls-ok")" == 1 ]]
+# Still bounded: an outage that outlasts the retry budget fails the job rather
+# than pretending, and names what to check.
+: > "$tmp/calls-outage"
+cat > "$tmp/build_outage.sh" <<'EOF'
+#!/usr/bin/env bash
+printf 'attempt\n' >> "$FAKE_CALLS"
+echo 'Unexpected response code: 618 jwt:expired' >&2
+exit 1
+EOF
+chmod +x "$tmp/build_outage.sh"
+expect_failure 'giving up after 2 attempts' env FAKE_CALLS="$tmp/calls-outage" BELOG_BUILD_RETRY_DELAY=0 bash "$retry" "$tmp/retry.log" -- bash "$tmp/build_outage.sh"
+[[ "$(grep -c attempt "$tmp/calls-outage")" == 2 ]]
+# A build that succeeds but cannot write its log still fails: the log is the
+# evidence, and `tool/mobile/test_workflow_contract.py` depends on that rule.
+: > "$tmp/calls-tailog"
+expect_failure 'No such file or directory' env FAKE_CALLS="$tmp/calls-tailog" \
+  bash "$retry" "$tmp/missing-dir/retry.log" -- bash "$tmp/build_ok.sh"
+expect_failure 'Usage:' bash "$retry" "$tmp/retry.log"
+expect_failure 'BELOG_BUILD_ATTEMPTS must be a positive integer'   env BELOG_BUILD_ATTEMPTS=0 bash "$retry" "$tmp/retry.log" -- bash "$tmp/build_ok.sh"
+
 # Every workflow that builds an Android release APK must audit its bundled
 # assets, or #109's size/resource acceptance silently stops being checked.
 for workflow in ci.yml dart.yml; do

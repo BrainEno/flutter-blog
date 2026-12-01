@@ -52,10 +52,10 @@ jobs:
         run: |
           set -o pipefail
           set +e
-          flutter build ${{ matrix.target }} --debug --dart-define-from-file=env.json 2>&1 | tee build/reports/desktop-build.log
-          statuses=("${PIPESTATUS[@]}")
+          bash tool/ci/with_build_retry.sh build/reports/desktop-build.log -- flutter build ${{ matrix.target }} --debug --dart-define-from-file=env.json
+          status=$?
           set -e
-          if (( statuses[0] != 0 || statuses[1] != 0 )); then
+          if (( status != 0 )); then
             bash tool/ci/annotate_failure.sh analyze build/reports/desktop-build.log
             exit 1
           fi

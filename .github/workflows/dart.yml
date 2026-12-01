@@ -55,7 +55,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          flutter build apk --release --dart-define-from-file=env.json --verbose 2>&1 | tee build/reports/android-release-build.log
+          bash tool/ci/with_build_retry.sh build/reports/android-release-build.log -- flutter build apk --release --dart-define-from-file=env.json --verbose
       - name: Audit bundled assets and APK size
         shell: bash
         run: |
@@ -110,7 +110,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          flutter build ios --release --no-codesign --dart-define-from-file=env.json --verbose 2>&1 | tee build/reports/ios-unsigned-build.log
+          bash tool/ci/with_build_retry.sh build/reports/ios-unsigned-build.log -- flutter build ios --release --no-codesign --dart-define-from-file=env.json --verbose
       - name: Package compile output as an explicitly unsigned diagnostic artifact
         if: success()
         shell: bash

@@ -66,10 +66,10 @@ jobs:
         run: |
           set -o pipefail
           set +e
-          flutter build ios --simulator --debug --no-codesign --dart-define-from-file=env.json --dart-define=BELOG_DEV_BACKEND_CHECK=true 2>&1 | tee build/reports/ios-simulator-build.log
-          statuses=("${PIPESTATUS[@]}")
+          bash tool/ci/with_build_retry.sh build/reports/ios-simulator-build.log -- flutter build ios --simulator --debug --no-codesign --dart-define-from-file=env.json --dart-define=BELOG_DEV_BACKEND_CHECK=true
+          status=$?
           set -e
-          if (( statuses[0] != 0 || statuses[1] != 0 )); then
+          if (( status != 0 )); then
             bash tool/ci/annotate_failure.sh analyze build/reports/ios-simulator-build.log
             exit 1
           fi
@@ -78,10 +78,10 @@ jobs:
         run: |
           set -o pipefail
           set +e
-          bash scripts/build_ios_ipa.sh --config env.json --mode altstore 2>&1 | tee build/reports/ios-adhoc-ipa.log
-          statuses=("${PIPESTATUS[@]}")
+          bash tool/ci/with_build_retry.sh build/reports/ios-adhoc-ipa.log -- bash scripts/build_ios_ipa.sh --config env.json --mode altstore
+          status=$?
           set -e
-          if (( statuses[0] != 0 || statuses[1] != 0 )); then
+          if (( status != 0 )); then
             bash tool/ci/annotate_failure.sh analyze build/reports/ios-adhoc-ipa.log
             exit 1
           fi
