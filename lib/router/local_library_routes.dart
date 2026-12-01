@@ -47,10 +47,8 @@ List<RouteBase> localLibraryRoutes({
   GoRoute(
     path: RoutePaths.localNew,
     parentNavigatorKey: parentNavigatorKey,
-    builder: (context, state) => LocalEditorPage(
-      repository: repository(),
-      sourceStatus: sourceStatus(),
-    ),
+    builder: (context, state) =>
+        LocalEditorPage(repository: repository(), sourceStatus: sourceStatus()),
   ),
   GoRoute(
     path: RoutePaths.localArticlePattern,
