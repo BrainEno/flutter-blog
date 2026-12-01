@@ -27,7 +27,7 @@
 | 「内容源」这个概念 | 不存在 | `lib` 内没有 `ContentSourceId` / `WriteScope` / 能力声明；`BlogRepository` 只有一个实现 |
 | Notion 作为运行时内容源 | 不存在 | 已有的是**文件交换**：`lib/features/blog/data/notion_import/`、`notion_export/`（经 no-wave 后端的 bundle 导入/导出），它不读 Notion API、不存 token |
 | Notion OAuth / token 存储 | 不存在 | `flutter_secure_storage` 已在依赖里（no-wave 会话用它），但没有 Notion 侧的任何东西 |
-| DOCX 导入/导出 | 不存在 | 全仓库无 docx 读写代码，也无相关依赖 |
+| DOCX 导入/导出 | 不存在 | 全仓库无 docx 读写代码，也无相关依赖；导出走 JSON/Markdown/TXT，见 `docs/local-library-export.md` |
 | 跨源迁移/发布（Local→no-wave 等） | 不存在 | 发布队列只做「本地草稿 → 当前 no-wave 后端」，且带幂等键（`docs/publish-queue.md`） |
 | 同步冲突（远端也改了） | 半成立，且形状可复用 | 服务端修订号已被建模成不透明值：`ArticleRevision`（`Blog.authoringRevision`）+ 写前校验；「冲突」目前只到「拒绝写并提示」，没有合并 |
 
@@ -75,6 +75,10 @@ Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
    **把它们对「三源并存」也成立地钉住**（命名空间泛化 + 守卫测试）。
 2. 「Local 是一等数据源」的读侧：本地文章列表、搜索、分类/标签、删除前确认、编辑恢复。
 3. JSON 备份/恢复（结构化、含版本与校验和）与 TXT 导入导出——纯本地，可完整实现并测试。
+   **导出一半已完成**（第 13 轮：整库导出成 JSON 备份 / Markdown / TXT，有损转换附带说明，见
+   `docs/local-library-export.md` 与 ADR 0008）；**导入一半仍缺**，缺的不是解码器（`decodeBackup`
+   已在 codec 里并带测试），是撞库策略与冲突 UI。校验和这一项也没做：备份文件里没有 checksum，
+   损坏由 JSON 解析失败与 `format`/`version` 检查兜。
 4. 能力声明 + 路由/入口按能力渲染；「当前源不支持」必须有说法而不是一个会失败的按钮。
 5. `source` 维度的身份（`ArticleRef {source, id}`）与缓存/阅读历史命名空间打通。
 6. 认证隔离的可测部分：一个源的 401/离线不影响另一个源与本地；切源不清另一个源的数据。
@@ -123,6 +127,7 @@ Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
 - P1-1 本地文章表（或复用 `blog_cache` + 显式 `origin='local'`）：列表、搜索、分类/标签、
   删除（带确认）、编辑恢复；全部离线可用。
 - P1-2 JSON 备份/恢复（带 `version` 与校验和；导入前 diff 预览，拒绝静默覆盖）与 TXT 导入导出。
+  第 13 轮交付了其中的**导出**部分（三格式、整库、单文件、损失说明），恢复/导入与校验和仍是待办。
 - P1-3 统一文章列表 UI：显示「当前源 / 账户或工作区 / 来源 / 保存状态 / 网络状态」，
   切源不丢正在编辑的内容（这条要在 P1 就测，别等 Notion）。
 

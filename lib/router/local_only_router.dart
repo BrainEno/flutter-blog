@@ -1,3 +1,4 @@
+import 'package:belog/features/local_library/domain/local_article_export.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
 import 'package:belog/router/local_library_routes.dart';
 import 'package:belog/router/route_paths.dart';
@@ -10,9 +11,10 @@ import 'package:go_router/go_router.dart';
 /// have no backend to talk to in this mode.
 GoRouter createLocalOnlyRouter({
   required LocalArticleRepository Function() repository,
+  required LocalArticleExporter Function() exporter,
 }) => GoRouter(
   initialLocation: RoutePaths.localLibrary,
-  routes: localLibraryRoutes(repository: repository),
+  routes: localLibraryRoutes(repository: repository, exporter: exporter),
   redirect: (context, state) =>
       RoutePaths.isLocal(state.uri.path) ? null : RoutePaths.localLibrary,
 );

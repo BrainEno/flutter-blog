@@ -1,0 +1,114 @@
+import 'dart:io';
+
+import 'package:belog/core/utils/app_logger.dart';
+import 'package:belog/features/local_library/domain/local_article.dart';
+import 'package:belog/features/local_library/domain/local_article_export.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+
+/// Hands the written export to the platform share sheet.
+typedef LocalExportSharer =
+    Future<void> Function(List<XFile> files, String title);
+
+Future<void> _shareWithSystemSheet(List<XFile> files, String title) async {
+  await SharePlus.instance.share(ShareParams(title: title, files: files));
+}
+
+/// Writes a Local library export and opens the share sheet with it.
+///
+/// The contract is the one `DiagnosticsFileExporter` and `UserDataExporter`
+/// already keep, and for the same reasons:
+///
+/// * the file lands in the app's **temporary** directory, because the copy the
+///   author keeps is wherever the share sheet sends it;
+/// * exactly one file per export, even when the library holds many articles -
+///   a multi-file share is a promise about every receiving app on every
+///   platform, and "it took the first one" is the failure mode that would lose
+///   the author's work silently;
+/// * earlier exports of ours are removed before a new one is written, and the
+///   newest is kept until the next export, because some share targets read the
+///   file after the sheet has already returned;
+/// * failures **propagate** to the caller. Nothing is retried behind the
+///   author's back, and what they are told is what the file system said.
+///
+/// DOCX is not offered, and `LocalArticleCodec` says why: a WordprocessingML
+/// zip needs its own writer and its own loss report - renaming a Markdown file
+/// is not a conversion (ADR 0001 P2).
+///
+/// The pages hold the [LocalArticleExporter] port, not this class: the Local
+/// library has to work signed out and offline, so nothing here may reach a
+/// client or a session - the same rule the article store keeps.
+class LocalLibraryExporter implements LocalArticleExporter {
+  LocalLibraryExporter({
+    Future<Directory> Function()? temporaryDirectory,
+    LocalExportSharer? share,
+    DateTime Function()? clock,
+  }) : _temporaryDirectory = temporaryDirectory ?? getTemporaryDirectory,
+       _share = share ?? _shareWithSystemSheet,
+       _clock = clock ?? DateTime.now;
+
+  final Future<Directory> Function() _temporaryDirectory;
+  final LocalExportSharer _share;
+  final DateTime Function() _clock;
+
+  /// True for a file name this exporter wrote: the prefix, one of the three
+  /// formats, and one of the extensions it uses. Scoped to its own names
+  /// because the temporary directory is shared with the other exporters -
+  /// their scratch files are theirs to remove.
+  static bool isExportFileName(String name) {
+    if (!name.startsWith(localExportFilePrefix)) return false;
+    final stem = name.substring(localExportFilePrefix.length);
+    // Both halves come from the same enum, so a fourth format cannot be added
+    // to the sheet without also becoming a file this class will clean up.
+    final dash = stem.indexOf('-');
+    if (dash < 0) return false;
+    final isOurs = LocalLibraryExportFormat.values
+        .map((format) => format.name)
+        .contains(stem.substring(0, dash));
+    if (!isOurs) return false;
+    return LocalLibraryExportFormat.values
+        .map((format) => '.${localExportExtension(format)}')
+        .any(stem.endsWith);
+  }
+
+  @override
+  Future<LocalExportFile> exportLibrary({
+    required List<LocalArticle> articles,
+    required LocalLibraryExportFormat format,
+    required String shareTitle,
+  }) async {
+    final file = buildLocalLibraryExport(
+      articles: articles,
+      format: format,
+      now: _clock(),
+    );
+    final directory = await _temporaryDirectory();
+    if (!await directory.exists()) {
+      await directory.create(recursive: true);
+    }
+    await _removeStaleExports(directory);
+    final path = '${directory.path}${Platform.pathSeparator}${file.fileName}';
+    await File(path).writeAsString(file.contents, flush: true);
+    await _share([
+      XFile(path, mimeType: localExportMimeType(file.fileName)),
+    ], shareTitle);
+    return file;
+  }
+
+  Future<void> _removeStaleExports(Directory directory) async {
+    await for (final entity in directory.list(followLinks: false)) {
+      if (entity is! File) continue;
+      final name = entity.path.split(Platform.pathSeparator).last;
+      if (!isExportFileName(name)) continue;
+      try {
+        await entity.delete();
+      } on FileSystemException catch (error) {
+        // Best effort: a leftover scratch file must not block the export the
+        // author asked for. The OS reclaims the temporary directory anyway.
+        AppLogger.debug(
+          'stale local-library export kept: ${error.runtimeType}',
+        );
+      }
+    }
+  }
+}

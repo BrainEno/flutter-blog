@@ -3,6 +3,7 @@ import 'package:belog/core/nowave/nowave_session.dart';
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/di/local_only_modules.dart';
 import 'package:belog/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:belog/features/local_library/domain/local_article_export.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,6 +30,12 @@ void main() {
 
       expect(locator.isRegistered<LocalArticleRepository>(), isTrue);
       expect(locator<LocalArticleRepository>(), isNotNull);
+
+      // Exporting is a Local-only capability: it writes a file and opens the
+      // system sheet, so the offline container must have it too - otherwise the
+      // one thing a signed-out author can do with their library is missing.
+      expect(locator.isRegistered<LocalArticleExporter>(), isTrue);
+      expect(locator<LocalArticleExporter>(), isNotNull);
 
       // The Local source cannot reach no-wave: the client, the session and the
       // auth bloc are simply not in this container.

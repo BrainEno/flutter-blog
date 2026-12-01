@@ -28,3 +28,4 @@
 | [0005](0005-local-write-atomicity-and-conflict-reporting.md) | 本地写入的原子性与「为什么被拒」的区分 | proposed |
 | [0006](0006-version-stamp-in-transaction-and-real-concurrent-openers.md) | 版本戳进迁移事务，并发打开用真实连接验证 | proposed |
 | [0007](0007-launch-time-storage-contention-and-per-version-doc-parity.md) | 启动时先探一次存储，把「被占用」与「配置坏了」分开 | proposed |
+| [0008](0008-local-library-export-shape-and-loss-reporting.md) | 本机库导出：整库一个文件，损失由文件自己说 | proposed |

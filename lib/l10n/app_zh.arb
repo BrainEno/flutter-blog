@@ -1158,5 +1158,21 @@
   "localEditorLeaveAnyway": "仍然离开",
   "localEditorDeleteTitle": "删除这篇文章？",
   "localEditorDeleteMessage": "这会从本设备删除该文章，无法撤销。",
-  "localEntryLabel": "在本地写作"
+  "localEntryLabel": "在本地写作",
+  "localLibraryExportAction": "导出为文件",
+  "localExportTitle": "导出成哪种文件？",
+  "localExportHint": "整库导出成一个文件，落到哪里由分享面板决定。",
+  "localExportBackupName": "JSON 备份",
+  "localExportBackupShape": "每篇文章的每个字段都在，且这个 app 能把它读回来。",
+  "localExportMarkdownName": "Markdown",
+  "localExportMarkdownShape": "每篇一段，标题、摘要、标签与目录写在头部信息里。",
+  "localExportTextName": "纯文本",
+  "localExportTextShape": "只有标题与正文；标签、摘要与目录不会写进去。",
+  "localExportNoteMetadataDropped": "标签、摘要与目录不在这个格式里",
+  "localExportNoteFormatFlattened": "Markdown 记号按普通字符写出",
+  "localExportLossHeader": "这份文件没带走的",
+  "localExportDone": "文件已交给分享面板",
+  "localExportFailed": "没能写成文件，库里的内容没受影响。",
+  "localExportEmpty": "还没有可导出的文章。",
+  "localExportShareTitle": "本机文章库导出"
 }

@@ -1,3 +1,4 @@
+import 'package:belog/features/local_library/domain/local_article_export.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
 import 'package:belog/features/local_library/presentation/local_editor_page.dart';
 import 'package:belog/features/local_library/presentation/local_library_page.dart';
@@ -11,16 +12,20 @@ import 'package:go_router/go_router.dart';
 /// state, expired token or account switch redirects them. The pages read
 /// only the device library, so there is nothing account-scoped to guard.
 ///
-/// [repository] is read when a page is built, not when the router is, so a
-/// router can be created before the Local module is registered (and in tests).
+/// [repository] and [exporter] are read when a page is built, not when the
+/// router is, so a router can be created before the Local module is registered
+/// (and in tests). The editor routes take only the repository: exporting is a
+/// whole-library action, so the only screen that offers it is the list.
 List<RouteBase> localLibraryRoutes({
   required LocalArticleRepository Function() repository,
+  required LocalArticleExporter Function() exporter,
   GlobalKey<NavigatorState>? parentNavigatorKey,
 }) => [
   GoRoute(
     path: RoutePaths.localLibrary,
     parentNavigatorKey: parentNavigatorKey,
-    builder: (context, state) => LocalLibraryPage(repository: repository()),
+    builder: (context, state) =>
+        LocalLibraryPage(repository: repository(), exporter: exporter()),
   ),
   GoRoute(
     path: RoutePaths.localNew,
