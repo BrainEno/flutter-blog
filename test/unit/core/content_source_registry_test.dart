@@ -25,10 +25,10 @@ void main() {
       final origin = Uri.parse('https://api.example.com/base');
       final registry = ContentSourceRegistry.forLaunch(apiOrigin: origin);
 
-      expect(
-        registry.sources.map((source) => source.id.wireName).toList(),
-        ['nowave', 'local'],
-      );
+      expect(registry.sources.map((source) => source.id.wireName).toList(), [
+        'nowave',
+        'local',
+      ]);
       expect(registry.requiresSessionRestore, isTrue);
       expect(registry.providesRemoteRoutes, isTrue);
       expect(registry.source(ContentSourceId.nowave)!.isRemote, isTrue);
@@ -48,9 +48,9 @@ void main() {
       ]) {
         final origin = Uri.parse(raw);
         expect(
-          ContentSourceRegistry.forLaunch(apiOrigin: origin)
-              .source(ContentSourceId.nowave)!
-              .namespace,
+          ContentSourceRegistry.forLaunch(
+            apiOrigin: origin,
+          ).source(ContentSourceId.nowave)!.namespace,
           backendKeyOf(origin),
           reason: raw,
         );
@@ -89,10 +89,8 @@ void main() {
   group('namespaces', () {
     test('a remote source without an origin is refused, not defaulted', () {
       expect(
-        () => contentSourceNamespaceFor(
-          id: ContentSourceId.nowave,
-          origin: null,
-        ),
+        () =>
+            contentSourceNamespaceFor(id: ContentSourceId.nowave, origin: null),
         throwsA(isA<ArgumentError>()),
       );
     });

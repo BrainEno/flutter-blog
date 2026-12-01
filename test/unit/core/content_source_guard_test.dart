@@ -36,7 +36,7 @@ void main() {
       final offendersHere = [
         for (final (index, line) in file.readAsLinesSync().indexed)
           if (_modeComparison.hasMatch(line))
-            '${path}:${index + 1}: ${line.trim()}',
+            '$path:${index + 1}: ${line.trim()}',
       ];
       offenders.addAll(offendersHere);
     }
