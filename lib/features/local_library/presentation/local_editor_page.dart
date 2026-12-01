@@ -47,13 +47,19 @@ class LocalEditorPage extends StatelessWidget {
         articleId: articleId,
         debounce: AppDurations.localAutosaveDebounce,
       )..load(),
-      child: const _LocalEditorView(),
+      child: _LocalEditorView(sourceStatus: sourceStatus),
     );
   }
 }
 
 class _LocalEditorView extends StatefulWidget {
-  const _LocalEditorView();
+  const _LocalEditorView({required this.sourceStatus});
+
+  /// Handed down by the page: which sources this build wired. Kept as a field
+  /// on the view (not read from the container) because the editor's rule is
+  /// that nothing inside it looks anything up - the same rule the list view
+  /// follows for its exporter.
+  final ContentSourceStatus sourceStatus;
 
   @override
   State<_LocalEditorView> createState() => _LocalEditorViewState();

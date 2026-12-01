@@ -104,6 +104,13 @@ class _AboutPageState extends State<AboutPage> {
   /// "backend down" without a developer console.
   String? _apiOriginLine() {
 
+    final configured = AppSecrets.apiBaseUrl;
+    if (configured == null || configured.isEmpty) return null;
+    final uri = Uri.tryParse(configured);
+    if (uri == null || !uri.hasAuthority) return null;
+    return describeApiOrigin(uri, debugBuild: kDebugMode);
+  }
+
   /// Which content sources this launch wired, next to the origin line above.
   ///
   /// The two together are what separate "this build has no remote backend"
@@ -118,12 +125,6 @@ class _AboutPageState extends State<AboutPage> {
       return 'unknown (boot did not complete)';
     }
     return serviceLocator<ContentSourceRegistry>().describe();
-  }
-    final configured = AppSecrets.apiBaseUrl;
-    if (configured == null || configured.isEmpty) return null;
-    final uri = Uri.tryParse(configured);
-    if (uri == null || !uri.hasAuthority) return null;
-    return describeApiOrigin(uri, debugBuild: kDebugMode);
   }
 
   Future<void> _openLink(BuildContext context, Uri uri) async {
