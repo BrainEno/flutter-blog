@@ -183,46 +183,44 @@ void main() {
     },
   );
 
-  testWidgets(
-    'export refuses to call a failed read an empty library',
-    (tester) async {
-      final repository = _ScriptedRepository()
-        ..rows[_id] = article(title: '还在盘上')
-        ..listFailure = const Failure(
-          'locked',
-          kind: FailureKind.storage,
-          code: LocalArticleFailureCodes.storage,
-        );
-      final exporter = RecordingLocalArticleExporter();
-      await tester.pumpWidget(
-        MaterialApp(
-          locale: const Locale('zh'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: LocalLibraryPage(repository: repository, exporter: exporter),
-        ),
+  testWidgets('export refuses to call a failed read an empty library', (
+    tester,
+  ) async {
+    final repository = _ScriptedRepository()
+      ..rows[_id] = article(title: '还在盘上')
+      ..listFailure = const Failure(
+        'locked',
+        kind: FailureKind.storage,
+        code: LocalArticleFailureCodes.storage,
       );
-      await settle(tester);
-      await tester.tap(find.byKey(const ValueKey('local-library-export')));
-      await settle(tester);
-      // 读失败时列表上方本来就印着同一句话，所以这里只认 snackbar 里那一条。
-      expect(
-        find.descendant(
-          of: find.byType(SnackBar),
-          matching: find.text(_zh.localLibraryLoadFailed),
-        ),
-        findsOneWidget,
-        reason: '「还没有可导出的文章」在这种情形下是假话：行可能都还在盘上',
-      );
-      expect(exporter.calls, isEmpty);
-      expect(
-        find.byKey(const ValueKey('local-export-format-backup')),
-        findsNothing,
-        reason: '读都读不到，就不该问作者要哪种格式',
-      );
-    },
-    timeout: const Timeout(Duration(seconds: 30)),
-  );
+    final exporter = RecordingLocalArticleExporter();
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: LocalLibraryPage(repository: repository, exporter: exporter),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('local-library-export')));
+    await settle(tester);
+    // 读失败时列表上方本来就印着同一句话，所以这里只认 snackbar 里那一条。
+    expect(
+      find.descendant(
+        of: find.byType(SnackBar),
+        matching: find.text(_zh.localLibraryLoadFailed),
+      ),
+      findsOneWidget,
+      reason: '「还没有可导出的文章」在这种情形下是假话：行可能都还在盘上',
+    );
+    expect(exporter.calls, isEmpty);
+    expect(
+      find.byKey(const ValueKey('local-export-format-backup')),
+      findsNothing,
+      reason: '读都读不到，就不该问作者要哪种格式',
+    );
+  }, timeout: const Timeout(Duration(seconds: 30)));
 
   testWidgets('a delete that fails leaves the article listed and says so', (
     tester,

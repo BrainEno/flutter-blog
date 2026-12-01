@@ -251,10 +251,11 @@ void main() {
     expect(exporter.calls, hasLength(1));
     expect(exporter.calls.single.format, LocalLibraryExportFormat.markdown);
     expect(
-      exporter.calls.single.articles.map((article) => article.title),
-      ['要导出的稿子'],
+      exporter.calls.single.articles,
+      hasLength(1),
       reason: '导出的就是列表里那一份，不是第二次查询的结果',
     );
+    expect(exporter.calls.single.articles.single.title, '要导出的稿子');
     expect(exporter.calls.single.shareTitle, _zh.localExportShareTitle);
     expect(find.text(_zh.localExportDone), findsOneWidget);
   });
