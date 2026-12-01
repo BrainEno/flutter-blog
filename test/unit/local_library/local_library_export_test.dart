@@ -12,6 +12,16 @@ import 'package:share_plus/share_plus.dart';
 /// fixture builds a local `DateTime` rather than a UTC one.
 final _now = DateTime(2026, 11, 30, 7, 5, 2);
 
+/// The instant the rows carry, in UTC.
+///
+/// Not a nitpick: `DateTime.==` holds only when both sides are UTC *or* both are
+/// local (same instant, different `isUtc` → not equal), and the codec normalizes
+/// every timestamp to UTC on the way out. A fixture in local time would therefore
+/// make the round-trip test below fail for a reason that has nothing to do with
+/// the export - which is also the trap an importer must not fall into when it
+/// compares a stored row with a file's row.
+final _stored = DateTime.utc(2026, 11, 30, 7, 5, 2);
+
 LocalArticle _article({
   String id = 'local:0123456789abcdef',
   String title = '离线写的稿子',
@@ -26,8 +36,8 @@ LocalArticle _article({
   tags: tags,
   summary: summary,
   folder: folder,
-  createdAt: _now,
-  updatedAt: _now,
+  createdAt: _stored,
+  updatedAt: _stored,
 );
 
 /// A deterministic clock, shared with the exporter the way
