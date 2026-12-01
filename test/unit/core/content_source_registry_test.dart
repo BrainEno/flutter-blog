@@ -1,5 +1,6 @@
 import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/content_source/content_source_registry.dart';
+import 'package:belog/core/content_source/content_source_status.dart';
 import 'package:belog/core/storage/backend_key.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -126,4 +127,36 @@ void main() {
       expect(contentSourceIdFromWire(null), isNull);
     });
   });
+  group('ContentSourceStatus', () {
+    test('a launch with a remote source names it by its namespace', () {
+      final origin = Uri.parse('https://blog.example.com/api');
+      final status = ContentSourceStatus.of(
+        ContentSourceRegistry.forLaunch(apiOrigin: origin),
+      );
+
+      expect(status.hasRemote, isTrue);
+      // Not a display name: the same string the cached rows are keyed by, so
+      // the screen and the storage layer cannot tell different stories.
+      expect(status.remoteNamespace, backendKeyOf(origin));
+    });
+
+    test('a local-only launch has nothing to name', () {
+      final status = ContentSourceStatus.of(
+        ContentSourceRegistry.forLaunch(apiOrigin: null),
+      );
+
+      expect(status.hasRemote, isFalse);
+      expect(status.remoteNamespace, isNull);
+    });
+
+    test('the deviceOnly constant matches what a local launch derives', () {
+      expect(
+        ContentSourceStatus.of(
+          ContentSourceRegistry.forLaunch(apiOrigin: null),
+        ).remoteNamespace,
+        ContentSourceStatus.deviceOnly.remoteNamespace,
+      );
+    });
+  });
+
 }

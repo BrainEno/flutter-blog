@@ -47,6 +47,7 @@ List<RouteBase> localLibraryRoutes({
     builder: (context, state) => LocalEditorPage(
       repository: repository(),
       articleId: state.pathParameters[RouteSegments.idParam],
+      sourceStatus: sourceStatus(),
     ),
   ),
 ];

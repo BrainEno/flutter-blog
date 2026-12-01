@@ -141,6 +141,10 @@ Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
   由 `ContentSourceStatus` 说出「来源：这台设备」+（若有）后端 namespace，保存状态仍由既有的
   `localLibraryAccountNote` 承担，两个分支都有文案测试
   （`test/unit/local_library/local_library_source_line_test.dart`）。
+  同一行现在也出现在**编辑器**里（紧挨 `_SaveStatus`，因为「这条会不会被上传」是在光标所在处
+  被问的）与**诊断报告首段**（`sources nowave -> … , local -> local (device)`，由
+  `tool/ci/` 之外的 `about_page` 从容器读取；容器未就绪时明确写 `unknown (boot did not
+  complete)` 而不是抛异常——半份报告胜过硬邦邦的空白）。
   「网络状态」**故意不做**：可达性是实时值，写在「内容存在哪」那一行旁边会被读成承诺。
   「切源不丢正在编辑的内容」也还没做——它需要一个真正的第二个源或一个可切的编辑器入口。
 

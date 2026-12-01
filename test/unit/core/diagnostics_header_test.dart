@@ -69,4 +69,22 @@ void main() {
     expect(header, contains('platform ios\n'));
     expect(header.contains('('), isFalse);
   });
+
+  test('the wired content sources ride along when they are known', () {
+    final header = buildDiagnosticsHeader(
+      appName: 'belog',
+      version: '0.2.0+1',
+      buildMode: 'debug',
+      operatingSystem: 'ios',
+      locale: 'en',
+      contentSources: 'local -> local (device)',
+    );
+
+    expect(header, contains('sources local -> local (device)'));
+    // Five lines: the four context fields plus the source list. A build
+    // without a backend must be recognisable from the report alone, and the
+    // absence of a `remote` word in this line is that signal.
+    expect(header.split('\n'), hasLength(5));
+    expect(header, isNot(contains('remote')));
+  });
 }

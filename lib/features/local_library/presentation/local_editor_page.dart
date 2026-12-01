@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:belog/core/config/app_durations.dart';
+import 'package:belog/core/content_source/content_source_status.dart';
 import 'package:belog/core/design/components/no_wave_confirm_dialog.dart';
 import 'package:belog/core/design/components/no_wave_loading_label.dart';
 import 'package:belog/core/design/design_tokens.dart';
@@ -8,6 +9,7 @@ import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/utils/show_snackbar.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
 import 'package:belog/features/local_library/presentation/local_editor_cubit.dart';
+import 'package:belog/features/local_library/presentation/local_library_source_line.dart';
 import 'package:belog/router/route_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -20,10 +22,22 @@ import 'package:go_router/go_router.dart';
 /// deleted article shows a message instead of an empty editor, so a late
 /// autosave can never bring it back.
 class LocalEditorPage extends StatelessWidget {
-  const LocalEditorPage({super.key, required this.repository, this.articleId});
+  const LocalEditorPage({
+    super.key,
+    required this.repository,
+    this.articleId,
+    this.sourceStatus = ContentSourceStatus.deviceOnly,
+  });
 
   final LocalArticleRepository repository;
   final String? articleId;
+
+  /// Which sources exist in this build, printed beside the status of the row
+  /// being written. The list screen says it once; the question "will this go
+  /// to the server?" is asked here, with the cursor in the body, so the answer
+  /// has to be on this screen too. Same default and reasoning as
+  /// `LocalLibraryPage.sourceStatus`.
+  final ContentSourceStatus sourceStatus;
 
   @override
   Widget build(BuildContext context) {
@@ -219,6 +233,7 @@ class _LocalEditorViewState extends State<_LocalEditorView>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _SaveStatus(state: state),
+          LocalLibrarySourceLine(status: widget.sourceStatus),
           if (state.recovered) ...[
             const SizedBox(height: NoWaveSpacing.small),
             Text(l10n.localEditorRecovered),
