@@ -207,8 +207,7 @@ AppRouterHandle createAppRouter({
         // loud failure, it is a blank Local library, and `deviceOnly` is the
         // truthful answer for a container with no remote source wired at all -
         // the claim the Local-only router makes by construction.
-        sourceStatus: () =>
-            serviceLocator.isRegistered<ContentSourceRegistry>()
+        sourceStatus: () => serviceLocator.isRegistered<ContentSourceRegistry>()
             ? ContentSourceStatus.of(serviceLocator<ContentSourceRegistry>())
             : ContentSourceStatus.deviceOnly,
         parentNavigatorKey: rootNavigatorKey,
