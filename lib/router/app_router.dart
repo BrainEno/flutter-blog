@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
+import 'package:belog/core/content_source/content_source_registry.dart';
+import 'package:belog/core/content_source/content_source_status.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/nowave/nowave_session.dart';
@@ -9,11 +11,11 @@ import 'package:belog/features/auth/domain/repository/account_security_repositor
 import 'package:belog/features/auth/domain/usecases/request_password_reset.dart';
 import 'package:belog/features/auth/domain/usecases/reset_password.dart';
 import 'package:belog/features/auth/presentation/pages/change_email_page.dart';
+import 'package:belog/features/auth/presentation/pages/change_password_page.dart';
+import 'package:belog/features/auth/presentation/pages/email_verification_page.dart';
+import 'package:belog/features/auth/presentation/pages/login_page.dart';
 import 'package:belog/features/auth/presentation/pages/password_recovery_page.dart';
 import 'package:belog/features/auth/presentation/pages/password_reset_page.dart';
-import 'package:belog/features/auth/presentation/pages/email_verification_page.dart';
-import 'package:belog/features/auth/presentation/pages/change_password_page.dart';
-import 'package:belog/features/auth/presentation/pages/login_page.dart';
 import 'package:belog/features/auth/presentation/pages/signup_page.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/entities/publish_queue_entry.dart';
@@ -23,59 +25,59 @@ import 'package:belog/features/blog/presentation/blocs/blog/blog_bloc.dart';
 import 'package:belog/features/blog/presentation/blocs/blog_by/bloc/blog_by_bloc.dart';
 import 'package:belog/features/blog/presentation/blocs/blog_liked/blog_liked_bloc.dart';
 import 'package:belog/features/blog/presentation/blocs/blog_search/bloc/blog_search_bloc.dart';
-import 'package:belog/features/blog/presentation/blocs/offline_library/offline_library_cubit.dart';
+import 'package:belog/features/blog/presentation/blocs/blog_upload/bloc/blog_upload_bloc.dart';
 import 'package:belog/features/blog/presentation/blocs/blog_viewer/blog_viewer_cubit.dart';
 import 'package:belog/features/blog/presentation/blocs/categories/categories_cubit.dart';
 import 'package:belog/features/blog/presentation/blocs/category_articles/bloc/category_articles_bloc.dart';
 import 'package:belog/features/blog/presentation/blocs/comment/comment_bloc.dart';
-import 'package:belog/features/blog/presentation/blocs/blog_upload/bloc/blog_upload_bloc.dart';
+import 'package:belog/features/blog/presentation/blocs/offline_library/offline_library_cubit.dart';
+import 'package:belog/features/blog/presentation/blocs/recycle_bin/recycle_bin_bloc.dart';
+import 'package:belog/features/blog/presentation/blocs/tag_articles/bloc/tag_articles_bloc.dart';
+import 'package:belog/features/blog/presentation/category_navigation.dart';
 import 'package:belog/features/blog/presentation/pages/blog_editor_page.dart';
 import 'package:belog/features/blog/presentation/pages/blog_page.dart';
 import 'package:belog/features/blog/presentation/pages/blog_viewer_page.dart';
 import 'package:belog/features/blog/presentation/pages/categories_page.dart';
-import 'package:belog/features/blog/presentation/pages/featured_shelf_page.dart';
-import 'package:belog/features/blog/presentation/pages/taxonomy_admin_page.dart';
 import 'package:belog/features/blog/presentation/pages/category_articles_page.dart';
-import 'package:belog/features/blog/presentation/category_navigation.dart';
-import 'package:belog/features/messages/presentation/pages/message_inbox_page.dart';
-import 'package:belog/features/messages/presentation/pages/message_thread_page.dart';
-import 'package:belog/features/user/presentation/pages/author_page.dart';
-import 'package:belog/features/user/presentation/pages/author_relationships_page.dart';
-import 'package:belog/features/blog/presentation/blocs/recycle_bin/recycle_bin_bloc.dart';
+import 'package:belog/features/blog/presentation/pages/featured_shelf_page.dart';
+import 'package:belog/features/blog/presentation/pages/offline_library_page.dart';
 import 'package:belog/features/blog/presentation/pages/publish_queue_page.dart';
 import 'package:belog/features/blog/presentation/pages/recycle_bin_page.dart';
 import 'package:belog/features/blog/presentation/pages/saved_blogs_page.dart';
-import 'package:belog/features/blog/presentation/blocs/tag_articles/bloc/tag_articles_bloc.dart';
 import 'package:belog/features/blog/presentation/pages/search_blog_page.dart';
-import 'package:belog/features/blog/presentation/pages/offline_library_page.dart';
 import 'package:belog/features/blog/presentation/pages/tag_articles_page.dart';
-import 'package:belog/features/blog/presentation/tag_navigation.dart';
+import 'package:belog/features/blog/presentation/pages/taxonomy_admin_page.dart';
 import 'package:belog/features/blog/presentation/pages/user_blogs_page.dart';
+import 'package:belog/features/blog/presentation/tag_navigation.dart';
+import 'package:belog/features/messages/presentation/pages/message_inbox_page.dart';
+import 'package:belog/features/messages/presentation/pages/message_thread_page.dart';
+import 'package:belog/features/notifications/presentation/pages/notification_inbox_page.dart';
 import 'package:belog/features/user/bloc/user_edit_bloc.dart';
+import 'package:belog/features/user/domain/entities/author_relationship.dart';
 import 'package:belog/features/user/domain/usecases/author.dart';
 import 'package:belog/features/user/domain/usecases/browse_authors.dart';
-import 'package:belog/features/user/domain/entities/author_relationship.dart';
 import 'package:belog/features/user/domain/usecases/get_author_relationships.dart';
 import 'package:belog/features/user/domain/usecases/search_authors.dart';
-import 'package:belog/features/user/presentation/bloc/author_search/author_search_cubit.dart';
-import 'package:belog/features/user/presentation/pages/author_search_page.dart';
 import 'package:belog/features/user/presentation/bloc/author/author_cubit.dart';
 import 'package:belog/features/user/presentation/bloc/author_relationships/author_relationships_cubit.dart';
-import 'package:belog/features/notifications/presentation/pages/notification_inbox_page.dart';
+import 'package:belog/features/user/presentation/bloc/author_search/author_search_cubit.dart';
 import 'package:belog/features/user/presentation/pages/about_page.dart';
 import 'package:belog/features/user/presentation/pages/account_sessions_page.dart';
+import 'package:belog/features/user/presentation/pages/author_page.dart';
+import 'package:belog/features/user/presentation/pages/author_relationships_page.dart';
+import 'package:belog/features/user/presentation/pages/author_search_page.dart';
 import 'package:belog/features/user/presentation/pages/edit_user_info_page.dart';
 import 'package:belog/features/user/presentation/pages/profile_page.dart';
 import 'package:belog/features/user/presentation/pages/reading_history_page.dart';
 
+import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/features/local_library/domain/local_article_export.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
 import 'package:belog/init_dependencies.dart';
 import 'package:belog/router/home_shell.dart';
-import 'package:belog/router/read_aloud_route_observers.dart';
 import 'package:belog/router/local_library_routes.dart';
+import 'package:belog/router/read_aloud_route_observers.dart';
 import 'package:belog/router/route_paths.dart';
-import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -199,6 +201,8 @@ AppRouterHandle createAppRouter({
       ...localLibraryRoutes(
         repository: () => serviceLocator<LocalArticleRepository>(),
         exporter: () => serviceLocator<LocalArticleExporter>(),
+        sourceStatus: () =>
+            ContentSourceStatus.of(serviceLocator<ContentSourceRegistry>()),
         parentNavigatorKey: rootNavigatorKey,
       ),
       // Public on purpose: the diagnostics report is exactly what a user

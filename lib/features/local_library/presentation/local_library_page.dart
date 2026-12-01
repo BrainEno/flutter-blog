@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:belog/core/content_source/content_source_status.dart';
 import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/core/design/components/no_wave_confirm_dialog.dart';
 import 'package:belog/core/design/components/no_wave_notice.dart';
@@ -13,6 +14,7 @@ import 'package:belog/features/local_library/domain/local_article_export.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
 import 'package:belog/features/local_library/presentation/local_library_cubit.dart';
 import 'package:belog/features/local_library/presentation/local_library_export_sheet.dart';
+import 'package:belog/features/local_library/presentation/local_library_source_line.dart';
 import 'package:belog/router/route_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -25,6 +27,7 @@ class LocalLibraryPage extends StatelessWidget {
     super.key,
     required this.repository,
     required this.exporter,
+    this.sourceStatus = ContentSourceStatus.deviceOnly,
   });
 
   /// Supplied by the router: the page itself never looks anything up.
@@ -36,19 +39,28 @@ class LocalLibraryPage extends StatelessWidget {
   /// with no client registered at all.
   final LocalArticleExporter exporter;
 
+  /// Which content sources this build has, for the one row that says so.
+  ///
+  /// Defaulted to [ContentSourceStatus.deviceOnly] because the Local-only
+  /// router can only be built for a launch without an API origin - for that
+  /// router the default is not a fallback, it is the whole truth. A build that
+  /// does have a remote source gets the real status from `createAppRouter`.
+  final ContentSourceStatus sourceStatus;
+
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) => LocalLibraryCubit(repository)..load(),
-      child: _LocalLibraryView(exporter: exporter),
+      child: _LocalLibraryView(exporter: exporter, sourceStatus: sourceStatus),
     );
   }
 }
 
 class _LocalLibraryView extends StatefulWidget {
-  const _LocalLibraryView({required this.exporter});
+  const _LocalLibraryView({required this.exporter, required this.sourceStatus});
 
   final LocalArticleExporter exporter;
+  final ContentSourceStatus sourceStatus;
 
   @override
   State<_LocalLibraryView> createState() => _LocalLibraryViewState();
@@ -177,6 +189,8 @@ class _LocalLibraryViewState extends State<_LocalLibraryView> {
             padding: const EdgeInsets.all(NoWaveSpacing.large),
             children: [
               Text(l10n.localLibraryAccountNote),
+              const SizedBox(height: NoWaveSpacing.small),
+              LocalLibrarySourceLine(status: widget.sourceStatus),
               const SizedBox(height: NoWaveSpacing.medium),
               if (_exportNotes.isNotEmpty) ...[
                 NoWaveNotice(

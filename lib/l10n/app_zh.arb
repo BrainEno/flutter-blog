@@ -1135,6 +1135,8 @@
   "localLibraryTitle": "本地文章",
   "localLibraryAccountNote": "无需账号，离线可用。内容保存在这台设备上。",
   "localLibraryEmpty": "还没有本地文章。新建一篇，离线也能写。",
+  "localLibrarySourceLineDeviceOnly": "来源：这台设备。此构建没有配置远端后端。",
+  "localLibrarySourceLineBackend": "来源：这台设备；另有一个后端 {backend}。本机文章不会由它上传。",
   "localLibraryNew": "新建文章",
   "localLibrarySearchHint": "搜索标题和正文",
   "localLibraryLoadFailed": "无法读取本地文章。",

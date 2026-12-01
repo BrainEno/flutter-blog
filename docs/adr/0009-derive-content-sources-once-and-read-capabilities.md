@@ -61,7 +61,12 @@
 - 加第三个源 = 一个 `ContentSourceId` 值 + 一份能力声明 + 注册它的那一行；不需要动
   `lib/features/**` 与 `lib/boot/**`（守卫证明没有别处读模式）。
 - `ContentSourceRegistry.describe()` 是给日志与诊断报告用的那一行；它只含 origin，
-  不含凭据。真正的用户可见「当前在哪个源」仍然缺（P1-3），本 ADR **不**声称已解决。
+  不含凭据。用户可见的那一行也接上了（`ContentSourceStatus` +
+  `lib/features/local_library/presentation/local_library_source_line.dart`，本机库列表
+  顶部）：它把后端**按 namespace 报出来**，因为「哪个后端」对本地行而言就是这个键值，
+  不是谁起的显示名。它**不**探测可达性——那是一条会被读成「保存状态」的实时问题，
+  与 ADR 0007 拒绝在启动屏上显示忙状态同理。P1-3 剩下的「切源不丢正在编辑的内容」
+  那条用例仍未写。
 - 状态标 proposed：`§三 B.8/B.9`（运行时切源 vs 构建期选源）没有定案，注册表先按
   「启动期一次决定」实现；若 owner 选运行时切源，改的是注册表的构造时机与重新注册
   （`GetIt` 的 `allowReassignment`），接口与守卫不变。
