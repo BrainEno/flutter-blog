@@ -201,8 +201,16 @@ AppRouterHandle createAppRouter({
       ...localLibraryRoutes(
         repository: () => serviceLocator<LocalArticleRepository>(),
         exporter: () => serviceLocator<LocalArticleExporter>(),
+        // Guarded for the same reason the thunks above it are lazy: a router
+        // can be built before the source module is registered (and in a test
+        // that registers only what one route needs). Throwing there is not a
+        // loud failure, it is a blank Local library, and `deviceOnly` is the
+        // truthful answer for a container with no remote source wired at all -
+        // the claim the Local-only router makes by construction.
         sourceStatus: () =>
-            ContentSourceStatus.of(serviceLocator<ContentSourceRegistry>()),
+            serviceLocator.isRegistered<ContentSourceRegistry>()
+            ? ContentSourceStatus.of(serviceLocator<ContentSourceRegistry>())
+            : ContentSourceStatus.deviceOnly,
         parentNavigatorKey: rootNavigatorKey,
       ),
       // Public on purpose: the diagnostics report is exactly what a user
