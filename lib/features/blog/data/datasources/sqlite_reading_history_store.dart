@@ -1,6 +1,6 @@
 import 'package:belog/core/config/app_limits.dart';
+import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/storage/app_database.dart';
-import 'package:belog/core/storage/backend_key.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/repositories/reading_history_store.dart';
 import 'package:drift/drift.dart';
@@ -9,7 +9,7 @@ class SqliteReadingHistoryStore
     implements ReadingHistoryStore, UnattributedHistoryMaintenance {
   final AppDatabase database;
   SqliteReadingHistoryStore(this.database, {required Uri apiBaseUrl})
-    : _backend = backendKeyOf(apiBaseUrl);
+    : _backend = nowaveNamespaceFor(apiBaseUrl);
   final String _backend;
 
   @override

@@ -72,6 +72,37 @@ void main() {
     );
   });
 
+  test('the namespace derivation has one caller set: the source layer', () {
+    // `backendKeyOf` is the rule, and the rule is now reachable only through
+    // `nowaveNamespaceFor` / `contentSourceNamespaceFor`. Six datasources used
+    // to each call it, which meant six places could drift into inventing a
+    // namespace of their own - the same failure that left `^3.5.2` in three
+    // documents after one pubspec change. A second caller is a second truth
+    // about which rows belong to whom.
+    const allowed = [
+      'lib/core/storage/backend_key.dart', // the definition itself
+      'lib/core/content_source/content_source.dart', // the door
+    ];
+    final offenders = <String>[];
+    for (final file in dartFilesUnder('lib')) {
+      final path = file.path.replaceAll(Platform.pathSeparator, '/');
+      if (allowed.any((suffix) => path.endsWith(suffix))) continue;
+      for (final (index, line) in file.readAsLinesSync().indexed) {
+        if (line.contains('backendKeyOf(')) {
+          offenders.add('$path:${index + 1}: ${line.trim()}');
+        }
+      }
+    }
+
+    expect(
+      offenders,
+      isEmpty,
+      reason:
+          'call nowaveNamespaceFor(origin) (or contentSourceNamespaceFor) so '
+          'the namespace keeps one owner. Offenders:\n${offenders.join('\n')}',
+    );
+  });
+
   test('the scan still sees its scope', () {
     expect(dartFilesUnder('lib').length, greaterThan(50));
     expect(

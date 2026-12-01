@@ -1,6 +1,6 @@
 # 多来源、本地优先：程序评估与分期计划
 
-> 状态：draft ｜ 最后核对：2026-12-01 @ 4fe24af
+> 状态：draft ｜ 最后核对：2026-12-01 @ f22f585
 
 本页回答一个问题：**「把本 App 升级成支持 no-wave / Notion / 本地三种独立内容源的统一
 写作客户端」这件事，在当前代码里到底缺什么、什么已经在了、什么必须 owner 先决定**。
@@ -20,7 +20,7 @@
 | 没有 no-wave **账户**也能启动并使用 | 已成立 | `lib/boot/boot_sequence.dart` 的会话恢复有超时兜底，超时只写一行 debug 日志；`article (guest)` 是 persona sweep 的常规一屏 |
 | 没有配置 no-wave **后端**也能启动 | **不成立** | `runBootSequence()` 的第一句就是 `initDependencies()`，而它缺 `API_BASE_URL` 会抛错，由 `lib/boot/startup_failure_app.dart` 渲染成整屏失败 |
 | 本地数据不依赖 no-wave token | 已成立 | 草稿/发布队列/离线库/缓存/阅读历史全部落在 SQLite（`lib/core/storage/app_database.dart`，schema v22），读写不经过 token |
-| 本地行不会被另一个后端串读 | 已成立，且比旧评估更完整；命名空间也成了「源」的数据 | `blog_cache` 与 `reading_history` 的主键已含 `backend`；每个写入方在构造时 `_backend = backendKeyOf(apiBaseUrl)`，而 `backendKeyOf` 对非 HTTP(S) 直接抛错，所以没有 `''` 命名空间可漏 |
+| 本地行不会被另一个后端串读 | 已成立，且比旧评估更完整；命名空间也成了「源」的数据 | `blog_cache` 与 `reading_history` 的主键已含 `backend`；每个写入方在构造时 `_backend = nowaveNamespaceFor(apiBaseUrl)`，而 `backendKeyOf` 对非 HTTP(S) 直接抛错，所以没有 `''` 命名空间可漏；2026-12-01 起这条推导**只有 `lib/core/content_source/` 一个入口**（守卫：`test/unit/core/content_source_guard_test.dart`） |
 | 离线可写、可恢复、可续写 | 已成立 | `docs/publish-queue.md`、`docs/unclaimed-drafts.md`、`docs/offline-library.md` 与各自测试 |
 | Markdown 原生编辑 | 已成立 | `lib/features/blog/domain/authoring/article_markdown.dart` 与自研渲染器（`pubspec.yaml` 注释说明了为什么不用第三方 markdown widget） |
 | 正文的无损转换边界 | 已成立，且方向正确 | `lib/features/blog/domain/entities/article_document.dart` + `Blog.editableBody`：**只有**「解析回去得到完全相同的 block 列表」才允许旧编辑器改；否则明确「不可编辑」而不是猜 |
@@ -115,7 +115,10 @@ Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
   `reading_history`、草稿、发布队列的构造参数改名为语义正确的名字；schema 不需要新列
   （值域变化 + 迁移仅在未来引入第二个远端源时才需要）。**前半已做**：`ContentSource.namespace`
   是这件事的真相来源，`content_source_registry_test.dart` 钉死了它对四种 origin 与
-  `backendKeyOf` 逐字节相同；六个 store 仍在自己算，改构造签名与固件是下半段。
+  `backendKeyOf` 逐字节相同。**推导已收口**：六个 store 现在都问 `nowaveNamespaceFor`，
+  `lib/` 里再没有别的 `backendKeyOf` 调用者（守卫钉住）。剩下的下半段是纯机械的签名迁移
+  ——把 `Uri apiBaseUrl` 换成 `String namespace`，牵动 4 个 DI 模块与 12 个测试文件里
+  的 63 个构造点，值得单独一个 PR。
 - P0-2 **已合并**（ADR 0009）：`ContentSourceId` + `ContentSourceCapabilities` +
   `ContentSourceRegistry`，两个源（`nowave`、`local`）经 `registerContentSources` 在组合根
   注册；`boot_sequence` 与 `no_wave_boot_app` 改成问能力而不是比模式。「按激活源装配每个领域

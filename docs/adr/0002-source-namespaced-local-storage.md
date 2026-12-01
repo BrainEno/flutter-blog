@@ -1,6 +1,6 @@
 # 0002 本地存储按「来源」命名空间隔离
 
-> 状态：active ｜ 最后核对：2026-11-29 @ bd202d0
+> 状态：active ｜ 最后核对：2026-12-01 @ f22f585
 
 本决策：accepted ｜ 日期：2026-11-29 ｜ 相关：[多来源程序评估](../multi-source-program.md)、
 [SQLite 存储](../sqlite-storage.md)
@@ -11,7 +11,7 @@
 把安装指向另一个后端时，**读不到、改不掉、也发不出**上一个后端的行。这条不变量已经落到
 主键上（`blog_cache` 是 `(backend, id, content_locale)`，`reading_history` 是
 `(backend, user_id, blog_id)`，v17 原子重建过），每个写入方在构造时算出
-`_backend = backendKeyOf(apiBaseUrl)`。
+`_backend = nowaveNamespaceFor(apiBaseUrl)`——2026-12-01 起这条推导只有 `lib/core/content_source/` 一个入口，由 `test/unit/core/content_source_guard_test.dart` 钉住（ADR 0009）。
 
 问题出在**值的定义**而不是机制：`backendKeyOf` 只接受 HTTP(S) 的 API origin，所以
 「来源」今天恰好等于「后端地址」。多来源之后不再相等——本地源没有 API 地址，Notion 源的
