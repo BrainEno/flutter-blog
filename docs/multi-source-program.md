@@ -145,6 +145,9 @@ Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
   被问的）与**诊断报告首段**（`sources nowave -> … , local -> local (device)`，由
   `tool/ci/` 之外的 `about_page` 从容器读取；容器未就绪时明确写 `unknown (boot did not
   complete)` 而不是抛异常——半份报告胜过硬邦邦的空白）。
+  三个 builder 都显式传 `sourceStatus()`（`localNew` 一度漏掉，被这条测试逮住：`deviceOnly`
+  是**默认值**，而默认值在一个有后端的 build 里不是「少一句话」，是「多一句假话」）。
+  渲染层由 `test/widget/local_library_source_row_test.dart` 钉住，文案层由上面那份单测钉住。
   「网络状态」**故意不做**：可达性是实时值，写在「内容存在哪」那一行旁边会被读成承诺。
   「切源不丢正在编辑的内容」也还没做——它需要一个真正的第二个源或一个可切的编辑器入口。
 

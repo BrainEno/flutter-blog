@@ -103,7 +103,6 @@ class _AboutPageState extends State<AboutPage> {
   /// is the fastest way to tell "wrong origin baked into the build" from
   /// "backend down" without a developer console.
   String? _apiOriginLine() {
-
     final configured = AppSecrets.apiBaseUrl;
     if (configured == null || configured.isEmpty) return null;
     final uri = Uri.tryParse(configured);

@@ -19,8 +19,16 @@ import 'package:go_router/go_router.dart';
 ///
 /// [repository] and [exporter] are read when a page is built, not when the
 /// router is, so a router can be created before the Local module is registered
-/// (and in tests). The editor routes take only the repository: exporting is a
-/// whole-library action, so the only screen that offers it is the list.
+/// (and in tests). The editor routes take the repository and the status but not
+/// the exporter: exporting is a whole-library action, so the only screen that
+/// offers it is the list.
+///
+/// Every one of the three builders passes [sourceStatus] even though
+/// `LocalEditorPage.sourceStatus` has a default. A default is only honest for a
+/// build that has no backend, so a route that forgets it does not fail - it
+/// says "this build has no remote backend" in a build that has one.
+/// `test/widget/local_library_source_row_test.dart` pins the row on each route
+/// for exactly that reason.
 List<RouteBase> localLibraryRoutes({
   required LocalArticleRepository Function() repository,
   required LocalArticleExporter Function() exporter,
@@ -39,7 +47,10 @@ List<RouteBase> localLibraryRoutes({
   GoRoute(
     path: RoutePaths.localNew,
     parentNavigatorKey: parentNavigatorKey,
-    builder: (context, state) => LocalEditorPage(repository: repository()),
+    builder: (context, state) => LocalEditorPage(
+      repository: repository(),
+      sourceStatus: sourceStatus(),
+    ),
   ),
   GoRoute(
     path: RoutePaths.localArticlePattern,
