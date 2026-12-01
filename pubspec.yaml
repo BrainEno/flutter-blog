@@ -90,7 +90,7 @@ dev_dependencies:
   # SDK pins an older meta, so `flutter pub get` fails before anything can
   # run (the pinned CI SDK keeps the locked 3.8.0). Drift itself accepts
   # sqlite3 ^3.4.0, so 3.5.2 resolves with the older SDK's meta.
-  sqlite3: ^3.5.2
+  sqlite3: ^3.9.2
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is
