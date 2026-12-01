@@ -45,7 +45,7 @@ dependencies:
   # Pure-Dart codec for the cover crop step: the picked photo is cut to the
   # reader's cover frame in a background isolate before upload. Already in
   # the lock (via the launcher icons tooling), so no native plugin is added.
-  image: ^4.12.0
+  image: ^4.13.1
   # Choosing Notion export files (a ZIP or .md pages) for import. The
   # first-party picker: the system document picker on Android (no storage
   # permission) and iOS; the bytes are read in memory, never copied out.
