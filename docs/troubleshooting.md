@@ -42,9 +42,11 @@
   另一条不用动的理由：pub 只解析出一个 `sqlite3` 版本，Drift 的运行期与它共用，而
   `sqlite3 >=3.6.0` 的原生库由 build hook（native assets）提供——也就是说这个 dev
   依赖同样影响移动端产物，验证它的不是只有 `flutter test`，还有 Android/iOS 作业。
-  若在 CI 里看到 `Target build_hooks failed: Building native assets failed`，先重跑：
-  这一步要从 GitHub Releases 取预编译库，同一批不相关的依赖 PR 也撞见过同样的红
-  （3.9.1 只是把那条下载失败的报错信息改好了）。本地若被旧 lock 卡住，跑一次
+  若在 CI 里看到 `Target build_hooks failed: Building native assets failed`，先去日志里找
+  `Unexpected response code: 618 jwt:expired`：build hook 是用 runner 的 GitHub 令牌去
+  `github.com/simolus3/sqlite3.dart/releases` 取预编译的 `libsqlite3.*.dylib/.so`，令牌在执行
+  中途过期就会这样失败。看到它是**重跑**，不是改版本或加超时（3.9.1 只是把这条下载失败的
+  报错信息写清楚了，改不了过期本身）。本地若被旧 lock 卡住，跑一次
   `flutter pub get`（不是 `pub upgrade`，锁文件已是真相）。
 - **启动后白屏**：现在不会再白屏。缺少 `API_BASE_URL`、地址非法或本地存储
   打不开时，首帧显示“无法启动 · Unable to start”，包含原始原因和修复命令
