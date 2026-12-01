@@ -137,7 +137,12 @@ Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
 - P1-2 JSON 备份/恢复（带 `version` 与校验和；导入前 diff 预览，拒绝静默覆盖）与 TXT 导入导出。
   第 13 轮交付了其中的**导出**部分（三格式、整库、单文件、损失说明），恢复/导入与校验和仍是待办。
 - P1-3 统一文章列表 UI：显示「当前源 / 账户或工作区 / 来源 / 保存状态 / 网络状态」，
-  切源不丢正在编辑的内容（这条要在 P1 就测，别等 Notion）。
+  切源不丢正在编辑的内容（这条要在 P1 就测，别等 Notion）。**第一行已落地**：本机库列表顶部
+  由 `ContentSourceStatus` 说出「来源：这台设备」+（若有）后端 namespace，保存状态仍由既有的
+  `localLibraryAccountNote` 承担，两个分支都有文案测试
+  （`test/unit/local_library/local_library_source_line_test.dart`）。
+  「网络状态」**故意不做**：可达性是实时值，写在「内容存在哪」那一行旁边会被读成承诺。
+  「切源不丢正在编辑的内容」也还没做——它需要一个真正的第二个源或一个可切的编辑器入口。
 
 **P2 Notion 只读源（旧评估 §4 的 P1，5 个 PR）**：`NotionClient`（钉 `Notion-Version`、
 429/529 按 `Retry-After` 有上限退避、游标原样回传、错误映射成稳定 code）→ 可配置 property

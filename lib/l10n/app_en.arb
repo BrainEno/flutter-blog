@@ -1409,6 +1409,18 @@
   "localLibraryTitle": "Local articles",
   "localLibraryAccountNote": "Works offline and without an account. Saved on this device.",
   "localLibraryEmpty": "No local articles yet. Create one to start writing offline.",
+  "localLibrarySourceLineDeviceOnly": "Source: this device. This build has no remote backend configured.",
+  "@localLibrarySourceLineDeviceOnly": {
+    "description": "One of two mutually exclusive rows on the Local library. Names the source, not the connection state: nothing here probes the network."
+  },
+  "localLibrarySourceLineBackend": "Source: this device, plus a backend at {backend}. Local articles are not uploaded by it.",
+  "@localLibrarySourceLineBackend": {
+    "placeholders": {
+      "backend": {
+        "type": "String"
+      }
+    }
+  },
   "localLibraryNew": "New article",
   "localLibrarySearchHint": "Search titles and text",
   "localLibraryLoadFailed": "Could not read the local library.",

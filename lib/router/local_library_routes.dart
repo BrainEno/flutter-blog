@@ -1,3 +1,4 @@
+import 'package:belog/core/content_source/content_source_status.dart';
 import 'package:belog/features/local_library/domain/local_article_export.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
 import 'package:belog/features/local_library/presentation/local_editor_page.dart';
@@ -12,6 +13,10 @@ import 'package:go_router/go_router.dart';
 /// state, expired token or account switch redirects them. The pages read
 /// only the device library, so there is nothing account-scoped to guard.
 ///
+/// [sourceStatus] is a thunk for the same reason as the two ports below it: a
+/// build that has a remote backend reads it from the container when the list is
+/// built, and one that has none passes [ContentSourceStatus.deviceOnly] in.
+///
 /// [repository] and [exporter] are read when a page is built, not when the
 /// router is, so a router can be created before the Local module is registered
 /// (and in tests). The editor routes take only the repository: exporting is a
@@ -19,13 +24,18 @@ import 'package:go_router/go_router.dart';
 List<RouteBase> localLibraryRoutes({
   required LocalArticleRepository Function() repository,
   required LocalArticleExporter Function() exporter,
+  required ContentSourceStatus Function() sourceStatus,
   GlobalKey<NavigatorState>? parentNavigatorKey,
 }) => [
   GoRoute(
     path: RoutePaths.localLibrary,
     parentNavigatorKey: parentNavigatorKey,
     builder: (context, state) =>
-        LocalLibraryPage(repository: repository(), exporter: exporter()),
+        LocalLibraryPage(
+          repository: repository(),
+          exporter: exporter(),
+          sourceStatus: sourceStatus(),
+        ),
   ),
   GoRoute(
     path: RoutePaths.localNew,
