@@ -1,6 +1,6 @@
 # 架构决策记录（ADR）
 
-> 状态：active ｜ 最后核对：2026-11-30 @ 5f66205
+> 状态：active ｜ 最后核对：2026-12-02 @ dd79c0d
 
 本目录记的是**已经决定的事**：为什么这样决定、否决过哪些替代方案、代价是什么。
 每条一个文件，编号递增，文件名 `NNNN-短横线标题.md`。
@@ -30,3 +30,4 @@
 | [0007](0007-launch-time-storage-contention-and-per-version-doc-parity.md) | 启动时先探一次存储，把「被占用」与「配置坏了」分开 | proposed |
 | [0008](0008-local-library-export-shape-and-loss-reporting.md) | 本机库导出：整库一个文件，损失由文件自己说 | proposed |
 | [0009](0009-derive-content-sources-once-and-read-capabilities.md) | 「源」是一等对象：注册表给能力与命名空间，启动模式不再被比较 | proposed |
+| [0010](0010-domain-signatures-take-an-opaque-write-scope.md) | 领域签名收不透明的 `WriteScope`，源的 session 类型留在源自己的数据层 | accepted |

@@ -1,5 +1,5 @@
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/failures.dart';
-import 'package:belog/core/nowave/nowave_session_fence.dart';
 import 'package:belog/features/blog/domain/entities/category_ref.dart';
 import 'package:belog/features/blog/domain/entities/taxonomy_draft.dart';
 import 'package:fpdart/fpdart.dart';
@@ -97,13 +97,13 @@ abstract interface class TaxonomyAdminRepository {
   /// naming that here would pin a client to a server-side constant while the
   /// omission lets a future deployment decide.
   Future<Either<Failure, TaxonomyWrite>> create({
-    required NowaveSessionFence fence,
+    required WriteScope fence,
     required TaxonomyDraft draft,
   });
 
   /// One row removed by its id, which must be the UUID the catalogue carried.
   Future<Either<Failure, TaxonomyWrite>> remove({
-    required NowaveSessionFence fence,
+    required WriteScope fence,
     required String id,
   });
 }

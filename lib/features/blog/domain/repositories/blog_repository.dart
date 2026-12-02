@@ -1,14 +1,14 @@
+import 'package:belog/core/common/entities/image_upload.dart';
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/failures.dart';
-import 'package:belog/core/nowave/nowave_session_fence.dart';
 import 'package:belog/features/blog/domain/entities/article_editions.dart';
 import 'package:belog/features/blog/domain/entities/article_revision.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/entities/blog_feed_page.dart';
 import 'package:belog/features/blog/domain/entities/deleted_blog.dart';
 import 'package:belog/features/blog/domain/entities/tag_ref.dart';
-import 'package:belog/features/blog/domain/offline_library/offline_library.dart';
 import 'package:fpdart/fpdart.dart';
-import 'package:belog/core/common/entities/image_upload.dart';
+import 'package:belog/features/blog/domain/offline_library/offline_library.dart';
 
 abstract interface class BlogRepository {
   /// Uploads a cover and returns the URL the server stored it at.
@@ -18,7 +18,7 @@ abstract interface class BlogRepository {
   /// never need sending twice.
   Future<Either<Failure, String>> uploadCover({
     required ImageUpload image,
-    NowaveSessionFence? sessionFence,
+    WriteScope? sessionFence,
   });
 
   /// [image] is the picked cover; null publishes a text-only article.
@@ -32,7 +32,7 @@ abstract interface class BlogRepository {
     required String content,
     required String posterId,
     required List<String> tags,
-    NowaveSessionFence? sessionFence,
+    WriteScope? sessionFence,
     String? idempotencyKey,
 
     /// The author's category choice; null leaves the field out of the request.
@@ -166,7 +166,7 @@ abstract interface class BlogRepository {
     ImageUpload? image,
     String? uploadedCoverUrl,
     String? locale,
-    NowaveSessionFence? sessionFence,
+    WriteScope? sessionFence,
 
     /// The author's category choice; null leaves the article's categories as
     /// they are, an empty list clears them.

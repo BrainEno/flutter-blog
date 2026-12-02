@@ -1,5 +1,5 @@
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/failures.dart';
-import 'package:belog/core/nowave/nowave_session_fence.dart';
 import 'package:belog/features/blog/domain/entities/featured_shelf_entry.dart';
 import 'package:fpdart/fpdart.dart';
 
@@ -97,7 +97,7 @@ abstract interface class FeaturedShelfRepository {
   /// still be the active ones when the body goes out and when the response
   /// comes back, and the request is never replayed after a 401.
   Future<Either<Failure, FeaturedShelfSaveResult>> save({
-    required NowaveSessionFence fence,
+    required WriteScope fence,
     required String locale,
     required List<String> articleIds,
   });

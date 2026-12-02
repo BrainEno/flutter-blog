@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/common/entities/user.dart';
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/l10n/content_locale.dart';
@@ -80,11 +81,20 @@ class _Shelf implements FeaturedShelfRepository {
 
   @override
   Future<Either<Failure, FeaturedShelfSaveResult>> save({
-    required NowaveSessionFence fence,
+    required WriteScope fence,
     required String locale,
     required List<String> articleIds,
   }) {
-    saves.add(_Save(fence: fence, locale: locale, ids: articleIds));
+    // The repository interface takes an opaque scope (ADR 0010), so the fake
+    // claims its fence back exactly where the production body does - which keeps
+    // every assertion below reading an identity instead of a token.
+    saves.add(
+      _Save(
+        fence: NowaveSessionFence.from(fence),
+        locale: locale,
+        ids: articleIds,
+      ),
+    );
     final result = Completer<Either<Failure, FeaturedShelfSaveResult>>();
     savePending.add(result);
     return result.future;

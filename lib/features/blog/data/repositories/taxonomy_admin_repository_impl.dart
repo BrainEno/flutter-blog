@@ -1,3 +1,4 @@
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/error_mapper.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/network/connection_checker.dart';
@@ -34,9 +35,10 @@ class TaxonomyAdminRepositoryImpl implements TaxonomyAdminRepository {
 
   @override
   Future<Either<Failure, TaxonomyWrite>> create({
-    required NowaveSessionFence fence,
+    required WriteScope fence,
     required TaxonomyDraft draft,
   }) async {
+    final nowave = NowaveSessionFence.from(fence);
     final problem = taxonomyDraftProblem(draft);
     if (problem != null) {
       return left(
@@ -66,8 +68,8 @@ class TaxonomyAdminRepositoryImpl implements TaxonomyAdminRepository {
           'name': draft.name,
           'description': draft.description,
         },
-        expectedUserId: fence.userId,
-        expectedSessionGeneration: fence.generation,
+        expectedUserId: nowave.userId,
+        expectedSessionGeneration: nowave.generation,
       );
       if (!_isStoredRow(data)) {
         return const Right(TaxonomyWrite.unknown);
@@ -80,9 +82,10 @@ class TaxonomyAdminRepositoryImpl implements TaxonomyAdminRepository {
 
   @override
   Future<Either<Failure, TaxonomyWrite>> remove({
-    required NowaveSessionFence fence,
+    required WriteScope fence,
     required String id,
   }) async {
+    final nowave = NowaveSessionFence.from(fence);
     final wanted = id.trim();
     if (wanted.isEmpty) {
       // `CategoryRef.id` documents an empty value as "unknown": an older
@@ -102,7 +105,7 @@ class TaxonomyAdminRepositoryImpl implements TaxonomyAdminRepository {
     try {
       final data = await client.deleteJson(
         '/taxonomies/${Uri.encodeComponent(wanted)}',
-        sessionFence: fence,
+        sessionFence: nowave,
         // A redirect would resend the delete to another origin, where the row
         // may already be gone.
         followRedirects: false,

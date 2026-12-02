@@ -1,3 +1,4 @@
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/exceptions.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/network/connection_checker.dart';
@@ -46,8 +47,12 @@ class CommentRepositoryImpl implements CommentRepository {
     required String content,
     String? parentCommentId,
     required String idempotencyKey,
-    required NowaveSessionFence sessionFence,
+    required WriteScope sessionFence,
   }) async {
+    // The domain threads an opaque scope (ADR 0010); this is the no-wave body,
+    // so this is where the token becomes a fence again - and where a foreign
+    // token stops, instead of writing under another source's identity.
+    final fence = NowaveSessionFence.from(sessionFence);
     try {
       if (!await connectionChecker.isConnected) {
         return left(
@@ -65,7 +70,7 @@ class CommentRepositoryImpl implements CommentRepository {
         content: content,
         parentCommentId: parentCommentId,
         idempotencyKey: idempotencyKey,
-        sessionFence: sessionFence,
+        sessionFence: fence,
       );
       return right(res);
     } on ServerException catch (e) {
@@ -80,8 +85,12 @@ class CommentRepositoryImpl implements CommentRepository {
   Future<Either<Failure, Comment>> editComment({
     required String commentId,
     required String content,
-    required NowaveSessionFence sessionFence,
+    required WriteScope sessionFence,
   }) async {
+    // The domain threads an opaque scope (ADR 0010); this is the no-wave body,
+    // so this is where the token becomes a fence again - and where a foreign
+    // token stops, instead of writing under another source's identity.
+    final fence = NowaveSessionFence.from(sessionFence);
     try {
       if (!await connectionChecker.isConnected) {
         return left(Failure.networkOffline());
@@ -89,7 +98,7 @@ class CommentRepositoryImpl implements CommentRepository {
       final edited = await commentRemoteDataSource.editComment(
         commentId: commentId,
         content: content,
-        sessionFence: sessionFence,
+        sessionFence: fence,
       );
       return right(edited);
     } on ServerException catch (error) {
@@ -107,8 +116,12 @@ class CommentRepositoryImpl implements CommentRepository {
   @override
   Future<Either<Failure, void>> deleteComment(
     String commentId, {
-    required NowaveSessionFence sessionFence,
+    required WriteScope sessionFence,
   }) async {
+    // The domain threads an opaque scope (ADR 0010); this is the no-wave body,
+    // so this is where the token becomes a fence again - and where a foreign
+    // token stops, instead of writing under another source's identity.
+    final fence = NowaveSessionFence.from(sessionFence);
     try {
       if (!await connectionChecker.isConnected) {
         return left(
@@ -125,7 +138,7 @@ class CommentRepositoryImpl implements CommentRepository {
       // the comment is gone either way, so the local tree just drops it.
       await commentRemoteDataSource.deleteComment(
         commentId,
-        sessionFence: sessionFence,
+        sessionFence: fence,
       );
       return right(null);
     } on ServerException catch (e) {

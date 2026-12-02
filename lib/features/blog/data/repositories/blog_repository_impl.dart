@@ -2,6 +2,7 @@ import 'package:belog/core/error/error_mapper.dart';
 import 'package:belog/core/error/exceptions.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/network/connection_checker.dart';
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/nowave/nowave_session_fence.dart';
 import 'package:belog/core/utils/app_logger.dart';
 import 'package:belog/features/blog/data/datasources/blog_local_data_source.dart';
@@ -33,13 +34,17 @@ class BlogRepositoryImpl implements BlogRepository {
   @override
   Future<Either<Failure, String>> uploadCover({
     required ImageUpload image,
-    NowaveSessionFence? sessionFence,
-  }) async {
+    WriteScope? sessionFence,
+    // The domain threads an opaque `WriteScope` (ADR 0010); this is the no-wave
+    // body, so the token becomes a fence again right here. `fromOrNull` keeps
+    // "no scope captured" a value instead of an error, exactly as the branching
+    // below reads it.
+    final fence = NowaveSessionFence.fromOrNull(sessionFence);
     try {
       if (!await (connectionChecker.isConnected)) {
         return left(Failure.networkOffline());
       }
-      return right(await _uploadCoverBytes(image, sessionFence));
+      return right(await _uploadCoverBytes(image, fence));
     } catch (error) {
       return left(mapErrorToFailure(error));
     }
@@ -74,12 +79,16 @@ class BlogRepositoryImpl implements BlogRepository {
     required String content,
     required String posterId,
     required List<String> tags,
-    NowaveSessionFence? sessionFence,
+    WriteScope? sessionFence,
     String? idempotencyKey,
     List<String>? categoryIds,
     String? summary,
     bool publish = true,
-  }) async {
+    // The domain threads an opaque `WriteScope` (ADR 0010); this is the no-wave
+    // body, so the token becomes a fence again right here. `fromOrNull` keeps
+    // "no scope captured" a value instead of an error, exactly as the branching
+    // below reads it.
+    final fence = NowaveSessionFence.fromOrNull(sessionFence);
     try {
       if (!await (connectionChecker.isConnected)) {
         return left(Failure.networkOffline());
@@ -92,7 +101,7 @@ class BlogRepositoryImpl implements BlogRepository {
       // cover passes [uploadedCoverUrl] instead of making a second asset.
       // A coverless publish (issue #17) skips the upload.
       final imageUrl =
-          uploadedCoverUrl ?? await _uploadCoverBytes(image, sessionFence);
+          uploadedCoverUrl ?? await _uploadCoverBytes(image, fence);
       final blogModel = BlogModel(
         id: '',
         title: title,
@@ -104,7 +113,7 @@ class BlogRepositoryImpl implements BlogRepository {
         serverSummary: summary,
         isDraft: !publish,
       );
-      final blog = sessionFence == null
+      final blog = fence == null
           ? await blogRemoteDataSource.uploadBlog(
               blogModel,
               idempotencyKey: idempotencyKey,
@@ -112,7 +121,7 @@ class BlogRepositoryImpl implements BlogRepository {
             )
           : await blogRemoteDataSource.uploadBlog(
               blogModel,
-              sessionFence: sessionFence,
+              sessionFence: fence,
               idempotencyKey: idempotencyKey,
               categoryIds: categoryIds,
             );
@@ -426,11 +435,15 @@ class BlogRepositoryImpl implements BlogRepository {
     ImageUpload? image,
     String? uploadedCoverUrl,
     String? locale,
-    NowaveSessionFence? sessionFence,
+    WriteScope? sessionFence,
     List<String>? categoryIds,
     String? summary,
     bool publish = true,
-  }) async {
+    // The domain threads an opaque `WriteScope` (ADR 0010); this is the no-wave
+    // body, so the token becomes a fence again right here. `fromOrNull` keeps
+    // "no scope captured" a value instead of an error, exactly as the branching
+    // below reads it.
+    final fence = NowaveSessionFence.fromOrNull(sessionFence);
     try {
       final condition = expectedRevision;
       if (condition == null) {
@@ -454,20 +467,20 @@ class BlogRepositoryImpl implements BlogRepository {
       // off, so the data source's own default applies.
       final edition = (locale ?? '').trim();
       var blogToUpdate = edition.isEmpty
-          ? (sessionFence == null
+          ? (fence == null
                 ? await blogRemoteDataSource.getBlogById(blogId)
                 : await blogRemoteDataSource.getBlogById(
                     blogId,
-                    sessionFence: sessionFence,
+                    sessionFence: fence,
                   ))
-          : (sessionFence == null
+          : (fence == null
                 ? await blogRemoteDataSource.getBlogById(
                     blogId,
                     locale: edition,
                   )
                 : await blogRemoteDataSource.getBlogById(
                     blogId,
-                    sessionFence: sessionFence,
+                    sessionFence: fence,
                     locale: edition,
                   ));
       // Do not let a read immediately before the write refresh the author's
@@ -510,7 +523,7 @@ class BlogRepositoryImpl implements BlogRepository {
       }
       // An empty URL means "no new cover": the fetched article keeps its own.
       final coverUrl =
-          uploadedCoverUrl ?? await _uploadCoverBytes(image, sessionFence);
+          uploadedCoverUrl ?? await _uploadCoverBytes(image, fence);
       // The kept cover is the editor's, not merely the first image: a
       // structured article's later images stay in the body where they are.
       blogToUpdate = blogToUpdate.copyWith(
@@ -526,7 +539,7 @@ class BlogRepositoryImpl implements BlogRepository {
         isDraft: !publish,
       );
 
-      final blogUpdated = sessionFence == null
+      final blogUpdated = fence == null
           ? await blogRemoteDataSource.editBlog(
               blogToUpdate,
               expectedRevision: condition,
@@ -535,7 +548,7 @@ class BlogRepositoryImpl implements BlogRepository {
           : await blogRemoteDataSource.editBlog(
               blogToUpdate,
               expectedRevision: condition,
-              sessionFence: sessionFence,
+              sessionFence: fence,
               categoryIds: categoryIds,
             );
       return right(blogUpdated);

@@ -180,6 +180,69 @@ void main() {
     );
   });
 
+  test('a domain signature does not name a source session type', () {
+    // P0-4, one interface family at a time (ADR 0010): a domain file that
+    // imports `NowaveSessionFence` has written one backend into the layer meant
+    // to be source-neutral, and every later source then needs a parallel
+    // signature instead of issuing its own `WriteScope`.
+    //
+    // Four blog repositories are fenced by the opaque scope now. The list is a
+    // ratchet in both directions: a new file that imports the fence fails, and a
+    // shard that frees one has to delete it here - so the list cannot quietly stop
+    // matching the tree, and "the scan still sees its scope" is proved by the
+    // last expect rather than asserted.
+    const stillNamingTheFence = {
+      'lib/features/auth/domain/repository/account_editorial_repository.dart',
+      'lib/features/blog/domain/notion_export/notion_export.dart',
+      'lib/features/blog/domain/notion_import/notion_image_upload.dart',
+      'lib/features/blog/domain/notion_import/notion_import.dart',
+      'lib/features/blog/domain/notion_import/notion_import_plan.dart',
+      'lib/features/blog/domain/usecase/comment.dart',
+      'lib/features/blog/domain/usecase/update_blog.dart',
+      'lib/features/blog/domain/usecase/upload_article_image.dart',
+      'lib/features/blog/domain/usecase/upload_blog.dart',
+      'lib/features/messages/domain/repositories/message_repository.dart',
+      'lib/features/notifications/domain/repositories/notification_repository.dart',
+      'lib/features/user/domain/repositories/account_session_repository.dart',
+      'lib/features/user/domain/repositories/user_repository.dart',
+      'lib/features/user/domain/usecases/edit_user_usecase.dart',
+      'lib/features/user/domain/usecases/get_user_media_library_page.dart',
+    };
+    final found = <String>{};
+    for (final file in dartFilesUnder('lib/features')) {
+      final path = file.path.replaceAll(Platform.pathSeparator, '/');
+      if (!path.contains('/domain/')) continue;
+      final lines = file.readAsLinesSync();
+      if (lines.any((line) => line.contains('core/nowave/nowave_session_fence'))) {
+        found.add(path);
+      }
+    }
+
+    final added = found.difference(stillNamingTheFence).toList()..sort();
+    expect(
+      added,
+      isEmpty,
+      reason:
+          'a domain signature takes WriteScope, and the source type belongs in '
+          'its own data layer, which claims the scope back with '
+          'NowaveSessionFence.from. Offenders:\n${added.join('\n')}',
+    );
+    final stale = stillNamingTheFence.difference(found).toList()..sort();
+    expect(
+      stale,
+      isEmpty,
+      reason:
+          'these files no longer import the fence, so the ratchet is stale - '
+          'delete them from the list, which is the point of having one: '
+          '${stale.join(', ')}',
+    );
+    expect(
+      found,
+      isNotEmpty,
+      reason: 'the scan found none of the listed files, so it is not scanning',
+    );
+  });
+
   test('the scan still sees its scope', () {
     expect(dartFilesUnder('lib').length, greaterThan(50));
     expect(

@@ -130,9 +130,15 @@ Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
 - P0-3 启动门禁按源：未选远端源时不再要求 `API_BASE_URL`；选了就必须校验（保留诊断行
   `describeApiOrigin` 的语义）。`tool/ci/check_env_asset_contract.sh` 与
   `docs/startup.md` 同步。
-- P0-4 B1 的第一段：`NowaveSessionFence` 从**领域接口**签名里退化成不透明 `WriteScope`
-  （`lib/features/blog/domain/repositories/blog_repository.dart` 等 4 个接口先走，
-  presentation 层与 40 个测试文件的适配按接口分片跟进，每片保持断言不变）。
+- P0-4 B1 的第一段**已落地**（ADR 0010）：4 个 blog 仓储接口现在收不透明的 `WriteScope`
+  （`lib/core/content_source/write_scope.dart`，故意零成员：领域只传递、不读取），no-wave 实现体
+  在自己的边界上用 `NowaveSessionFence.from` / `fromOrNull` 认回票，外来票抛 `StateError`。
+  调用侧一行未改（向上转型），mock 侧也一行未改——mocktail 的 `_getFallbackValue<T>()` 用
+  `element is T` 匹配，注册过的 concrete fence 满足任何父类型（这条实测结论写进 ADR 0010，是给
+  后续分片省一次「先猜框架行为」的循环）。剩下 15 个领域文件由 `content_source_guard_test.dart`
+  的**双向棘轮**名单管着：领域新增文件 import 那个类型会失败，名单里的文件改完不删也会失败。
+  「presentation 层与 40 个测试文件跟着改」这个预估方向错了：真正的分片边界是「谁在领域里**读**
+  这个类型」（`notion_import_plan.dart` 要先决定 scope 的等价），不是文件数。
 
 **P1 Local 成为一等数据源（3 个 PR）**
 
