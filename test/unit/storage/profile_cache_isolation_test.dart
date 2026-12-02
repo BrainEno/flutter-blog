@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/features/auth/data/datasources/profile_cache_store.dart';
 import 'package:drift/native.dart';
@@ -18,8 +19,10 @@ void main() {
   late File file;
   late AppDatabase database;
 
-  SqliteProfileCache cache(String origin) =>
-      SqliteProfileCache(database, apiBaseUrl: Uri.parse(origin));
+  SqliteProfileCache cache(String origin) => SqliteProfileCache(
+    database,
+    namespace: nowaveNamespaceFor(Uri.parse(origin)),
+  );
 
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('belog-profile-cache-');
@@ -82,6 +85,36 @@ void main() {
       await store.write(userId: 'account-A', profile: _profile('Alice'));
       await store.clear(userId: 'account-A');
       expect(await database.readMetadata('cached_profile_v1'), legacy);
+    },
+  );
+
+  test(
+    'a namespace produces the same key the store used to compute itself',
+    () async {
+      // Moving the derivation out of this store is only safe while the *value*
+      // is unchanged: rows are already on disk, and a key that shifts by one
+      // character reads as "no cached profile" after an upgrade. So the exact
+      // key is pinned here, not just its isolation - for the ordinary spelling of
+      // `API_BASE_URL` the copied rule and `backendKeyOf` have to agree byte for
+      // byte, which is the property no test checked while both existed.
+      final store = cache('https://one.example.invalid/');
+      await store.write(userId: 'account-A', profile: _profile('Alice'));
+      String encode(String value) => base64Url.encode(utf8.encode(value));
+      const prefix = 'cached_profile_v2:';
+      final scope = encode('https://one.example.invalid');
+      final owner = encode('account-A');
+      expect(
+        await database.readMetadata('$prefix$scope:$owner'),
+        isNotNull,
+        reason: '行还在原键上：换了推导的入口，没换推导的结果',
+      );
+      // The trailing slash the URI carried is not part of the identity.
+      expect(
+        (await cache(
+          'https://one.example.invalid',
+        ).read(userId: 'account-A'))?.displayName,
+        'Alice',
+      );
     },
   );
 

@@ -76,7 +76,7 @@ void registerBlogModule(GetIt locator, DependencyContext context) {
     ..registerFactory<BlogLocalDataSource>(
       () => SqliteBlogCache(
         locator<AppDatabase>(),
-        apiBaseUrl: context.apiBaseUrl,
+        namespace: context.storageNamespace,
         contentLocale: locator<ContentLocale>(),
       ),
     )
@@ -147,7 +147,7 @@ void registerBlogModule(GetIt locator, DependencyContext context) {
       () => RecentSearches(
         SqliteRecentSearchStore(
           locator<AppDatabase>(),
-          apiBaseUrl: context.apiBaseUrl,
+          namespace: context.storageNamespace,
         ),
         users: locator(),
       ),

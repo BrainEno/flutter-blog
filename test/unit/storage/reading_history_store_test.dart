@@ -17,7 +17,7 @@ void main() {
     db = AppDatabase(NativeDatabase(File('${dir.path}/history.sqlite')));
     store = SqliteReadingHistoryStore(
       db,
-      apiBaseUrl: Uri.parse('https://api.example.invalid'),
+      namespace: 'https://api.example.invalid',
     );
   });
 
@@ -139,7 +139,7 @@ void main() {
     addTearDown(upgraded.close);
     final upgradedStore = SqliteReadingHistoryStore(
       upgraded,
-      apiBaseUrl: Uri.parse('https://api.example.invalid'),
+      namespace: 'https://api.example.invalid',
     );
     await upgradedStore.record(userId: 'u1', blog: blog('upgrade'));
     expect((await upgradedStore.list(userId: 'u1')).single.blogId, 'upgrade');
@@ -206,7 +206,7 @@ void main() {
     addTearDown(upgraded.close);
     final upgradedStore = SqliteReadingHistoryStore(
       upgraded,
-      apiBaseUrl: Uri.parse('https://api.example.invalid'),
+      namespace: 'https://api.example.invalid',
     );
 
     final kept = (await upgradedStore.list(userId: 'u1')).single;

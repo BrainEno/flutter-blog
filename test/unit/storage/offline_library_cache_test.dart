@@ -6,8 +6,8 @@ import 'package:belog/features/blog/data/models/blog_model.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-final _one = Uri.parse('https://one.example.invalid');
-final _two = Uri.parse('https://two.example.invalid');
+final _one = 'https://one.example.invalid';
+final _two = 'https://two.example.invalid';
 
 BlogModel _blog(String id, {String title = 'Title', String body = 'Body'}) =>
     BlogModel(
@@ -33,15 +33,11 @@ void main() {
       final language = ContentLocale();
       final one = SqliteBlogCache(
         db,
-        apiBaseUrl: _one,
+        namespace: _one,
         contentLocale: language,
         now: () => DateTime.utc(2026, 1, 3),
       );
-      final two = SqliteBlogCache(
-        db,
-        apiBaseUrl: _two,
-        contentLocale: language,
-      );
+      final two = SqliteBlogCache(db, namespace: _two, contentLocale: language);
 
       await one.uploadLocalBlogs(
         blogs: [_blog('one', title: 'Cached title', body: 'Cached body')],
@@ -82,7 +78,7 @@ void main() {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
     var clock = DateTime.utc(2026, 1, 1);
-    final cache = SqliteBlogCache(db, apiBaseUrl: _one, now: () => clock);
+    final cache = SqliteBlogCache(db, namespace: _one, now: () => clock);
     await cache.uploadLocalBlogs(blogs: [_blog('one')]);
     clock = clock.add(const Duration(days: 1));
 
@@ -108,7 +104,7 @@ void main() {
   test('library clear leaves drafts and reading-history tables untouched', () async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
-    final cache = SqliteBlogCache(db, apiBaseUrl: _one);
+    final cache = SqliteBlogCache(db, namespace: _one);
     await cache.uploadLocalBlogs(blogs: [_blog('one')]);
     await db.customStatement(
       "INSERT INTO account_drafts(backend,user_id,blog_id,title,content,tags,updated_at) VALUES ('scope','u','draft','Draft','Body','[]',1)",

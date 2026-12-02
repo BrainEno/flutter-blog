@@ -1,5 +1,4 @@
 import 'package:belog/core/config/app_limits.dart';
-import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/repositories/reading_history_store.dart';
@@ -7,10 +6,14 @@ import 'package:drift/drift.dart';
 
 class SqliteReadingHistoryStore
     implements ReadingHistoryStore, UnattributedHistoryMaintenance {
+  SqliteReadingHistoryStore(this.database, {required this.namespace});
+
   final AppDatabase database;
-  SqliteReadingHistoryStore(this.database, {required Uri apiBaseUrl})
-    : _backend = nowaveNamespaceFor(apiBaseUrl);
-  final String _backend;
+
+  /// Handed in by the composition root, like every other namespaced store
+  /// (ADR 0002): the rows' scope is a value a store is given, not a fact it
+  /// re-derives from a URL.
+  final String namespace;
 
   @override
   Future<void> record({required String userId, required Blog blog}) {
@@ -21,7 +24,7 @@ class SqliteReadingHistoryStore
       'poster_name = excluded.poster_name, image_url = excluded.image_url, '
       'read_at = excluded.read_at',
       [
-        _backend,
+        namespace,
         userId,
         blog.id,
         blog.title,
@@ -43,7 +46,7 @@ class SqliteReadingHistoryStore
           'FROM reading_history WHERE backend = ? AND user_id = ? '
           'ORDER BY read_at DESC, blog_id ASC LIMIT ?',
           variables: [
-            Variable<String>(_backend),
+            Variable<String>(namespace),
             Variable<String>(userId),
             Variable<int>(limit),
           ],
@@ -73,7 +76,7 @@ class SqliteReadingHistoryStore
   }) => database.customStatement(
     'UPDATE reading_history SET progress = ? '
     'WHERE backend = ? AND user_id = ? AND blog_id = ?',
-    [progress.clamp(0.0, 1.0), _backend, userId, blogId],
+    [progress.clamp(0.0, 1.0), namespace, userId, blogId],
   );
 
   @override
@@ -86,7 +89,7 @@ class SqliteReadingHistoryStore
           'SELECT progress FROM reading_history '
           'WHERE backend = ? AND user_id = ? AND blog_id = ?',
           variables: [
-            Variable<String>(_backend),
+            Variable<String>(namespace),
             Variable<String>(userId),
             Variable<String>(blogId),
           ],
@@ -101,13 +104,13 @@ class SqliteReadingHistoryStore
     required String blogId,
   }) => database.customStatement(
     'DELETE FROM reading_history WHERE backend = ? AND user_id = ? AND blog_id = ?',
-    [_backend, userId, blogId],
+    [namespace, userId, blogId],
   );
 
   @override
   Future<void> clear({required String userId}) => database.customStatement(
     'DELETE FROM reading_history WHERE backend = ? AND user_id = ?',
-    [_backend, userId],
+    [namespace, userId],
   );
   @override
   Future<bool> hasUnattributedHistory() async =>

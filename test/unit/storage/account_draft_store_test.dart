@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/features/blog/data/datasources/sqlite_draft_store.dart';
 import 'package:belog/features/blog/domain/entities/article_revision.dart';
@@ -8,8 +9,8 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart' as raw;
 
-final _firstBackend = Uri.parse('https://first.example.invalid/api-root/');
-final _secondBackend = Uri.parse('https://second.example.invalid/api-root');
+final _firstBackend = 'https://first.example.invalid/api-root';
+final _secondBackend = 'https://second.example.invalid/api-root';
 final _revision = ArticleRevision.parse('9223372036854775807')!;
 
 BlogDraft _draft(
@@ -34,8 +35,8 @@ void main() {
     () async {
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);
-      final first = SqliteBlogDraftStore(db, apiBaseUrl: _firstBackend);
-      final second = SqliteBlogDraftStore(db, apiBaseUrl: _secondBackend);
+      final first = SqliteBlogDraftStore(db, namespace: _firstBackend);
+      final second = SqliteBlogDraftStore(db, namespace: _secondBackend);
       final aliceNew = _draft('alice', null, 'A new');
       final bobNew = _draft('bob', null, 'B new');
       final aliceArticle = _draft('alice', 'same-slug', 'A edit');
@@ -72,7 +73,7 @@ void main() {
   test('a draft round-trips an opaque server revision exactly', () async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
-    final store = SqliteBlogDraftStore(db, apiBaseUrl: _firstBackend);
+    final store = SqliteBlogDraftStore(db, namespace: _firstBackend);
     final draft = _draft(
       'alice',
       'article',
@@ -109,7 +110,7 @@ void main() {
 
     final db = AppDatabase(NativeDatabase(file));
     addTearDown(db.close);
-    final store = SqliteBlogDraftStore(db, apiBaseUrl: _firstBackend);
+    final store = SqliteBlogDraftStore(db, namespace: _firstBackend);
 
     final migrated = await store.load('article', userId: 'alice');
     expect(migrated?.title, 'old');
@@ -125,17 +126,26 @@ void main() {
   });
 
   test('backend path is scoped and credentials are not stored', () async {
+    // What reaches a store is a finished namespace, so the value under test is
+    // the one the composition root would hand it - derived here with the same
+    // call (`nowaveNamespaceFor`) the DI wiring makes, from a base URL written
+    // the hostile way. Two paths of one backend must be two scopes, and neither
+    // row may carry the credential half of the URL.
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
     final first = SqliteBlogDraftStore(
       db,
-      apiBaseUrl: Uri.parse(
-        'https://user:private@api.example.invalid/one?token=secret#fragment',
+      namespace: nowaveNamespaceFor(
+        Uri.parse(
+          'https://user:private@api.example.invalid/one?token=secret#fragment',
+        ),
       ),
     );
     final second = SqliteBlogDraftStore(
       db,
-      apiBaseUrl: Uri.parse('https://api.example.invalid/two'),
+      namespace: nowaveNamespaceFor(
+        Uri.parse('https://api.example.invalid/two'),
+      ),
     );
     await first.save(_draft('alice', null, 'first path'));
     await second.save(_draft('alice', null, 'second path'));
@@ -145,6 +155,10 @@ void main() {
         (await db.customSelect('SELECT backend FROM account_drafts').get()).map(
           (row) => row.read<String>('backend'),
         );
+    expect(backends.toSet(), {
+      'https://api.example.invalid/one',
+      'https://api.example.invalid/two',
+    }, reason: '行上的作用域必须正好是规则给出的那一段，多一个字符都是第二个真相');
     expect(backends.every((value) => !value.contains('private')), isTrue);
     expect(backends.every((value) => !value.contains('secret')), isTrue);
     expect(backends.every((value) => !value.contains('fragment')), isTrue);
@@ -153,7 +167,7 @@ void main() {
   test('missing or modified account identifiers fail closed', () async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
-    final store = SqliteBlogDraftStore(db, apiBaseUrl: _firstBackend);
+    final store = SqliteBlogDraftStore(db, namespace: _firstBackend);
     await expectLater(store.load(null, userId: ''), throwsArgumentError);
     expect(
       () => store.save(_draft(' ', null, 'not saved')),
@@ -174,7 +188,7 @@ void main() {
     () async {
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);
-      final store = SqliteBlogDraftStore(db, apiBaseUrl: _firstBackend);
+      final store = SqliteBlogDraftStore(db, namespace: _firstBackend);
       final older = _draft('alice', null, 'old', year: 2024);
       final newer = _draft('alice', null, 'new', year: 2026);
       final other = _draft('bob', null, 'other', year: 2024);
@@ -197,7 +211,7 @@ void main() {
   test('cutoff equality conservatively keeps the draft', () async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
-    final store = SqliteBlogDraftStore(db, apiBaseUrl: _firstBackend);
+    final store = SqliteBlogDraftStore(db, namespace: _firstBackend);
     await store.save(_draft('alice', null, 'same instant', year: 2025));
     expect(
       await store.deleteDraftsFor(
@@ -215,7 +229,7 @@ void main() {
     () async {
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);
-      final store = SqliteBlogDraftStore(db, apiBaseUrl: _firstBackend);
+      final store = SqliteBlogDraftStore(db, namespace: _firstBackend);
       final published = _draft('alice', null, 'published', year: 2024);
       final changed = _draft('alice', null, 'newer contents', year: 2024);
       await store.save(published);
@@ -234,7 +248,7 @@ void main() {
   test('a failed write does not poison the next queued write', () async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
-    final store = SqliteBlogDraftStore(db, apiBaseUrl: _firstBackend);
+    final store = SqliteBlogDraftStore(db, namespace: _firstBackend);
     await db.customStatement(
       "CREATE TRIGGER fail_draft BEFORE INSERT ON account_drafts BEGIN SELECT RAISE(ABORT, 'synthetic'); END",
     );
@@ -252,7 +266,7 @@ void main() {
     () async {
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);
-      final store = SqliteBlogDraftStore(db, apiBaseUrl: _firstBackend);
+      final store = SqliteBlogDraftStore(db, namespace: _firstBackend);
 
       await store.save(_draft('alice', null, 'untouched'));
       await store.save(
@@ -277,7 +291,7 @@ void main() {
   test('a summary survives the store; untouched stays null', () async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
-    final store = SqliteBlogDraftStore(db, apiBaseUrl: _firstBackend);
+    final store = SqliteBlogDraftStore(db, namespace: _firstBackend);
 
     await store.save(_draft('alice', null, 'untouched'));
     BlogDraft summarised(String? summary) => BlogDraft(
@@ -327,7 +341,7 @@ void main() {
       old.close();
 
       var db = AppDatabase(NativeDatabase(file));
-      var store = SqliteBlogDraftStore(db, apiBaseUrl: _firstBackend);
+      var store = SqliteBlogDraftStore(db, namespace: _firstBackend);
       expect(await store.hasUnclaimedDrafts(), isTrue);
       expect(await store.load(null, userId: 'alice'), isNull);
       expect(await store.load(null, userId: 'bob'), isNull);
@@ -337,7 +351,7 @@ void main() {
 
       db = AppDatabase(NativeDatabase(file));
       try {
-        store = SqliteBlogDraftStore(db, apiBaseUrl: _firstBackend);
+        store = SqliteBlogDraftStore(db, namespace: _firstBackend);
         expect(
           (await store.load(null, userId: 'alice'))?.title,
           'new scoped draft',

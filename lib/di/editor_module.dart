@@ -12,7 +12,6 @@ import 'package:get_it/get_it.dart';
 /// no Notion token in the app).
 void registerEditorModule(GetIt locator, DependencyContext context) {
   final database = context.database;
-  final apiBaseUrl = context.apiBaseUrl;
   final apiClient = context.apiClient;
   locator
     ..registerLazySingleton<NotionExportRepository>(
@@ -22,6 +21,6 @@ void registerEditorModule(GetIt locator, DependencyContext context) {
       () => NotionImportRepositoryImpl(apiClient),
     )
     ..registerLazySingleton<BlogDraftStore>(
-      () => SqliteBlogDraftStore(database, apiBaseUrl: apiBaseUrl),
+      () => SqliteBlogDraftStore(database, namespace: context.storageNamespace),
     );
 }

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/nowave/nowave_api_client.dart';
 import 'package:belog/core/nowave/nowave_session.dart';
 import 'package:belog/core/storage/app_database.dart';
@@ -27,6 +28,17 @@ class DependencyContext {
 
   /// The validated API origin, without the `/api/v1` prefix.
   final Uri apiBaseUrl;
+
+  /// The namespace every locally stored row is scoped by on this launch.
+  ///
+  /// One derivation for all seven namespaced stores, so a store cannot hold its
+  /// own opinion about which rows are whose (ADR 0002), and so the value written
+  /// into a `backend` column is the value `ContentSourceRegistry` publishes for
+  /// the no-wave source - which is what the visible source line prints. Both
+  /// go through [nowaveNamespaceFor] with this same [apiBaseUrl], and boot has
+  /// already parsed and validated that origin before a context exists, so
+  /// nothing here invents a fallback for a missing one.
+  String get storageNamespace => nowaveNamespaceFor(apiBaseUrl);
 
   /// The authenticated client every `/me` route goes through.
   final NowaveApiClient apiClient;

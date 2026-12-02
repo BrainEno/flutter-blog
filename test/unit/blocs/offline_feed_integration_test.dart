@@ -40,7 +40,7 @@ void main() {
       final database = AppDatabase(NativeDatabase.memory());
       final cache = SqliteBlogCache(
         database,
-        apiBaseUrl: Uri.parse('https://api.example.invalid'),
+        namespace: 'https://api.example.invalid',
       );
       final remote = _Remote();
       final connection = _Connection();
@@ -98,7 +98,7 @@ void main() {
       final database = AppDatabase(NativeDatabase.memory());
       final cache = SqliteBlogCache(
         database,
-        apiBaseUrl: Uri.parse('https://api.example.invalid'),
+        namespace: 'https://api.example.invalid',
       );
       final remote = _Remote();
       final connection = _Connection();

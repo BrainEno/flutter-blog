@@ -28,7 +28,10 @@ void registerCoreModule(GetIt locator, DependencyContext context) {
     // article lists' "42% read" marks in step with the history.
     ..registerLazySingleton(
       () => ReadingMarks(
-        SqliteReadingHistoryStore(database, apiBaseUrl: context.apiBaseUrl),
+        SqliteReadingHistoryStore(
+          database,
+          namespace: context.storageNamespace,
+        ),
         users: locator(),
       ),
       dispose: (marks) => marks.dispose(),

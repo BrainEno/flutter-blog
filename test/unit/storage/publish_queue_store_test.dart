@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:belog/core/common/entities/image_upload.dart';
+import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/core/storage/backend_key.dart';
 import 'package:belog/features/blog/data/datasources/sqlite_publish_queue_store.dart';
@@ -25,7 +26,7 @@ void main() {
     covers = await Directory.systemTemp.createTemp('belog-queue-test');
     store = SqlitePublishQueueStore(
       db,
-      apiBaseUrl: _firstBackend,
+      namespace: nowaveNamespaceFor(_firstBackend),
       directory: covers,
     );
   });
@@ -370,7 +371,7 @@ void main() {
   test('entries never cross accounts or backends', () async {
     final other = SqlitePublishQueueStore(
       db,
-      apiBaseUrl: _secondBackend,
+      namespace: nowaveNamespaceFor(_secondBackend),
       directory: covers,
     );
     await store.enqueue(
@@ -411,7 +412,7 @@ void main() {
     final first = AppDatabase(NativeDatabase(file));
     final firstStore = SqlitePublishQueueStore(
       first,
-      apiBaseUrl: _firstBackend,
+      namespace: nowaveNamespaceFor(_firstBackend),
       directory: covers,
     );
     await firstStore.enqueue(
@@ -427,7 +428,7 @@ void main() {
     addTearDown(second.close);
     final secondStore = SqlitePublishQueueStore(
       second,
-      apiBaseUrl: _firstBackend,
+      namespace: nowaveNamespaceFor(_firstBackend),
       directory: covers,
     );
     expect((await secondStore.entries(userId: 'alice')).map((e) => e.title), [
@@ -440,7 +441,7 @@ void main() {
     final first = AppDatabase(NativeDatabase(file));
     final firstStore = SqlitePublishQueueStore(
       first,
-      apiBaseUrl: _firstBackend,
+      namespace: nowaveNamespaceFor(_firstBackend),
       directory: covers,
     );
     final entry = await firstStore.enqueue(
@@ -462,7 +463,7 @@ void main() {
     addTearDown(second.close);
     final secondStore = SqlitePublishQueueStore(
       second,
-      apiBaseUrl: _firstBackend,
+      namespace: nowaveNamespaceFor(_firstBackend),
       directory: covers,
     );
     final reopened = (await secondStore.entries(userId: 'alice')).single;
@@ -529,7 +530,7 @@ void main() {
     addTearDown(upgraded.close);
     final legacyStore = SqlitePublishQueueStore(
       upgraded,
-      apiBaseUrl: _firstBackend,
+      namespace: nowaveNamespaceFor(_firstBackend),
       directory: covers,
     );
 
@@ -572,7 +573,7 @@ void main() {
     addTearDown(upgraded.close);
     final legacyStore = SqlitePublishQueueStore(
       upgraded,
-      apiBaseUrl: _firstBackend,
+      namespace: nowaveNamespaceFor(_firstBackend),
       directory: covers,
     );
 
@@ -600,7 +601,7 @@ void main() {
     final first = AppDatabase(NativeDatabase(file));
     final firstStore = SqlitePublishQueueStore(
       first,
-      apiBaseUrl: _firstBackend,
+      namespace: nowaveNamespaceFor(_firstBackend),
       directory: covers,
     );
     final entry = await firstStore.enqueue(
@@ -621,7 +622,7 @@ void main() {
     addTearDown(second.close);
     final secondStore = SqlitePublishQueueStore(
       second,
-      apiBaseUrl: _firstBackend,
+      namespace: nowaveNamespaceFor(_firstBackend),
       directory: covers,
     );
     final reopened = (await secondStore.entries(userId: 'alice')).single;
@@ -703,7 +704,7 @@ void main() {
     addTearDown(upgraded.close);
     final legacyStore = SqlitePublishQueueStore(
       upgraded,
-      apiBaseUrl: _firstBackend,
+      namespace: nowaveNamespaceFor(_firstBackend),
       directory: covers,
     );
 

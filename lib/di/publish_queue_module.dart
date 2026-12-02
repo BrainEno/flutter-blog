@@ -21,7 +21,7 @@ void registerPublishQueueModule(GetIt locator, DependencyContext context) {
     ..registerLazySingleton<PublishQueueStore>(
       () => SqlitePublishQueueStore(
         context.database,
-        apiBaseUrl: context.apiBaseUrl,
+        namespace: context.storageNamespace,
         directory: Directory(
           '${context.documentsDirectory.path}/publish_queue',
         ),

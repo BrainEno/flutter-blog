@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:belog/core/config/app_limits.dart';
-import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/features/blog/domain/repositories/comment_draft_store.dart';
 
@@ -14,17 +13,20 @@ import 'package:belog/features/blog/domain/repositories/comment_draft_store.dart
 /// after another: two articles saving at once must not drop each other's
 /// draft.
 class SqliteCommentDraftStore implements CommentDraftStore {
-  SqliteCommentDraftStore(this.database, {required Uri apiBaseUrl})
-    : _backend = nowaveNamespaceFor(apiBaseUrl);
+  SqliteCommentDraftStore(this.database, {required this.namespace});
 
   final AppDatabase database;
-  final String _backend;
+
+  /// Handed in by the composition root, like every other namespaced store
+  /// (ADR 0002): the rows' scope is a value a store is given, not a fact it
+  /// re-derives from a URL.
+  final String namespace;
   Future<void> _writes = Future<void>.value();
 
   /// The metadata key of [userId]'s drafts. JSON-encoded so neither part can
   /// run into the other, whatever characters they hold.
   String keyFor(String userId) =>
-      'comment_drafts:${jsonEncode([_backend, userId])}';
+      'comment_drafts:${jsonEncode([namespace, userId])}';
 
   @override
   Future<CommentDraft?> load({
