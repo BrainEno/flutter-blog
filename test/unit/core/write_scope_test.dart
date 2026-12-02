@@ -48,10 +48,7 @@ void main() {
     // inventing a scope here would be the invention the opaque type prevents.
     expect(NowaveSessionFence.fromOrNull(null), isNull);
     expect(NowaveSessionFence.fromOrNull(fence), same(fence));
-    expect(
-      () => NowaveSessionFence.fromOrNull(foreign),
-      throwsStateError,
-    );
+    expect(() => NowaveSessionFence.fromOrNull(foreign), throwsStateError);
   });
 }
 

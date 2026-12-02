@@ -35,6 +35,7 @@ class BlogRepositoryImpl implements BlogRepository {
   Future<Either<Failure, String>> uploadCover({
     required ImageUpload image,
     WriteScope? sessionFence,
+  }) async {
     // The domain threads an opaque `WriteScope` (ADR 0010); this is the no-wave
     // body, so the token becomes a fence again right here. `fromOrNull` keeps
     // "no scope captured" a value instead of an error, exactly as the branching
@@ -84,6 +85,7 @@ class BlogRepositoryImpl implements BlogRepository {
     List<String>? categoryIds,
     String? summary,
     bool publish = true,
+  }) async {
     // The domain threads an opaque `WriteScope` (ADR 0010); this is the no-wave
     // body, so the token becomes a fence again right here. `fromOrNull` keeps
     // "no scope captured" a value instead of an error, exactly as the branching
@@ -439,6 +441,7 @@ class BlogRepositoryImpl implements BlogRepository {
     List<String>? categoryIds,
     String? summary,
     bool publish = true,
+  }) async {
     // The domain threads an opaque `WriteScope` (ADR 0010); this is the no-wave
     // body, so the token becomes a fence again right here. `fromOrNull` keeps
     // "no scope captured" a value instead of an error, exactly as the branching

@@ -213,7 +213,9 @@ void main() {
       final path = file.path.replaceAll(Platform.pathSeparator, '/');
       if (!path.contains('/domain/')) continue;
       final lines = file.readAsLinesSync();
-      if (lines.any((line) => line.contains('core/nowave/nowave_session_fence'))) {
+      if (lines.any(
+        (line) => line.contains('core/nowave/nowave_session_fence'),
+      )) {
         found.add(path);
       }
     }

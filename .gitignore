@@ -67,4 +67,3 @@ coverage/
 # running log of what it verified - so it must not ride along in a project
 # commit the way `git add -A` once carried it into history.
 .agent/
-
