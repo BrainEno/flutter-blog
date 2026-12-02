@@ -185,10 +185,7 @@ void main() {
       _handRolledNamespace.hasMatch("    return '\${uri.origin}\$path';"),
       isTrue,
     );
-    expect(
-      _handRolledNamespace.hasMatch("    uri.path.endsWith('/')"),
-      isTrue,
-    );
+    expect(_handRolledNamespace.hasMatch("    uri.path.endsWith('/')"), isTrue);
     expect(
       _namespaceArgument
           .firstMatch('        namespace: context.storageNamespace,')

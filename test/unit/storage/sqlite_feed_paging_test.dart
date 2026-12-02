@@ -39,10 +39,7 @@ void main() {
   });
 
   test('pages are bounded and deterministic for equal timestamps', () async {
-    final cache = SqliteBlogCache(
-      db,
-      namespace: 'https://api.example.invalid',
-    );
+    final cache = SqliteBlogCache(db, namespace: 'https://api.example.invalid');
     await cache.uploadLocalBlogs(
       blogs: [
         _blog('oldest', updatedAt: DateTime.utc(2024)),
@@ -119,10 +116,7 @@ void main() {
   );
 
   test('search still treats wildcard characters literally', () async {
-    final cache = SqliteBlogCache(
-      db,
-      namespace: 'https://api.example.invalid',
-    );
+    final cache = SqliteBlogCache(db, namespace: 'https://api.example.invalid');
     await cache.uploadLocalBlogs(
       blogs: [
         _blog('literal', title: '100%_MATCH'),
@@ -137,10 +131,7 @@ void main() {
   });
 
   test('rejects unbounded or negative pagination arguments', () async {
-    final cache = SqliteBlogCache(
-      db,
-      namespace: 'https://api.example.invalid',
-    );
+    final cache = SqliteBlogCache(db, namespace: 'https://api.example.invalid');
     await expectLater(cache.loadBlogs(limit: 0), throwsRangeError);
     await expectLater(cache.loadBlogs(limit: 501), throwsRangeError);
     await expectLater(cache.loadBlogs(offset: -1), throwsRangeError);

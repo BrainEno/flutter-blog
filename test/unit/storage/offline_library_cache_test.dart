@@ -37,11 +37,7 @@ void main() {
         contentLocale: language,
         now: () => DateTime.utc(2026, 1, 3),
       );
-      final two = SqliteBlogCache(
-        db,
-        namespace: _two,
-        contentLocale: language,
-      );
+      final two = SqliteBlogCache(db, namespace: _two, contentLocale: language);
 
       await one.uploadLocalBlogs(
         blogs: [_blog('one', title: 'Cached title', body: 'Cached body')],

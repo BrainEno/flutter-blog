@@ -155,11 +155,10 @@ void main() {
         (await db.customSelect('SELECT backend FROM account_drafts').get()).map(
           (row) => row.read<String>('backend'),
         );
-    expect(
-      backends.toSet(),
-      {'https://api.example.invalid/one', 'https://api.example.invalid/two'},
-      reason: '行上的作用域必须正好是规则给出的那一段，多一个字符都是第二个真相',
-    );
+    expect(backends.toSet(), {
+      'https://api.example.invalid/one',
+      'https://api.example.invalid/two',
+    }, reason: '行上的作用域必须正好是规则给出的那一段，多一个字符都是第二个真相');
     expect(backends.every((value) => !value.contains('private')), isTrue);
     expect(backends.every((value) => !value.contains('secret')), isTrue);
     expect(backends.every((value) => !value.contains('fragment')), isTrue);

@@ -63,10 +63,7 @@ void main() {
   });
 
   test('deleting a cached blog drops only that row', () async {
-    final cache = SqliteBlogCache(
-      db,
-      namespace: 'https://api.example.invalid',
-    );
+    final cache = SqliteBlogCache(db, namespace: 'https://api.example.invalid');
     await cache.uploadLocalBlogs(blogs: [blog('slug-1', 'one')]);
     await cache.uploadLocalBlogs(blogs: [blog('slug-2', 'two')]);
 
@@ -97,10 +94,7 @@ void main() {
     );
     await drafts.save(draft);
     expect((await drafts.load('a', userId: 'user-a'))!.content, 'text');
-    final cache = SqliteBlogCache(
-      db,
-      namespace: 'https://api.example.invalid',
-    );
+    final cache = SqliteBlogCache(db, namespace: 'https://api.example.invalid');
     await cache.uploadLocalBlogs(blogs: [blog('1', 'old')]);
     await cache.uploadLocalBlogs(
       blogs: [blog('1', 'new'), blog('2', 'second')],
