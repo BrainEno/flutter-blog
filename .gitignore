@@ -61,3 +61,10 @@ lib/l10n/*.dart
 # Coverage is produced by `flutter test --coverage` (CI uploads it as an
 # artifact); a checked-in lcov only ever describes whichever run wrote it.
 coverage/
+
+# Arena session memory for the coding agent working in this checkout. It is
+# workspace state - a handoff note between sessions, with the agent's own
+# running log of what it verified - so it must not ride along in a project
+# commit the way `git add -A` once carried it into history.
+.agent/
+
