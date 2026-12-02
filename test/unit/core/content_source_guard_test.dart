@@ -121,9 +121,18 @@ void main() {
     // Reading a URI's origin and trimming a trailing slash is that copy's
     // fingerprint, and it is the shape this scan looks for.
     final offenders = <String>[];
-    for (final file in dartFilesUnder('lib/features')) {
+    for (final file in dartFilesUnder('lib')) {
       final path = file.path.replaceAll(Platform.pathSeparator, '/');
-      if (!path.contains('/data/')) continue;
+      // Scoped to the layer that builds a storage key: the shared database
+      // folder and the feature data sources. Reading a URI's origin to decide
+      // whether two URLs are the same site (`core/network`, `article_resource_url`)
+      // is a different job and stays legal.
+      final buildsKeys =
+          path.contains('/lib/core/storage/') ||
+          (path.contains('/lib/features/') && path.contains('/data/'));
+      if (!buildsKeys) continue;
+      // The rule itself trims a trailing slash; that is the copy's source.
+      if (path.endsWith('lib/core/storage/backend_key.dart')) continue;
       for (final (index, line) in file.readAsLinesSync().indexed) {
         if (_handRolledNamespace.hasMatch(line)) {
           offenders.add('$path:${index + 1}: ${line.trim()}');
