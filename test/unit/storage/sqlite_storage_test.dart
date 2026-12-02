@@ -40,7 +40,7 @@ void main() {
   test('the profile cache round-trips and clears (issue #50)', () async {
     final cache = SqliteProfileCache(
       db,
-      apiBaseUrl: Uri.parse('https://api.example.invalid'),
+      namespace: 'https://api.example.invalid',
     );
     expect(await cache.read(userId: 'u1'), isNull);
 
@@ -65,7 +65,7 @@ void main() {
   test('deleting a cached blog drops only that row', () async {
     final cache = SqliteBlogCache(
       db,
-      apiBaseUrl: Uri.parse('https://api.example.invalid'),
+      namespace: 'https://api.example.invalid',
     );
     await cache.uploadLocalBlogs(blogs: [blog('slug-1', 'one')]);
     await cache.uploadLocalBlogs(blogs: [blog('slug-2', 'two')]);
@@ -85,7 +85,7 @@ void main() {
     await themes.save(AppThemeMode.dark);
     final drafts = SqliteBlogDraftStore(
       db,
-      apiBaseUrl: Uri.parse('https://api.example.invalid'),
+      namespace: 'https://api.example.invalid',
     );
     final draft = BlogDraft(
       userId: 'user-a',
@@ -99,7 +99,7 @@ void main() {
     expect((await drafts.load('a', userId: 'user-a'))!.content, 'text');
     final cache = SqliteBlogCache(
       db,
-      apiBaseUrl: Uri.parse('https://api.example.invalid'),
+      namespace: 'https://api.example.invalid',
     );
     await cache.uploadLocalBlogs(blogs: [blog('1', 'old')]);
     await cache.uploadLocalBlogs(
@@ -114,7 +114,7 @@ void main() {
     expect(
       await SqliteBlogDraftStore(
         db,
-        apiBaseUrl: Uri.parse('https://api.example.invalid'),
+        namespace: 'https://api.example.invalid',
       ).load('a', userId: 'user-a'),
       isNull,
     );
@@ -123,7 +123,7 @@ void main() {
   test('deleteDraftsFor clears one scope without touching others', () async {
     final store = SqliteBlogDraftStore(
       db,
-      apiBaseUrl: Uri.parse('https://api.example.invalid'),
+      namespace: 'https://api.example.invalid',
     );
     await store.save(
       BlogDraft(
@@ -168,7 +168,7 @@ void main() {
     () async {
       final store = SqliteBlogDraftStore(
         db,
-        apiBaseUrl: Uri.parse('https://api.example.invalid'),
+        namespace: 'https://api.example.invalid',
       );
       final publishStarted = DateTime.utc(2025, 1, 1);
 
@@ -226,7 +226,7 @@ void main() {
     () async {
       final store = SqliteBlogDraftStore(
         db,
-        apiBaseUrl: Uri.parse('https://api.example.invalid'),
+        namespace: 'https://api.example.invalid',
       );
       final old = BlogDraft(
         userId: 'user-a',
@@ -299,7 +299,7 @@ void main() {
     );
     final cached = await SqliteBlogCache(
       migrated,
-      apiBaseUrl: Uri.parse('https://api.example.invalid'),
+      namespace: 'https://api.example.invalid',
     ).loadBlogs();
     expect(cached, isEmpty);
     final legacy = await migrated

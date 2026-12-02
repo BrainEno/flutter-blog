@@ -11,8 +11,8 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
-final _one = Uri.parse('https://one.example.invalid/v1');
-final _two = Uri.parse('https://two.example.invalid/v1');
+final _one = 'https://one.example.invalid/v1';
+final _two = 'https://two.example.invalid/v1';
 final _revision = ArticleRevision.parse('9223372036854775807')!;
 
 BlogModel _blog(String id, {String title = 'title'}) => BlogModel(
@@ -30,7 +30,7 @@ void main() {
   test('the server summary survives the cache for the offline feed', () async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
-    final cache = SqliteBlogCache(db, apiBaseUrl: _one);
+    final cache = SqliteBlogCache(db, namespace: _one);
     final blog = BlogModel(
       id: 'with-summary',
       title: 'title',
@@ -56,8 +56,8 @@ void main() {
     () async {
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);
-      final a = SqliteBlogCache(db, apiBaseUrl: _one);
-      final b = SqliteBlogCache(db, apiBaseUrl: _two);
+      final a = SqliteBlogCache(db, namespace: _one);
+      final b = SqliteBlogCache(db, namespace: _two);
       await a.uploadLocalBlogs(blogs: [_blog('same', title: 'one')]);
       await b.uploadLocalBlogs(blogs: [_blog('same', title: 'two')]);
       expect((await a.loadBlogById('same'))!.title, 'one');
@@ -67,8 +67,8 @@ void main() {
       await a.deleteCachedBlog('same');
       expect(await a.loadBlogById('same'), isNull);
       expect((await b.loadBlogById('same'))!.title, 'two');
-      final historyA = SqliteReadingHistoryStore(db, apiBaseUrl: _one);
-      final historyB = SqliteReadingHistoryStore(db, apiBaseUrl: _two);
+      final historyA = SqliteReadingHistoryStore(db, namespace: _one);
+      final historyB = SqliteReadingHistoryStore(db, namespace: _two);
       await historyA.record(
         userId: 'u',
         blog: _blog('same', title: 'one'),
@@ -94,7 +94,7 @@ void main() {
     () async {
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);
-      final cache = SqliteBlogCache(db, apiBaseUrl: _one);
+      final cache = SqliteBlogCache(db, namespace: _one);
 
       await cache.uploadLocalBlogs(blogs: [_blog('revision')]);
 
@@ -114,11 +114,11 @@ void main() {
       final locale = ContentLocale();
       final a = SqliteBlogCache(
         db,
-        apiBaseUrl: _one,
+        namespace: _one,
         contentLocale: locale,
         now: () => clock,
       );
-      final b = SqliteBlogCache(db, apiBaseUrl: _two, now: () => clock);
+      final b = SqliteBlogCache(db, namespace: _two, now: () => clock);
       for (var i = 0; i < 250; i++) {
         await a.uploadLocalBlogs(
           blogs: [_blog('item-${i.toString().padLeft(3, '0')}')],
@@ -144,7 +144,7 @@ void main() {
   test('an advisory LRU touch failure does not block offline reading', () async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
-    final cache = SqliteBlogCache(db, apiBaseUrl: _one);
+    final cache = SqliteBlogCache(db, namespace: _one);
     await cache.uploadLocalBlogs(blogs: [_blog('saved')]);
     await db.customStatement(
       "CREATE TRIGGER block_touch BEFORE UPDATE ON blog_cache BEGIN SELECT RAISE(ABORT, 'disk read-only'); END",
@@ -156,7 +156,7 @@ void main() {
   test('a failed batch rolls back its writes and eviction', () async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
-    final cache = SqliteBlogCache(db, apiBaseUrl: _one);
+    final cache = SqliteBlogCache(db, namespace: _one);
     await cache.uploadLocalBlogs(blogs: [_blog('existing')]);
     await db.customStatement(
       "CREATE TRIGGER reject_bad BEFORE INSERT ON blog_cache WHEN NEW.id = 'bad' BEGIN SELECT RAISE(ABORT, 'test failure'); END",
@@ -196,10 +196,10 @@ void main() {
       raw.execute('PRAGMA user_version = 16');
       raw.close();
       db = AppDatabase(NativeDatabase(file));
-      final history = SqliteReadingHistoryStore(db, apiBaseUrl: _one);
+      final history = SqliteReadingHistoryStore(db, namespace: _one);
       expect(await history.list(userId: 'user'), isEmpty);
       expect(
-        await SqliteBlogCache(db, apiBaseUrl: _one).loadBlogById('old'),
+        await SqliteBlogCache(db, namespace: _one).loadBlogById('old'),
         isNull,
       );
       final legacyCache = await db
@@ -231,7 +231,7 @@ void main() {
             .read<String>('title'),
         'private history',
       );
-      final maintenance = SqliteReadingHistoryStore(db, apiBaseUrl: _one);
+      final maintenance = SqliteReadingHistoryStore(db, namespace: _one);
       expect(await maintenance.hasUnattributedHistory(), isTrue);
       await maintenance.record(userId: 'user', blog: _blog('current'));
       await maintenance.clearUnattributedHistory();

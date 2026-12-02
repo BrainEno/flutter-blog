@@ -41,7 +41,7 @@ void main() {
   test('pages are bounded and deterministic for equal timestamps', () async {
     final cache = SqliteBlogCache(
       db,
-      apiBaseUrl: Uri.parse('https://api.example.invalid'),
+      namespace: 'https://api.example.invalid',
     );
     await cache.uploadLocalBlogs(
       blogs: [
@@ -91,7 +91,7 @@ void main() {
     () async {
       final cache = SqliteBlogCache(
         db,
-        apiBaseUrl: Uri.parse('https://api.example.invalid'),
+        namespace: 'https://api.example.invalid',
       );
       // Seed an over-cap legacy fixture directly to test the reader's
       // pagination independently of the new write-time eviction policy.
@@ -121,7 +121,7 @@ void main() {
   test('search still treats wildcard characters literally', () async {
     final cache = SqliteBlogCache(
       db,
-      apiBaseUrl: Uri.parse('https://api.example.invalid'),
+      namespace: 'https://api.example.invalid',
     );
     await cache.uploadLocalBlogs(
       blogs: [
@@ -139,7 +139,7 @@ void main() {
   test('rejects unbounded or negative pagination arguments', () async {
     final cache = SqliteBlogCache(
       db,
-      apiBaseUrl: Uri.parse('https://api.example.invalid'),
+      namespace: 'https://api.example.invalid',
     );
     await expectLater(cache.loadBlogs(limit: 0), throwsRangeError);
     await expectLater(cache.loadBlogs(limit: 501), throwsRangeError);
@@ -156,7 +156,7 @@ void main() {
     await db.writeMetadata('test-marker', 'preserved');
     await SqliteBlogCache(
       db,
-      apiBaseUrl: Uri.parse('https://api.example.invalid'),
+      namespace: 'https://api.example.invalid',
     ).uploadLocalBlogs(blogs: [_blog('cached')]);
     await db.customStatement(
       'INSERT INTO reading_history(user_id, blog_id, title, read_at) VALUES (?, ?, ?, ?)',
@@ -178,7 +178,7 @@ void main() {
     expect(await SqliteThemePreferenceStore(db).load(), AppThemeMode.dark);
     final drafts = SqliteBlogDraftStore(
       db,
-      apiBaseUrl: Uri.parse('https://api.example.invalid'),
+      namespace: 'https://api.example.invalid',
     );
     expect(await drafts.load('draft-blog', userId: 'user-a'), isNull);
     expect(await drafts.hasUnclaimedDrafts(), isTrue);
@@ -201,7 +201,7 @@ void main() {
 
     final scopedCache = SqliteBlogCache(
       db,
-      apiBaseUrl: Uri.parse('https://api.example.invalid'),
+      namespace: 'https://api.example.invalid',
     );
     expect(await scopedCache.loadBlogs(limit: 10), isEmpty);
     expect(
@@ -236,7 +236,7 @@ void main() {
     expect(
       await SqliteBlogCache(
         db,
-        apiBaseUrl: Uri.parse('https://api.example.invalid'),
+        namespace: 'https://api.example.invalid',
       ).loadBlogs(limit: 10),
       isEmpty,
     );

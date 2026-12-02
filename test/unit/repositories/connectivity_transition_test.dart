@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/error/exceptions.dart';
 import 'package:belog/core/l10n/content_language.dart';
 import 'package:belog/core/l10n/content_locale.dart';
@@ -429,7 +430,7 @@ void main() {
       final locale = ContentLocale();
       final cache = SqliteBlogCache(
         db,
-        apiBaseUrl: Uri.parse('https://api.example.invalid'),
+        namespace: 'https://api.example.invalid',
         contentLocale: locale,
       );
       await cache.uploadLocalBlogs(blogs: [_article]);
@@ -458,7 +459,10 @@ void main() {
     () async {
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);
-      final cache = SqliteProfileCache(db, apiBaseUrl: _base);
+      final cache = SqliteProfileCache(
+        db,
+        namespace: nowaveNamespaceFor(_base),
+      );
       await cache.write(
         userId: 'author',
         profile: CachedProfile(
@@ -470,7 +474,9 @@ void main() {
       );
       final other = SqliteProfileCache(
         db,
-        apiBaseUrl: Uri.parse('https://other.example.invalid'),
+        namespace: nowaveNamespaceFor(
+          Uri.parse('https://other.example.invalid'),
+        ),
       );
       await other.write(
         userId: 'author',

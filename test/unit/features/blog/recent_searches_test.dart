@@ -261,7 +261,7 @@ void main() {
       db = AppDatabase(NativeDatabase(File('${dir.path}/recent.sqlite')));
       store = SqliteRecentSearchStore(
         db,
-        apiBaseUrl: Uri.parse('https://api.example.invalid'),
+        namespace: 'https://api.example.invalid',
       );
     });
 
@@ -282,7 +282,7 @@ void main() {
       await store.save(userId: 'ann', queries: const ['wall']);
       final other = SqliteRecentSearchStore(
         db,
-        apiBaseUrl: Uri.parse('https://other.example.invalid'),
+        namespace: 'https://other.example.invalid',
       );
       expect(await other.load(userId: 'ann'), isEmpty);
     });

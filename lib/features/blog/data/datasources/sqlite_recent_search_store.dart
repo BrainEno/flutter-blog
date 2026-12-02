@@ -1,23 +1,25 @@
 import 'dart:convert';
 
 import 'package:belog/core/config/app_limits.dart';
-import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/features/blog/domain/repositories/recent_search_store.dart';
 
 /// [RecentSearchStore] in the app's `metadata` key/value table: one JSON
 /// array per backend and account, so the feature needs no schema migration.
 class SqliteRecentSearchStore implements RecentSearchStore {
-  SqliteRecentSearchStore(this.database, {required Uri apiBaseUrl})
-    : _backend = nowaveNamespaceFor(apiBaseUrl);
+  SqliteRecentSearchStore(this.database, {required this.namespace});
 
   final AppDatabase database;
-  final String _backend;
+
+  /// Handed in by the composition root, like every other namespaced store
+  /// (ADR 0002): the rows' scope is a value a store is given, not a fact it
+  /// re-derives from a URL.
+  final String namespace;
 
   /// The metadata key of [userId]'s searches. JSON-encoded so neither part
   /// can run into the other, whatever characters they hold.
   String keyFor(String userId) =>
-      'recent_searches:${jsonEncode([_backend, userId])}';
+      'recent_searches:${jsonEncode([namespace, userId])}';
 
   @override
   Future<List<String>> load({required String userId}) async {

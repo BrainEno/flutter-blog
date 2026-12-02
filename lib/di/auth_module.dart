@@ -47,7 +47,7 @@ void registerAuthModule(GetIt locator, DependencyContext context) {
         locator(),
         SqliteProfileCache(
           locator<AppDatabase>(),
-          apiBaseUrl: context.apiBaseUrl,
+          namespace: context.storageNamespace,
         ),
         readingHistoryStore: locator<ReadingHistoryStore>(),
       ),

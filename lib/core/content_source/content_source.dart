@@ -84,8 +84,11 @@ class ContentSource {
   /// overwrite another's.
   ///
   /// For the no-wave source this is the API origin, produced by
-  /// [backendKeyOf] - the same call the storage layer makes, so the registry
-  /// and the rows on disk cannot disagree (asserted in the registry test).
+  /// [backendKeyOf] - and so is the scope of every row on disk, because the
+  /// stores are handed `DependencyContext.storageNamespace`, which calls the
+  /// same function with the same origin. Registry, source line and storage
+  /// agree by construction, and `content_source_registry_test.dart` still
+  /// asserts it byte for byte.
   /// For the Local source it is a fixed non-origin-shaped token: it cannot
   /// collide with an origin, and a row carrying it can never be mistaken for
   /// backend-scoped data.
@@ -108,11 +111,13 @@ const String localSourceNamespace = 'local';
 
 /// The namespace the no-wave source stores under, for an origin.
 ///
-/// The six `sqlite_*` datasources call this instead of `backendKeyOf` so the
-/// derivation has exactly one caller set: the source layer. What they still pass
-/// is a `Uri`, because that is their current signature - moving the namespace
-/// into the constructor parameters is the mechanical remainder of P0-1, and it
-/// touches 63 call sites across four DI modules and twelve test files.
+/// Exactly two callers, and that narrowness is the invariant: the registry,
+/// when it publishes the no-wave source, and the composition root's
+/// `DependencyContext.storageNamespace`, which hands the finished string to
+/// the seven namespaced stores. A store that derived its own could disagree
+/// with the namespace the source line prints, and with the scope another store
+/// wrote under - which is what ADR 0002 closes, and what
+/// `test/unit/core/content_source_guard_test.dart` keeps closed.
 String nowaveNamespaceFor(Uri origin) =>
     contentSourceNamespaceFor(id: ContentSourceId.nowave, origin: origin);
 

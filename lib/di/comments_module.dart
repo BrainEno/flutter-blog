@@ -42,7 +42,7 @@ void registerCommentsModule(GetIt locator, DependencyContext context) {
     ..registerLazySingleton<CommentDraftStore>(
       () => SqliteCommentDraftStore(
         locator<AppDatabase>(),
-        apiBaseUrl: context.apiBaseUrl,
+        namespace: context.storageNamespace,
       ),
     );
 }

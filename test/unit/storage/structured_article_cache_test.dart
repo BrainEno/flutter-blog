@@ -46,7 +46,7 @@ void main() {
     try {
       final cache = SqliteBlogCache(
         db,
-        apiBaseUrl: Uri.parse('https://api.example.invalid'),
+        namespace: 'https://api.example.invalid',
       );
       expect(await cache.loadBlogById('old'), isNull);
       expect(await cache.loadBlogById('remote'), isNull);
@@ -74,7 +74,7 @@ void main() {
       expect(row.readNullable<String>('categories_json'), isNull);
       final drafts = SqliteBlogDraftStore(
         db,
-        apiBaseUrl: Uri.parse('https://api.example.invalid'),
+        namespace: 'https://api.example.invalid',
       );
       expect(await drafts.load('old', userId: 'user-a'), isNull);
       expect(await drafts.hasUnclaimedDrafts(), isTrue);
@@ -122,7 +122,7 @@ void main() {
       try {
         final cache = SqliteBlogCache(
           db,
-          apiBaseUrl: Uri.parse('https://api.example.invalid'),
+          namespace: 'https://api.example.invalid',
         );
         final rich = BlogModel.fromNowaveArticle(structuredArticle());
         await cache.uploadLocalBlogs(blogs: [rich]);
@@ -172,7 +172,7 @@ void main() {
     try {
       final cache = SqliteBlogCache(
         db,
-        apiBaseUrl: Uri.parse('https://api.example.invalid'),
+        namespace: 'https://api.example.invalid',
       );
       await cache.uploadLocalBlogs(
         blogs: [

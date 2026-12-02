@@ -24,7 +24,7 @@ void main() {
     final content = ContentLocale();
     final cache = SqliteBlogCache(
       db,
-      apiBaseUrl: Uri.parse('https://api.example.invalid'),
+      namespace: 'https://api.example.invalid',
       contentLocale: content,
     );
 

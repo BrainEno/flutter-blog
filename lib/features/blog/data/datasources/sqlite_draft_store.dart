@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/features/blog/domain/entities/article_revision.dart';
 import 'package:belog/features/blog/domain/repositories/blog_draft_store.dart';
@@ -10,11 +9,16 @@ import 'package:drift/drift.dart';
 /// Account-scoped drafts. The old `drafts` table is deliberately never read
 /// for an account: no version of that table recorded an owner.
 class SqliteBlogDraftStore implements BlogDraftStore {
-  SqliteBlogDraftStore(this.database, {required Uri apiBaseUrl})
-    : _backend = nowaveNamespaceFor(apiBaseUrl);
+  SqliteBlogDraftStore(this.database, {required this.namespace});
 
   final AppDatabase database;
-  final String _backend;
+
+  /// The namespace these rows belong to, handed in by the composition root.
+  ///
+  /// A store that derived one of its own could not be checked against the one
+  /// the rest of the app uses, and `_backend`-shaped knowledge of URLs is what
+  /// ADR 0002 retires: a row's scope is a value, not something to compute.
+  final String namespace;
   Future<void> _writeTail = Future<void>.value();
 
   static void _requireUserId(String userId) {
@@ -48,7 +52,7 @@ class SqliteBlogDraftStore implements BlogDraftStore {
           'SELECT * FROM account_drafts '
           'WHERE backend = ? AND user_id = ? AND blog_id IS ? LIMIT 1',
           variables: [
-            Variable<String>(_backend),
+            Variable<String>(namespace),
             Variable<String>(userId),
             Variable<String>(blogId),
           ],
@@ -109,7 +113,7 @@ class SqliteBlogDraftStore implements BlogDraftStore {
               draft.summary,
               draft.updatedAt.microsecondsSinceEpoch,
               draft.id,
-              _backend,
+              namespace,
               draft.userId,
               draft.blogId,
             ],
@@ -121,7 +125,7 @@ class SqliteBlogDraftStore implements BlogDraftStore {
             'updated_at) '
             'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             variables: [
-              Variable<String>(_backend),
+              Variable<String>(namespace),
               Variable<String>(draft.userId),
               Variable<String>(draft.blogId),
               Variable(draft.title),
@@ -151,7 +155,7 @@ class SqliteBlogDraftStore implements BlogDraftStore {
         'AND category_ids IS ? AND expected_revision IS ? AND summary IS ?',
         variables: [
           Variable(id),
-          Variable<String>(_backend),
+          Variable<String>(namespace),
           Variable<String>(draft.userId),
           Variable<String>(draft.blogId),
           Variable<int>(draft.updatedAt.microsecondsSinceEpoch),
@@ -189,7 +193,7 @@ class SqliteBlogDraftStore implements BlogDraftStore {
         return database.customUpdate(
           'DELETE FROM account_drafts WHERE backend = ? AND user_id = ? AND blog_id IS ?',
           variables: [
-            Variable<String>(_backend),
+            Variable<String>(namespace),
             Variable<String>(userId),
             Variable<String>(blogId),
           ],
@@ -198,7 +202,7 @@ class SqliteBlogDraftStore implements BlogDraftStore {
       return database.customUpdate(
         'DELETE FROM account_drafts WHERE backend = ? AND user_id = ? AND blog_id IS ? AND updated_at < ?',
         variables: [
-          Variable<String>(_backend),
+          Variable<String>(namespace),
           Variable<String>(userId),
           Variable<String>(blogId),
           Variable<int>(olderThan.microsecondsSinceEpoch),

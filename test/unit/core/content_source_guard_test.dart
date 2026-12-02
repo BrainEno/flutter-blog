@@ -79,16 +79,24 @@ void main() {
     // namespace of their own - the same failure that left `^3.5.2` in three
     // documents after one pubspec change. A second caller is a second truth
     // about which rows belong to whom.
+    //
+    // `nowaveNamespaceFor` is scanned alongside it because that is the door the
+    // stores are supposed to call through, and the stores no longer call it at
+    // all: they take a finished `namespace` (ADR 0002), so the only readers
+    // left are the registry and the composition root. A new caller of either
+    // name is a new place where a row's scope gets decided.
     const allowed = [
       'lib/core/storage/backend_key.dart', // the definition itself
       'lib/core/content_source/content_source.dart', // the door
+      'lib/di/dependency_context.dart', // the one reader for storage
     ];
     final offenders = <String>[];
     for (final file in dartFilesUnder('lib')) {
       final path = file.path.replaceAll(Platform.pathSeparator, '/');
       if (allowed.any((suffix) => path.endsWith(suffix))) continue;
       for (final (index, line) in file.readAsLinesSync().indexed) {
-        if (line.contains('backendKeyOf(')) {
+        if (line.contains('backendKeyOf(') ||
+            line.contains('nowaveNamespaceFor(')) {
           offenders.add('$path:${index + 1}: ${line.trim()}');
         }
       }
@@ -98,8 +106,68 @@ void main() {
       offenders,
       isEmpty,
       reason:
-          'call nowaveNamespaceFor(origin) (or contentSourceNamespaceFor) so '
-          'the namespace keeps one owner. Offenders:\n${offenders.join('\n')}',
+          'take the namespace from DependencyContext.storageNamespace (or ask '
+          'the registry) so it keeps one owner. Offenders:\n'
+          '${offenders.join('\n')}',
+    );
+  });
+
+  test('no store normalizes an origin for itself', () {
+    // The rule's *copy*, not its caller, is what this guard could not see:
+    // `SqliteProfileCache` used to hold a private `_normalizeBackend(Uri)` that
+    // built the key by hand. It never mentioned `backendKeyOf`, so the scan
+    // above passed while a second truth about row scope sat in the data layer -
+    // one that also threw `StateError` where the rule throws `ArgumentError`.
+    // Reading a URI's origin and trimming a trailing slash is that copy's
+    // fingerprint, and it is the shape this scan looks for.
+    final offenders = <String>[];
+    for (final file in dartFilesUnder('lib/features')) {
+      final path = file.path.replaceAll(Platform.pathSeparator, '/');
+      if (!path.contains('/data/')) continue;
+      for (final (index, line) in file.readAsLinesSync().indexed) {
+        if (_handRolledNamespace.hasMatch(line)) {
+          offenders.add('$path:${index + 1}: ${line.trim()}');
+        }
+      }
+    }
+
+    expect(
+      offenders,
+      isEmpty,
+      reason:
+          'the data layer takes a namespace; it does not compute one. Anything '
+          'that needs a scope gets DependencyContext.storageNamespace. '
+          'Offenders:\n${offenders.join('\n')}',
+    );
+  });
+
+  test('the composition root hands every store the same expression', () {
+    // The other half of the same rule. A store that cannot derive a namespace
+    // is only honest if the wiring gives it the one the registry publishes - a
+    // module passing a literal, or `context.apiBaseUrl.toString()`, would keep
+    // every store-level test green while quietly splitting one backend's rows.
+    final offenders = <String>[];
+    for (final file in dartFilesUnder('lib/di')) {
+      final path = file.path.replaceAll(Platform.pathSeparator, '/');
+      if (path.endsWith('lib/di/dependency_context.dart')) continue;
+      for (final (index, line) in file.readAsLinesSync().indexed) {
+        final given = _namespaceArgument.firstMatch(line);
+        if (given == null) continue;
+        final value = given.group(1)!.trim();
+        if (value != 'context.storageNamespace' &&
+            value != 'storageNamespace') {
+          offenders.add('$path:${index + 1}: ${line.trim()}');
+        }
+      }
+    }
+
+    expect(
+      offenders,
+      isEmpty,
+      reason:
+          'pass `namespace: context.storageNamespace`; that getter is where '
+          'the namespace is decided. Offenders:\n'
+          '${offenders.join('\n')}',
     );
   });
 
@@ -111,6 +179,29 @@ void main() {
       ),
       isTrue,
     );
+    // The fingerprint has to keep matching the shape it was written for, or
+    // the rule above passes because it forgot how to see.
+    expect(
+      _handRolledNamespace.hasMatch("    return '\${uri.origin}\$path';"),
+      isTrue,
+    );
+    expect(
+      _handRolledNamespace.hasMatch("    uri.path.endsWith('/')"),
+      isTrue,
+    );
+    expect(
+      _namespaceArgument
+          .firstMatch('        namespace: context.storageNamespace,')
+          ?.group(1),
+      'context.storageNamespace',
+    );
+    expect(
+      _namespaceArgument.hasMatch(
+        '      SqliteBlogDraftStore(db, namespace: namespace),',
+      ),
+      isFalse,
+      reason: '一行两个参数时这条扫描会漏，所以构造点必须逐行——钉住这个前提',
+    );
     expect(
       _declaredCapabilities(['  final bool remoteRoutes;', '  int x = 1;']),
       ['remoteRoutes'],
@@ -121,6 +212,14 @@ void main() {
 /// A comparison of the launch mode. Deliberately narrow: naming the type in a
 /// doc comment or registering it is how the mode is *meant* to be used.
 final RegExp _modeComparison = RegExp(r'[!=]=\s*StartupMode\.');
+
+/// A store construction receiving a namespace (one argument per line, which is
+/// how `dart format` leaves every one of them).
+final RegExp _namespaceArgument = RegExp(r'^\s*namespace:\s*([^,]+),?$');
+
+/// A hand-rolled namespace: reading `.origin` off a `Uri`, or trimming a
+/// trailing slash off a path - the two halves of the rule `backendKeyOf` owns.
+final RegExp _handRolledNamespace = RegExp(r'\.origin\b|endsWith\(.?/.?\)');
 
 /// The capability field names declared in `content_source.dart`.
 List<String> _declaredCapabilities(List<String> lines) {

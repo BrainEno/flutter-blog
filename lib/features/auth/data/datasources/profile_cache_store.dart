@@ -55,18 +55,20 @@ abstract interface class ProfileCacheStore {
 /// The legacy `cached_profile_v1` row has no owner. It is deliberately left
 /// untouched and is never returned or attributed to the current account.
 class SqliteProfileCache implements ProfileCacheStore {
-  SqliteProfileCache(this.database, {required Uri apiBaseUrl})
-    : _backendScope = _normalizeBackend(apiBaseUrl);
+  SqliteProfileCache(this.database, {required this.namespace});
 
   final AppDatabase database;
-  final String _backendScope;
 
-  static String _normalizeBackend(Uri uri) {
-    final path = uri.path.endsWith('/')
-        ? uri.path.substring(0, uri.path.length - 1)
-        : uri.path;
-    return '${uri.origin}$path';
-  }
+  /// The scope rows are keyed by, handed in by the composition root (ADR 0002).
+  ///
+  /// This used to be a private `_normalizeBackend(Uri)` here: a second copy of
+  /// the app's one namespacing rule, invisible to a guard that counts callers
+  /// of `backendKeyOf`. The copy is the problem whether or not it has drifted -
+  /// it read the URI's origin and trimmed the path itself, so it raised
+  /// `StateError` where the rule raises `ArgumentError`, and nothing tested
+  /// that the two agreed for one backend. `test/unit/core/
+  /// content_source_guard_test.dart` now scans for that shape.
+  final String namespace;
 
   String _keyFor(String userId) {
     if (userId.trim().isEmpty) {
@@ -75,7 +77,7 @@ class SqliteProfileCache implements ProfileCacheStore {
       );
     }
     String encode(String value) => base64Url.encode(utf8.encode(value));
-    return 'cached_profile_v2:${encode(_backendScope)}:${encode(userId)}';
+    return 'cached_profile_v2:${encode(namespace)}:${encode(userId)}';
   }
 
   @override

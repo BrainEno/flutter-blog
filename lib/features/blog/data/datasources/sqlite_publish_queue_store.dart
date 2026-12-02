@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:belog/core/common/entities/image_upload.dart';
-import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/core/utils/app_logger.dart';
 import 'package:belog/features/blog/domain/entities/article_revision.dart';
@@ -13,26 +12,29 @@ import 'package:uuid/uuid.dart';
 
 /// SQLite-backed publish queue (issue #23).
 ///
-/// Rows are namespaced by the API origin, exactly like the draft store: an
+/// Rows are namespaced by the launch's namespace, exactly like the draft store:
+/// an
 /// install that is repointed at another backend must not send the previous
 /// backend's pending articles there.
 class SqlitePublishQueueStore implements PublishQueueStore {
   SqlitePublishQueueStore(
     this.database, {
-    required Uri apiBaseUrl,
+    required this.namespace,
     required Directory directory,
     Uuid? uuid,
-  }) : _backend = nowaveNamespaceFor(apiBaseUrl),
-       _directory = directory,
+  }) : _directory = directory,
        _uuid = uuid ?? const Uuid();
 
   final AppDatabase database;
 
+  /// Handed in by the composition root, like every other namespaced store
+  /// (ADR 0002): the rows' scope is a value a store is given, not a fact it
+  /// re-derives from a URL.
+  final String namespace;
+
   /// Where cover files live (inside the app's documents directory).
   final Directory _directory;
   final Uuid _uuid;
-
-  final String _backend;
   Future<void> _writeTail = Future<void>.value();
 
   Future<T> _serializeWrite<T>(Future<T> Function() body) {
@@ -94,7 +96,7 @@ class SqlitePublishQueueStore implements PublishQueueStore {
         'NULL, NULL, ?, ?)',
         variables: [
           Variable<String>(id),
-          Variable<String>(_backend),
+          Variable<String>(namespace),
           Variable<String>(userId),
           Variable<String>(idempotencyKey),
           Variable<String>(title),
@@ -159,7 +161,7 @@ class SqlitePublishQueueStore implements PublishQueueStore {
         .customSelect(
           'SELECT * FROM publish_queue WHERE backend = ? AND user_id = ? '
           'ORDER BY created_at ASC, id ASC',
-          variables: [Variable<String>(_backend), Variable<String>(userId)],
+          variables: [Variable<String>(namespace), Variable<String>(userId)],
         )
         .get();
     return rows.map(_entryOf).toList(growable: false);
@@ -180,7 +182,7 @@ class SqlitePublishQueueStore implements PublishQueueStore {
               'AND (next_attempt_at IS NULL OR next_attempt_at <= ?) '
               'ORDER BY created_at ASC, id ASC LIMIT 1',
               variables: [
-                Variable<String>(_backend),
+                Variable<String>(namespace),
                 Variable<String>(userId),
                 Variable<String>(PublishQueueStatus.queued.name),
                 Variable<int>(now.microsecondsSinceEpoch),
@@ -238,7 +240,7 @@ class SqlitePublishQueueStore implements PublishQueueStore {
           PublishQueueStatus.queued.name,
           DateTime.now().microsecondsSinceEpoch,
           id,
-          _backend,
+          namespace,
         ],
       );
     });
@@ -249,12 +251,12 @@ class SqlitePublishQueueStore implements PublishQueueStore {
       final row = await database
           .customSelect(
             'SELECT cover_file FROM publish_queue WHERE id = ? AND backend = ?',
-            variables: [Variable<String>(id), Variable<String>(_backend)],
+            variables: [Variable<String>(id), Variable<String>(namespace)],
           )
           .getSingleOrNull();
       await database.customStatement(
         'DELETE FROM publish_queue WHERE id = ? AND backend = ?',
-        [id, _backend],
+        [id, namespace],
       );
       final fileName = row?.readNullable<String>('cover_file');
       if (fileName != null && fileName.isNotEmpty) {
@@ -279,7 +281,7 @@ class SqlitePublishQueueStore implements PublishQueueStore {
           PublishQueueStatus.queued.name,
           DateTime.now().microsecondsSinceEpoch,
           id,
-          _backend,
+          namespace,
           PublishQueueStatus.uploading.name,
         ],
       );
@@ -292,7 +294,7 @@ class SqlitePublishQueueStore implements PublishQueueStore {
       await database.customStatement(
         'UPDATE publish_queue SET cover_url = ?, updated_at = ? '
         'WHERE id = ? AND backend = ?',
-        [url, DateTime.now().microsecondsSinceEpoch, id, _backend],
+        [url, DateTime.now().microsecondsSinceEpoch, id, namespace],
       );
     });
   }
@@ -320,7 +322,7 @@ class SqlitePublishQueueStore implements PublishQueueStore {
           errorCode,
           now.microsecondsSinceEpoch,
           id,
-          _backend,
+          namespace,
         ],
       );
     });
@@ -333,7 +335,7 @@ class SqlitePublishQueueStore implements PublishQueueStore {
         'UPDATE publish_queue SET state = ? WHERE backend = ? AND state = ?',
         [
           PublishQueueStatus.queued.name,
-          _backend,
+          namespace,
           PublishQueueStatus.uploading.name,
         ],
       );

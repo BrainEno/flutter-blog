@@ -78,7 +78,7 @@ void main() {
     covers = await Directory.systemTemp.createTemp('belog-runner-test');
     store = SqlitePublishQueueStore(
       db,
-      apiBaseUrl: Uri.parse('https://api.example.invalid'),
+      namespace: 'https://api.example.invalid',
       directory: covers,
     );
     repository = _MockRepository();

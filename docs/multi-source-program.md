@@ -116,9 +116,13 @@ Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
   （值域变化 + 迁移仅在未来引入第二个远端源时才需要）。**前半已做**：`ContentSource.namespace`
   是这件事的真相来源，`content_source_registry_test.dart` 钉死了它对四种 origin 与
   `backendKeyOf` 逐字节相同。**推导已收口**：六个 store 现在都问 `nowaveNamespaceFor`，
-  `lib/` 里再没有别的 `backendKeyOf` 调用者（守卫钉住）。剩下的下半段是纯机械的签名迁移
-  ——把 `Uri apiBaseUrl` 换成 `String namespace`，牵动 4 个 DI 模块与 12 个测试文件里
-  的 63 个构造点，值得单独一个 PR。
+  `lib/` 里再没有别的 `backendKeyOf` 调用者（守卫钉住）。**下半段也已落地**（2026-12-02）：
+  七个 namespaced store 的构造参数现在是 `String namespace`，值只由组合根
+  `DependencyContext.storageNamespace` 给出（7 处 DI 装配点、15 个测试文件 78 个构造点，
+  键值对普通写法逐字未变 ⇒ 无迁移）。落地时抓到 `SqliteProfileCache` 自己抄了一份规则（它不调用
+  `backendKeyOf`，所以只数调用者的守卫看不见），守卫因此扩成两条形状检查：谁能推导、
+  装配点递的是不是同一个表达式。**P0-1 到此完成**；只有「引入第二个远端源时需要一次值域
+  迁移」仍按原计划留到那时再做。
 - P0-2 **已合并**（ADR 0009）：`ContentSourceId` + `ContentSourceCapabilities` +
   `ContentSourceRegistry`，两个源（`nowave`、`local`）经 `registerContentSources` 在组合根
   注册；`boot_sequence` 与 `no_wave_boot_app` 改成问能力而不是比模式。「按激活源装配每个领域

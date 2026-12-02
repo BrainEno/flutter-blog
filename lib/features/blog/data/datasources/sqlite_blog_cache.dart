@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:belog/core/config/app_limits.dart';
-import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/l10n/content_locale.dart';
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/features/blog/data/datasources/article_document_codec.dart';
@@ -19,18 +18,21 @@ import 'package:drift/drift.dart';
 class SqliteBlogCache implements BlogLocalDataSource {
   final AppDatabase database;
 
+  /// Handed in by the composition root, like every other namespaced store
+  /// (ADR 0002): the rows' scope is a value a store is given, not a fact it
+  /// re-derives from a URL.
+  final String namespace;
+
   /// Null keeps the default instance, which is the historical Chinese cache.
   final ContentLocale? contentLocale;
 
   SqliteBlogCache(
     this.database, {
-    required Uri apiBaseUrl,
+    required this.namespace,
     this.contentLocale,
     DateTime Function()? now,
-  }) : _backend = nowaveNamespaceFor(apiBaseUrl),
-       _now = now ?? DateTime.now;
+  }) : _now = now ?? DateTime.now;
 
-  final String _backend;
   final DateTime Function() _now;
   static const int maxEntriesPerLocale = 250;
 
@@ -44,7 +46,7 @@ class SqliteBlogCache implements BlogLocalDataSource {
         await database.upsertBlogRow(
           id: blog.id,
           contentLocale: locale,
-          backend: _backend,
+          backend: namespace,
           accessedAt: _now().toUtc().microsecondsSinceEpoch,
           articleId: blog.articleId,
           title: blog.title,
@@ -65,7 +67,7 @@ class SqliteBlogCache implements BlogLocalDataSource {
         'DELETE FROM blog_cache WHERE backend = ? AND content_locale = ? AND id IN ('
         'SELECT id FROM blog_cache WHERE backend = ? AND content_locale = ? '
         'ORDER BY accessed_at DESC, id ASC LIMIT -1 OFFSET ?)',
-        [_backend, locale, _backend, locale, maxEntriesPerLocale],
+        [namespace, locale, namespace, locale, maxEntriesPerLocale],
       );
     });
   }
@@ -79,7 +81,7 @@ class SqliteBlogCache implements BlogLocalDataSource {
       await database.customStatement(
         'UPDATE blog_cache SET accessed_at = ? WHERE backend = ? '
         'AND content_locale = ? AND id IN ($placeholders)',
-        [_now().toUtc().microsecondsSinceEpoch, _backend, locale, ...ids],
+        [_now().toUtc().microsecondsSinceEpoch, namespace, locale, ...ids],
       );
     } on Object {
       // A failed advisory touch must not make already-read offline content
@@ -106,7 +108,7 @@ class SqliteBlogCache implements BlogLocalDataSource {
           'SELECT * FROM blog_cache WHERE backend = ? AND content_locale = ? '
           'ORDER BY updated_at DESC, id ASC LIMIT ? OFFSET ?',
           variables: [
-            Variable<String>(_backend),
+            Variable<String>(namespace),
             Variable<String>(locale),
             Variable<int>(limit),
             Variable<int>(offset),
@@ -128,7 +130,7 @@ class SqliteBlogCache implements BlogLocalDataSource {
           'AND instr(lower(title), lower(?)) > 0 '
           'ORDER BY updated_at DESC, id ASC LIMIT 500',
           variables: [
-            Variable<String>(_backend),
+            Variable<String>(namespace),
             Variable<String>(locale),
             Variable<String>(query),
           ],
@@ -152,7 +154,7 @@ class SqliteBlogCache implements BlogLocalDataSource {
           'ORDER BY accessed_at DESC, updated_at DESC, id ASC '
           'LIMIT ?',
           variables: [
-            Variable<String>(_backend),
+            Variable<String>(namespace),
             Variable<String>(locale),
             Variable<int>(maxEntriesPerLocale),
           ],
@@ -164,7 +166,7 @@ class SqliteBlogCache implements BlogLocalDataSource {
           'COALESCE(SUM($_estimatedRowBytes), 0) AS estimated_bytes, '
           'MAX(accessed_at) AS newest_accessed_at '
           'FROM blog_cache WHERE backend = ? AND content_locale = ?',
-          variables: [Variable<String>(_backend), Variable<String>(locale)],
+          variables: [Variable<String>(namespace), Variable<String>(locale)],
         )
         .getSingle();
     final summary = OfflineLibrarySummary(
@@ -214,7 +216,7 @@ class SqliteBlogCache implements BlogLocalDataSource {
     final locale = _locale;
     return database.customStatement(
       'DELETE FROM blog_cache WHERE backend = ? AND content_locale = ?',
-      [_backend, locale],
+      [namespace, locale],
     );
   }
 
@@ -222,7 +224,7 @@ class SqliteBlogCache implements BlogLocalDataSource {
   /// so no language may serve it offline.
   @override
   Future<void> deleteCachedBlog(String id) =>
-      database.deleteBlogCacheRow(id, backend: _backend);
+      database.deleteBlogCacheRow(id, backend: namespace);
 
   @override
   Future<BlogModel?> loadBlogById(String id) async {
@@ -231,7 +233,7 @@ class SqliteBlogCache implements BlogLocalDataSource {
         .customSelect(
           'SELECT * FROM blog_cache WHERE backend = ? AND id = ? AND content_locale = ? LIMIT 1',
           variables: [
-            Variable<String>(_backend),
+            Variable<String>(namespace),
             Variable<String>(id),
             Variable<String>(locale),
           ],

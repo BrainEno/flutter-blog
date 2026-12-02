@@ -244,7 +244,7 @@ void main() {
       db = AppDatabase(NativeDatabase(File('${dir.path}/drafts.sqlite')));
       store = SqliteCommentDraftStore(
         db,
-        apiBaseUrl: Uri.parse('https://api.example.invalid'),
+        namespace: 'https://api.example.invalid',
       );
     });
 
@@ -281,7 +281,7 @@ void main() {
       );
       final other = SqliteCommentDraftStore(
         db,
-        apiBaseUrl: Uri.parse('https://other.example.invalid'),
+        namespace: 'https://other.example.invalid',
       );
       expect(await other.load(userId: 'ann', slug: 'patrol'), isNull);
     });
