@@ -1,6 +1,6 @@
 # SQLite storage
 
-> 状态：active ｜ 最后核对：2026-12-01 @ ba13882
+> 状态：active ｜ 最后核对：2026-12-04 @ e654231
 
 Drift on SQLite is the **only** local store: theme preference, drafts, the
 bounded article cache, reading history, read-aloud preferences, the no-wave
@@ -70,6 +70,19 @@ document one version and migrate another.
 | 21 | `account_drafts.summary`, `publish_queue.summary` and `publish_queue.publish`: the author's summary and server drafts ([发布队列](publish-queue.md)) |
 | 22 | Drops `structured_body_drafts`: the removed local block editor's recovery store |
 | 23 | `local_articles` and `local_article_autosaves`: the Local source's own tables, with no account column（见 [多来源程序评估](multi-source-program.md)） |
+
+### 草稿的跨 namespace 恢复：没有新表、没有新列
+
+`account_drafts` 的唯一索引 `(backend, user_id, blog_id)`（`blog_id IS NULL` 时退化为
+`(backend, user_id)`）意味着「一个 namespace、一个账号、一篇文章最多一份草稿」。本机库换后端
+重启后，前一后端的草稿因此读不到、也删不掉；恢复它不需要迁移，只需要两条新查询：一条按
+`backend <> ? AND user_id = ? AND blog_id IS ?` 取最新一行（只读，`lib/` 里独此一份，由
+`test/unit/core/content_source_guard_test.dart` 钉住），另一条是 `saveIfAbsent`——先问
+「本 namespace 有没有」再插，写进去的行用自己的 namespace，所以复制出来的草稿从那一刻起属于
+当前后端，而原行留在原处。唯一索引是这条判断的兜底：先查后插之间若有别处写了同一格，
+SQLite 会拒绝第二条，`saveIfAbsent` 返回 false，界面只说「草稿已更改」。
+
+`local_articles` 不参与这件事：它的 namespace 是常量 `local`，换后端不会让它变得不可见。
 
 ### 迁移是一个事务，而且必须能重跑
 
