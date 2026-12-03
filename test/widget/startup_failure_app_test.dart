@@ -45,10 +45,7 @@ void main() {
     // The accepted shape is spelled out here instead of left to the exception,
     // because "must be a valid origin" is not something a reader can act on:
     // a path is allowed, a query is not.
-    expect(
-      find.textContaining('不能带查询参数或 #片段（带路径是可以的）'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('不能带查询参数或 #片段（带路径是可以的）'), findsOneWidget);
     expect(
       find.textContaining('no query or fragment (a path is fine)'),
       findsOneWidget,
@@ -59,14 +56,16 @@ void main() {
     expect(
       find.textContaining('env.example.json'),
       findsNothing,
-      reason: 'the file is already there - the value is what is wrong, and '
+      reason:
+          'the file is already there - the value is what is wrong, and '
           '"copy the template" is how this screen used to answer a malformed '
           'origin as if it were an absent one',
     );
     expect(
       find.text('无法启动 · Unable to start'),
       findsNothing,
-      reason: 'the cause is known here, so the generic headline would be a '
+      reason:
+          'the cause is known here, so the generic headline would be a '
           'worse answer than the one this screen can give',
     );
   });
@@ -94,11 +93,7 @@ void main() {
       findsNothing,
       reason: '原因不同的失败不能共用一句结论',
     );
-    expect(
-      find.text(_command),
-      findsNothing,
-      reason: '等待能解决的事，不该被写成要重新构建',
-    );
+    expect(find.text(_command), findsNothing, reason: '等待能解决的事，不该被写成要重新构建');
     expect(find.text(_busyMessage), findsOneWidget);
   });
 
@@ -222,7 +217,8 @@ void main() {
     expect(
       selectable.map((widget) => widget.data),
       containsAll(<String>[_configMessage, _command]),
-      reason: 'the user reads this on the device and types it on a keyboard, '
+      reason:
+          'the user reads this on the device and types it on a keyboard, '
           'so both lines have to be liftable',
     );
   });

@@ -59,10 +59,7 @@ void main() {
     }
 
     test('the error stays a StateError, as every caller assumed', () {
-      expect(
-        () => parseApiBaseUrlSetting('nope'),
-        throwsA(isA<StateError>()),
-      );
+      expect(() => parseApiBaseUrlSetting('nope'), throwsA(isA<StateError>()));
     });
   });
 

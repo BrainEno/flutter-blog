@@ -19,7 +19,7 @@ void main() {
           StartupFailureCause.storageBusy,
           // The launch retry already treats these as transient via the same
           // predicate; the screen must not offer *less* than the code does.
-          reason: '$message',
+          reason: message,
         );
       }
     });
