@@ -99,10 +99,80 @@ final _singleQuoted = RegExp(r"'((?:\\.|[^'\\])*)'");
 /// Double-quoted literals, honouring backslash escapes.
 final _doubleQuoted = RegExp(r'"((?:\\.|[^"\\])*)"');
 
+/// [text] with its comments blanked, offset for offset.
+///
+/// The scan below finds literals with a regex over the source text, so a single
+/// unpaired apostrophe in prose - `/// the app's first frame` - shifts every
+/// later match by one quote, and the copy the guard exists to report stops being
+/// a match at all. That is not hypothetical: rewording a doc comment on
+/// `lib/boot/startup_failure_app.dart` made this scan find *nothing* in the one
+/// file it allowlists, and the only reason anyone noticed was the allowlist
+/// liveness check above failing on main's own shape. Blanking comments (keeping
+/// their width, so line numbers still line up) takes the prose out of the
+/// pairing, and strings stay verbatim so a `//` inside a URL is never mistaken
+/// for a comment start.
+String _withoutComments(String text) {
+  final out = StringBuffer();
+  var i = 0;
+  while (i < text.length) {
+    final char = text[i];
+    final next = i + 1 < text.length ? text[i + 1] : '';
+    if (char == '/' && next == '/') {
+      while (i < text.length && text[i] != '\n') {
+        out.write(' ');
+        i++;
+      }
+    } else if (char == '/' && next == '*') {
+      out.write('  ');
+      i += 2;
+      while (i < text.length) {
+        if (text[i] == '*' && i + 1 < text.length && text[i + 1] == '/') {
+          out.write('  ');
+          i += 2;
+          break;
+        }
+        out.write(text[i] == '\n' ? '\n' : ' ');
+        i++;
+      }
+    } else if (char == "'" || char == '"') {
+      // A `'''` opener, not merely any quote two characters ahead: a closed
+      // three-character literal like 'a' also has the same quote at i + 2, and
+      // reading that as a triple opener would swallow the rest of the line.
+      final second = i + 1 < text.length ? text[i + 1] : '';
+      final third = i + 2 < text.length ? text[i + 2] : '';
+      final quote = second == char && third == char ? '$char$char$char' : char;
+      out.write(quote);
+      i += quote.length;
+      while (i < text.length) {
+        if (text[i] == '\\') {
+          out.write(text[i]);
+          i++;
+          if (i < text.length) {
+            out.write(text[i]);
+            i++;
+          }
+          continue;
+        }
+        if (text.startsWith(quote, i)) {
+          out.write(quote);
+          i += quote.length;
+          break;
+        }
+        out.write(text[i]);
+        i++;
+      }
+    } else {
+      out.write(char);
+      i++;
+    }
+  }
+  return out.toString();
+}
+
 /// `path:line: literal` for every Han-containing literal that is passed to a
 /// copy sink.
 List<String> _hardcodedCopyIn(File file, {String? contents}) {
-  final text = contents ?? file.readAsStringSync();
+  final text = _withoutComments(contents ?? file.readAsStringSync());
   final offenders = <String>[];
   for (final pattern in [_singleQuoted, _doubleQuoted]) {
     for (final match in pattern.allMatches(text)) {
