@@ -61,7 +61,7 @@ class CommentBloc extends Bloc<CommentEvent, CommentState> {
     on<CommentDeleteRequested>(_onCommentDeleteRequested);
     on<CommentIdentityChanged>(_onIdentityChanged);
     on<CommentEditApplied>(_onEditApplied);
-    _identitySubscription = this.sessionIdentity?.identityChanges.listen((_) {
+    _identitySubscription = sessionIdentity?.identityChanges.listen((_) {
       _identityEpoch++;
       _pageGeneration++;
       _clearPending();
