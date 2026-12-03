@@ -443,9 +443,8 @@ final RegExp _sourceImport = RegExp(r"^import 'package:belog/core/nowave/");
 final _draftRowQuery = RegExp(r'(FROM|UPDATE|INTO) account_drafts');
 
 /// Enough of a match to name the offender without failing on a short window.
-String _head(String scope) => scope.length <= 70
-    ? scope
-    : '${scope.substring(0, 70)}…';
+String _head(String scope) =>
+    scope.length <= 70 ? scope : '${scope.substring(0, 70)}…';
 
 /// The one filter shape the isolation rule forbids everywhere but in the probe.
 final _crossNamespaceFilter = RegExp(r'backend\s*<>\s*\?');
