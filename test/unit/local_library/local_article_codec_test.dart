@@ -25,12 +25,101 @@ LocalArticle _article({
 
 void main() {
   group('JSON backup', () {
+    test('the digest is the published FNV-1a value', () {
+      // 钉住的是「算法就是 fnv1a32」这句话：另一个实现算出同样的值没问题，
+      // 算出不同的值会让旧文件在新版本里被当成损坏。这些数来自参考实现。
+      expect(LocalArticleCodec.backupChecksumAlgorithm, 'fnv1a32');
+      expect(LocalArticleCodec.backupDigest(''), '811c9dc5');
+      expect(LocalArticleCodec.backupDigest('a'), 'e40c292c');
+      expect(LocalArticleCodec.backupDigest('foobar'), 'bf9cf968');
+    });
+
     test('round-trips every field losslessly', () {
       final articles = [_article(), _article(id: 'local:ff', folder: null)];
       final text = LocalArticleCodec.encodeBackup(articles, _now);
       final decoded = LocalArticleCodec.decodeBackup(text);
-      expect(decoded, articles);
+      expect(decoded.articles, articles);
+      expect(decoded.version, LocalArticleCodec.backupVersion);
+      // 新写的文件必须是「验过」的，而不是「没有校验和所以懒得看」。
+      expect(
+        decoded.checksumState,
+        LocalArticleBackupChecksum.verified,
+      );
     });
+
+    test('an empty library still carries a checksum', () {
+      final decoded = LocalArticleCodec.decodeBackup(
+        LocalArticleCodec.encodeBackup(const [], _now),
+      );
+      expect(decoded.articles, isEmpty);
+      expect(
+        decoded.checksumState,
+        LocalArticleBackupChecksum.verified,
+      );
+    });
+
+    test('one edited byte refuses the whole file', () {
+      final written = LocalArticleCodec.encodeBackup([_article()], _now);
+      final edited = written.replaceFirst('第一篇', '改过的');
+      expect(
+        () => LocalArticleCodec.decodeBackup(edited),
+        throwsA(
+          isA<LocalArticleFormatException>().having(
+            (e) => e.message,
+            'message',
+            contains('checksum'),
+          ),
+        ),
+      );
+    });
+
+    test('the checksum covers the articles, not the export timestamp', () {
+      // 说清楚边界：时间戳不是内容，改它不影响任何一行要写进库的东西；
+      // 「文件被改过」这句话必须只在内容被改过时才说。
+      final written = LocalArticleCodec.encodeBackup([_article()], _now);
+      // 用模式而不是字面量：`exportedAt` 写的是 UTC，`_now` 是本地时间，换一个
+      // 时区跑就对不上，那会让这条测试什么都不改却照样通过。
+      final shifted = written.replaceFirst(
+        RegExp('("exportedAt": ")[^"]*(")'),
+        r'$12020-01-01T00:00:00.000Z$2',
+      );
+      final decoded = LocalArticleCodec.decodeBackup(shifted);
+      expect(decoded.checksumState, LocalArticleBackupChecksum.verified);
+      expect(decoded.articles.single.title, '第一篇');
+    });
+
+    test('a v1 file imports, but says it is unproven', () {
+      // 「没有校验和」不是故障：那时还没有这个字段。它是一句必须说出来的保留。
+      final written = LocalArticleCodec.encodeBackup([_article()], _now);
+      final unsigned = written
+          .replaceFirst(RegExp('"checksum": "[^"]*",\s*'), '')
+          .replaceFirst('"version": 2', '"version": 1');
+      final decoded = LocalArticleCodec.decodeBackup(unsigned);
+      expect(decoded.version, 1);
+      expect(decoded.checksumState, LocalArticleBackupChecksum.absent);
+      expect(decoded.articles.single.title, '第一篇');
+    });
+
+    test('an unknown checksum algorithm is refused, not guessed', () {
+      // 字面量是有意的：另一家写备份的软件不会带上这个常量，而这一题问的正是
+      // 「读到不认识的前缀时，是猜还是拒绝」。
+      final written = LocalArticleCodec.encodeBackup([_article()], _now);
+      final foreign = written.replaceFirst(
+        '"checksum": "fnv1a32:',
+        '"checksum": "sha256:',
+      );
+      expect(
+        () => LocalArticleCodec.decodeBackup(foreign),
+        throwsA(
+          isA<LocalArticleFormatException>().having(
+            (e) => e.message,
+            'message',
+            contains('not understood'),
+          ),
+        ),
+      );
+    });
+
 
     test('rejects a file that is not a Local library backup', () {
       expect(
