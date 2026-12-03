@@ -22,7 +22,13 @@ where each one lives and what it guarantees.
 | `NowaveSessionIdentity` | `session/session_identity.dart` | The synchronous identity signal used by sensitive UI; the no-wave container also publishes it (an alias of the manager) so a page-scoped bloc can be handed the fence source without a usecase carrying it |
 
 `lib/core/nowave/nowave_session.dart` re-exports the value types, so existing
-imports keep working; new code may import the unit it needs directly.
+imports keep working. New code may import the unit it needs directly - but only
+one of the two per file: a file that imports the umbrella must not *also* import
+the unit, because every name the unit declares is already visible through the
+re-export, and `flutter analyze --fatal-infos` reports that as
+`unnecessary_import` (an info, so it is fatal here). That is how PR #411's first
+analyze cycle went red: wiring `NowaveSessionIdentity` into four files that
+already imported the umbrella.
 
 ## Lifecycle
 

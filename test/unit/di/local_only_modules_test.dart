@@ -1,6 +1,5 @@
 import 'package:belog/core/nowave/nowave_api_client.dart';
 import 'package:belog/core/nowave/nowave_session.dart';
-import 'package:belog/core/nowave/session/session_identity.dart';
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/di/local_only_modules.dart';
 import 'package:belog/features/auth/presentation/bloc/auth_bloc.dart';

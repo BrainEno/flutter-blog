@@ -4,7 +4,6 @@ import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/design/components/no_wave_tab_bar.dart';
 import 'package:belog/core/design/components/no_wave_end_mark.dart';
 import 'package:belog/core/design/components/no_wave_running_head.dart';
-import 'package:belog/core/nowave/session/session_identity.dart';
 import 'package:belog/l10n/app_localizations.dart';
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/l10n/locale_bloc.dart';
