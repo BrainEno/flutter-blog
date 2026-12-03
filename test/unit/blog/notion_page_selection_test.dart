@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/nowave/nowave_session_fence.dart';
 import 'package:belog/features/blog/domain/notion_import/notion_image_upload.dart';
@@ -69,7 +70,7 @@ class _Repository implements NotionImportRepository {
   Future<Either<Failure, String>> uploadImage({
     required Uint8List bytes,
     required String contentType,
-    required NowaveSessionFence sessionFence,
+    required WriteScope sessionFence,
   }) async {
     uploads.add(contentType);
     if (answers.isNotEmpty) return answers.removeAt(0);
@@ -80,7 +81,7 @@ class _Repository implements NotionImportRepository {
   Future<Either<Failure, NotionImportReport>> submit({
     required NotionBundle bundle,
     required bool apply,
-    required NowaveSessionFence sessionFence,
+    required WriteScope sessionFence,
     NotionImportPlan? plan,
   }) => throw UnimplementedError();
 }
@@ -151,7 +152,7 @@ void main() {
       final repository = _Repository();
       final uploader = NotionImageUploader(
         repository: repository,
-        fence: _fence,
+        scope: _fence,
       );
       final progress = <(int, int)>[];
       final images = {
@@ -209,7 +210,7 @@ void main() {
         );
       final uploader = NotionImageUploader(
         repository: repository,
-        fence: _fence,
+        scope: _fence,
       );
 
       final outcome = await uploader.upload(
@@ -233,7 +234,7 @@ void main() {
       final repository = _Repository()..answers.add(left(Failure.timeout()));
       final uploader = NotionImageUploader(
         repository: repository,
-        fence: _fence,
+        scope: _fence,
       );
 
       final outcome = await uploader.upload(
@@ -253,7 +254,7 @@ void main() {
       final repository = _Repository();
       final uploader = NotionImageUploader(
         repository: repository,
-        fence: _fence,
+        scope: _fence,
       );
 
       final outcome = await uploader.upload(

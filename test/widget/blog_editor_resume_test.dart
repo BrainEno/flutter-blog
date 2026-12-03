@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/common/entities/image_upload.dart';
 import 'package:belog/core/common/entities/user.dart';
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/nowave/nowave_session_fence.dart';
 import 'package:belog/core/nowave/session/session_identity.dart';
@@ -117,7 +118,7 @@ class _NotionRepository implements NotionImportRepository {
   Future<Either<Failure, NotionImportReport>> submit({
     required NotionBundle bundle,
     required bool apply,
-    required NowaveSessionFence sessionFence,
+    required WriteScope sessionFence,
     NotionImportPlan? plan,
   }) async => right(NotionImportReport(applied: apply, pages: const []));
 
@@ -125,7 +126,7 @@ class _NotionRepository implements NotionImportRepository {
   Future<Either<Failure, String>> uploadImage({
     required List<int> bytes,
     required String contentType,
-    required NowaveSessionFence sessionFence,
+    required WriteScope sessionFence,
   }) async => left(Failure.timeout());
 }
 
@@ -134,7 +135,7 @@ class _ExportRepository implements NotionExportRepository {
   @override
   Future<Either<Failure, NotionExportResult>> export({
     required String slug,
-    required NowaveSessionFence sessionFence,
+    required WriteScope sessionFence,
   }) async {
     this.slug = slug;
     return right(

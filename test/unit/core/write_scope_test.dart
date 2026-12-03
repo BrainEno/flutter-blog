@@ -17,6 +17,40 @@ void main() {
   // to be shown refusing it.
   const foreign = _OtherSourceScope();
 
+  test('the same account and generation compare as one scope', () {
+    // Every domain-side re-check of a cached plan or grant is `scope == scope`, so
+    // equality has to be by value: identity comparison would call a rebuild a
+    // session change and discard work that was always allowed. The values are read
+    // off `fence` at runtime because that is what a coordinator does per sheet -
+    // and because a `const` here would be canonicalized into `fence` itself,
+    // letting identity comparison pass a test that is supposed to be about value.
+    final reminted = NowaveSessionFence(
+      userId: fence.userId,
+      generation: fence.generation,
+    );
+    expect(reminted, isNot(same(fence)));
+    expect(reminted, fence);
+    expect(reminted.hashCode, fence.hashCode);
+    // The other half: the same values that join two fences are what separate a
+    // fence from the next session, or from another account.
+    expect(
+      NowaveSessionFence(userId: fence.userId, generation: 4),
+      isNot(fence),
+    );
+    expect(
+      NowaveSessionFence(userId: 'nobody', generation: fence.generation),
+      isNot(fence),
+    );
+  });
+
+  test('a scope that skips the override compares by identity', () {
+    // The fallback an un-overridden `WriteScope` inherits is identity, which fails
+    // closed: a plan bound to a stored scope refuses to act for a look-alike
+    // object rather than acting for whoever holds one now. Pinned because that
+    // fallback is exactly what the guard test's equality rule exists to prevent.
+    expect(foreign == _OtherSourceScope(), isFalse);
+  });
+
   test('a fence satisfies the domain parameter type', () {
     // The nominal relation the migration rests on: a caller that already holds a
     // fence can hand it to anything taking a scope, which is why not one call

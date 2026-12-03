@@ -1,19 +1,30 @@
 import 'package:belog/core/config/app_durations.dart';
 import 'package:belog/core/config/app_limits.dart';
-import 'package:belog/core/nowave/nowave_session_fence.dart';
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/features/blog/domain/notion_import/notion_import.dart';
 
-/// An opaque, short-lived server preview bound to one exact local snapshot.
+/// An opaque, short-lived server preview bound to one exact local snapshot and
+/// to one write scope.
 ///
 /// Only the server can authenticate the token and enforce its actor, database,
 /// source hash and target revisions. This client validates transport shape and
 /// prevents accidental cross-session or cross-selection reuse; neither check
 /// authenticates a server. The token is sensitive, not encrypted, and must not
 /// be displayed, persisted, copied to diagnostics, decoded or logged.
+///
+/// The scope is compared, never inspected: "same scope?" is the only identity
+/// question a domain file may ask, and every scope answers it by value
+/// (ADR 0010, 补记 3). What makes a scope *well-formed* for a given source stops
+/// being this file's business the same way: the check this parser used to run -
+/// `userId` must not be empty - was deleted rather than turned into a getter,
+/// because `NowaveApiClient` refuses a fence naming no account before it sends
+/// the request whose response mints a plan. That is earlier and stronger, it
+/// stays one source's rule about its own type, and a test in
+/// `test/unit/blog/notion_import_test.dart` pins the refusal this path gets.
 final class NotionImportPlan {
   NotionImportPlan._({
     required this.bundle,
-    required this.fence,
+    required this.scope,
     required this.expiresAt,
     required this.localDeadline,
     required String token,
@@ -29,7 +40,7 @@ final class NotionImportPlan {
   );
 
   final NotionBundle bundle;
-  final NowaveSessionFence fence;
+  final WriteScope scope;
   final DateTime expiresAt;
   final DateTime localDeadline;
   String? _token;
@@ -38,13 +49,12 @@ final class NotionImportPlan {
   /// unprotected apply. Do not infer token authenticity from this parser.
   factory NotionImportPlan.fromPreview({
     required NotionBundle bundle,
-    required NowaveSessionFence fence,
+    required WriteScope scope,
     required Object? token,
     required Object? expiresAt,
     DateTime? now,
   }) {
-    if (fence.userId.isEmpty ||
-        token is! String ||
+    if (token is! String ||
         token.length > maxTokenBytes ||
         !_shape.hasMatch(token) ||
         expiresAt is! String ||
@@ -62,7 +72,7 @@ final class NotionImportPlan {
     final cap = current.add(localLifetime);
     return NotionImportPlan._(
       bundle: bundle,
-      fence: fence,
+      scope: scope,
       token: token,
       expiresAt: expiry,
       localDeadline: expiry.isBefore(cap) ? expiry : cap,
@@ -73,14 +83,13 @@ final class NotionImportPlan {
   /// A clock jump or late request may cause a safe refusal and fresh preview.
   bool usable({
     required NotionBundle bundle,
-    required NowaveSessionFence fence,
+    required WriteScope scope,
     DateTime? now,
   }) {
     final current = (now ?? DateTime.now()).toUtc();
     return _token != null &&
         identical(this.bundle, bundle) &&
-        this.fence.userId == fence.userId &&
-        this.fence.generation == fence.generation &&
+        this.scope == scope &&
         expiresAt.isAfter(current) &&
         localDeadline.isAfter(current);
   }
@@ -95,10 +104,10 @@ final class NotionImportPlan {
   /// establish that no write occurred. A second attempt requires a new preview.
   String? consume({
     required NotionBundle bundle,
-    required NowaveSessionFence fence,
+    required WriteScope scope,
     DateTime? now,
   }) {
-    if (!usable(bundle: bundle, fence: fence, now: now)) {
+    if (!usable(bundle: bundle, scope: scope, now: now)) {
       discard();
       return null;
     }

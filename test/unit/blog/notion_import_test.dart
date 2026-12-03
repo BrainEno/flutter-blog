@@ -300,47 +300,89 @@ void main() {
       expect(result.isLeft(), isTrue);
     },
   );
-  test(
-    'plan binds immutable snapshot and identity, expires and is single-use',
-    () {
-      final now = DateTime.utc(2026, 1, 1);
-      final bundle = NotionBundle.parse(_json);
-      final other = NotionBundle.parse(_json);
-      final plan = NotionImportPlan.fromPreview(
+  test('plan binds immutable snapshot and identity, expires and is single-use', () {
+    final now = DateTime.utc(2026, 1, 1);
+    final bundle = NotionBundle.parse(_json);
+    final other = NotionBundle.parse(_json);
+    final plan = NotionImportPlan.fromPreview(
+      bundle: bundle,
+      scope: _fence,
+      token: 'payload.${'s' * 43}',
+      expiresAt: now.add(const Duration(minutes: 10)).toIso8601String(),
+      now: now,
+    );
+    expect(() => bundle.json['version'] = 2, throwsUnsupportedError);
+    final pages = bundle.json['pages'] as List;
+    expect(() => pages.clear(), throwsUnsupportedError);
+    expect(
+      () => (pages.first['properties'] as Map)['x'] = 1,
+      throwsUnsupportedError,
+    );
+    expect(plan.usable(bundle: other, scope: _fence, now: now), isFalse);
+    expect(
+      plan.usable(
         bundle: bundle,
-        fence: _fence,
-        token: 'payload.${'s' * 43}',
-        expiresAt: now.add(const Duration(minutes: 10)).toIso8601String(),
+        scope: const NowaveSessionFence(userId: 'user', generation: 2),
         now: now,
-      );
-      expect(() => bundle.json['version'] = 2, throwsUnsupportedError);
-      final pages = bundle.json['pages'] as List;
-      expect(() => pages.clear(), throwsUnsupportedError);
-      expect(
-        () => (pages.first['properties'] as Map)['x'] = 1,
-        throwsUnsupportedError,
-      );
-      expect(plan.usable(bundle: other, fence: _fence, now: now), isFalse);
-      expect(
-        plan.usable(
-          bundle: bundle,
-          fence: const NowaveSessionFence(userId: 'user', generation: 2),
-          now: now,
-        ),
-        isFalse,
-      );
-      expect(
-        plan.usable(
-          bundle: bundle,
-          fence: _fence,
-          now: now.add(const Duration(minutes: 10)),
-        ),
-        isFalse,
-      );
-      expect(plan.consume(bundle: bundle, fence: _fence, now: now), isNotNull);
-      expect(plan.consume(bundle: bundle, fence: _fence, now: now), isNull);
-    },
-  );
+      ),
+      isFalse,
+    );
+    expect(
+      plan.usable(
+        bundle: bundle,
+        scope: _fence,
+        now: now.add(const Duration(minutes: 10)),
+      ),
+      isFalse,
+    );
+    // `usable` now compares scopes, so "another object" and "another session"
+    // are two claims where the hand-written field pairs had made them one. The
+    // first is the one that matters for the app: a fence is re-minted wherever a
+    // session is read, and a widget rebuild must not invalidate a preview.
+    // Reading the values off `_fence` at runtime is deliberate - a `const` here
+    // would be canonicalized into the object the plan already holds, and identity
+    // comparison would pass a test that is supposed to be about equality.
+    final reminted = NowaveSessionFence(
+      userId: _fence.userId,
+      generation: _fence.generation,
+    );
+    expect(reminted, isNot(same(_fence)));
+    expect(plan.usable(bundle: bundle, scope: reminted, now: now), isTrue);
+    expect(plan.consume(bundle: bundle, scope: _fence, now: now), isNotNull);
+    expect(plan.consume(bundle: bundle, scope: _fence, now: now), isNull);
+  });
+
+  test('a fence that names no account never reaches the minting path', () async {
+    // The plan used to check `userId` was not empty itself. A plan can no longer
+    // read a scope, so the question this test answers is whether the rule
+    // survives: it does, and earlier - `postJsonForViewerOnce` refuses an empty or
+    // foreign fence before it builds the request, so no response is ever left to
+    // mint a plan from. It asserts the refusal code rather than a request count:
+    // that guard runs before the request, so a count cannot tell the two apart.
+    final repo = NotionImportRepositoryImpl(
+      NowaveApiClient(
+        baseUrl: Uri.parse('https://example.invalid'),
+        authenticator: _Auth(),
+        httpClient: MockClient((request) async {
+          return http.Response(
+            jsonEncode(_report(false)),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      ),
+    );
+    final result = await repo.submit(
+      bundle: NotionBundle.parse(_json),
+      apply: false,
+      sessionFence: const NowaveSessionFence(userId: '', generation: 1),
+    );
+    expect(
+      result.fold((failure) => failure.code, (_) => 'accepted'),
+      'auth.sessionChanged',
+      reason: '空 userId 的 fence 换不到一份预览计划：源层的边界先拒了它',
+    );
+  });
 
   test('legacy, malformed, oversized and expired plans fail closed', () {
     final now = DateTime.utc(2026, 1, 1);
@@ -349,7 +391,7 @@ void main() {
       expect(
         () => NotionImportPlan.fromPreview(
           bundle: bundle,
-          fence: _fence,
+          scope: _fence,
           token: token,
           expiresAt: expiry,
           now: now,

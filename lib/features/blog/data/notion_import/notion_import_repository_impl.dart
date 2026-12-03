@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/error_mapper.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/nowave/nowave_api_client.dart';
@@ -16,22 +17,26 @@ class NotionImportRepositoryImpl implements NotionImportRepository {
   Future<Either<Failure, NotionImportReport>> submit({
     required NotionBundle bundle,
     required bool apply,
-    required NowaveSessionFence sessionFence,
+    required WriteScope sessionFence,
     NotionImportPlan? plan,
   }) async {
+    // The domain threads an opaque scope (ADR 0010); this is the no-wave body,
+    // so this is where the token becomes a fence again - and where a foreign
+    // token stops, instead of writing under another source's identity.
+    final fence = NowaveSessionFence.from(sessionFence);
     try {
       final token = apply
-          ? plan?.consume(bundle: bundle, fence: sessionFence)
+          ? plan?.consume(bundle: bundle, scope: sessionFence)
           : null;
       if (apply && token == null) throw const NotionImportPlanFormatException();
       final data = await client.postJsonForViewerOnce(
         '/imports/notion',
         {'bundle': bundle.json, 'apply': apply, if (apply) 'planToken': token},
-        expectedUserId: sessionFence.userId,
-        expectedSessionGeneration: sessionFence.generation,
+        expectedUserId: fence.userId,
+        expectedSessionGeneration: fence.generation,
         timeout: NowaveApiClient.notionImportTimeout,
       );
-      return right(_report(data, apply, bundle, sessionFence));
+      return right(_report(data, apply, bundle, fence));
     } on NotionImportPlanFormatException {
       return left(
         const Failure(
@@ -49,15 +54,19 @@ class NotionImportRepositoryImpl implements NotionImportRepository {
   Future<Either<Failure, String>> uploadImage({
     required Uint8List bytes,
     required String contentType,
-    required NowaveSessionFence sessionFence,
+    required WriteScope sessionFence,
   }) async {
+    // The domain threads an opaque scope (ADR 0010); this is the no-wave body,
+    // so this is where the token becomes a fence again - and where a foreign
+    // token stops, instead of writing under another source's identity.
+    final fence = NowaveSessionFence.from(sessionFence);
     try {
       // Never retried here: a lost response does not prove the upload
       // failed, and media has no idempotency key.
       final asset = await client.uploadMedia(
         bytes,
         contentType,
-        sessionFence: sessionFence,
+        sessionFence: fence,
       );
       return right(client.mediaUri(asset.id).toString());
     } catch (error) {
@@ -133,7 +142,7 @@ class NotionImportRepositoryImpl implements NotionImportRepository {
           ? null
           : NotionImportPlan.fromPreview(
               bundle: bundle,
-              fence: fence,
+              scope: fence,
               token: data['planToken'],
               expiresAt: data['planExpiresAt'],
             ),

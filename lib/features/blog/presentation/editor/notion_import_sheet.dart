@@ -88,7 +88,7 @@ class _NotionImportSheetState extends State<NotionImportSheet> {
   /// Uploads the export's images for this sheet's account.
   late final _uploader = NotionImageUploader(
     repository: widget.repository,
-    fence: widget.fence,
+    scope: widget.fence,
   );
 
   /// Upload progress while images are uploaded before a preview.
@@ -337,7 +337,7 @@ class _NotionImportSheetState extends State<NotionImportSheet> {
     if (!_current || _busy) return;
     final plan = apply ? _plan : null;
     if (apply &&
-        (plan == null || !plan.usable(bundle: bundle, fence: widget.fence))) {
+        (plan == null || !plan.usable(bundle: bundle, scope: widget.fence))) {
       _discardPlan();
       setState(() {
         _snapshot = null;
@@ -401,7 +401,7 @@ class _NotionImportSheetState extends State<NotionImportSheet> {
               report.applied == apply &&
               (apply ||
                   (next != null &&
-                      next.usable(bundle: bundle, fence: widget.fence)));
+                      next.usable(bundle: bundle, scope: widget.fence)));
           if (!consistent) {
             next?.discard();
             _report = null;

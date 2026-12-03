@@ -1,5 +1,5 @@
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/failures.dart';
-import 'package:belog/core/nowave/nowave_session_fence.dart';
 import 'package:fpdart/fpdart.dart';
 
 /// One exported edition and the origin of its page identifier.
@@ -31,6 +31,6 @@ class NotionExportResult {
 abstract interface class NotionExportRepository {
   Future<Either<Failure, NotionExportResult>> export({
     required String slug,
-    required NowaveSessionFence sessionFence,
+    required WriteScope sessionFence,
   });
 }

@@ -150,6 +150,16 @@ Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
   能订 `identityChanges` 并在每个 await 后比 `activeUserId`/`sessionGeneration`。它被记进第二条名单
   而不是就地抽象——给「身份变了没有」取一个跨源名字，正是 ADR 0009 否决过的预支；出路是接线
   （DI 直接把 identity 交给 bloc，让 usecase 忘掉它），不是加抽象。
+- P0-4 第三片**已落地**（同一 ADR 补记 3）：Notion 那 4 个领域文件收成 `WriteScope`，代价是先把
+  「scope 的等价是什么」答出来——`NowaveSessionFence` 改成 `final class` 并自己定义值相等
+  （`userId` + `generation` 两个字段都比），`NotionImportPlan` 于是只比较 scope（`this.scope == scope`）
+  而不读字段；`NotionImageUploader` 的字段改名 `scope`。plan 里原来那句
+  `fence.userId.isEmpty` **没有搬进领域**，而是确认它早被 no-wave 的边界覆盖
+  （`postJsonForViewerOnce` 的 `matches()` 与 `_requireSessionFence` 都在建请求之前拒空 `userId`），
+  并新增一条测试钉住那个 refusal code。fence 名单清空后转成**硬规则**（domain 里出现即失败），
+  并补一条反向断言：同一个 pattern 在 `/data/` 层仍必须数得出文件，免得「扫不到」被当成「通过」；
+  再加一条形状规则：`lib/` 里每个 `implements WriteScope` 的类必须写 `operator ==` 与 `hashCode`。
+  规则 8 现在只剩 `comment.dart` 一个文件，它清完那一层就与 `core/nowave/` 彻底解绑。
 
 **P1 Local 成为一等数据源（3 个 PR）**
 
