@@ -136,10 +136,10 @@ void main() {
       bloc.add(const CommentSubmitted(content: 'same text'));
       await _tick();
       expect(seen.map((p) => p.idempotencyKey), ['key-0', 'key-1']);
-      expect(
-        seen.map((p) => NowaveSessionFence.from(p.sessionFence!).userId),
-        ['a', 'b'],
-      );
+      expect(seen.map((p) => NowaveSessionFence.from(p.sessionFence!).userId), [
+        'a',
+        'b',
+      ]);
     },
   );
 
