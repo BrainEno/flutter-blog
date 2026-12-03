@@ -1,3 +1,4 @@
+import 'package:belog/core/content_source/content_source_registry.dart';
 import 'package:belog/core/nowave/nowave_api_client.dart';
 import 'package:belog/core/nowave/nowave_session.dart';
 import 'package:belog/core/storage/app_database.dart';
@@ -26,7 +27,11 @@ void main() {
   test(
     'the local-only container has the Local library and no no-wave wiring',
     () {
-      registerLocalOnlyModules(locator, database);
+      registerLocalOnlyModules(
+        locator,
+        database,
+        ContentSourceRegistry.localOnlyLaunch,
+      );
 
       expect(locator.isRegistered<LocalArticleRepository>(), isTrue);
       expect(locator<LocalArticleRepository>(), isNotNull);

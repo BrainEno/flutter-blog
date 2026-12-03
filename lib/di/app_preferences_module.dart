@@ -7,7 +7,18 @@ import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/core/theme/sqlite_theme_store.dart';
 import 'package:belog/core/theme/theme_bloc.dart';
 import 'package:belog/core/theme/theme_preference_store.dart';
+import 'package:belog/di/dependency_context.dart';
 import 'package:get_it/get_it.dart';
+
+/// The [DependencyModule] form of the same registrations.
+///
+/// Paired with [registerAppPreferences] in `sourceModules`, so the theme and
+/// the language exist in both launch shapes by construction instead of by
+/// someone remembering to edit the local-only list too.
+void registerAppPreferencesFromContext(
+  GetIt locator,
+  DependencyContext context,
+) => registerAppPreferences(locator, context.database);
 
 /// Device preferences that need no account and no network: the theme and the
 /// interface language. Shared by the full app and the Local-only launch, so

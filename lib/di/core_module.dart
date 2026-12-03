@@ -1,6 +1,5 @@
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/nowave/session/session_identity.dart';
-import 'package:belog/di/app_preferences_module.dart';
 import 'package:belog/di/dependency_context.dart';
 import 'package:belog/features/blog/data/datasources/sqlite_reading_history_store.dart';
 import 'package:belog/features/blog/data/read_aloud/platform_speech_engine.dart';
@@ -15,15 +14,17 @@ import 'package:belog/features/blog/presentation/viewer/reading_marks.dart';
 import 'package:get_it/get_it.dart';
 
 /// App-wide state that every feature reads: the database, the authenticated
-/// client and its session, theme and language, device-local reading history,
-/// read-aloud, the article text size, and the signed-in user.
+/// client and its session, device-local reading history, read-aloud, the
+/// article text size, and the signed-in user.
 void registerCoreModule(GetIt locator, DependencyContext context) {
   final database = context.database;
   // One instance behind two registrations: a bloc that fences its writes through
   // the interface and a repository that restores through the manager must be
   // watching the same `identityChanges`, not two copies of it.
   final identity = context.sessionManager;
-  registerAppPreferences(locator, database);
+  // Theme and language are *not* registered here any more: they belong to the
+  // Local source, so `sourceModules` gives them to both launch shapes. Inline
+  // here, a launch without a backend had them by a second copy of the list.
   locator
     ..registerLazySingleton(() => database)
     ..registerLazySingleton(() => context.apiClient)

@@ -1,0 +1,105 @@
+import 'package:belog/core/content_source/content_source.dart';
+import 'package:belog/core/content_source/content_source_registry.dart';
+import 'package:belog/di/app_modules.dart';
+import 'package:belog/di/content_source_modules.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// The guard that keeps the two launch shapes from drifting apart.
+///
+/// Before this table existed, `lib/init_dependencies.dart` answered "which
+/// repositories does this app have?" twice - once as `const appModules`, once
+/// as the body of `registerLocalOnlyModules` - and nothing linked them, so a
+/// device-only feature added to one list was silently missing in the other
+/// launch. The table replaced those two lists with a projection of the
+/// registry, which is only a real fix as long as the projection's invariants
+/// are checked. These are the assertions that make the rule fail loudly.
+void main() {
+  const localNames = [
+    for (final module in sourceModules)
+      if (module.source == ContentSourceId.local) module.name,
+  ];
+
+  group('sourceModules', () {
+    test('every row names a source that exists', () {
+      for (final module in sourceModules) {
+        expect(
+          ContentSourceId.values,
+          contains(module.source),
+          reason: '${module.name} belongs to no content source',
+        );
+      }
+    });
+
+    test('names are unique, so a missing row can be pointed at', () {
+      expect(
+        sourceModules.map((module) => module.name).toSet().length,
+        sourceModules.length,
+      );
+    });
+
+    test('a row has a device half exactly when its source is Local', () {
+      // One assertion, both directions of ADR 0009's sentence. A remote row
+      // with a `withDatabase` would put an unconfigured client in an offline
+      // launch instead of leaving the type absent; a Local row without one is
+      // a feature that exists online and is simply gone offline - the failure
+      // mode this whole table was introduced to make impossible.
+      for (final module in sourceModules) {
+        expect(
+          module.withDatabase != null,
+          module.source == ContentSourceId.local,
+          reason: '${module.name} is a ${module.source.name} module',
+        );
+      }
+    });
+
+    test('the table holds both kinds of row', () {
+      // Without this, the two tests above would pass on a table that lists only
+      // Local rows - a guard that cannot be violated is not a guard.
+      final sources = sourceModules.map((module) => module.source).toSet();
+      expect(sources, contains(ContentSourceId.local));
+      expect(sources, contains(ContentSourceId.nowave));
+      expect(localNames, isNotEmpty);
+    });
+  });
+
+  group('projections', () {
+    test('appModules is the table read over every source, in table order', () {
+      expect(appModules.length, sourceModules.length);
+      expect(
+        appModules,
+        sourceModules.map((module) => module.withContext).toList(),
+      );
+    });
+
+    test('the offline launch has a device half and no context half', () {
+      final offline = ContentSourceRegistry.localOnlyLaunch;
+      // The empty context half is not an accident to tidy up: that launch has
+      // no [DependencyContext] to pass, which is why `initDependencies`
+      // returns after `registerLocalOnlyModules` instead of calling both.
+      expect(appModulesFor(offline), isEmpty);
+      // And the device half is the whole offline app - if it ever came back
+      // empty, an offline install would boot with no library and no theme.
+      final device = deviceModulesFor(offline);
+      expect(device, hasLength(localNames.length));
+      expect(moduleNamesFor(offline), localNames);
+    });
+
+    test('the full launch is the whole table, device half included', () {
+      final full = ContentSourceRegistry.forLaunch(
+        apiOrigin: Uri.parse('https://api.example.com'),
+      );
+      expect(
+        moduleNamesFor(full),
+        sourceModules.map((module) => module.name).toList(),
+      );
+      expect(appModulesFor(full), hasLength(sourceModules.length));
+      // A backend never replaces the device features, so the offline half is
+      // still there - and it is the *same* list, not a second copy to keep in
+      // step.
+      expect(
+        deviceModulesFor(full),
+        hasLength(deviceModulesFor(ContentSourceRegistry.localOnlyLaunch)),
+      );
+    });
+  });
+}

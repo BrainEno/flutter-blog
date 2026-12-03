@@ -25,6 +25,25 @@ class ContentSourceRegistry {
   /// probes rather than defers.
   final List<ContentSource> sources;
 
+  /// The device source, as every launch lists it.
+  ///
+  /// A `const` so the local-only launch below is one shared value instead of a
+  /// second construction of the same facts - and so a test can name the
+  /// registry it is wiring without inventing an origin.
+  static const ContentSource localSource = ContentSource(
+    id: ContentSourceId.local,
+    namespace: localSourceNamespace,
+    capabilities: ContentSourceCapabilities.none,
+  );
+
+  /// The registry of a launch with no `API_BASE_URL`.
+  ///
+  /// `[localSource]` and nothing else: which repositories a launch assembles is
+  /// this list's business, not a branch that knows about offline mode.
+  static const ContentSourceRegistry localOnlyLaunch = ContentSourceRegistry(
+    sources: [localSource],
+  );
+
   /// Builds the registry from the one input that decides everything: the parsed
   /// API origin, or `null` for a launch without `API_BASE_URL`.
   ///
@@ -33,16 +52,9 @@ class ContentSourceRegistry {
   /// two agree for every input, so neither can drift into treating a missing
   /// origin as a failure or a present-but-invalid one as a local launch.
   factory ContentSourceRegistry.forLaunch({required Uri? apiOrigin}) {
-    final local = ContentSource(
-      id: ContentSourceId.local,
-      namespace: contentSourceNamespaceFor(
-        id: ContentSourceId.local,
-        origin: null,
-      ),
-      capabilities: ContentSourceCapabilities.none,
-    );
+    const local = localSource;
     if (apiOrigin == null) {
-      return ContentSourceRegistry(sources: [local]);
+      return localOnlyLaunch;
     }
     return ContentSourceRegistry(
       sources: [
@@ -59,6 +71,14 @@ class ContentSourceRegistry {
       ],
     );
   }
+
+  /// Whether this launch can use [id].
+  ///
+  /// The question the assembly asks: a source's modules exist because the
+  /// source does, and nothing else (P0-2's second half). Written as `source(id)
+  /// != null` rather than a parallel field, so the answer cannot drift from the
+  /// list it is derived from.
+  bool isActivated(ContentSourceId id) => source(id) != null;
 
   /// The source with [id], or `null` when this launch cannot use it.
   ///

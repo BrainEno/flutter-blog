@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:belog/boot/startup_mode.dart';
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/common/entities/user.dart';
+import 'package:belog/core/content_source/content_source_registry.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/nowave/nowave_api_client.dart';
 import 'package:belog/core/storage/app_database.dart';
@@ -78,7 +79,11 @@ void main() {
 
       final locator = GetIt.asNewInstance();
       addTearDown(locator.reset);
-      registerLocalOnlyModules(locator, database);
+      registerLocalOnlyModules(
+        locator,
+        database,
+        ContentSourceRegistry.localOnlyLaunch,
+      );
       expect(locator.isRegistered<NowaveApiClient>(), isFalse);
 
       final local = locator<LocalArticleRepository>();
@@ -122,7 +127,11 @@ void main() {
   test('C. offline CRUD works with no network client registered', () async {
     final locator = GetIt.asNewInstance();
     addTearDown(locator.reset);
-    registerLocalOnlyModules(locator, database);
+    registerLocalOnlyModules(
+      locator,
+      database,
+      ContentSourceRegistry.localOnlyLaunch,
+    );
     final local = locator<LocalArticleRepository>();
 
     _ok(await local.create(_article(body: 'v0')));

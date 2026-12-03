@@ -15,8 +15,8 @@ import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/core/utils/app_logger.dart';
 import 'package:belog/di/api_base_url_setting.dart';
 import 'package:belog/di/app_modules.dart';
-import 'package:belog/di/app_preferences_module.dart';
 import 'package:belog/di/content_source_module.dart';
+import 'package:belog/di/content_source_modules.dart';
 import 'package:belog/di/dependency_context.dart';
 import 'package:belog/di/local_only_modules.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -85,9 +85,12 @@ Future<void> initDependencies() async {
   // chosen from, so nothing downstream has to re-derive it from `mode` - and
   // an origin that is present but invalid has already thrown above, so this
   // never sees a half-configured remote source (ADR 0009).
-  registerContentSources(serviceLocator, apiOrigin: uri);
+  // Which modules the launch assembles is derived from this object, not from a
+  // second look at `uri` (P0-2's second half): the device source's features are
+  // registered because the registry lists the device source, in both shapes.
+  final sources = registerContentSources(serviceLocator, apiOrigin: uri);
   if (uri == null) {
-    registerLocalOnlyModules(serviceLocator, database);
+    registerLocalOnlyModules(serviceLocator, database, sources);
     return;
   }
 
@@ -141,5 +144,6 @@ Future<void> initDependencies() async {
       sessionManager: sessionManager,
       documentsDirectory: directory,
     ),
+    modules: appModulesFor(sources),
   );
 }

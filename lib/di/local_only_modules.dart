@@ -1,17 +1,25 @@
+import 'package:belog/core/content_source/content_source_registry.dart';
 import 'package:belog/core/storage/app_database.dart';
-import 'package:belog/di/app_preferences_module.dart';
-import 'package:belog/di/local_library_module.dart';
+import 'package:belog/di/content_source_modules.dart';
 import 'package:get_it/get_it.dart';
 
 /// The container for a launch without `API_BASE_URL` (see `StartupMode`).
 ///
-/// Registers exactly what the Local source needs: the database, device
-/// preferences (theme and language) and the Local library. It does not
-/// register the API client, the session manager or any no-wave module, so
-/// resolving a no-wave type in this mode fails loudly instead of quietly
-/// touching the network.
-void registerLocalOnlyModules(GetIt locator, AppDatabase database) {
+/// It registers the database and then exactly the modules the [sources]
+/// registry provides in the device shape - which today means device preferences
+/// (theme and language) and the Local library, and means it because those are
+/// the rows whose source is the device. Nothing here lists no-wave modules to
+/// *avoid*: the registry has no no-wave source, so no no-wave module is asked
+/// for, and the API client, the session manager and the auth bloc are simply
+/// absent, so resolving one fails loudly instead of quietly touching the
+/// network.
+void registerLocalOnlyModules(
+  GetIt locator,
+  AppDatabase database,
+  ContentSourceRegistry sources,
+) {
   locator.registerLazySingleton(() => database);
-  registerAppPreferences(locator, database);
-  registerLocalLibraryModule(locator, database);
+  for (final register in deviceModulesFor(sources)) {
+    register(locator, database);
+  }
 }
