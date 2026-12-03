@@ -1,6 +1,6 @@
 # 0004 本地优先启动与认证隔离
 
-> 状态：active ｜ 最后核对：2026-11-29 @ abc03e3
+> 状态：active ｜ 最后核对：2026-12-03 @ 5d2cfcb
 
 本决策：proposed ｜ 日期：2026-11-29 ｜ 相关：[0002 本地存储按「来源」命名空间隔离](0002-source-namespaced-local-storage.md)、
 [多来源程序评估](../multi-source-program.md)
@@ -46,3 +46,23 @@
   `no_wave_boot_app.dart`。
 - 尚未覆盖：本地来源的设置页（JSON 备份/恢复的界面）、真机上的进程被杀后恢复、
   以及 no-wave 私有缓存的跨账号隔离的完整 `WriteScope` 改造（见多来源程序评估）。
+
+## 补记（2026-12-03，P0-3 收尾）
+
+决定 2 当初只落地了一半：**模式**按这句话选，**故障面**却还在说这句话被否决掉的那件事。
+`parseApiBaseUrlSetting` 带着「not configured」那一支（连同 `env.example.json` 的教学），
+`StartupFailureApp` 的文案是它的副本，于是任何非「存储繁忙」的异常——坏值、打不开的
+数据库、某个插件抛的错——都会被回答成「你的配置没填」。
+
+- **分界改由类型负责。** `parseApiBaseUrlSetting` 现在收 `String`（不再是 `String?`），
+  「缺失」这个判断只存在于 `startupModeFor` 一处；原函数那一支删掉而不是留着当保险，
+  因为第二处把缺失当致命，正是这两半走偏的方式。空串与纯空白仍被拒（当作格式错），
+  所以收紧签名没有留下「空值被放过」的口子。
+- **失败面按原因分三支**：`StartupFailureCause` = `storageBusy` / `configInvalid` /
+  `unknown`，由 `lib/boot/startup_failure_cause.dart` 的 `classifyStartupFailure` 判定；
+  `cause` 是必填参数而不是带默认值的参数——这张屏反复犯的错就是一个结论回答好几种失败。
+  只有 `storageBusy` 拿到重试按钮（与「吞掉异常继续启动」那条否决同理：不能按的事别做成能按）。
+- **`localOnly` 不在这张表里，并且测试钉住了这件事**：`startup_mode_test.dart` 现在同时
+  断言空白值是模式、而同一个串交给验证器是格式错——顺序反了（先验证再选模式）就会红。
+- 仍未决定的是 §三 B.9 的另一半：**要不要产出一个可安装的 `local` 构建**。本轮没有替
+  owner 决定：没加新的编译期开关，`scripts/` 照旧要求一个非空 origin。

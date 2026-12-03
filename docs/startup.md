@@ -1,6 +1,6 @@
 # 冷启动与墨色幕布
 
-> 状态：active ｜ 最后核对：2026-11-16 @ 7fc34ce
+> 状态：active ｜ 最后核对：2026-12-03 @ 5d2cfcb
 
 启动这一段的规矩只有一句：**第一帧就是品牌，初始化在它后面跑。**
 
@@ -31,8 +31,26 @@ boot 成功后，真正的 `NoWaveApp`（`lib/app.dart`：router、`LocaleBloc`�
 `MaterialApp.router`）被**插在原来的 ink 占位位置上**，也就是在幕布后面构建；幕布只在
 六列都撕完之后才从树上移除。所以那是揭幕，不是替换。
 
-boot 抛异常（`initDependencies` 校验 `API_BASE_URL`、打开本地存储）时不做戏剧化处理：
-直接渲染 `StartupFailureApp`，因为「你的配置坏了」这句话不能等三秒。
+boot 抛异常时不做戏剧化处理：直接渲染 `StartupFailureApp`，因为「这一台构建没法用」
+这句话不能等三秒。
+
+### 启动门禁：缺失是模式，格式是错误
+
+`initDependencies` 只在这两种情况下抛，也就是 `StartupFailureApp` 唯一可能收到的原因：
+
+| 原因 | 触发 | 屏上说什么 | 给不给重试 |
+| --- | --- | --- | --- |
+| `storageBusy` | 本地存储被另一个连接占着（`isDatabaseBusy`） | 等那个窗口结束 | 给（唯一一个会自己好的） |
+| `configInvalid` | `API_BASE_URL` 存在但不是可用 origin | 值要改成什么形状 + 重新构建的命令 | 不给 |
+| `unknown` | 其他任何一步炸了 | 「上面那行原始错误就是全部线索」 | 不给 |
+
+**「没配 `API_BASE_URL`」不在这张表里。** `startupModeFor` 把它判成 `localOnly`
+模式——一个能用的离线 app，而不是故障（ADR 0004）。这条分界现在由类型钉住：
+`parseApiBaseUrlSetting(String value)` 收的是非空 `String`，它不再自己决定「缺失算不算
+错」，所以也没有第二个地方能把缺失读成故障。曾经有过：那个函数带一支
+「not configured」分支，失败页的文案就是从那支抄来的，于是一支坏值和一次存储竞争
+都被叫去复制 `env.example.json`。判定集中在 `lib/boot/startup_failure_cause.dart`
+的 `classifyStartupFailure`（先 `isDatabaseBusy` 再看类型：两样都中时按「会自己好」算）。
 
 ## 二、时序
 

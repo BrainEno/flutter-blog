@@ -26,6 +26,13 @@ CocoaPods 以及 Xcode 命令行工具。脚本只检查并使用现有工具，
 地址不要附加 `/api/v1`、路径、查询或
 凭据，客户端会添加 `/api/v1`。模板的 `example.com` 是占位符，不可直接使用。
 
+只想跑**纯离线**（本地文章库，不连任何后端）就把这一步整个跳过：`flutter run --debug`
+不带 `--dart-define-from-file`，`API_BASE_URL` 编译期就是空，启动进 `localOnly` 模式
+（ADR 0004）——没有网络客户端、没有会话、没有 no-wave 路由，本地库照常读写。注意
+`scripts/` 下的启动脚本与 `scripts/validate_config.py` **仍然要求一个非空 origin**：它们
+服务的是「连着后端的开发环境」，不提供离线构建的入口；哪天要产出可安装的离线包，那是
+[多来源程序 §三 B.9](multi-source-program.md) 还没定的那一半。
+
 首次运行 Android 启动脚本时不必手工复制：`scripts\run_android.ps1`（及
 `run_android.cmd`）发现默认 `env.json` 不存在时，会在交互终端里提示输入
 `API_BASE_URL`（非法输入可重试三次）并写好后继续启动；也可以直接传入
