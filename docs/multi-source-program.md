@@ -1,6 +1,6 @@
 # 多来源、本地优先：程序评估与分期计划
 
-> 状态：draft ｜ 最后核对：2026-12-04 @ e654231
+> 状态：draft ｜ 最后核对：2026-12-06 @ e61d3df
 
 本页回答一个问题：**「把本 App 升级成支持 no-wave / Notion / 本地三种独立内容源的统一
 写作客户端」这件事，在当前代码里到底缺什么、什么已经在了、什么必须 owner 先决定**。
@@ -128,10 +128,15 @@ Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
   `backendKeyOf`，所以只数调用者的守卫看不见），守卫因此扩成两条形状检查：谁能推导、
   装配点递的是不是同一个表达式。**P0-1 到此完成**；只有「引入第二个远端源时需要一次值域
   迁移」仍按原计划留到那时再做。
-- P0-2 **已合并**（ADR 0009）：`ContentSourceId` + `ContentSourceCapabilities` +
+- P0-2 **整条已合并**（ADR 0009）：`ContentSourceId` + `ContentSourceCapabilities` +
   `ContentSourceRegistry`，两个源（`nowave`、`local`）经 `registerContentSources` 在组合根
-  注册；`boot_sequence` 与 `no_wave_boot_app` 改成问能力而不是比模式。「按激活源装配每个领域
-  仓储」仍未做——它排在 P0-4 之后，因为领域签名里还带着 `NowaveSessionFence`。
+  注册；`boot_sequence` 与 `no_wave_boot_app` 改成问能力而不是比模式。**后半「按激活源装配每个
+  领域仓储」也落地了**（2026-12-06，ADR 0009 补记）：`lib/di/content_source_modules.dart` 一张
+  12 行的表把「源 → 模块」写成数据，`appModules` 与 local-only 的设备半边都是它的投影，
+  `registerContentSources` 把注册表交回组合根去装配。当时「排在 P0-4 之后」的理由（领域签名里带着
+  `NowaveSessionFence`）不再是前提——投影的单位是模块而不是签名，而 P0-4 已把那个依赖清零。
+  守卫是 `test/unit/di/content_source_modules_test.dart`：一行 Local 模块没有设备形状，测试就红，
+  不必等到有人离线打开 app 才发现那个按钮不见了。
 - P0-3 启动门禁按源**已落地**（2026-12-03，ADR 0004 补记）：未配 `API_BASE_URL` 是
   `localOnly` 模式而不是故障；配了就必须校验，`describeApiOrigin` 那行诊断只在有 origin
   时打。收尾的一半是把**失败面**改成与这句话一致：`StartupFailureApp` 现在按
@@ -186,7 +191,14 @@ Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
 - P1-1 本地文章表（或复用 `blog_cache` + 显式 `origin='local'`）：列表、搜索、分类/标签、
   删除（带确认）、编辑恢复；全部离线可用。
 - P1-2 JSON 备份/恢复（带 `version` 与校验和；导入前 diff 预览，拒绝静默覆盖）与 TXT 导入导出。
-  第 13 轮交付了其中的**导出**部分（三格式、整库、单文件、损失说明），恢复/导入与校验和仍是待办。
+  第 13 轮交付了其中的**导出**部分（三格式、整库、单文件、损失说明）。2026-12-06 交付
+  **校验和 + 导入的策略**这一半：备份文件 `version` 升到 2 并带 `checksum`（v1 只报「未经核对」，
+  v2 对不上就整份拒绝），`buildLocalArticleImportPlan` 按 id 把每一行分成新增/改动/没变，
+  `applyLocalArticleImport` 只写计划点名的行、改动以预览时的 `revision` 为写条件、被拒的行列进
+  报告（不重试）。也就是「导入前 diff 预览，拒绝静默覆盖」这句话现在有了数据形状与测试
+  （`test/unit/local_library/local_article_import_test.dart`）。**仍然待办的是界面**：本机库没有
+  「读文件」这个入口，所以那份预览还没人按；TXT 的读侧同理只有 codec。理由写在
+  `docs/local-library-export.md`——文案要连着屏幕走，不然就是目录里一句没人显示的话。
 - P1-3 统一文章列表 UI：显示「当前源 / 账户或工作区 / 来源 / 保存状态 / 网络状态」，
   切源不丢正在编辑的内容（这条要在 P1 就测，别等 Notion）。**第一行已落地**：本机库列表顶部
   由 `ContentSourceStatus` 说出「来源：这台设备」+（若有）后端 namespace，保存状态仍由既有的

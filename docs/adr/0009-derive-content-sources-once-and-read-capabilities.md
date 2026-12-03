@@ -1,6 +1,6 @@
 # 0009 「源」是一等对象：注册表给能力与命名空间，启动模式不再被比较
 
-> 状态：active ｜ 最后核对：2026-12-01 @ f22f585
+> 状态：active ｜ 最后核对：2026-12-06 @ e61d3df
 
 本决策：proposed（只有「注册表 + 能力消费」这段已落地）｜ 日期：2026-12-01 ｜
 相关：[0003 内容源用能力声明](0003-capability-declared-content-sources.md)、
@@ -75,3 +75,32 @@
 - 状态标 proposed：`§三 B.8/B.9`（运行时切源 vs 构建期选源）没有定案，注册表先按
   「启动期一次决定」实现；若 owner 选运行时切源，改的是注册表的构造时机与重新注册
   （`GetIt` 的 `allowReassignment`），接口与守卫不变。
+
+## 补记：装配也是注册表的投影（2026-12-06）
+
+正文说的「注册表给能力与命名空间」管的是**读侧**；这一片补上写侧的那一半：**有哪些仓储**也从注册表
+投影出来，不再由组合根数第二遍。
+
+- `lib/di/content_source_modules.dart` 是一张 `const` 表，12 行，每行 =（一个源、一个功能名、
+  一个 `withContext`、可选的一个 `withDatabase`）。`appModules` 现在是
+  `appModulesFor(所有源都在的注册表)`，`registerLocalOnlyModules` 的设备半边是
+  `deviceModulesFor(那个注册表)`——两处都不再自己列功能。`registerAppModules` 的 `modules` 因此
+  从默认参数变成必填：调用方必须说出「我为哪些源装配」。
+- **为什么两个形状都要在表里。** `withContext` 收 `DependencyContext`，`withDatabase` 只收打开的
+  `AppDatabase`——离线那次启动手里只有后者。一行 Local 模块若只声明前者，就是「有后端时存在、
+  离线时消失」的功能，而这正是本程序要禁止的那句话。所以守卫（`test/unit/di/`
+  `content_source_modules_test.dart`）钉三件事：`withDatabase` 存在**当且仅当**该行的源是 Local；
+  表里两种行都必须在（否则前一条是空话）；投影出来的名字表对两次启动各自完整。
+- **顺带拆掉一处越界。** `registerCoreModule` 过去内联调用 `registerAppPreferences`，等于组合根里
+  藏着第二个设备功能的清单；现在它进了表（Local 行，两个形状都有），core 模块只注册 core 的东西。
+- **为什么这一步不需要动领域签名。** 当初排到 P0-4 之后的理由是「领域仓储签名里还带着
+  `NowaveSessionFence`」——那是按**仓储**装配的看法。投影的单位是**模块**，不是签名：Local 的两行
+  本来就不需要票，no-wave 的十行照常从 context 取。ADR 0010 关掉之后这个耦合已经清零，两边都不欠
+  对方了。
+- **注册表多了一个返回口。** `registerContentSources` 现在把 `ContentSourceRegistry` 交回调用方，
+  `init_dependencies.dart` 拿它去装配；组合根里只此一处决定「有哪些源」，`uri == null` 那个分支只
+  决定「要不要接 HTTP 与会话」，不再决定功能集合。`ContentSourceRegistry.localOnlyLaunch` 是这个
+  形状的常量值，测试用它，不必再编一个假 origin。
+- 表仍然是手写的：加一个源要在 `ContentSourceId` 加值、在这里加行。**没有**做的是「模块自己声明
+  属于哪个源」的注解式方案——Dart 没有那种元数据，硬做就会变成一个注册期才报的查找表，而表在编译期
+  就能被守卫扫。
