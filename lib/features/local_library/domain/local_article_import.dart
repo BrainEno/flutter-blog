@@ -32,10 +32,6 @@ class LocalArticleImportEntry {
   /// is the write condition the import commits against, and holding it here is
   /// what lets the preview be honest about replacing something.
   final LocalArticle? existing;
-
-  /// The id the row is about - the only identifier worth showing next to a
-  /// kind, because the titles are often the same on both sides.
-  String get articleId => incoming.id;
 }
 
 /// What an import would do, decided before anything is written.
@@ -44,12 +40,14 @@ class LocalArticleImportEntry {
 /// file, and refusing to wire it was correct as long as "what happens to an
 /// article that already exists?" had no answer. It has one now - say it, count
 /// it, and let the author confirm - so the plan is the answer in data form: a
-/// UI can list it, and the writer below can only act on it.
+/// UI can list it, and the writer below can only act on it. There is no
+/// `duplicates` field on the plan: ids are unique because `decodeBackup`
+/// refuses a file that repeats one, and a field that can only ever be empty is
+/// a promise nobody checked.
 class LocalArticleImportPlan {
   const LocalArticleImportPlan({
     required this.entries,
     required this.checksumState,
-    required this.duplicateTitles,
   });
 
   final List<LocalArticleImportEntry> entries;
@@ -58,12 +56,6 @@ class LocalArticleImportPlan {
   /// an author deciding what to overwrite deserves to know how much the file is
   /// trusted; a file that failed its checksum never reaches this object.
   final LocalArticleBackupChecksum checksumState;
-
-  /// Ids that appear in the file more than once after the id check, which
-  /// `decodeBackup` already refuses - so an empty list here is the expected
-  /// answer, and the field exists to make that expectation a checked claim
-  /// rather than a hope.
-  final List<String> duplicateTitles;
 
   int count(LocalArticleImportKind kind) =>
       entries.where((entry) => entry.kind == kind).length;
@@ -93,7 +85,6 @@ LocalArticleImportPlan buildLocalArticleImportPlan({
   };
   return LocalArticleImportPlan(
     checksumState: backup.checksumState,
-    duplicateTitles: const [],
     entries: [
       for (final incoming in backup.articles)
         _entryFor(incoming: incoming, existing: byId[incoming.id]),
