@@ -48,6 +48,18 @@ class _FakeDraftStore implements BlogDraftStore {
   Future<bool> hasUnclaimedDrafts() async => false;
 
   @override
+  Future<OtherBackendDraft?> newestDraftFromOtherBackend(
+    String? blogId, {
+    required String userId,
+  }) async => null;
+
+  @override
+  Future<bool> saveIfAbsent(BlogDraft draft) async {
+    saved = draft;
+    return true;
+  }
+
+  @override
   Future<int> deleteDraftsFor(
     String? blogId, {
     required String userId,

@@ -59,6 +59,14 @@ class SqliteBlogDraftStore implements BlogDraftStore {
         )
         .getSingleOrNull();
     if (row == null) return null;
+    return _draftFromRow(row);
+  }
+
+  /// Reading one row is the same job whoever wrote the `WHERE` clause, so the
+  /// scoped query and the cross-namespace probe share it. The filter stays the
+  /// caller's business: only [newestDraftFromOtherBackend] may hand this a row
+  /// whose `backend` is not [namespace].
+  BlogDraft _draftFromRow(QueryRow row) {
     return BlogDraft(
       userId: row.read<String>('user_id'),
       blogId: row.readNullable<String>('blog_id'),
@@ -140,6 +148,78 @@ class SqliteBlogDraftStore implements BlogDraftStore {
           draft.id = id;
         }
       });
+    });
+  }
+
+  @override
+  Future<OtherBackendDraft?> newestDraftFromOtherBackend(
+    String? blogId, {
+    required String userId,
+  }) async {
+    _requireUserId(userId);
+    await _writeTail;
+    // The one read in this file allowed to leave `namespace` behind, and
+    // it leaves it only to answer "is there something to recover": no write path
+    // in this file takes a row from another scope. `ORDER BY updated_at DESC`
+    // picks the freshest orphan, which is the one worth asking about.
+    final row = await database
+        .customSelect(
+          'SELECT * FROM account_drafts '
+          'WHERE backend <> ? AND user_id = ? AND blog_id IS ? '
+          'ORDER BY updated_at DESC LIMIT 1',
+          variables: [
+            Variable<String>(namespace),
+            Variable<String>(userId),
+            Variable<String>(blogId),
+          ],
+        )
+        .getSingleOrNull();
+    if (row == null) return null;
+    return OtherBackendDraft(
+      draft: _draftFromRow(row),
+      backend: row.read<String>('backend'),
+    );
+  }
+
+  @override
+  Future<bool> saveIfAbsent(BlogDraft draft) {
+    _requireUserId(draft.userId);
+    // Same capture discipline as `save`: the controllers can change while this
+    // write waits for its turn.
+    final tags = jsonEncode(draft.tags);
+    final categoryIds = switch (draft.categoryIds) {
+      final List<String> ids => jsonEncode(ids),
+      null => null,
+    };
+    final expectedRevision = draft.expectedRevision?.value;
+    var written = false;
+    return _serializeWrite(() async {
+      await database.transaction(() async {
+        // The unique index on (backend, user_id, blog_id) makes this check
+        // atomic anyway; asking first is what turns a lost race into `false`
+        // instead of an exception the recovery prompt would have to explain.
+        if (await _load(draft.blogId, draft.userId) != null) return;
+        final id = await database.customInsert(
+          'INSERT INTO account_drafts(backend, user_id, blog_id, title, '
+          'content, tags, category_ids, expected_revision, summary, '
+          'updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          variables: [
+            Variable<String>(namespace),
+            Variable<String>(draft.userId),
+            Variable<String>(draft.blogId),
+            Variable(draft.title),
+            Variable(draft.content),
+            Variable(tags),
+            Variable<String>(categoryIds),
+            Variable<String>(expectedRevision),
+            Variable<String>(draft.summary),
+            Variable(draft.updatedAt.microsecondsSinceEpoch),
+          ],
+        );
+        draft.id = id;
+        written = true;
+      });
+      return written;
     });
   }
 
