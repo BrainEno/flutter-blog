@@ -28,8 +28,10 @@ const _kLanguageRestoreTimeout = AppDurations.bootLanguageRestore;
 /// running app, while the curtain is on screen: same work, same bounds, but the
 /// user sees the brand instead of a frozen icon.
 ///
-/// It throws when the injector cannot be built (missing or invalid
-/// `API_BASE_URL`, unreadable storage). The caller renders that failure; the
+/// It throws when the injector cannot be built (an invalid `API_BASE_URL`,
+/// storage that will not open). A *missing* origin is not on that list:
+/// `startupModeFor` makes that a local-only launch, which boots (ADR 0004).
+/// The caller classifies whatever did throw; the
 /// rest of the steps degrade to debug logs because a slow network must not stop
 /// the app from starting.
 Future<void> runBootSequence() async {

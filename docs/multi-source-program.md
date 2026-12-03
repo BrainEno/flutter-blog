@@ -90,6 +90,11 @@ Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
 8. 运行时三源切换 vs 构建期选一源发布（影响 env 契约、诊断、发布流程）。
 9. 「不配置远端 origin 也能启动」以什么形式成立：放宽启动门禁，还是产出一个 `local` 构建
    （后者不削弱「release 包不能悄悄连错后端」这条既有安全性质）。
+   **2026-12-03 更新**：第一半事实上已经成立并被测试钉住（`startupModeFor` 把缺失判成
+   `localOnly`，`parseApiBaseUrlSetting` 只管格式，`StartupFailureApp` 不再对任何
+   「没配」说话）。还缺的是第二半——一个**有名字的 `local` 构建产物**，让「这台机器上跑的
+   是离线包」成为打包时的显式选择而不是缺失定义时的副产品。在那之前，`scripts/` 仍拒绝
+   空 origin，所以离线只存在于开发者的 `flutter run`，进不了 release。
 10. Notion 写入（方案 C）做不做：做 = 成本翻倍，且要重设计发布流程、封面链路、块级冲突。
 11. 同步语义的边界：`Copy / Publish / Sync` 三种跨源操作里，`Sync`（持续关联）是否在本期。
 12. 冲突策略：目前只有「拒绝写 + 提示」。要不要「保留双方 + 让用户选」，以及把什么当基准。
@@ -127,9 +132,16 @@ Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
   `ContentSourceRegistry`，两个源（`nowave`、`local`）经 `registerContentSources` 在组合根
   注册；`boot_sequence` 与 `no_wave_boot_app` 改成问能力而不是比模式。「按激活源装配每个领域
   仓储」仍未做——它排在 P0-4 之后，因为领域签名里还带着 `NowaveSessionFence`。
-- P0-3 启动门禁按源：未选远端源时不再要求 `API_BASE_URL`；选了就必须校验（保留诊断行
-  `describeApiOrigin` 的语义）。`tool/ci/check_env_asset_contract.sh` 与
-  `docs/startup.md` 同步。
+- P0-3 启动门禁按源**已落地**（2026-12-03，ADR 0004 补记）：未配 `API_BASE_URL` 是
+  `localOnly` 模式而不是故障；配了就必须校验，`describeApiOrigin` 那行诊断只在有 origin
+  时打。收尾的一半是把**失败面**改成与这句话一致：`StartupFailureApp` 现在按
+  `StartupFailureCause`（存储繁忙 / 地址格式坏 / 其他）给三种不同回答，而
+  `parseApiBaseUrlSetting(String)` 的非空签名保证「缺失算不算错」只在
+  `startupModeFor` 一处决定。**B.9 仍未答的是另一半**：要不要有一个可安装的 `local`
+  构建产物——本轮没替 owner 决定（没加新的编译期开关），`scripts/validate_config.py`
+  与启动脚本仍要求非空 origin，这条不一致现在写进 `docs/local-development.md`。
+  `tool/ci/check_env_asset_contract.sh` 核对过不必改：它管的是「`.env` 不许进包/进版本库」，
+  与门禁按不按源无关。
 - P0-4 B1 的第一段**已落地**（ADR 0010）：4 个 blog 仓储接口现在收不透明的 `WriteScope`
   （`lib/core/content_source/write_scope.dart`，故意零成员：领域只传递、不读取），no-wave 实现体
   在自己的边界上用 `NowaveSessionFence.from` / `fromOrNull` 认回票，外来票抛 `StateError`。
@@ -222,6 +234,6 @@ OOXML 最小结构；**内容损失必须列成清单给用户看**，解析不�
 | --- | --- | --- |
 | Notion integration 的 OAuth client id + redirect URI（**不要给 secret 明文**，走你自己的密钥管理） | P2 授权链路 | 需要能配进 CI 的 secret 或本地 `--dart-define` 之外的运行时输入 |
 | 目标 Database 的属性名与类型清单 + 一篇样本页面的 blocks JSON（脱敏） | property 映射与转换器固定样本 | 旧评估 §7 Q4，至今未答 |
-| 形态决定（§三 B 的 8–12 五条） | 决定 P0-3、P2、P3 的形状 | 我可以按「最保守」的读法先做 P0-1/P0-2，但那五条迟早要定 |
+| 形态决定（§三 B 的 8–12 五条） | 决定 P0-3、P2、P3 的形状 | P0-1/P0-2/P0-4 与 P0-3 的代码半边已按「最保守」读法落地；B.9 只剩「要不要一个 `local` 产物」这一问，P2/P3 仍等 8–12 全定 |
 | DOCX 支持子集与 3–5 份真实样本 | P4 | 没有样本就只能实现 OOXML 的一个自说自话子集 |
 | 真实部署与设备 | §三 C 全部 | 与 #365、#369 剩下的格子同源 |

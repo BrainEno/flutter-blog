@@ -12,7 +12,7 @@ void main() {
   test('the API origin is read as a compile-time constant', () {
     // Run with `--dart-define-from-file=env.json` for this to be meaningful:
     // a non-const lookup returns the empty default there and would still
-    // report "API base URL not configured" with a valid configuration file.
+    // report an unconfigured API origin with a valid configuration file.
     expect(
       AppSecrets.apiBaseUrl,
       _definedApiBaseUrl.isEmpty ? isNull : _definedApiBaseUrl,

@@ -1,6 +1,6 @@
 # 本地启动排障
 
-> 状态：active ｜ 最后核对：2026-12-01 @ 10b2808
+> 状态：active ｜ 最后核对：2026-12-03 @ 5d2cfcb
 
 > 从根 README 移出（#298）。配置与脚本用法见 [本地开发](local-development.md)，
 > 连通性证据的边界见 [API 连通性证据](api-connectivity-evidence.md)。
@@ -48,16 +48,27 @@
   中途过期就会这样失败。看到它是**重跑**，不是改版本或加超时（3.9.1 只是把这条下载失败的
   报错信息写清楚了，改不了过期本身）。本地若被旧 lock 卡住，跑一次
   `flutter pub get`（不是 `pub upgrade`，锁文件已是真相）。
-- **启动后白屏**：现在不会再白屏。缺少 `API_BASE_URL`、地址非法或本地存储
-  打不开时，首帧显示“无法启动 · Unable to start”，包含原始原因和修复命令
-  （复制 `env.example.json` 为 `env.json`，或用启动脚本运行；启动脚本首次会
-  提示/接受 `-ApiBaseUrl` 并自己生成 `env.json`）。VS Code 的默认
-  `No Wave` 调试配置已带上 `--dart-define-from-file=env.json`。
+- **启动后白屏**：现在不会再白屏。首帧要么是可用的 app，要么是一张说清原因的屏，
+  三种标题对应三种做法（`docs/startup.md` 有整张表）：
+  - **“存储暂时繁忙 · Storage is busy”**：本地数据文件被另一个连接占着（常见于还有一次
+    升级没跑完）。屏上有 `重试 · Retry`，等一等按一次就行，**不用改任何配置**。
+  - **“API 地址不可用 · API origin unusable”**：`API_BASE_URL` 有值但不是可用的 origin
+    （带查询、带 `#`、scheme 不对、没主机名）。改 `env.json` 里的**值**，然后重新构建；
+    带路径是可以的。
+  - **“无法启动 · Unable to start”**：上面两种之外的一切。原始错误就是全部线索，
+    这一支**不**再让你去复制 `env.example.json`——那种建议曾经被套在每一种失败上。
+  “没配 `API_BASE_URL`”不在列表里：那是 local-only 启动（ADR 0004），一个能离线读写
+  本地文章库的正常 app。VS Code 的默认 `No Wave` 调试配置已带上
+  `--dart-define-from-file=env.json`；启动脚本首次会提示/接受 `-ApiBaseUrl` 并自己
+  生成 `env.json`。
 - **env.json 填对了仍提示 API base URL not configured**：旧提交把
   `String.fromEnvironment('API_BASE_URL')` 写在普通 getter 里，而不是 `const`
   字段；Dart 只在 const 上下文保证读到 `--dart-define`/`--dart-define-from-file`
   的值，Android 上会静默回落成空字符串，于是启动脚本已经打印
-  `Public client configuration OK.`，App 首帧仍显示“无法启动”。现在
+  `Public client configuration OK.`，App 却读不到后端。**今天这个回落更安静**：空串在
+  门禁那里是 `localOnly` 模式，app 会正常启动、只是没有 no-wave 那一半，所以它不再报错
+  而是少功能。挡住它的只有 `test/unit/core/app_secrets_define_test.dart`——这也是那个
+  测试值得存在的真正原因。现在
   `AppSecrets` 用 `static const` 字段读取，这两个值只在 const 上下文求值；
   CI 增加了一步用 `--dart-define-from-file=env.json` 运行的
   `test/unit/core/app_secrets_define_test.dart`，防止再次退化成非 const 读取。

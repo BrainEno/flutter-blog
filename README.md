@@ -77,6 +77,8 @@ REST `/api/v1`，SQLite/Postgres）。支持离线缓存阅读、本地草稿、
    把 `API_BASE_URL` 改成**设备 / 模拟器能访问的** no-wave API origin（不要带
    `/api/v1`、路径、查询或凭据；Android 模拟器访问宿主机用 `http://10.0.2.2:端口`）。
    `WEB_BASE_URL` 可留空。`env.json` 会编译进应用，**不要放任何秘密**。
+   只想试本地文章库（离线）就跳过这一步：不带任何 define 启动就是 local-only 模式，
+   没有网络客户端也没有会话，本地库照常读写。
 2. 运行：
 
    ```bash
