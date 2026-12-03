@@ -40,11 +40,15 @@ final serviceLocator = GetIt.instance;
 /// invalid one, or local storage that cannot be opened, throws and the boot
 /// sequence renders that failure.
 Future<void> initDependencies() async {
-  final mode = startupModeFor(AppSecrets.apiBaseUrl);
+  final configured = AppSecrets.apiBaseUrl;
+  final mode = startupModeFor(configured);
   // Absent origin = local-only launch (no no-wave wiring at all). Present but
   // invalid origin still throws here: a broken config is never downgraded.
+  // The `!` is the mode check doing its job - `startupModeFor` returns `nowave`
+  // only for a value that is present - and the validator's signature is
+  // `String` for the same reason, so "missing" cannot be decided twice.
   final uri = mode == StartupMode.nowave
-      ? parseApiBaseUrlSetting(AppSecrets.apiBaseUrl)
+      ? parseApiBaseUrlSetting(configured!)
       : null;
 
   // Say which backend this build targets before anything else can fail. The

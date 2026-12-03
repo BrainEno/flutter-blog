@@ -74,8 +74,9 @@ void main() {
 /// a new hardcoded string fails the suite.
 const _allowlist = <String, String>{
   'lib/boot/startup_failure_app.dart':
-      'Shown when startup fails (missing/invalid env.json, unreadable '
-      'storage), which is exactly the state where the locale bloc, the '
+      'Shown when startup fails (an invalid env.json value, storage that will '
+      'not open - a missing origin is a local-only launch, not a failure), '
+      'which is exactly the state where the locale bloc, the '
       'preference store and the ARB delegates may not have run yet. It '
       'therefore prints both languages at once, and its body is a developer '
       'setup instruction, not product copy.',

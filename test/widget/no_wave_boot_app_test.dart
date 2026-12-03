@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:belog/boot/no_wave_boot_app.dart';
 import 'package:belog/boot/no_wave_splash_screen.dart';
 import 'package:belog/boot/startup_failure_app.dart';
+import 'package:belog/boot/startup_failure_cause.dart';
+import 'package:belog/di/api_base_url_setting.dart';
 import 'package:belog/core/theme/app_palette.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -88,6 +90,59 @@ void main() {
     );
   });
 
+  testWidgets('a bad origin gets the rebuild advice and no retry button', (
+    tester,
+  ) async {
+    var attempts = 0;
+    await tester.pumpWidget(
+      NoWaveBootApp(
+        boot: () async {
+          attempts++;
+          throw ApiBaseUrlConfigError('Invalid API_BASE_URL: "ftp://x".');
+        },
+        appBuilder: _stubApp,
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    final screen = tester.widget<StartupFailureApp>(
+      find.byType(StartupFailureApp),
+    );
+    expect(screen.cause, StartupFailureCause.configInvalid);
+    expect(screen.onRetry, isNull, reason: 'a rebuild cannot be waited out');
+    expect(find.text('API 地址不可用 · API origin unusable'), findsOneWidget);
+    expect(find.text('重试 · Retry'), findsNothing);
+    expect(find.textContaining('only a rebuild picks it up'), findsOneWidget);
+    expect(attempts, 1, reason: '报错页不该顺手再跑一次 boot');
+  });
+
+  testWidgets('an unclassified failure does not blame env.json', (
+    tester,
+  ) async {
+    // The reversal of a test this file used to carry, which asserted the
+    // opposite ("分类只在报错像存储占用时才改文案；其余一切照原样") and keyed on this
+    // exact message. Classification is by type now, so a throw that merely
+    // *mentions* API_BASE_URL is "something else" - which is also what ADR 0004
+    // implies for the app: `API_BASE_URL` absent is never an exception at all,
+    // it is a local-only launch, so this text is a shape no launch produces.
+    await tester.pumpWidget(
+      NoWaveBootApp(
+        boot: () async => throw StateError('API_BASE_URL is missing'),
+        appBuilder: _stubApp,
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(
+      tester.widget<StartupFailureApp>(find.byType(StartupFailureApp)).cause,
+      StartupFailureCause.unknown,
+    );
+    expect(find.textContaining('env.example.json'), findsNothing);
+    expect(find.textContaining('flutter run --debug'), findsNothing);
+  });
+
   testWidgets('the failure screen is paper on ink, never a Material seed', (
     tester,
   ) async {
@@ -165,30 +220,5 @@ void main() {
       findsOneWidget,
       reason: '这一次不是只把幕布掀开：boot 成功之后 app 已经插在占位层上',
     );
-  });
-
-  testWidgets('a config failure keeps its own advice and no retry button', (
-    tester,
-  ) async {
-    var attempts = 0;
-    await tester.pumpWidget(
-      NoWaveBootApp(
-        boot: () async {
-          attempts++;
-          throw StateError('API_BASE_URL is missing');
-        },
-        appBuilder: _stubApp,
-      ),
-    );
-    await tester.pump();
-    await tester.pump();
-
-    expect(
-      find.textContaining('env.example.json'),
-      findsOneWidget,
-      reason: '分类只在报错像存储占用时才改文案；其余一切照原样',
-    );
-    expect(find.text('重试 · Retry'), findsNothing);
-    expect(attempts, 1);
   });
 }

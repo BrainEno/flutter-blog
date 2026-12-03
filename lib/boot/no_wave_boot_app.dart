@@ -5,10 +5,10 @@ import 'package:belog/core/content_source/content_source_registry.dart';
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/l10n/locale_bloc.dart';
-import 'package:belog/core/storage/database_busy_retry.dart';
 import 'package:belog/boot/boot_sequence.dart';
 import 'package:belog/boot/no_wave_splash_screen.dart';
 import 'package:belog/boot/startup_failure_app.dart';
+import 'package:belog/boot/startup_failure_cause.dart';
 import 'package:belog/core/theme/app_palette.dart';
 import 'package:belog/core/theme/theme_bloc.dart';
 import 'package:belog/core/utils/app_logger.dart';
@@ -60,8 +60,9 @@ class _NoWaveBootAppState extends State<NoWaveBootApp> {
   bool _curtainGone = false;
   String? _failure;
 
-  /// Whether the failure behind [_failure] is the kind that clears by itself.
-  bool _failureIsStorageBusy = false;
+  /// Which advice the failure behind [_failure] has earned. Decided once, in
+  /// [_run], so the retry affordance and the screen cannot disagree.
+  StartupFailureCause _failureCause = StartupFailureCause.unknown;
 
   @override
   void initState() {
@@ -78,10 +79,11 @@ class _NoWaveBootAppState extends State<NoWaveBootApp> {
       setState(() {
         _failure = '$error';
         // Classified here, not in the view: the screen should not learn
-        // SQLite's error text, and the storage layer already owns that
-        // vocabulary - the launch retry uses this same predicate, so the two
-        // cannot disagree about what counted as transient.
-        _failureIsStorageBusy = isDatabaseBusy(error);
+        // SQLite's error text. `classifyStartupFailure` matches on
+        // `isDatabaseBusy` - the predicate the launch retry already waits on -
+        // so the retry affordance and the storage layer cannot disagree about
+        // what counted as transient.
+        _failureCause = classifyStartupFailure(error);
       });
       return;
     }
@@ -105,7 +107,7 @@ class _NoWaveBootAppState extends State<NoWaveBootApp> {
     if (!mounted) return;
     setState(() {
       _failure = null;
-      _failureIsStorageBusy = false;
+      _failureCause = StartupFailureCause.unknown;
     });
     unawaited(_run());
   }
@@ -147,11 +149,13 @@ class _NoWaveBootAppState extends State<NoWaveBootApp> {
   Widget build(BuildContext context) {
     final failure = _failure;
     if (failure != null) {
-      final busy = _failureIsStorageBusy;
+      // Only the transient cause retries: a rebuild cannot be waited out, and
+      // an unknown cause has not been shown to clear.
+      final cause = _failureCause;
       return StartupFailureApp(
         message: failure,
-        storageBusy: busy,
-        onRetry: busy ? _retryBoot : null,
+        cause: cause,
+        onRetry: cause == StartupFailureCause.storageBusy ? _retryBoot : null,
       );
     }
 

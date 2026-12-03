@@ -5,7 +5,7 @@
 /// const constructor and only guarantees the compiled value in a const
 /// context. A non-const call returns the default (empty) string wherever the
 /// platform has no runtime access to the compiler options - which is how a
-/// correctly filled env.json still produced "API base URL not configured" on
+/// correctly filled env.json still read as an unconfigured origin on
 /// Android. `test/unit/core/app_secrets_define_test.dart` pins this contract.
 class AppSecrets {
   static const String _apiBaseUrl = String.fromEnvironment('API_BASE_URL');
