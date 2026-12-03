@@ -6,6 +6,7 @@ import 'package:belog/core/content_source/content_source_status.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/nowave/nowave_session.dart';
+import 'package:belog/core/nowave/session/session_identity.dart';
 import 'package:belog/core/utils/article_deep_link.dart';
 import 'package:belog/features/auth/domain/repository/account_security_repository.dart';
 import 'package:belog/features/auth/domain/usecases/request_password_reset.dart';
@@ -503,6 +504,11 @@ GoRoute viewerRoute() {
               createComment: serviceLocator<CreateComment>(),
               deleteComment: serviceLocator<DeleteComment>(),
               slug: blogId,
+              // Resolved hard, like the three usecases above: this route exists
+              // only in the no-wave container (`registerLocalOnlyModules` wires a
+              // separate router, and it registers neither comments nor a
+              // session), so a missing registration here is a wiring bug.
+              sessionIdentity: serviceLocator<NowaveSessionIdentity>(),
             ),
           ),
         ],

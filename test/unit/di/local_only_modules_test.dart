@@ -1,5 +1,6 @@
 import 'package:belog/core/nowave/nowave_api_client.dart';
 import 'package:belog/core/nowave/nowave_session.dart';
+import 'package:belog/core/nowave/session/session_identity.dart';
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/di/local_only_modules.dart';
 import 'package:belog/features/auth/presentation/bloc/auth_bloc.dart';
@@ -41,6 +42,11 @@ void main() {
       // auth bloc are simply not in this container.
       expect(locator.isRegistered<NowaveApiClient>(), isFalse);
       expect(locator.isRegistered<NowaveSessionManager>(), isFalse);
+      // The identity interface a page-scoped bloc is handed in the no-wave
+      // container (see `core_module`); `app_router` resolves it without a
+      // fallback, which is only safe because local-only launches build the
+      // separate router in `local_only_router.dart` and never reach that route.
+      expect(locator.isRegistered<NowaveSessionIdentity>(), isFalse);
       expect(locator.isRegistered<AuthBloc>(), isFalse);
     },
   );

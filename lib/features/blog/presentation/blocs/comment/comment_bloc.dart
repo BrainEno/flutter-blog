@@ -39,16 +39,21 @@ class CommentBloc extends Bloc<CommentEvent, CommentState> {
   /// Slug of the article whose thread this bloc manages.
   final String slug;
 
+  /// [sessionIdentity] arrives from the container, not from a usecase: the bloc
+  /// is the thing that needs it (to mint a fence at admission and to re-check it
+  /// after every await), and `CreateComment` only ever carried it as a courier -
+  /// which is how a no-wave type ended up in a domain signature (ADR 0010 补记 4).
+  /// Null stays legal and means "no source session is wired": every write is then
+  /// refused below [captureFence], never attempted unattributed.
   CommentBloc({
     required this.getComments,
     required this.createComment,
     required this.deleteComment,
     required this.slug,
     Uuid? uuidGenerator,
-    NowaveSessionIdentity? sessionIdentity,
+    this.sessionIdentity,
     this.editComment,
-  }) : sessionIdentity = sessionIdentity ?? createComment.sessionIdentity,
-       uuid = uuidGenerator ?? const Uuid(),
+  }) : uuid = uuidGenerator ?? const Uuid(),
        super(const CommentState()) {
     on<CommentsRequested>(_onCommentsRequested);
     on<MoreCommentsRequested>(_onMoreCommentsRequested);
