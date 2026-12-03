@@ -25,6 +25,9 @@ import '../../support/source_files.dart';
 ///    liveness control on the data layer where those imports do belong.
 /// 5. Every `WriteScope` a source issues overrides `==` and `hashCode`, because
 ///    comparing a scope is the one identity question the domain may ask.
+/// 6. A draft query names the `backend` it is scoped by, and exactly one place
+///    in `lib/` may compare it with `<>` - the recovery probe ADR 0002 allows,
+///    so that a source switch cannot silently orphan the text being written.
 ///
 /// All are freeze-not-migrate in the same shape as
 /// `test/unit/design/component_usage_guard_test.dart`: they fail on new
@@ -300,6 +303,64 @@ void main() {
     );
   });
 
+  test('the cross-namespace draft read stays one named probe', () {
+    // ADR 0002 scopes every draft query by namespace because two backends' rows
+    // must never be interchangeable. Draft recovery needs to look across that
+    // line, which is precisely the kind of exception a second one would widen
+    // without anyone noticing: the next `backend <>` reads like the previous,
+    // legitimate one. So the scan pins both halves - a query that drops the
+    // column entirely fails, and the comparison that remains is allowed only
+    // inside the probe that explains itself.
+    final offenders = <String>[];
+    final probes = <String>[];
+    for (final file in dartFilesUnder('lib')) {
+      final path = file.path.replaceAll(Platform.pathSeparator, '/');
+      // The schema owner mentions the table to create and to migrate it; the
+      // column's definition lives there, and that is not a row query.
+      if (path.endsWith('lib/core/storage/app_database.dart')) continue;
+      final source = file.readAsStringSync().replaceAll(RegExp(r'\s+'), ' ');
+      for (final match in _draftRowQuery.allMatches(source)) {
+        final end = match.start + 220;
+        final scope = source.substring(
+          match.start,
+          end < source.length ? end : source.length,
+        );
+        if (!scope.contains('backend')) {
+          offenders.add('$path: ${_head(scope)}');
+        }
+      }
+      // One member may carry the exception, not "somewhere above it": splitting
+      // on `@override` keeps a second, unexplained cross-namespace read in an
+      // unrelated method from hiding behind the probe's name.
+      for (final member in source.split('@override')) {
+        for (final _ in _crossNamespaceFilter.allMatches(member)) {
+          if (!member.contains('newestDraftFromOtherBackend')) {
+            offenders.add(
+              '$path: a `backend <>` read outside the recovery probe',
+            );
+          }
+          probes.add(path);
+        }
+      }
+    }
+
+    expect(
+      offenders,
+      isEmpty,
+      reason:
+          'a draft row belongs to one namespace; only the recovery probe may '
+          'look past it, and only to offer a copy. Offenders:\n'
+          '${offenders.join('\n')}',
+    );
+    // Liveness in the direction that matters here: an empty offender list is
+    // worth nothing if the scan can no longer see the filter it tolerates.
+    expect(probes, hasLength(1));
+    expect(
+      probes.single,
+      endsWith('lib/features/blog/data/datasources/sqlite_draft_store.dart'),
+    );
+  });
+
   test('the scan still sees its scope', () {
     expect(dartFilesUnder('lib').length, greaterThan(50));
     expect(
@@ -378,6 +439,15 @@ final RegExp _sourceImport = RegExp(r"^import 'package:belog/core/nowave/");
 
 /// A class declaration that takes `WriteScope`, and nothing that merely names it.
 /// Matched per line, so a doc comment cannot satisfy the rule for a file.
+/// A statement that reads or writes draft rows: it must name its namespace.
+final _draftRowQuery = RegExp(r'(FROM|UPDATE|INTO) account_drafts');
+
+/// Enough of a match to name the offender without failing on a short window.
+String _head(String scope) =>
+    scope.length <= 70 ? scope : '${scope.substring(0, 70)}…';
+
+/// The one filter shape the isolation rule forbids everywhere but in the probe.
+final _crossNamespaceFilter = RegExp(r'backend\s*<>\s*\?');
 final RegExp _scopeDeclaration = RegExp(
   r'^(?:abstract |final |base |interface |sealed )*class \w+[^{]*\bimplements\b[^{]*\bWriteScope\b',
 );

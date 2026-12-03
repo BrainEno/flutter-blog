@@ -427,6 +427,17 @@
   "draftKeepCurrent": "Keep current content",
   "draftDiscardAction": "Discard draft",
   "draftRestoreAction": "Restore draft",
+  "draftOtherBackendTitle": "Draft from another backend",
+  "draftOtherBackendBody": "A draft for this article was saved while the app pointed at {backend}. Copying it here leaves that original in place.",
+  "@draftOtherBackendBody": {
+    "placeholders": {
+      "backend": {
+        "type": "String"
+      }
+    }
+  },
+  "draftCopyHereAction": "Copy it here",
+  "draftCopiedFromOtherBackend": "Draft copied - the original stays under the other backend",
   "authorSearchTitle": "Search authors",
   "authorSearchHint": "Display name or user ID",
   "authorSearchInitial": "Type a name or user ID to find authors",

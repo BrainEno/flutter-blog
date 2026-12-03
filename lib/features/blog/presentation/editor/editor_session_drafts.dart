@@ -128,10 +128,15 @@ mixin _EditorDraftLifecycle on _EditorSessionBase {
     final requestVersion = _draftRequestVersion;
     try {
       final draft = await _draftStore.load(_target?.id, userId: _draftOwnerId!);
-      if (!mounted ||
-          !_isCurrentEditor ||
-          requestVersion != _draftRequestVersion ||
-          draft == null ||
+      if (!mounted || !_isCurrentEditor) return;
+      if (draft == null) {
+        // Nothing in this namespace - which is what a launch pointing at a
+        // different backend looks like from the inside. Ask before assuming the
+        // author simply has nothing to recover.
+        await _offerDraftFromOtherBackend(requestVersion);
+        return;
+      }
+      if (requestVersion != _draftRequestVersion ||
           draft.userId != _draftOwnerId ||
           draft.blogId != _target?.id) {
         return;
@@ -152,27 +157,7 @@ mixin _EditorDraftLifecycle on _EditorSessionBase {
       }
 
       if (choice == DraftRecoveryChoice.restore) {
-        _restoringDraft = true;
-        try {
-          setState(() {
-            titleController.text = draft.title;
-            contentController.text = draft.content;
-            selectedTags = List.from(draft.tags);
-            // The draft's own base wins even when a newly loaded list row has
-            // a revision. Adopting the latter would authorize stale text.
-            if (_target != null) _expectedRevision = draft.expectedRevision;
-            final draftCategoryIds = draft.categoryIds;
-            if (draftCategoryIds != null) {
-              _categoryTouched = true;
-              _selectedCategoryIds = List.of(draftCategoryIds);
-            }
-            if (draft.summary case final String draftSummary) {
-              summaryController.text = draftSummary;
-            }
-          });
-        } finally {
-          _restoringDraft = false;
-        }
+        _applyDraft(draft);
         showSnackBar(context, context.l10n.draftRestored);
       } else if (choice == DraftRecoveryChoice.discard) {
         final deleted = await _draftStore.discardIfUnchanged(draft);
@@ -191,6 +176,107 @@ mixin _EditorDraftLifecycle on _EditorSessionBase {
       if (_isCurrentEditor) {
         _draftsReady = true;
         if (_hasUnsavedEdits) _scheduleAutoSave();
+      }
+    }
+  }
+
+  /// Puts a draft's text into the editor. [_restoringDraft] keeps the listeners
+  /// from reading this as an edit, which would schedule an auto-save that
+  /// rewrites the row we just read (and, for a recovered copy, would make the
+  /// author's next keystroke the only thing distinguishing the two).
+  void _applyDraft(BlogDraft draft) {
+    _restoringDraft = true;
+    try {
+      setState(() {
+        titleController.text = draft.title;
+        contentController.text = draft.content;
+        selectedTags = List.from(draft.tags);
+        // The draft's own base wins even when a newly loaded list row has
+        // a revision. Adopting the latter would authorize stale text.
+        if (_target != null) _expectedRevision = draft.expectedRevision;
+        final draftCategoryIds = draft.categoryIds;
+        if (draftCategoryIds != null) {
+          _categoryTouched = true;
+          _selectedCategoryIds = List.of(draftCategoryIds);
+        }
+        if (draft.summary case final String draftSummary) {
+          summaryController.text = draftSummary;
+        }
+      });
+    } finally {
+      _restoringDraft = false;
+    }
+  }
+
+  /// Offer to copy a draft that was written while the app pointed at another
+  /// backend into this one.
+  ///
+  /// ADR 0002 scopes every draft query by namespace, and it must: rows are not
+  /// interchangeable between scopes. But the isolation was never the point of
+  /// the scoping, and a launch that changes `API_BASE_URL` used to leave the
+  /// previous text on disk with no way back to it - not deleted, just
+  /// unreachable, which reads the same to the author. So this offers a copy,
+  /// and the offer keeps three promises: it never moves or deletes the other
+  /// namespace's row, it never lands on top of unsaved edits, and a probe that
+  /// fails stays quiet, because an orphaned draft is not an error to dismiss.
+  ///
+  /// Declining is therefore not a permanent answer - the next editor opening
+  /// asks again. That is the cost of refusing to destroy anything here, and it
+  /// is the cheaper half of the trade.
+  Future<void> _offerDraftFromOtherBackend(int requestVersion) async {
+    final ownerId = _draftOwnerId;
+    if (ownerId == null) return;
+    OtherBackendDraft? found;
+    try {
+      found = await _draftStore.newestDraftFromOtherBackend(
+        _target?.id,
+        userId: ownerId,
+      );
+    } catch (_) {
+      return;
+    }
+    // One version counter covers both races here: an account switch invalidates
+    // the editor, and the first keystroke bumps it (`_markEdited`), so "the
+    // author started typing while we were asking" cannot reach the prompt.
+    if (!mounted ||
+        !_isCurrentEditor ||
+        requestVersion != _draftRequestVersion ||
+        found == null) {
+      return;
+    }
+    final draft = found.draft;
+    // Same discipline as `loadDraft`: text the store cannot attribute to this
+    // account and article is not this editor's to apply.
+    if (draft.userId != ownerId || draft.blogId != _target?.id) return;
+
+    _recoveryNavigator = Navigator.of(context, rootNavigator: true);
+    final choice = await showDraftRecoveryDialog(
+      context,
+      fromOtherBackend: found.backend,
+      onRouteCreated: (route) => _recoveryRoute = route,
+    );
+    _recoveryRoute = null;
+    if (!mounted ||
+        !_isCurrentEditor ||
+        requestVersion != _draftRequestVersion ||
+        choice != DraftRecoveryChoice.restore) {
+      return;
+    }
+
+    try {
+      // `saveIfAbsent`, because an auto-save can have landed while the prompt
+      // was up: the author's newer text is not this copy's to replace.
+      final copied = await _draftStore.saveIfAbsent(draft);
+      if (!mounted || !_isCurrentEditor) return;
+      if (!copied) {
+        showSnackBar(context, context.l10n.draftChanged);
+        return;
+      }
+      _applyDraft(draft);
+      showSnackBar(context, context.l10n.draftCopiedFromOtherBackend);
+    } catch (_) {
+      if (mounted && _isCurrentEditor) {
+        showSnackBar(context, context.l10n.draftSaveFailed);
       }
     }
   }

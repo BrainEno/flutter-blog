@@ -6,7 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   Future<void> openDialog(
     WidgetTester tester, {
-    required bool isOlderThanPublished,
+    bool isOlderThanPublished = false,
+    String? fromOtherBackend,
     required ValueChanged<DraftRecoveryChoice?> onChoice,
   }) async {
     await tester.pumpWidget(
@@ -23,6 +24,7 @@ void main() {
                   await showDraftRecoveryDialog(
                     context,
                     isOlderThanPublished: isOlderThanPublished,
+                    fromOtherBackend: fromOtherBackend,
                   ),
                 );
               },
@@ -58,6 +60,38 @@ void main() {
   testWidgets('warns when the published article is newer', (tester) async {
     await openDialog(tester, isOlderThanPublished: true, onChoice: (_) {});
     expect(find.textContaining('比已发布文章旧'), findsOneWidget);
+  });
+
+  testWidgets('the copy variant names the backend and has no discard', (
+    tester,
+  ) async {
+    DraftRecoveryChoice? result;
+    await openDialog(
+      tester,
+      fromOtherBackend: 'https://old.example.invalid',
+      onChoice: (choice) => result = choice,
+    );
+
+    expect(find.text('来自另一个后端的草稿'), findsOneWidget);
+    // Which backend, not merely "another one": a device may have held several.
+    expect(find.textContaining('https://old.example.invalid'), findsOneWidget);
+    expect(find.textContaining('不会移动或删除'), findsOneWidget);
+    // This prompt cannot delete anything, so it must not look like it can.
+    expect(find.text('丢弃草稿'), findsNothing);
+
+    await tester.tap(find.text('复制过来'));
+    await tester.pumpAndSettle();
+    expect(result, DraftRecoveryChoice.restore);
+  });
+
+  testWidgets('the local variant keeps discard and restore wording', (
+    tester,
+  ) async {
+    await openDialog(tester, onChoice: (_) {});
+    expect(find.text('丢弃草稿'), findsOneWidget);
+    expect(find.text('恢复草稿'), findsOneWidget);
+    expect(find.text('复制过来'), findsNothing);
+    expect(find.textContaining('https://'), findsNothing);
   });
 
   testWidgets('dismissing the dialog does not select restore', (tester) async {

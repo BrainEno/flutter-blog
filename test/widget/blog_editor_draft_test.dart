@@ -65,8 +65,47 @@ class FakeDraftStore implements BlogDraftStore {
   Future<void> save(BlogDraft draft) async {
     saved = draft;
     savedDrafts.add(draft);
+    // The real store's `save` writes the row `load` reads, and recovery has to
+    // see the same thing: a copy must not land on top of it.
+    drafts[draft.blogId] = draft;
     if (failSave) throw StateError('save failed');
     if (pendingSave != null) await pendingSave!.future;
+  }
+
+  OtherBackendDraft? otherBackend;
+  bool probeFails = false;
+  Completer<OtherBackendDraft?>? pendingProbe;
+  final List<BlogDraft> absentSaves = [];
+  Completer<void>? pendingAbsentSave;
+  bool failAbsentSave = false;
+
+  @override
+  Future<OtherBackendDraft?> newestDraftFromOtherBackend(
+    String? blogId, {
+    required String userId,
+  }) async {
+    if (probeFails) throw StateError('probe failed');
+    final pending = pendingProbe;
+    if (pending != null) return pending.future;
+    final found = otherBackend;
+    if (found == null) return null;
+    // Scoped by account and article, exactly as the SQL does.
+    return found.draft.userId == userId && found.draft.blogId == blogId
+        ? found
+        : null;
+  }
+
+  @override
+  Future<bool> saveIfAbsent(BlogDraft draft) async {
+    absentSaves.add(draft);
+    if (failAbsentSave) throw StateError('copy failed');
+    final pending = pendingAbsentSave;
+    if (pending != null) await pending.future;
+    final existing =
+        scopedDrafts[(draft.userId, draft.blogId)] ?? drafts[draft.blogId];
+    if (existing != null && existing.userId == draft.userId) return false;
+    drafts[draft.blogId] = draft;
+    return true;
   }
 
   @override
@@ -924,5 +963,135 @@ void main() {
     expect(find.text('保存更改'), findsOneWidget);
     expect(bloc.events, isEmpty);
     await states.close();
+  });
+
+  testWidgets('a draft from another backend is offered as a copy', (
+    tester,
+  ) async {
+    final foreign = makeDraft(null, '另一边的标题');
+    final store = FakeDraftStore()
+      ..otherBackend = OtherBackendDraft(
+        draft: foreign,
+        backend: 'https://old.example.invalid',
+      );
+    await openEditor(tester, store);
+
+    expect(find.text('来自另一个后端的草稿'), findsOneWidget);
+    // Which backend is the actionable part - "another one" is not.
+    expect(find.textContaining('https://old.example.invalid'), findsOneWidget);
+    // Nothing here destroys anything, so there is no destructive button to tap.
+    expect(find.text('丢弃草稿'), findsNothing);
+    expect(store.discarded, isNull);
+
+    await tester.tap(find.text('复制过来'));
+    await tester.pumpAndSettle();
+    expect(titleText(tester), '另一边的标题');
+    expect(store.absentSaves, [same(foreign)]);
+    expect(find.textContaining('草稿已复制'), findsOneWidget);
+  });
+
+  testWidgets('keeping current content copies nothing', (tester) async {
+    final store = FakeDraftStore()
+      ..otherBackend = OtherBackendDraft(
+        draft: makeDraft('article-a', '那边的标题'),
+        backend: 'https://old.example.invalid',
+      );
+    await openEditor(tester, store, blog: makeBlog('article-a'));
+    expect(titleText(tester), '已发布标题');
+
+    await tester.tap(find.text('继续当前内容'));
+    await tester.pumpAndSettle();
+    expect(store.absentSaves, isEmpty);
+    expect(titleText(tester), '已发布标题');
+    expect(store.saved, isNull, reason: 'declining must not write either');
+  });
+
+  testWidgets('the two prompts never stack', (tester) async {
+    final store = FakeDraftStore()
+      ..drafts['article-a'] = makeDraft('article-a', '本后端草稿')
+      ..otherBackend = OtherBackendDraft(
+        draft: makeDraft('article-a', '那边的标题'),
+        backend: 'https://old.example.invalid',
+      );
+    await openEditor(tester, store, blog: makeBlog('article-a'));
+
+    // This namespace has its own draft, so that question is the one asked - and
+    // its discard button is real, unlike the copy variant's.
+    expect(find.text('发现草稿'), findsOneWidget);
+    expect(find.text('来自另一个后端的草稿'), findsNothing);
+    expect(find.text('丢弃草稿'), findsOneWidget);
+    expect(store.absentSaves, isEmpty);
+  });
+
+  testWidgets('typing while the probe runs cancels the offer', (tester) async {
+    final foreign = makeDraft(null, '那边的标题');
+    final store = FakeDraftStore()
+      ..otherBackend = OtherBackendDraft(
+        draft: foreign,
+        backend: 'https://old.example.invalid',
+      )
+      ..pendingProbe = Completer<OtherBackendDraft?>();
+    await openEditor(tester, store);
+
+    await tester.enterText(find.byType(TextFormField).first, '我正在写的');
+    await tester.pump();
+    store.pendingProbe!.complete(store.otherBackend);
+    await tester.pumpAndSettle();
+
+    expect(find.text('来自另一个后端的草稿'), findsNothing);
+    expect(titleText(tester), '我正在写的');
+    expect(store.absentSaves, isEmpty);
+    // Cancelling the offer must not cost the author their own auto-save.
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(store.savedDrafts.last.title, '我正在写的');
+  });
+
+  testWidgets('a row that lands mid-prompt keeps its text', (tester) async {
+    final store = FakeDraftStore()
+      ..otherBackend = OtherBackendDraft(
+        draft: makeDraft(null, '那边的标题'),
+        backend: 'https://old.example.invalid',
+      )
+      ..pendingAbsentSave = Completer<void>();
+    await openEditor(tester, store);
+    await tester.tap(find.text('复制过来'));
+    await tester.pump();
+
+    // Another editor's auto-save wins the race for this scope.
+    await store.save(makeDraft(null, '另一个编辑器写的'));
+    store.pendingAbsentSave!.complete();
+    await tester.pumpAndSettle();
+
+    expect(titleText(tester), isEmpty);
+    expect(find.textContaining('草稿已更改'), findsOneWidget);
+  });
+
+  testWidgets('a copy that cannot be written says so', (tester) async {
+    final store = FakeDraftStore()
+      ..otherBackend = OtherBackendDraft(
+        draft: makeDraft(null, '那边的标题'),
+        backend: 'https://old.example.invalid',
+      )
+      ..failAbsentSave = true;
+    await openEditor(tester, store);
+    await tester.tap(find.text('复制过来'));
+    await tester.pumpAndSettle();
+
+    // The text on screen came from a row this namespace does not own, so an
+    // unwritten copy must not leave it looking saved.
+    expect(titleText(tester), isEmpty);
+    expect(find.textContaining('草稿保存失败'), findsOneWidget);
+  });
+
+  testWidgets('a failed probe stays silent', (tester) async {
+    final store = FakeDraftStore()..probeFails = true;
+    await openEditor(tester, store);
+
+    // An orphaned draft is not an error to dismiss: nothing to read is exactly
+    // what a broken probe looks like, and the author should not be told the
+    // draft they can see is unreadable.
+    expect(find.text('来自另一个后端的草稿'), findsNothing);
+    expect(find.textContaining('无法读取或处理草稿'), findsNothing);
   });
 }
