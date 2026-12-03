@@ -54,11 +54,12 @@ void main() {
       'article',
       userId: 'alice',
     );
-    expect(found, isNotNull);
+    // 一次 `!` 绑定，后面全部走非空局部：既不用 `!` 连打，也不赌 null 提升。
+    final foreign = found!;
+    expect(foreign.draft.title, '另一边的正文');
     // The prompt has to say where the text came from, so the probe carries the
     // namespace it found it under - and nothing else about that row.
-    expect(found!.draft.title, '另一边的正文');
-    expect(found.backend, _secondBackend);
+    expect(foreign.backend, _secondBackend);
   });
 
   test('the probe never crosses account or article', () async {
@@ -104,7 +105,7 @@ void main() {
       userId: 'alice',
     );
     expect(found!.draft.title, '最新的一份');
-    expect(found.backend, _thirdBackend);
+    expect(found!.backend, _thirdBackend);
   });
 
   test('an unattributed legacy draft is never offered', () async {
@@ -142,7 +143,7 @@ void main() {
 
     final found = await here.newestDraftFromOtherBackend(null, userId: 'alice');
     expect(found!.draft.blogId, isNull);
-    expect(await here.saveIfAbsent(found.draft), isTrue);
+    expect(await here.saveIfAbsent(found!.draft), isTrue);
     expect((await here.load(null, userId: 'alice'))?.title, '未命名');
   });
 
@@ -209,7 +210,7 @@ void main() {
         .getSingle();
     expect(rows.read<int>('n'), 2);
     // ... and this namespace cannot delete it, whatever the copy's row claims.
-    expect(await here.discardIfUnchanged(found.draft), isFalse);
+    expect(await here.discardIfUnchanged(found!.draft), isFalse);
   });
 
   test('saveIfAbsent refuses an existing draft of this namespace', () async {
