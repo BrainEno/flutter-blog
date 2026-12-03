@@ -30,12 +30,7 @@ void registerCommentsModule(GetIt locator, DependencyContext context) {
     )
     // Usecases
     ..registerFactory(() => GetComments(locator<CommentRepository>()))
-    ..registerFactory(
-      () => CreateComment(
-        locator<CommentRepository>(),
-        sessionIdentity: context.sessionManager,
-      ),
-    )
+    ..registerFactory(() => CreateComment(locator<CommentRepository>()))
     ..registerFactory(() => DeleteComment(locator<CommentRepository>()))
     // Unsent comments, kept on this device per backend, account and article.
     // One instance, so every comment box shares its one queue of writes.

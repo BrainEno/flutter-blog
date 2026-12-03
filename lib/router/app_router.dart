@@ -503,6 +503,11 @@ GoRoute viewerRoute() {
               createComment: serviceLocator<CreateComment>(),
               deleteComment: serviceLocator<DeleteComment>(),
               slug: blogId,
+              // Resolved hard, like the three usecases above: this route exists
+              // only in the no-wave container (`registerLocalOnlyModules` wires a
+              // separate router, and it registers neither comments nor a
+              // session), so a missing registration here is a wiring bug.
+              sessionIdentity: serviceLocator<NowaveSessionIdentity>(),
             ),
           ),
         ],

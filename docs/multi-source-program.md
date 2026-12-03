@@ -159,7 +159,15 @@ Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
   并新增一条测试钉住那个 refusal code。fence 名单清空后转成**硬规则**（domain 里出现即失败），
   并补一条反向断言：同一个 pattern 在 `/data/` 层仍必须数得出文件，免得「扫不到」被当成「通过」；
   再加一条形状规则：`lib/` 里每个 `implements WriteScope` 的类必须写 `operator ==` 与 `hashCode`。
-  规则 8 现在只剩 `comment.dart` 一个文件，它清完那一层就与 `core/nowave/` 彻底解绑。
+  规则 8 当时只剩 `comment.dart` 一个文件。
+- P0-4 **第四片已落地，整条 P0-4 关闭**（ADR 0010 补记 4）：`CreateComment` 那个
+  `NowaveSessionIdentity` 字段删掉——它只是给 `CommentBloc` 当邮差。改由 `core_module` 注册
+  `NowaveSessionIdentity`（同一个 manager 对象的别名，`app_modules_test` 用 `identical` 钉住），
+  viewer 路由硬取并交给 bloc；local-only 侧由 `local_only_modules_test` 新增的第四行
+  `isRegistered → isFalse` 保证「这里不该有它」。两条棘轮合成一条硬规则（`domain/` 不许出现任何
+  `core/nowave/` import），活性控制与三条匹配指纹留下。至此
+  `lib/features/**/domain/**` 对 no-wave 的依赖是 **0**：新源只要发自己的 `WriteScope`，
+  领域层不需要新签名。
 
 **P1 Local 成为一等数据源（3 个 PR）**
 

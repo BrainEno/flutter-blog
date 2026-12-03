@@ -376,6 +376,12 @@ class Harness {
       ..registerFactory(() => GetComments(commentRepository))
       ..registerFactory(() => CreateComment(commentRepository))
       ..registerFactory(() => DeleteComment(commentRepository));
+    // The viewer route hands this to `CommentBloc` as the fence it captures at
+    // event admission. Signed-out is the honest fixture: these tests never submit
+    // a comment, and a bloc that gets no identity refuses writes instead of
+    // attempting one unattributed - which is what a route test would be under
+    // test if it ever did.
+    sl.registerFactory<NowaveSessionIdentity>(() => SignedOutBadgeIdentity());
 
     final authorRepository = AuthorRepositoryImpl(
       authorRemoteDataSource: authorRemote,

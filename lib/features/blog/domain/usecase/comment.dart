@@ -1,6 +1,5 @@
 import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/failures.dart';
-import 'package:belog/core/nowave/session/session_identity.dart';
 import 'package:belog/core/usecase/usecase.dart';
 import 'package:belog/features/blog/domain/entities/comment.dart';
 import 'package:belog/features/blog/domain/entities/comment_page.dart';
@@ -19,8 +18,7 @@ class GetComments implements UseCase<CommentPage, String> {
 
 class CreateComment implements UseCase<Comment, CreateCommentParams> {
   final CommentRepository commentRepository;
-  const CreateComment(this.commentRepository, {this.sessionIdentity});
-  final NowaveSessionIdentity? sessionIdentity;
+  const CreateComment(this.commentRepository);
 
   @override
   Future<Either<Failure, Comment>> call(CreateCommentParams params) {

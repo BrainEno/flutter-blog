@@ -1,10 +1,12 @@
 # 0010 领域签名收不透明的 WriteScope，源的 session 类型留在源自己的数据层
 
-> 状态：active ｜ 最后核对：2026-12-04 @ 41a27d8
+> 状态：active ｜ 最后核对：2026-12-05 @ fc20738
 
-本决策：accepted（三段已落地：9 个仓储接口 + 6 个只透传的 usecase + Notion 那 4 个领域文件；
-领域侧 import `NowaveSessionFence` 的数量是 **0**，棘轮因此改成硬规则，并新加一条「scope 必须
-自己实现值相等」。本 ADR 扫描扩宽后新逮到的那条债仍未清，见文末补记 3）｜ 日期：2026-12-02 ｜ 相关：[0002 本地存储按来源命名空间隔离](0002-source-namespaced-local-storage.md)、
+本决策：**完成**（四段落地：9 个仓储接口 + 6 个只透传的 usecase + Notion 那 4 个领域文件 + 最后
+那条 `comment.dart` 的接线）。`lib/features/**/domain/**` 对 `package:belog/core/nowave/` 的 import
+现在是 **0**，两条棘轮合并成一条硬规则（`core/nowave/` 一律不许进领域，附带「数据层必须还数得出」
+的活性断言）；另有一条形状规则：每个 `WriteScope` 实现必须自己写 `==` 与 `hashCode`。
+｜ 日期：2026-12-02 ｜ 相关：[0002 本地存储按来源命名空间隔离](0002-source-namespaced-local-storage.md)、
 [0003 内容源用能力声明](0003-capability-declared-content-sources.md)、
 [0009 「源」是一等对象](0009-derive-content-sources-once-and-read-capabilities.md)、
 [多来源程序评估](../multi-source-program.md)
@@ -68,8 +70,8 @@
 
 ## 后果
 
-- 4 个仓储接口的领域文件不再 import `core/nowave/`（第三片之后：整个 `lib/features/**/domain/**` 都不再
-  import `NowaveSessionFence`，只剩 `comment.dart` 那条 `NowaveSessionIdentity`，见补记 3）；调用侧
+- 4 个仓储接口的领域文件不再 import `core/nowave/`（第三片之后整个 `lib/features/**/domain/**` 不再
+  import `NowaveSessionFence`，第四片之后连 `NowaveSessionIdentity` 也没有了——见补记 4）；调用侧
   （presentation、usecase）**一行未改**——
   传 fence 的站点满足 `WriteScope` 参数是向上转型。这是「先加不透明类型、再换签名」这个顺序买到的东西。
 - **mock 侧零改动，原因是实测出来的**：`publish_queue_runner_test.dart` 有 20 多个
@@ -138,10 +140,44 @@ Notion 四个文件整体留到「scope 的等价是什么」有答案为止。�
 的 `auth.sessionChanged`，不是请求数——检查在请求之前，请求数两种情况都是 0，分不出对错（上一轮
 `message_scope_guard_test` 就是栽在这个假设上）。
 
-**还剩什么。** `comment.dart` 的 `CreateComment` 仍持 `NowaveSessionIdentity`（fence 之外的第二条
-名单，规则 8 现在只剩它一个）。它不是透传，是**读**，出路仍是接线而不是取名。`lib/features/**/domain/**`
-对 `core/nowave/` 的 import 现在只剩它这一处，等它清掉，规则 8 也转成硬规则，那一层就与 no-wave
-彻底解绑。
+**当时还剩什么。** `comment.dart` 的 `CreateComment` 仍持 `NowaveSessionIdentity`（fence 之外的第二条
+名单）。它不是透传，是**读**，出路是接线而不是取名——这条在下一片做掉了，见补记 4；当时它留在这里，
+是因为「先换类型、以后再说接线」会让那条名单变成永久豁免。
 
 **未验证：无本地 Dart SDK，`flutter analyze` / `flutter test` / `dart format` 全部依赖 CI**；上面的
 「检查在请求之前」是读 `nowave_api_client.dart` 的实现得出的，不是跑出来的。
+
+## 补记 4：接线落地，两条棘轮合成一条硬规则（2026-12-05）
+
+`CreateComment` 那个字段从来不是它自己要用的：全仓只有一处读它——`CommentBloc` 构造式的
+`sessionIdentity ?? createComment.sessionIdentity`。也就是说，**领域签名里多出来的一个 no-wave 类型，
+存在的唯一理由是给 presentation 层当邮差**。所以这一片没有任何新抽象：
+
+- `lib/di/core_module.dart` 多一条注册：`registerLazySingleton<NowaveSessionIdentity>(() => identity)`，
+  其中 `identity = context.sessionManager`。**同一个对象**，两个键——照 `ReadingHistoryStore`→`ReadingMarks`
+  那条先例，并在 `app_modules_test.dart` 里用 `identical(...)` 钉住：如果这两条各自 `new` 一个源，
+  「身份变了」就会有两个不同的 `identityChanges` 流，bloc 订的那个与实际在换的那个可以错开。
+- `lib/router/app_router.dart` 的 viewer 路由把 `serviceLocator<NowaveSessionIdentity>()` 交给 bloc，
+  这与同一份路由里三条 `serviceLocator<NowaveSessionManager>()`（改密码 / 改邮箱 / 邮箱验证三页）
+  的硬取写法一致。**这里是硬取，不是 `tryGet`**：local-only 启动走的是 `lib/router/local_only_router.dart`，那条路
+  由 `registerLocalOnlyModules` 装配，本来既不注册 comments 三个 usecase 也不注册 session；因此
+  「缺注册就该响亮地炸」在这一层已经由 `local_only_modules_test.dart` 逐类型钉住（本片把
+  `NowaveSessionIdentity` 补成第四行）。
+- `CreateComment` 只剩 `commentRepository`，`comment.dart` 不再 import `core/nowave/`；
+  `comments_module.dart` 的 usecase 工厂少一个实参。
+- bloc 的 `sessionIdentity` 仍可空，且**没有**顺手改成必填：null 是这条链上真实存在过的状态
+  （`captureFence()` 返回 null → 写入被 `Failure.auth` 拒掉，绝不发出无归属的写）。必填会让「装配点忘了
+  给」变成编译错，但那本来就由路由的硬取负责；把可空分支删掉反而要动 `comment_edit_dialog` 的 `?.`
+  与一片 mock，收益不抵代价。这一点写在构造式的文档注释里。
+
+守卫那边因此**合并**：原来两条名单（fence 一条、`core/nowave/` 其余一条）变成一条——`domain/` 里出现
+`import 'package:belog/core/nowave/` 的任意一行即失败，带行号；同时保留活性控制（同一 pattern 在
+`/data/` 层必须仍数得出 >5 个文件，实测 27），以及三条匹配指纹：fence 与 `session_identity` 都要匹配上，
+`core/content_source/write_scope.dart` **不得**匹配（领域层正是靠它拿 `WriteScope`，误伤等于把收口后的
+形状整体禁掉）。`_nowaveImport` 那条「负向前瞻排除 fence」的正则随之删除——它存在的唯一理由就是让两条
+名单不重复计数。
+
+**未验证：无本地 Dart SDK，analyze/test/format 仍以 CI 为准**。「local-only 不会走到这条路由」是读
+`local_only_router.dart` 与 `route_paths.dart`（`/local/article/:id`）得到的，并有
+`test/unit/di/local_only_modules_test.dart` 的四条 `isRegistered` 断言背书；真机上 local-only 与
+no-wave 两种启动各自打开一篇文章，本轮没有跑。

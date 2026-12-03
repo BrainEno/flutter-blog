@@ -19,10 +19,10 @@ import '../../support/source_files.dart';
 /// 3. The namespace derivation has one caller set, no store re-derives or
 ///    normalizes an origin for itself, and the composition root hands every
 ///    store the same expression (ADR 0002, ADR 0009).
-/// 4. A `domain/` file may not name a source's session types. The fence half is
-///    closed and hard - no whitelist, because P0-4 is finished (ADR 0010); the
-///    other abstractions stay a ratchet in both directions, so a shard that
-///    finishes a file has to say so here.
+/// 4. A `domain/` file may not import a content source's own layer at all - the
+///    rule P0-4 ended on (ADR 0010). No whitelist: the two ratchets it grew
+///    along the way are both closed, so the scan is the whole story, with a
+///    liveness control on the data layer where those imports do belong.
 /// 5. Every `WriteScope` a source issues overrides `==` and `hashCode`, because
 ///    comparing a scope is the one identity question the domain may ask.
 ///
@@ -191,57 +191,61 @@ void main() {
     );
   });
 
-  test('no domain file names a source session type', () {
-    // P0-4 (ADR 0010), and this one is closed: the whitelist the first two
-    // shards carried is empty, so the rule is simply that a domain file does not
-    // import `NowaveSessionFence`. Naming one backend's session type is what
-    // makes every later source grow a parallel signature, which is the whole
-    // thing the opaque `WriteScope` exists to prevent.
+  test('no domain file imports anything from a content source layer', () {
+    // P0-4's end state (ADR 0010): the two ratchets this file carried are gone,
+    // and what is left is the rule they were approximating - a file under
+    // `lib/features/**/domain/**` does not import `package:belog/core/nowave/`,
+    // the fence or anything else. A domain signature that names one backend's
+    // session type says only that backend can ever serve the method, and every
+    // later source then grows a parallel signature instead of issuing its own
+    // `WriteScope`.
     //
-    // The last four files were the Notion group, and they left with a decision
-    // rather than a cast. `NotionImportPlan` used to read `userId` and
-    // `generation` to ask whether a preview was still the plan for *this*
-    // session; the domain cannot read a scope, so the question became `==` on
-    // `WriteScope` and every source now has to answer it by value - which is the
-    // rule below, and the reason the fourth shard could not just swap types.
-    final found = <String>[];
+    // The last file out was `domain/usecase/comment.dart`: its `CreateComment`
+    // carried a `NowaveSessionIdentity` that only `CommentBloc` read. The exit is
+    // wiring, not a name - the container publishes the identity interface, the
+    // viewer route hands it to the bloc, the usecase forgot the field. Inventing a
+    // source-neutral `SessionEpoch` for it first is the guessing ADR 0009 refuses.
+    final offenders = <String>[];
     for (final file in dartFilesUnder('lib/features')) {
       final path = file.path.replaceAll(Platform.pathSeparator, '/');
       if (!path.contains('/domain/')) continue;
-      final lines = file.readAsLinesSync();
-      if (lines.any((line) => line.contains(_fenceImport))) {
-        found.add(path);
+      for (final (index, line) in file.readAsLinesSync().indexed) {
+        if (_sourceImport.hasMatch(line)) {
+          offenders.add('$path:${index + 1}: ${line.trim()}');
+        }
       }
     }
 
     expect(
-      found,
+      offenders,
       isEmpty,
       reason:
-          'a domain signature takes WriteScope, and the source type belongs in '
-          'its own data layer, which claims the scope back with '
-          'NowaveSessionFence.from. Offenders:\n${found.join('\n')}',
+          'a domain signature takes WriteScope and reads nothing from it; the '
+          'source type belongs in its own data layer, which claims the scope '
+          'back with NowaveSessionFence.from. Offenders:\n'
+          '${offenders.join('\n')}',
     );
-    // Liveness, replacing the stale-list check a whitelist used to give: the same
-    // pattern has to keep matching where it *is* allowed, or a rule that scans for
-    // nothing passes forever. `core/nowave/` is a directory and the fence's own
-    // file sits in it, so the data layer is the control group.
+    // Liveness, which is what the two whitelists used to give: the same pattern
+    // has to keep matching in the layer where it is allowed, or a rule that scans
+    // for nothing passes forever. The no-wave data layer is the control group -
+    // it claims scopes back and talks to the client, so it must still import.
     final claimed = <String>[];
     for (final file in dartFilesUnder('lib/features')) {
       final path = file.path.replaceAll(Platform.pathSeparator, '/');
       if (!path.contains('/data/')) continue;
       final lines = file.readAsLinesSync();
-      if (lines.any((line) => line.contains(_fenceImport))) {
+      if (lines.any((line) => _sourceImport.hasMatch(line))) {
         claimed.add(path);
       }
     }
+
     expect(
       claimed.length,
       greaterThan(5),
       reason:
-          'the no-wave data layer claims scopes back at its boundaries; if the '
-          'scan matches nothing there, `_fenceImport` has stopped matching '
-          'anything and the rule above is vacuous',
+          'the no-wave data layer is where these imports belong; if the scan '
+          'matches nothing there, `_sourceImport` has stopped matching and the '
+          'rule above is vacuous',
     );
   });
 
@@ -296,58 +300,6 @@ void main() {
     );
   });
 
-  test('a domain file does not lean on another nowave abstraction', () {
-    // The fence is not the only no-wave type a domain file could reach for, and
-    // a rule that names one file is a rule about that file. This is the same
-    // ratchet widened to everything under `core/nowave/`, because the second
-    // shard found one by reading the tree instead of the plan: `CreateComment`
-    // holds a `NowaveSessionIdentity`, so a signature nobody flagged still
-    // required the no-wave session layer.
-    //
-    // It stays listed rather than fixed mid-shard. The comment bloc subscribes to
-    // `identityChanges` and compares `activeUserId` / `sessionGeneration` after
-    // every await; that is a *read* of the source's identity model, and giving it
-    // a source-neutral name before a second remote source exists is the guessing
-    // ADR 0009 refuses. The way out is wiring, not abstraction: hand the identity
-    // to the bloc at the composition root and let the usecase forget it.
-    const alsoNamedByDomain = {'lib/features/blog/domain/usecase/comment.dart'};
-    final seen = <String>{};
-    final other = <String>{};
-    for (final file in dartFilesUnder('lib/features')) {
-      final path = file.path.replaceAll(Platform.pathSeparator, '/');
-      if (!path.contains('/domain/')) continue;
-      for (final line in file.readAsLinesSync()) {
-        if (!line.contains("package:belog/core/nowave/")) continue;
-        seen.add(path);
-        if (_nowaveImport.hasMatch(line)) other.add(path);
-      }
-    }
-
-    final added = other.difference(alsoNamedByDomain).toList()..sort();
-    expect(
-      added,
-      isEmpty,
-      reason:
-          'a domain file may thread an opaque WriteScope and nothing else from '
-          'one source; naming another of its types in the domain needs the '
-          'reason this list carries. Offenders:\n${added.join('\n')}',
-    );
-    final stale = alsoNamedByDomain.difference(other).toList()..sort();
-    expect(
-      stale,
-      isEmpty,
-      reason:
-          'these files stopped importing another nowave type, so the list is '
-          'stale - delete them, which is the point of having one: '
-          '${stale.join(', ')}',
-    );
-    expect(
-      seen,
-      isNotEmpty,
-      reason: 'the scan matched no import at all, so it is not scanning',
-    );
-  });
-
   test('the scan still sees its scope', () {
     expect(dartFilesUnder('lib').length, greaterThan(50));
     expect(
@@ -380,20 +332,29 @@ void main() {
       _declaredCapabilities(['  final bool remoteRoutes;', '  int x = 1;']),
       ['remoteRoutes'],
     );
-    // The widened ratchet has to keep the fence apart from everything else
-    // named `core/nowave/`: matching both would double-count the Notion files,
-    // matching neither would free every other abstraction in the domain.
+    // The single rule that replaced both ratchets has to keep matching every
+    // shape a source import takes, and keep NOT matching the neutral layer the
+    // domain is allowed to import: matching neither would free the domain,
+    // matching both would reject `WriteScope` itself - the type a domain
+    // signature is supposed to take.
     expect(
-      _nowaveImport.hasMatch(
+      _sourceImport.hasMatch(
         "import 'package:belog/core/nowave/session/session_identity.dart';",
       ),
       isTrue,
     );
     expect(
-      _nowaveImport.hasMatch(
+      _sourceImport.hasMatch(
         "import 'package:belog/core/nowave/nowave_session_fence.dart';",
       ),
+      isTrue,
+    );
+    expect(
+      _sourceImport.hasMatch(
+        "import 'package:belog/core/content_source/write_scope.dart';",
+      ),
       isFalse,
+      reason: '领域层正是靠这条 import 拿 WriteScope，误伤等于禁掉整层收口后的形状',
     );
   });
 }
@@ -410,20 +371,15 @@ final RegExp _namespaceArgument = RegExp(r'^\s*namespace:\s*([^,]+),?$');
 /// trailing slash off a path - the two halves of the rule `backendKeyOf` owns.
 final RegExp _handRolledNamespace = RegExp(r'\.origin\b|endsWith\(.?/.?\)');
 
-/// The fence import, as both layers write it: one string for the rule that
-/// forbids it in `domain/` and the control that proves it is still used next door.
-const _fenceImport = 'package:belog/core/nowave/nowave_session_fence.dart';
+/// One source's own layer, as an import line. `domain/` may not have it; the
+/// `NowaveSessionFence` file it names is where the data layer claims a scope
+/// back, which is why the same pattern must keep matching there.
+final RegExp _sourceImport = RegExp(r"^import 'package:belog/core/nowave/");
 
 /// A class declaration that takes `WriteScope`, and nothing that merely names it.
 /// Matched per line, so a doc comment cannot satisfy the rule for a file.
 final RegExp _scopeDeclaration = RegExp(
   r'^(?:abstract |final |base |interface |sealed )*class \w+[^{]*\bimplements\b[^{]*\bWriteScope\b',
-);
-
-/// A domain import of any no-wave abstraction except the fence, which the rule
-/// above owns - so a file is never counted by both ratchets.
-final RegExp _nowaveImport = RegExp(
-  r"^import 'package:belog/core/nowave/(?!nowave_session_fence)[^']*\.dart';$",
 );
 
 /// The capability field names declared in `content_source.dart`.

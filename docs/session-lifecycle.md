@@ -19,10 +19,16 @@ where each one lives and what it guarantees.
 | `decideSessionExpiry` | `session/session_expiry.dart` | Pure mapping from (access expiry, refresh expiry, spent) to one action |
 | `NowaveSessionData` / `NowaveTokenPair` / codec | `session/session_data.dart` | Serialization; corrupt payloads read as "no session" |
 | `NowaveSessionStore` / `SessionClearResult` | `session/session_store.dart` | Durable storage contract and how much of a sign-out survived |
-| `NowaveSessionIdentity` | `session/session_identity.dart` | The synchronous identity signal used by sensitive UI |
+| `NowaveSessionIdentity` | `session/session_identity.dart` | The synchronous identity signal used by sensitive UI; the no-wave container also publishes it (an alias of the manager) so a page-scoped bloc can be handed the fence source without a usecase carrying it |
 
 `lib/core/nowave/nowave_session.dart` re-exports the value types, so existing
-imports keep working; new code may import the unit it needs directly.
+imports keep working. New code may import the unit it needs directly - but only
+one of the two per file: a file that imports the umbrella must not *also* import
+the unit, because every name the unit declares is already visible through the
+re-export, and `flutter analyze --fatal-infos` reports that as
+`unnecessary_import` (an info, so it is fatal here). That is how PR #411's first
+analyze cycle went red: wiring `NowaveSessionIdentity` into four files that
+already imported the umbrella.
 
 ## Lifecycle
 

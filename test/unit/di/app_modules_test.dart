@@ -213,6 +213,9 @@ const Map<String, _Row<Object>> _resolutions = {
   'NotionImportRepository': _Row<NotionImportRepository>(),
   'NowaveApiClient': _Row<NowaveApiClient>(),
   'NowaveSessionManager': _Row<NowaveSessionManager>(),
+  // The interface a route hands to a page-scoped bloc; registered as an alias
+  // of the manager above, so the table has to keep both rows.
+  'NowaveSessionIdentity': _Row<NowaveSessionIdentity>(),
   'OfflineLibraryCubit': _Row<OfflineLibraryCubit>(),
   'PasswordRecoveryRepository': _Row<PasswordRecoveryRepository>(),
   'LocalArticleRepository': _Row<LocalArticleRepository>(),
@@ -380,6 +383,16 @@ void main() {
     // passes through them.
     expect(
       identical(locator<ReadingHistoryStore>(), locator<ReadingMarks>()),
+      isTrue,
+    );
+    // The identity a bloc fences its writes with has to be the very session the
+    // manager owns, or two `identityChanges` subscriptions drift apart and a
+    // write keeps going after the account changed.
+    expect(
+      identical(
+        locator<NowaveSessionIdentity>(),
+        locator<NowaveSessionManager>(),
+      ),
       isTrue,
     );
     // One list for the whole app, so a search made on one tab is offered
