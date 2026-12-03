@@ -1,6 +1,6 @@
 # Agent Development Workflow
 
-> 状态：active ｜ 最后核对：2026-11-16 @ 7fc34ce
+> 状态：active ｜ 最后核对：2026-12-06 @ f5269c4
 
 This document operationalizes the repository instructions in [`AGENTS.md`](../AGENTS.md). It is intended for Hermes and other coding agents that work through GitHub Issues and Pull Requests.
 
@@ -36,6 +36,14 @@ CI jobs currently provide different evidence:
 - Analyze: analyzer diagnostics.
 - Test: test output and LCOV coverage.
 - Android release: release build output and, when build succeeds, the final APK permission dump.
+
+Two of those gates are stricter than they look, and both bit inside one PR (2026-12-06):
+`dart format` re-fills argument lists by width, so a trailing comma does **not** pin a split -
+a call whose arguments fit in 80 *code units* on one line has to be written on one line (code
+units, not display columns; comments are never re-flowed). And `flutter analyze --fatal-infos`
+turns info-level lints into failures, which is how `'...\s*'` in a non-raw Dart string was
+caught - there `\s` is just the letter `s`, so the `replaceFirst` in a test removed nothing while
+the test still passed. A vacuous green is exactly what that lint is for.
 
 A failing CI job is information, not a reason to disable a gate. Fix the underlying defect or document an explicitly owner-approved temporary policy. Never make a critical quality check pass using `continue-on-error`, empty tests, or unconditional success.
 
