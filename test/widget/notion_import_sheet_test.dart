@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/common/entities/user.dart';
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/l10n/failure_l10n.dart';
 import 'package:belog/core/nowave/nowave_session_fence.dart';
@@ -59,7 +60,7 @@ class _Repo implements NotionImportRepository {
   Future<Either<Failure, String>> uploadImage({
     required List<int> bytes,
     required String contentType,
-    required NowaveSessionFence sessionFence,
+    required WriteScope sessionFence,
   }) async {
     uploads.add(_Upload(contentType, bytes.length));
     if (uploadPending != null) return uploadPending!.future;
@@ -71,7 +72,7 @@ class _Repo implements NotionImportRepository {
   Future<Either<Failure, NotionImportReport>> submit({
     required NotionBundle bundle,
     required bool apply,
-    required NowaveSessionFence sessionFence,
+    required WriteScope sessionFence,
     NotionImportPlan? plan,
   }) async {
     calls.add(apply);
@@ -105,10 +106,10 @@ class _Upload {
   final int length;
 }
 
-NotionImportPlan _planFor(NotionBundle bundle, NowaveSessionFence fence) =>
+NotionImportPlan _planFor(NotionBundle bundle, WriteScope scope) =>
     NotionImportPlan.fromPreview(
       bundle: bundle,
-      fence: fence,
+      scope: scope,
       token: 'payload.${'s' * 43}',
       expiresAt: DateTime.now()
           .toUtc()

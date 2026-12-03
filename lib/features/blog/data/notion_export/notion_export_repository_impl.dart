@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/error_mapper.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/nowave/nowave_api_client.dart';
@@ -14,8 +15,12 @@ class NotionExportRepositoryImpl implements NotionExportRepository {
   @override
   Future<Either<Failure, NotionExportResult>> export({
     required String slug,
-    required NowaveSessionFence sessionFence,
+    required WriteScope sessionFence,
   }) async {
+    // The domain threads an opaque scope (ADR 0010); this is the no-wave body,
+    // so this is where the token becomes a fence again - and where a foreign
+    // token stops, instead of writing under another source's identity.
+    final fence = NowaveSessionFence.from(sessionFence);
     try {
       if (slug.isEmpty || slug.trim() != slug || slug.contains(',')) {
         throw const FormatException('Invalid work address');
@@ -23,7 +28,7 @@ class NotionExportRepositoryImpl implements NotionExportRepository {
       final data = await client.getJson(
         '/imports/notion/export',
         query: {'slugs': slug},
-        sessionFence: sessionFence,
+        sessionFence: fence,
         followRedirects: false,
       );
       return right(_parse(data, slug));

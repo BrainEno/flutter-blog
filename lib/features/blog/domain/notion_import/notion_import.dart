@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/failures.dart';
-import 'package:belog/core/nowave/nowave_session_fence.dart';
 import 'package:belog/features/blog/domain/notion_import/notion_import_plan.dart';
 import 'package:fpdart/fpdart.dart';
 
@@ -163,7 +163,7 @@ abstract interface class NotionImportRepository {
   Future<Either<Failure, NotionImportReport>> submit({
     required NotionBundle bundle,
     required bool apply,
-    required NowaveSessionFence sessionFence,
+    required WriteScope sessionFence,
     NotionImportPlan? plan,
   });
 
@@ -172,6 +172,6 @@ abstract interface class NotionImportRepository {
   Future<Either<Failure, String>> uploadImage({
     required Uint8List bytes,
     required String contentType,
-    required NowaveSessionFence sessionFence,
+    required WriteScope sessionFence,
   });
 }

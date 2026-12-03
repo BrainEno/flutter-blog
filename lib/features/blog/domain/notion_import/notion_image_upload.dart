@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/failures.dart';
-import 'package:belog/core/nowave/nowave_session_fence.dart';
 import 'package:belog/features/blog/domain/notion_import/notion_import.dart';
 import 'package:belog/features/blog/domain/notion_import/notion_import_source.dart';
 import 'package:belog/features/blog/domain/notion_import/notion_local_images.dart';
@@ -36,17 +36,20 @@ final class NotionImageUploadAbandoned extends NotionImageUploadOutcome {
 }
 
 /// Uploads a Notion export's local images to the author's media library,
-/// one at a time, for one account.
+/// one at a time, under one write scope: [scope] is fixed for the life of the
+/// uploader, so every upload lands in the media library of the account that
+/// opened the preview, and nothing mid-batch can switch accounts. Changing it is
+/// the caller's `stillWanted` check, which abandons the rest.
 ///
 /// Media uploads carry no idempotency key, so a failed upload is never
 /// retried here; what was uploaded is remembered by content, so a second
 /// preview - after a selection change, an expired plan or a failed upload -
 /// uploads only the rest.
 class NotionImageUploader {
-  NotionImageUploader({required this.repository, required this.fence});
+  NotionImageUploader({required this.repository, required this.scope});
 
   final NotionImportRepository repository;
-  final NowaveSessionFence fence;
+  final WriteScope scope;
   final Map<String, String> _uploaded = {};
 
   /// Forgets what was uploaded: the addresses belong to the account that
@@ -76,7 +79,7 @@ class NotionImageUploader {
           final result = await repository.uploadImage(
             bytes: bytes,
             contentType: type,
-            sessionFence: fence,
+            sessionFence: scope,
           );
           if (!stillWanted()) return const NotionImageUploadAbandoned();
           final failure = result.fold<Failure?>((f) => f, (_) => null);

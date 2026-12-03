@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/common/entities/user.dart';
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/nowave/nowave_session_fence.dart';
 import 'package:belog/core/nowave/session/session_identity.dart';
@@ -46,7 +47,7 @@ class _Repo implements NotionExportRepository {
   @override
   Future<Either<Failure, NotionExportResult>> export({
     required String slug,
-    required NowaveSessionFence sessionFence,
+    required WriteScope sessionFence,
   }) async {
     calls++;
     if (pending != null) return pending!.future;

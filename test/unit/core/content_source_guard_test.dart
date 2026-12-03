@@ -19,10 +19,12 @@ import '../../support/source_files.dart';
 /// 3. The namespace derivation has one caller set, no store re-derives or
 ///    normalizes an origin for itself, and the composition root hands every
 ///    store the same expression (ADR 0002, ADR 0009).
-/// 4. A `domain/` file may not name a source's session types - neither the
-///    fence itself nor anything else under `core/nowave/`. Both lists are
-///    ratchets in both directions, so a shard that finishes a file has to say
-///    so here (ADR 0010).
+/// 4. A `domain/` file may not name a source's session types. The fence half is
+///    closed and hard - no whitelist, because P0-4 is finished (ADR 0010); the
+///    other abstractions stay a ratchet in both directions, so a shard that
+///    finishes a file has to say so here.
+/// 5. Every `WriteScope` a source issues overrides `==` and `hashCode`, because
+///    comparing a scope is the one identity question the domain may ask.
 ///
 /// All are freeze-not-migrate in the same shape as
 /// `test/unit/design/component_usage_guard_test.dart`: they fail on new
@@ -189,62 +191,108 @@ void main() {
     );
   });
 
-  test('a domain signature does not name a source session type', () {
-    // P0-4, one interface family at a time (ADR 0010): a domain file that
-    // imports `NowaveSessionFence` has written one backend into the layer meant
-    // to be source-neutral, and every later source then needs a parallel
-    // signature instead of issuing its own `WriteScope`.
+  test('no domain file names a source session type', () {
+    // P0-4 (ADR 0010), and this one is closed: the whitelist the first two
+    // shards carried is empty, so the rule is simply that a domain file does not
+    // import `NowaveSessionFence`. Naming one backend's session type is what
+    // makes every later source grow a parallel signature, which is the whole
+    // thing the opaque `WriteScope` exists to prevent.
     //
-    // Eleven files left this list in the second shard; every repository
-    // interface and usecase that only *carried* a fence now carries a scope.
-    // What is left is the Notion group, and it is left for a reason that is not
-    // size: `NotionImportRepositoryImpl` hands the token to `NotionImportPlan`,
-    // which reads `userId` and `generation` to decide whether a preview plan is
-    // still the plan for *this* session. Widening that pair without deciding what
-    // scope equality means would move the read into a `WriteScope` getter - the
-    // second source's identity model, guessed. The list stays a ratchet in both
-    // directions: a new file that imports the fence fails, and a shard that frees
-    // one has to delete it here.
-    const stillNamingTheFence = {
-      'lib/features/blog/domain/notion_export/notion_export.dart',
-      'lib/features/blog/domain/notion_import/notion_image_upload.dart',
-      'lib/features/blog/domain/notion_import/notion_import.dart',
-      'lib/features/blog/domain/notion_import/notion_import_plan.dart',
-    };
-    final found = <String>{};
+    // The last four files were the Notion group, and they left with a decision
+    // rather than a cast. `NotionImportPlan` used to read `userId` and
+    // `generation` to ask whether a preview was still the plan for *this*
+    // session; the domain cannot read a scope, so the question became `==` on
+    // `WriteScope` and every source now has to answer it by value - which is the
+    // rule below, and the reason the fourth shard could not just swap types.
+    final found = <String>[];
     for (final file in dartFilesUnder('lib/features')) {
       final path = file.path.replaceAll(Platform.pathSeparator, '/');
       if (!path.contains('/domain/')) continue;
       final lines = file.readAsLinesSync();
-      if (lines.any(
-        (line) => line.contains('core/nowave/nowave_session_fence'),
-      )) {
+      if (lines.any((line) => line.contains(_fenceImport))) {
         found.add(path);
       }
     }
 
-    final added = found.difference(stillNamingTheFence).toList()..sort();
     expect(
-      added,
+      found,
       isEmpty,
       reason:
           'a domain signature takes WriteScope, and the source type belongs in '
           'its own data layer, which claims the scope back with '
-          'NowaveSessionFence.from. Offenders:\n${added.join('\n')}',
+          'NowaveSessionFence.from. Offenders:\n${found.join('\n')}',
     );
-    final stale = stillNamingTheFence.difference(found).toList()..sort();
+    // Liveness, replacing the stale-list check a whitelist used to give: the same
+    // pattern has to keep matching where it *is* allowed, or a rule that scans for
+    // nothing passes forever. `core/nowave/` is a directory and the fence's own
+    // file sits in it, so the data layer is the control group.
+    final claimed = <String>[];
+    for (final file in dartFilesUnder('lib/features')) {
+      final path = file.path.replaceAll(Platform.pathSeparator, '/');
+      if (!path.contains('/data/')) continue;
+      final lines = file.readAsLinesSync();
+      if (lines.any((line) => line.contains(_fenceImport))) {
+        claimed.add(path);
+      }
+    }
     expect(
-      stale,
+      claimed.length,
+      greaterThan(5),
+      reason:
+          'the no-wave data layer claims scopes back at its boundaries; if the '
+          'scan matches nothing there, `_fenceImport` has stopped matching '
+          'anything and the rule above is vacuous',
+    );
+  });
+
+  test('every scope a source issues answers equality by value', () {
+    // The one identity question a domain file may ask a scope is "same scope?" -
+    // a cached plan or grant re-checks it before it acts, and `WriteScope`
+    // deliberately has no members to read. So `==` has to carry the answer, and a
+    // source that forgets it gets a silent, expensively wrong one: identity
+    // comparison discards a re-minted fence, which every multi-step flow does on
+    // a rebuild. `hashCode` belongs to the same rule, or two equal scopes would
+    // land in two buckets of a cache keyed by scope.
+    final offenders = <String>[];
+    for (final file in dartFilesUnder('lib')) {
+      final lines = file.readAsLinesSync();
+      if (!lines.any((line) => _scopeDeclaration.hasMatch(line))) continue;
+      final text = lines.join('\n');
+      if (!text.contains('bool operator ==') ||
+          !text.contains('int get hashCode')) {
+        offenders.add(file.path.replaceAll(Platform.pathSeparator, '/'));
+      }
+    }
+
+    expect(
+      offenders,
       isEmpty,
       reason:
-          'these files no longer import the fence, so the ratchet is stale - '
-          'delete them from the list, which is the point of having one: '
-          '${stale.join(', ')}',
+          'a WriteScope implementation needs operator == and hashCode: the domain '
+          'compares scopes and reads nothing else. Offenders:\n'
+          '${offenders.join('\n')}',
+    );
+    // Per line, deliberately: a scan over the whole text would match a doc
+    // comment saying "this class implements WriteScope" and grade the file on
+    // prose. The cost is a header wrapped across lines, which the fingerprints
+    // below pin to the two shapes the tree actually writes.
+    expect(
+      _scopeDeclaration.hasMatch(
+        'final class NowaveSessionFence implements WriteScope {',
+      ),
+      isTrue,
     );
     expect(
-      found,
-      isNotEmpty,
-      reason: 'the scan found none of the listed files, so it is not scanning',
+      _scopeDeclaration.hasMatch(
+        'class _Repository implements A, B, WriteScope {',
+      ),
+      isTrue,
+      reason: '多接口声明里最后一个就是 WriteScope，扫描不能只认单个接口',
+    );
+    expect(
+      _scopeDeclaration.hasMatch('/// A class implements WriteScope today.'),
+      isFalse,
+      reason: '文档注释里的 implements 不算声明，否则这条规则会数错文件',
     );
   });
 
@@ -361,6 +409,16 @@ final RegExp _namespaceArgument = RegExp(r'^\s*namespace:\s*([^,]+),?$');
 /// A hand-rolled namespace: reading `.origin` off a `Uri`, or trimming a
 /// trailing slash off a path - the two halves of the rule `backendKeyOf` owns.
 final RegExp _handRolledNamespace = RegExp(r'\.origin\b|endsWith\(.?/.?\)');
+
+/// The fence import, as both layers write it: one string for the rule that
+/// forbids it in `domain/` and the control that proves it is still used next door.
+const _fenceImport = 'package:belog/core/nowave/nowave_session_fence.dart';
+
+/// A class declaration that takes `WriteScope`, and nothing that merely names it.
+/// Matched per line, so a doc comment cannot satisfy the rule for a file.
+final RegExp _scopeDeclaration = RegExp(
+  r'^(?:abstract |final |base |interface |sealed )*class \w+[^{]*\bimplements\b[^{]*\bWriteScope\b',
+);
 
 /// A domain import of any no-wave abstraction except the fence, which the rule
 /// above owns - so a file is never counted by both ratchets.
