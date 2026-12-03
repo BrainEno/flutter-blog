@@ -1,4 +1,5 @@
 import 'package:belog/core/common/entities/user.dart';
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/error_mapper.dart';
 import 'package:belog/core/error/exceptions.dart';
 import 'package:belog/core/error/failures.dart';
@@ -18,15 +19,19 @@ class UserRepositoryImpl implements UserRepository {
 
   @override
   Future<Either<Failure, UserMediaPage>> getMediaLibraryPage({
-    required NowaveSessionFence sessionFence,
+    required WriteScope sessionFence,
     String? cursor,
   }) async {
+    // The domain threads an opaque `WriteScope` (ADR 0010); the profile read,
+    // the avatar upload and the profile write below all need a real no-wave
+    // fence, which only this layer can claim from the ticket.
+    final fence = NowaveSessionFence.from(sessionFence);
     try {
       if (!await connectionChecker.isConnected) {
         return left(Failure.networkOffline());
       }
       final page = await remoteDataSource.getMediaLibraryPage(
-        sessionFence: sessionFence,
+        sessionFence: fence,
         cursor: cursor,
       );
       return right(page);
@@ -45,8 +50,12 @@ class UserRepositoryImpl implements UserRepository {
     String? uploadedAvatarUrl,
     required String bio,
     required String website,
-    required NowaveSessionFence sessionFence,
+    required WriteScope sessionFence,
   }) async {
+    // The domain threads an opaque `WriteScope` (ADR 0010); the profile read,
+    // the avatar upload and the profile write below all need a real no-wave
+    // fence, which only this layer can claim from the ticket.
+    final fence = NowaveSessionFence.from(sessionFence);
     try {
       if (!await connectionChecker.isConnected) {
         return left(Failure.networkOffline());
@@ -63,7 +72,7 @@ class UserRepositoryImpl implements UserRepository {
         // A picked file needs its own asset before the profile can point at it.
         final newAvatarUrl = await remoteDataSource.uploadAvatar(
           image: avatar,
-          sessionFence: sessionFence,
+          sessionFence: fence,
         );
         userToUpdate = userToUpdate.copyWith(avatarUrl: newAvatarUrl);
       }
@@ -77,7 +86,7 @@ class UserRepositoryImpl implements UserRepository {
 
       final userUpdated = await remoteDataSource.editUserInfo(
         userToUpdate,
-        sessionFence: sessionFence,
+        sessionFence: fence,
       );
       return right(userUpdated);
     } on ServerException catch (e) {

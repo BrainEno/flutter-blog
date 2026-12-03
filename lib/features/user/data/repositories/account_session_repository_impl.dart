@@ -1,3 +1,4 @@
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/error_mapper.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/nowave/nowave_api_client.dart';
@@ -16,8 +17,11 @@ class AccountSessionRepositoryImpl implements AccountSessionRepository {
 
   @override
   Future<Either<Failure, List<AccountSession>>> listSessions(
-    NowaveSessionFence fence,
+    WriteScope scope,
   ) async {
+    // The domain threads an opaque `WriteScope` (ADR 0010); this is the no-wave
+    // body, so the ticket becomes a fence again right here, before any request.
+    final fence = NowaveSessionFence.from(scope);
     try {
       final data = await client.getJson(
         '/me/sessions',
@@ -69,9 +73,12 @@ class AccountSessionRepositoryImpl implements AccountSessionRepository {
 
   @override
   Future<Either<Failure, SessionRevokeOutcome>> revokeSession(
-    NowaveSessionFence fence,
+    WriteScope scope,
     String sessionId,
   ) async {
+    // The domain threads an opaque `WriteScope` (ADR 0010); this is the no-wave
+    // body, so the ticket becomes a fence again right here, before any request.
+    final fence = NowaveSessionFence.from(scope);
     // A `.` or `..` segment would be normalised away by the URI resolver and
     // could reach a different endpoint than the one named here. Real ids never
     // take that shape, so refuse instead of resolving something else.
@@ -102,8 +109,11 @@ class AccountSessionRepositoryImpl implements AccountSessionRepository {
 
   @override
   Future<Either<Failure, int>> revokeOtherSessions(
-    NowaveSessionFence fence,
+    WriteScope scope,
   ) async {
+    // The domain threads an opaque `WriteScope` (ADR 0010); this is the no-wave
+    // body, so the ticket becomes a fence again right here, before any request.
+    final fence = NowaveSessionFence.from(scope);
     try {
       final data = await client.deleteJson(
         '/me/sessions',

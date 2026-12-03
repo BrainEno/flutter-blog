@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/nowave/nowave_session_fence.dart';
 import 'package:belog/core/nowave/session/session_identity.dart';
@@ -59,24 +60,25 @@ class _Repository implements NotificationRepository {
 
   @override
   Future<Either<Failure, NotificationPage>> list({
-    required NowaveSessionFence fence,
+    required WriteScope fence,
     int limit = 50,
     String? cursor,
   }) async {
-    fences.add(fence);
+    final nowave = NowaveSessionFence.from(fence);
+    fences.add(nowave);
     calls.add('list');
     cursors.add(cursor);
-    if (gateUser == fence.userId) await gate.future;
+    if (gateUser == nowave.userId) await gate.future;
     final failure = listFailure;
     if (failure != null) return left(failure);
-    final configuredPages = pagesByCursor[fence.userId];
+    final configuredPages = pagesByCursor[nowave.userId];
     if (configuredPages != null) {
       return right(
         configuredPages[cursor] ??
             const NotificationPage(items: [], nextCursor: null),
       );
     }
-    final rows = rowsByUser[fence.userId] ?? const <AppNotification>[];
+    final rows = rowsByUser[nowave.userId] ?? const <AppNotification>[];
     return right(
       NotificationPage(
         items: List.unmodifiable(rows),
@@ -88,18 +90,19 @@ class _Repository implements NotificationRepository {
   @override
   Future<Either<Failure, AppNotification>> markRead(
     String id, {
-    required NowaveSessionFence fence,
+    required WriteScope fence,
   }) async {
-    fences.add(fence);
+    final nowave = NowaveSessionFence.from(fence);
+    fences.add(nowave);
     calls.add('markRead:$id');
     if (markGate case final gate?) return gate.future;
     final failure = markFailure;
     if (failure != null) return left(failure);
-    final rows = rowsByUser[fence.userId] ?? const <AppNotification>[];
+    final rows = rowsByUser[nowave.userId] ?? const <AppNotification>[];
     final updated = rows
         .firstWhere((row) => row.id == id)
         .markedRead(DateTime.utc(2026, 11, 5, 7));
-    rowsByUser[fence.userId] = [
+    rowsByUser[nowave.userId] = [
       for (final row in rows)
         if (row.id == id) updated else row,
     ];
@@ -108,9 +111,9 @@ class _Repository implements NotificationRepository {
 
   @override
   Future<Either<Failure, int>> markAllRead({
-    required NowaveSessionFence fence,
+    required WriteScope fence,
   }) async {
-    fences.add(fence);
+    fences.add(NowaveSessionFence.from(fence));
     calls.add('markAllRead');
     if (markAllGate case final gate?) return gate.future;
     final failure = markAllFailure;
@@ -122,7 +125,7 @@ class _Repository implements NotificationRepository {
   /// source of its unread count.
   @override
   Future<Either<Failure, int>> unreadCount({
-    required NowaveSessionFence fence,
+    required WriteScope fence,
   }) async {
     calls.add('unreadCount');
     return right(0);

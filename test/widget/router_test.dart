@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/design/components/no_wave_tab_bar.dart';
 import 'package:belog/core/design/components/no_wave_end_mark.dart';
 import 'package:belog/core/design/components/no_wave_running_head.dart';
@@ -13,7 +14,6 @@ import 'package:belog/core/common/widgets/no_wave_action_row.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/network/connection_checker.dart';
 import 'package:belog/core/nowave/nowave_session.dart';
-import 'package:belog/core/nowave/nowave_session_fence.dart';
 import 'package:belog/features/auth/domain/repository/account_security_repository.dart';
 import 'package:belog/features/auth/domain/repository/password_recovery_repository.dart';
 import 'package:belog/features/auth/domain/usecases/request_password_reset.dart';
@@ -158,12 +158,12 @@ class SignedOutBadgeIdentity implements NowaveSessionIdentity {
 class SilentNotifications implements NotificationRepository {
   @override
   Future<Either<Failure, int>> unreadCount({
-    required NowaveSessionFence fence,
+    required WriteScope fence,
   }) async => right(0);
 
   @override
   Future<Either<Failure, NotificationPage>> list({
-    required NowaveSessionFence fence,
+    required WriteScope fence,
     int limit = 50,
     String? cursor,
   }) async => right(const NotificationPage(items: [], nextCursor: null));
@@ -171,12 +171,12 @@ class SilentNotifications implements NotificationRepository {
   @override
   Future<Either<Failure, AppNotification>> markRead(
     String id, {
-    required NowaveSessionFence fence,
+    required WriteScope fence,
   }) async => throw UnimplementedError('the profile menu never marks a row');
 
   @override
   Future<Either<Failure, int>> markAllRead({
-    required NowaveSessionFence fence,
+    required WriteScope fence,
   }) async => throw UnimplementedError('the profile menu never marks rows');
 }
 
@@ -188,7 +188,7 @@ class SilentEditorialCapacity implements AccountEditorialRepository {
 
   @override
   Future<Either<Failure, AccountEditorialCapacity>> readCapacity(
-    NowaveSessionFence fence,
+    WriteScope scope,
   ) async {
     calls++;
     return right(AccountEditorialCapacity.denied);

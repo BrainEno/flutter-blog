@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:belog/core/config/app_limits.dart';
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/error_mapper.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/nowave/nowave_api_client.dart';
@@ -13,8 +14,9 @@ import 'package:fpdart/fpdart.dart';
 
 /// The no-wave notification inbox.
 ///
-/// The fence is handed to the HTTP client on every call, so a 401 cannot be
-/// replayed as a different account. Nothing is cached, persisted or logged.
+/// The scope is claimed back as a fence and handed to the HTTP client on every
+/// call, so a 401 cannot be replayed as a different account. Nothing is cached,
+/// persisted or logged.
 class NotificationRepositoryImpl implements NotificationRepository {
   const NotificationRepositoryImpl(this.client);
 
@@ -32,10 +34,14 @@ class NotificationRepositoryImpl implements NotificationRepository {
 
   @override
   Future<Either<Failure, NotificationPage>> list({
-    required NowaveSessionFence fence,
+    required WriteScope fence,
     int limit = AppLimits.notificationPageSize,
     String? cursor,
   }) async {
+    // The domain threads an opaque `WriteScope` (ADR 0010); no-wave is the
+    // source this repository talks to, so it claims the ticket back here - and
+    // only here. A scope from another source fails with one clear message.
+    final nowave = NowaveSessionFence.from(fence);
     var bounded = limit;
     if (bounded < 1) bounded = 1;
     if (bounded > _kMaxLimit) bounded = _kMaxLimit;
@@ -45,7 +51,7 @@ class NotificationRepositoryImpl implements NotificationRepository {
       final data = await client.getJson(
         '/me/notifications',
         query: query,
-        sessionFence: fence,
+        sessionFence: nowave,
         followRedirects: false,
       );
       return right(_parsePage(data, bounded));
@@ -57,8 +63,12 @@ class NotificationRepositoryImpl implements NotificationRepository {
   @override
   Future<Either<Failure, AppNotification>> markRead(
     String id, {
-    required NowaveSessionFence fence,
+    required WriteScope fence,
   }) async {
+    // The domain threads an opaque `WriteScope` (ADR 0010); no-wave is the
+    // source this repository talks to, so it claims the ticket back here - and
+    // only here. A scope from another source fails with one clear message.
+    final nowave = NowaveSessionFence.from(fence);
     if (id.isEmpty) {
       return left(
         const Failure(
@@ -72,7 +82,7 @@ class NotificationRepositoryImpl implements NotificationRepository {
       final data = await client.putJson(
         '/me/notifications/${Uri.encodeComponent(id)}/read',
         null,
-        sessionFence: fence,
+        sessionFence: nowave,
       );
       final updated = notificationFromRow(data);
       if (updated.id != id || !updated.isRead) {
@@ -86,13 +96,17 @@ class NotificationRepositoryImpl implements NotificationRepository {
 
   @override
   Future<Either<Failure, int>> markAllRead({
-    required NowaveSessionFence fence,
+    required WriteScope fence,
   }) async {
+    // The domain threads an opaque `WriteScope` (ADR 0010); no-wave is the
+    // source this repository talks to, so it claims the ticket back here - and
+    // only here. A scope from another source fails with one clear message.
+    final nowave = NowaveSessionFence.from(fence);
     try {
       final data = await client.postJson(
         '/me/notifications/read-all',
         null,
-        sessionFence: fence,
+        sessionFence: nowave,
       );
       if (data is! int || data < 0) {
         throw const FormatException('Invalid read-all response');
@@ -105,12 +119,16 @@ class NotificationRepositoryImpl implements NotificationRepository {
 
   @override
   Future<Either<Failure, int>> unreadCount({
-    required NowaveSessionFence fence,
+    required WriteScope fence,
   }) async {
+    // The domain threads an opaque `WriteScope` (ADR 0010); no-wave is the
+    // source this repository talks to, so it claims the ticket back here - and
+    // only here. A scope from another source fails with one clear message.
+    final nowave = NowaveSessionFence.from(fence);
     try {
       final data = await client.getJson(
         '/me/notifications/unread-count',
-        sessionFence: fence,
+        sessionFence: nowave,
       );
       if (data is! int || data < 0) {
         throw const FormatException('Invalid unread count');

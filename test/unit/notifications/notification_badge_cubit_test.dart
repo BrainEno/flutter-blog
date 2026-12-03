@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/nowave/nowave_session_fence.dart';
 import 'package:belog/core/nowave/session/session_identity.dart';
@@ -51,19 +52,20 @@ class _Repository implements NotificationRepository {
 
   @override
   Future<Either<Failure, int>> unreadCount({
-    required NowaveSessionFence fence,
+    required WriteScope fence,
   }) async {
+    final nowave = NowaveSessionFence.from(fence);
     calls++;
-    fences.add(fence);
-    if (gateUser == fence.userId) await gate.future;
+    fences.add(nowave);
+    if (gateUser == nowave.userId) await gate.future;
     final failed = failure;
     if (failed != null) return left(failed);
-    return right(counts[fence.userId] ?? 0);
+    return right(counts[nowave.userId] ?? 0);
   }
 
   @override
   Future<Either<Failure, NotificationPage>> list({
-    required NowaveSessionFence fence,
+    required WriteScope fence,
     int limit = 50,
     String? cursor,
   }) async => right(const NotificationPage(items: [], nextCursor: null));
@@ -71,12 +73,12 @@ class _Repository implements NotificationRepository {
   @override
   Future<Either<Failure, AppNotification>> markRead(
     String id, {
-    required NowaveSessionFence fence,
+    required WriteScope fence,
   }) async => throw UnimplementedError('the badge never marks a row read');
 
   @override
   Future<Either<Failure, int>> markAllRead({
-    required NowaveSessionFence fence,
+    required WriteScope fence,
   }) async => throw UnimplementedError('the badge never marks rows read');
 }
 
@@ -87,10 +89,10 @@ class _ControlledRepository extends _Repository {
 
   @override
   Future<Either<Failure, int>> unreadCount({
-    required NowaveSessionFence fence,
+    required WriteScope fence,
   }) {
     calls++;
-    fences.add(fence);
+    fences.add(NowaveSessionFence.from(fence));
     final response = Completer<Either<Failure, int>>();
     pending.add(response);
     return response.future;

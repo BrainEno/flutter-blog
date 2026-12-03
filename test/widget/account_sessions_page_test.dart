@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/common/entities/user.dart';
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/design/components/no_wave_loading_label.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/nowave/nowave_session.dart';
@@ -53,9 +54,9 @@ class _Repository implements AccountSessionRepository {
 
   @override
   Future<Either<Failure, List<AccountSession>>> listSessions(
-    NowaveSessionFence fence,
+    WriteScope scope,
   ) {
-    fences.add(fence);
+    fences.add(NowaveSessionFence.from(scope));
     final result = Completer<Either<Failure, List<AccountSession>>>();
     pending.add(result);
     return result.future;
@@ -63,18 +64,18 @@ class _Repository implements AccountSessionRepository {
 
   @override
   Future<Either<Failure, SessionRevokeOutcome>> revokeSession(
-    NowaveSessionFence fence,
+    WriteScope scope,
     String sessionId,
   ) {
-    revoked.add((fence: fence, id: sessionId));
+    revoked.add((fence: NowaveSessionFence.from(scope), id: sessionId));
     final result = Completer<Either<Failure, SessionRevokeOutcome>>();
     revokePending.add(result);
     return result.future;
   }
 
   @override
-  Future<Either<Failure, int>> revokeOtherSessions(NowaveSessionFence fence) {
-    othersFences.add(fence);
+  Future<Either<Failure, int>> revokeOtherSessions(WriteScope scope) {
+    othersFences.add(NowaveSessionFence.from(scope));
     final result = Completer<Either<Failure, int>>();
     othersPending.add(result);
     return result.future;

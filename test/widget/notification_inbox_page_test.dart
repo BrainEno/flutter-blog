@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/design/components/no_wave_skeleton.dart';
 import 'package:belog/core/error/failures.dart';
-import 'package:belog/core/nowave/nowave_session_fence.dart';
 import 'package:belog/core/nowave/session/session_identity.dart';
 import 'package:belog/features/notifications/data/datasources/notification_codec.dart';
 import 'package:belog/features/notifications/domain/entities/app_notification.dart';
@@ -52,7 +52,7 @@ class _Repository implements NotificationRepository {
 
   @override
   Future<Either<Failure, NotificationPage>> list({
-    required NowaveSessionFence fence,
+    required WriteScope fence,
     int limit = 50,
     String? cursor,
   }) {
@@ -66,7 +66,7 @@ class _Repository implements NotificationRepository {
   @override
   Future<Either<Failure, AppNotification>> markRead(
     String id, {
-    required NowaveSessionFence fence,
+    required WriteScope fence,
   }) async {
     calls.add('markRead:$id');
     if (markGate case final gate?) await gate.future;
@@ -83,7 +83,7 @@ class _Repository implements NotificationRepository {
 
   @override
   Future<Either<Failure, int>> markAllRead({
-    required NowaveSessionFence fence,
+    required WriteScope fence,
   }) async {
     calls.add('markAllRead');
     if (markAllGate case final gate?) await gate.future;
@@ -94,7 +94,7 @@ class _Repository implements NotificationRepository {
   /// The inbox counts its own page; the badge endpoint belongs to the profile.
   @override
   Future<Either<Failure, int>> unreadCount({
-    required NowaveSessionFence fence,
+    required WriteScope fence,
   }) async {
     calls.add('unreadCount');
     return right(rows.where((row) => !row.isRead).length);

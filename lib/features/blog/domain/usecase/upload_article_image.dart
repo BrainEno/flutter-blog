@@ -1,6 +1,6 @@
 import 'package:belog/core/common/entities/image_upload.dart';
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/failures.dart';
-import 'package:belog/core/nowave/nowave_session_fence.dart';
 import 'package:belog/core/usecase/usecase.dart';
 import 'package:belog/features/blog/domain/repositories/blog_repository.dart';
 import 'package:fpdart/fpdart.dart';
@@ -27,7 +27,7 @@ class UploadArticleImageParams {
 
   /// The editor's account and session: an upload started before a switch
   /// must not land in the next account's library.
-  final NowaveSessionFence? sessionFence;
+  final WriteScope? sessionFence;
 
   const UploadArticleImageParams({required this.image, this.sessionFence});
 }

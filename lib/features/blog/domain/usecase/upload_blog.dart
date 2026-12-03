@@ -1,5 +1,5 @@
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/failures.dart';
-import 'package:belog/core/nowave/nowave_session_fence.dart';
 import 'package:belog/core/usecase/usecase.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/repositories/blog_repository.dart';
@@ -38,7 +38,7 @@ class UploadBlogParams {
   final String content;
   final String posterId;
   final List<String> tags;
-  final NowaveSessionFence sessionFence;
+  final WriteScope sessionFence;
 
   /// Stable per publish intent (issue #23).
   ///
