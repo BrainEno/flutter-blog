@@ -300,60 +300,57 @@ void main() {
       expect(result.isLeft(), isTrue);
     },
   );
-  test(
-    'plan binds immutable snapshot and identity, expires and is single-use',
-    () {
-      final now = DateTime.utc(2026, 1, 1);
-      final bundle = NotionBundle.parse(_json);
-      final other = NotionBundle.parse(_json);
-      final plan = NotionImportPlan.fromPreview(
+  test('plan binds immutable snapshot and identity, expires and is single-use', () {
+    final now = DateTime.utc(2026, 1, 1);
+    final bundle = NotionBundle.parse(_json);
+    final other = NotionBundle.parse(_json);
+    final plan = NotionImportPlan.fromPreview(
+      bundle: bundle,
+      scope: _fence,
+      token: 'payload.${'s' * 43}',
+      expiresAt: now.add(const Duration(minutes: 10)).toIso8601String(),
+      now: now,
+    );
+    expect(() => bundle.json['version'] = 2, throwsUnsupportedError);
+    final pages = bundle.json['pages'] as List;
+    expect(() => pages.clear(), throwsUnsupportedError);
+    expect(
+      () => (pages.first['properties'] as Map)['x'] = 1,
+      throwsUnsupportedError,
+    );
+    expect(plan.usable(bundle: other, scope: _fence, now: now), isFalse);
+    expect(
+      plan.usable(
+        bundle: bundle,
+        scope: const NowaveSessionFence(userId: 'user', generation: 2),
+        now: now,
+      ),
+      isFalse,
+    );
+    expect(
+      plan.usable(
         bundle: bundle,
         scope: _fence,
-        token: 'payload.${'s' * 43}',
-        expiresAt: now.add(const Duration(minutes: 10)).toIso8601String(),
-        now: now,
-      );
-      expect(() => bundle.json['version'] = 2, throwsUnsupportedError);
-      final pages = bundle.json['pages'] as List;
-      expect(() => pages.clear(), throwsUnsupportedError);
-      expect(
-        () => (pages.first['properties'] as Map)['x'] = 1,
-        throwsUnsupportedError,
-      );
-      expect(plan.usable(bundle: other, scope: _fence, now: now), isFalse);
-      expect(
-        plan.usable(
-          bundle: bundle,
-          scope: const NowaveSessionFence(userId: 'user', generation: 2),
-          now: now,
-        ),
-        isFalse,
-      );
-      expect(
-        plan.usable(
-          bundle: bundle,
-          scope: _fence,
-          now: now.add(const Duration(minutes: 10)),
-        ),
-        isFalse,
-      );
-      // `usable` now compares scopes, so "another object" and "another session"
-      // are two claims where the hand-written field pairs had made them one. The
-      // first is the one that matters for the app: a fence is re-minted wherever a
-      // session is read, and a widget rebuild must not invalidate a preview.
-      // Reading the values off `_fence` at runtime is deliberate - a `const` here
-      // would be canonicalized into the object the plan already holds, and identity
-      // comparison would pass a test that is supposed to be about equality.
-      final reminted = NowaveSessionFence(
-        userId: _fence.userId,
-        generation: _fence.generation,
-      );
-      expect(reminted, isNot(same(_fence)));
-      expect(plan.usable(bundle: bundle, scope: reminted, now: now), isTrue);
-      expect(plan.consume(bundle: bundle, scope: _fence, now: now), isNotNull);
-      expect(plan.consume(bundle: bundle, scope: _fence, now: now), isNull);
-    },
-  );
+        now: now.add(const Duration(minutes: 10)),
+      ),
+      isFalse,
+    );
+    // `usable` now compares scopes, so "another object" and "another session"
+    // are two claims where the hand-written field pairs had made them one. The
+    // first is the one that matters for the app: a fence is re-minted wherever a
+    // session is read, and a widget rebuild must not invalidate a preview.
+    // Reading the values off `_fence` at runtime is deliberate - a `const` here
+    // would be canonicalized into the object the plan already holds, and identity
+    // comparison would pass a test that is supposed to be about equality.
+    final reminted = NowaveSessionFence(
+      userId: _fence.userId,
+      generation: _fence.generation,
+    );
+    expect(reminted, isNot(same(_fence)));
+    expect(plan.usable(bundle: bundle, scope: reminted, now: now), isTrue);
+    expect(plan.consume(bundle: bundle, scope: _fence, now: now), isNotNull);
+    expect(plan.consume(bundle: bundle, scope: _fence, now: now), isNull);
+  });
 
   test('a fence that names no account never reaches the minting path', () async {
     // The plan used to check `userId` was not empty itself. A plan can no longer
