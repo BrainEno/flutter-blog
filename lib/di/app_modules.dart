@@ -3,6 +3,7 @@
 import 'package:belog/core/content_source/content_source_registry.dart';
 import 'package:belog/di/content_source_modules.dart';
 import 'package:belog/di/dependency_context.dart';
+import 'package:get_it/get_it.dart';
 
 /// The modules a launch with every declared source present registers.
 ///

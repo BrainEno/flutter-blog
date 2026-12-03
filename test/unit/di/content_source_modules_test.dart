@@ -14,7 +14,9 @@ import 'package:flutter_test/flutter_test.dart';
 /// registry, which is only a real fix as long as the projection's invariants
 /// are checked. These are the assertions that make the rule fail loudly.
 void main() {
-  const localNames = [
+  // Not `const`: a collection literal with a `for` element is not a constant
+  // expression, even though every value in it comes from a const table.
+  final localNames = [
     for (final module in sourceModules)
       if (module.source == ContentSourceId.local) module.name,
   ];

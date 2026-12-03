@@ -86,7 +86,7 @@ void main() {
       // 「没有校验和」不是故障：那时还没有这个字段。它是一句必须说出来的保留。
       final written = LocalArticleCodec.encodeBackup([_article()], _now);
       final unsigned = written
-          .replaceFirst(RegExp('"checksum": "[^"]*",\s*'), '')
+          .replaceFirst(RegExp(r'"checksum": "[^"]*",\s*'), '')
           .replaceFirst('"version": 2', '"version": 1');
       final decoded = LocalArticleCodec.decodeBackup(unsigned);
       expect(decoded.version, 1);
