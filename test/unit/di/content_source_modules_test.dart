@@ -73,16 +73,24 @@ void main() {
       );
     });
 
-    test('the offline launch has a device half and no context half', () {
+    test('each projection is the table filtered by source, not by shape', () {
       final offline = ContentSourceRegistry.localOnlyLaunch;
-      // The empty context half is not an accident to tidy up: that launch has
-      // no [DependencyContext] to pass, which is why `initDependencies`
-      // returns after `registerLocalOnlyModules` instead of calling both.
-      expect(appModulesFor(offline), isEmpty);
-      // And the device half is the whole offline app - if it ever came back
-      // empty, an offline install would boot with no library and no theme.
-      final device = deviceModulesFor(offline);
-      expect(device, hasLength(localNames.length));
+      // `appModulesFor` answers "which context-shaped modules do these sources
+      // provide", and the Local rows answer it too - the offline launch simply
+      // never asks, because it has no [DependencyContext] to pass. That is why
+      // `initDependencies` returns after `registerLocalOnlyModules` instead of
+      // calling both, and why the two projections are peers rather than halves
+      // of one list.
+      expect(
+        appModulesFor(offline),
+        sourceModules
+            .where((module) => module.source == ContentSourceId.local)
+            .map((module) => module.withContext)
+            .toList(),
+      );
+      // The device half is the whole offline app: if it ever came back empty,
+      // an offline install would boot with no library and no theme.
+      expect(deviceModulesFor(offline), hasLength(localNames.length));
       expect(moduleNamesFor(offline), localNames);
     });
 
@@ -96,12 +104,11 @@ void main() {
       );
       expect(appModulesFor(full), hasLength(sourceModules.length));
       // A backend never replaces the device features, so the offline half is
-      // still there - and it is the *same* list, not a second copy to keep in
-      // step.
+      // still there - and it is the same list, not a second copy to keep in
+      // step: both projections read the same rows.
       expect(
         deviceModulesFor(full),
-        hasLength(deviceModulesFor(ContentSourceRegistry.localOnlyLaunch)),
+        deviceModulesFor(ContentSourceRegistry.localOnlyLaunch),
       );
     });
-  });
 }

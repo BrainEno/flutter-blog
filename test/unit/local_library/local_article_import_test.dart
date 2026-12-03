@@ -177,9 +177,11 @@ void main() {
         ]),
         current: [_article(id: 'local:a', title: '同题', body: '旧正文')],
       );
+      // 两行都按自己的 id 判：`local:a` 在设备上被改过 → update，`local:b` 设备上
+      // 没有 → add。要是按标题配对，`local:b` 会被读成「同题已存在」而整行丢掉。
       expect(plan.added, 1);
-      expect(plan.unchanged, 1);
-      expect(plan.updated, 0);
+      expect(plan.updated, 1);
+      expect(plan.unchanged, 0);
     });
 
     test('only the authored fields count as content', () {

@@ -71,11 +71,12 @@ void main() {
       // 说清楚边界：时间戳不是内容，改它不影响任何一行要写进库的东西；
       // 「文件被改过」这句话必须只在内容被改过时才说。
       final written = LocalArticleCodec.encodeBackup([_article()], _now);
-      // 用模式而不是字面量：`exportedAt` 写的是 UTC，`_now` 是本地时间，换一个
-      // 时区跑就对不上，那会让这条测试什么都不改却照样通过。
+      // 匹配模式而不是字面量：换掉 fixture 的时间基准（或换一个时区）就会让字面量
+      // 对不上，那等于这条测试什么都不改却照样通过。替换串里不用 `$1`：紧跟数字的
+      // `$` 会被当成组号，读到的是「第 12020 组」而不是「第 1 组后面接文本」。
       final shifted = written.replaceFirst(
-        RegExp('("exportedAt": ")[^"]*(")'),
-        r'$12020-01-01T00:00:00.000Z$2',
+        RegExp('"exportedAt": "[^"]*"'),
+        '"exportedAt": "2020-01-01T00:00:00.000Z"',
       );
       final decoded = LocalArticleCodec.decodeBackup(shifted);
       expect(decoded.checksumState, LocalArticleBackupChecksum.verified);
