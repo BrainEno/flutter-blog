@@ -108,9 +108,7 @@ class AccountSessionRepositoryImpl implements AccountSessionRepository {
   }
 
   @override
-  Future<Either<Failure, int>> revokeOtherSessions(
-    WriteScope scope,
-  ) async {
+  Future<Either<Failure, int>> revokeOtherSessions(WriteScope scope) async {
     // The domain threads an opaque `WriteScope` (ADR 0010); this is the no-wave
     // body, so the ticket becomes a fence again right here, before any request.
     final fence = NowaveSessionFence.from(scope);

@@ -165,8 +165,11 @@ void main() {
         verify(() => useCase(captureAny())).captured.single as EditUserParams;
     expect(params.uploadedAvatarUrl, url);
     expect(params.avatar, isNull);
-    expect(params.sessionFence.userId, 'u1');
-    expect(params.sessionFence.generation, 1);
+    // `EditUserParams.sessionFence` is opaque in the domain (ADR 0010); the
+    // form filled it from the session it opened with.
+    final savedFence = NowaveSessionFence.from(params.sessionFence);
+    expect(savedFence.userId, 'u1');
+    expect(savedFence.generation, 1);
   });
 
   testWidgets('session change closes the picker and hides the old form', (

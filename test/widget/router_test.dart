@@ -157,9 +157,8 @@ class SignedOutBadgeIdentity implements NowaveSessionIdentity {
 
 class SilentNotifications implements NotificationRepository {
   @override
-  Future<Either<Failure, int>> unreadCount({
-    required WriteScope fence,
-  }) async => right(0);
+  Future<Either<Failure, int>> unreadCount({required WriteScope fence}) async =>
+      right(0);
 
   @override
   Future<Either<Failure, NotificationPage>> list({
@@ -175,9 +174,8 @@ class SilentNotifications implements NotificationRepository {
   }) async => throw UnimplementedError('the profile menu never marks a row');
 
   @override
-  Future<Either<Failure, int>> markAllRead({
-    required WriteScope fence,
-  }) async => throw UnimplementedError('the profile menu never marks rows');
+  Future<Either<Failure, int>> markAllRead({required WriteScope fence}) async =>
+      throw UnimplementedError('the profile menu never marks rows');
 }
 
 /// The editorial answer the profile menu reads (#377). `denied` on purpose: the

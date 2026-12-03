@@ -95,9 +95,7 @@ class NotificationRepositoryImpl implements NotificationRepository {
   }
 
   @override
-  Future<Either<Failure, int>> markAllRead({
-    required WriteScope fence,
-  }) async {
+  Future<Either<Failure, int>> markAllRead({required WriteScope fence}) async {
     // The domain threads an opaque `WriteScope` (ADR 0010); no-wave is the
     // source this repository talks to, so it claims the ticket back here - and
     // only here. A scope from another source fails with one clear message.
@@ -118,9 +116,7 @@ class NotificationRepositoryImpl implements NotificationRepository {
   }
 
   @override
-  Future<Either<Failure, int>> unreadCount({
-    required WriteScope fence,
-  }) async {
+  Future<Either<Failure, int>> unreadCount({required WriteScope fence}) async {
     // The domain threads an opaque `WriteScope` (ADR 0010); no-wave is the
     // source this repository talks to, so it claims the ticket back here - and
     // only here. A scope from another source fails with one clear message.

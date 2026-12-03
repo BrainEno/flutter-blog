@@ -99,9 +99,7 @@ class _BadgeRepository implements NotificationRepository {
   int calls = 0;
 
   @override
-  Future<Either<Failure, int>> unreadCount({
-    required WriteScope fence,
-  }) async {
+  Future<Either<Failure, int>> unreadCount({required WriteScope fence}) async {
     calls++;
     return right(count);
   }
@@ -120,9 +118,8 @@ class _BadgeRepository implements NotificationRepository {
   }) async => throw UnimplementedError('not asked from the profile page');
 
   @override
-  Future<Either<Failure, int>> markAllRead({
-    required WriteScope fence,
-  }) async => throw UnimplementedError('not asked from the profile page');
+  Future<Either<Failure, int>> markAllRead({required WriteScope fence}) async =>
+      throw UnimplementedError('not asked from the profile page');
 }
 
 class _Harness {

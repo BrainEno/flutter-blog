@@ -51,9 +51,7 @@ class _Repository implements NotificationRepository {
   final gate = Completer<void>();
 
   @override
-  Future<Either<Failure, int>> unreadCount({
-    required WriteScope fence,
-  }) async {
+  Future<Either<Failure, int>> unreadCount({required WriteScope fence}) async {
     final nowave = NowaveSessionFence.from(fence);
     calls++;
     fences.add(nowave);
@@ -77,9 +75,8 @@ class _Repository implements NotificationRepository {
   }) async => throw UnimplementedError('the badge never marks a row read');
 
   @override
-  Future<Either<Failure, int>> markAllRead({
-    required WriteScope fence,
-  }) async => throw UnimplementedError('the badge never marks rows read');
+  Future<Either<Failure, int>> markAllRead({required WriteScope fence}) async =>
+      throw UnimplementedError('the badge never marks rows read');
 }
 
 /// Gives each count request an independent completion, so response order is
@@ -88,9 +85,7 @@ class _ControlledRepository extends _Repository {
   final pending = <Completer<Either<Failure, int>>>[];
 
   @override
-  Future<Either<Failure, int>> unreadCount({
-    required WriteScope fence,
-  }) {
+  Future<Either<Failure, int>> unreadCount({required WriteScope fence}) {
     calls++;
     fences.add(NowaveSessionFence.from(fence));
     final response = Completer<Either<Failure, int>>();

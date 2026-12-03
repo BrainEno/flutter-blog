@@ -262,9 +262,7 @@ void main() {
     // a source-neutral name before a second remote source exists is the guessing
     // ADR 0009 refuses. The way out is wiring, not abstraction: hand the identity
     // to the bloc at the composition root and let the usecase forget it.
-    const alsoNamedByDomain = {
-      'lib/features/blog/domain/usecase/comment.dart',
-    };
+    const alsoNamedByDomain = {'lib/features/blog/domain/usecase/comment.dart'};
     final seen = <String>{};
     final other = <String>{};
     for (final file in dartFilesUnder('lib/features')) {

@@ -53,9 +53,7 @@ class _Repository implements AccountSessionRepository {
   final othersPending = <Completer<Either<Failure, int>>>[];
 
   @override
-  Future<Either<Failure, List<AccountSession>>> listSessions(
-    WriteScope scope,
-  ) {
+  Future<Either<Failure, List<AccountSession>>> listSessions(WriteScope scope) {
     fences.add(NowaveSessionFence.from(scope));
     final result = Completer<Either<Failure, List<AccountSession>>>();
     pending.add(result);

@@ -110,9 +110,7 @@ class _Repository implements NotificationRepository {
   }
 
   @override
-  Future<Either<Failure, int>> markAllRead({
-    required WriteScope fence,
-  }) async {
+  Future<Either<Failure, int>> markAllRead({required WriteScope fence}) async {
     fences.add(NowaveSessionFence.from(fence));
     calls.add('markAllRead');
     if (markAllGate case final gate?) return gate.future;
@@ -124,9 +122,7 @@ class _Repository implements NotificationRepository {
   /// The inbox screen never asks for this: the list it already holds is the
   /// source of its unread count.
   @override
-  Future<Either<Failure, int>> unreadCount({
-    required WriteScope fence,
-  }) async {
+  Future<Either<Failure, int>> unreadCount({required WriteScope fence}) async {
     calls.add('unreadCount');
     return right(0);
   }

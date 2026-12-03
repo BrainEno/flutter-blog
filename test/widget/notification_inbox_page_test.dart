@@ -82,9 +82,7 @@ class _Repository implements NotificationRepository {
   }
 
   @override
-  Future<Either<Failure, int>> markAllRead({
-    required WriteScope fence,
-  }) async {
+  Future<Either<Failure, int>> markAllRead({required WriteScope fence}) async {
     calls.add('markAllRead');
     if (markAllGate case final gate?) await gate.future;
     if (markAllFailure case final failure?) return left(failure);
@@ -93,9 +91,7 @@ class _Repository implements NotificationRepository {
 
   /// The inbox counts its own page; the badge endpoint belongs to the profile.
   @override
-  Future<Either<Failure, int>> unreadCount({
-    required WriteScope fence,
-  }) async {
+  Future<Either<Failure, int>> unreadCount({required WriteScope fence}) async {
     calls.add('unreadCount');
     return right(rows.where((row) => !row.isRead).length);
   }
