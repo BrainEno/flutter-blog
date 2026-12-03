@@ -241,8 +241,7 @@ Future<LocalArticleImportReport> applyLocalArticleImport({
 /// A refusal is remembered per row instead of aborting the loop: the rows the
 /// import did not touch stay exactly as the author left them, and the report
 /// says which ones those were.
-String? _rejected(Either<Failure, LocalArticle> result) =>
-    result.fold<String?>(
-      (failure) => failure.code ?? failure.kind.name,
-      (_) => null,
-    );
+String? _rejected(Either<Failure, LocalArticle> result) => result.fold<String?>(
+  (failure) => failure.code ?? failure.kind.name,
+  (_) => null,
+);

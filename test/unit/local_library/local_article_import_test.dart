@@ -147,11 +147,7 @@ void main() {
       final plan = buildLocalArticleImportPlan(
         backup: _backup([
           _article(id: 'local:same', title: '没变', body: '一样的正文'),
-          _article(
-            id: 'local:different',
-            title: '文件里的版本',
-            body: '文件里的正文',
-          ),
+          _article(id: 'local:different', title: '文件里的版本', body: '文件里的正文'),
           _article(id: 'local:new', title: '设备上还没有的'),
         ]),
         current: library.byId.values.toList(),
@@ -292,10 +288,7 @@ void main() {
       );
       expect(report.clean, isFalse);
       expect(report.updated, 0);
-      expect(
-        report.failures.single.code,
-        LocalArticleFailureCodes.conflict,
-      );
+      expect(report.failures.single.code, LocalArticleFailureCodes.conflict);
       expect(library.byId['local:x']?.title, '作者又改了一次');
     });
 
@@ -310,10 +303,7 @@ void main() {
         repository: library,
       );
       expect(report.added, 0);
-      expect(
-        report.failures.single.code,
-        LocalArticleFailureCodes.conflict,
-      );
+      expect(report.failures.single.code, LocalArticleFailureCodes.conflict);
     });
 
     test('a file round-trips into a half-known library', () async {
@@ -354,10 +344,9 @@ void main() {
     });
 
     test('a file that fails its checksum never reaches the plan', () {
-      final file = LocalArticleCodec.encodeBackup(
-        [_article(id: 'local:one')],
-        _now,
-      ).replaceFirst('local:one', 'local:0ne');
+      final file = LocalArticleCodec.encodeBackup([
+        _article(id: 'local:one'),
+      ], _now).replaceFirst('local:one', 'local:0ne');
       expect(
         () => buildLocalArticleImportPlan(
           backup: LocalArticleCodec.decodeBackup(file),

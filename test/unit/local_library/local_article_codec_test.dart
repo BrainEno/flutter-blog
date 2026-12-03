@@ -41,10 +41,7 @@ void main() {
       expect(decoded.articles, articles);
       expect(decoded.version, LocalArticleCodec.backupVersion);
       // 新写的文件必须是「验过」的，而不是「没有校验和所以懒得看」。
-      expect(
-        decoded.checksumState,
-        LocalArticleBackupChecksum.verified,
-      );
+      expect(decoded.checksumState, LocalArticleBackupChecksum.verified);
     });
 
     test('an empty library still carries a checksum', () {
@@ -52,10 +49,7 @@ void main() {
         LocalArticleCodec.encodeBackup(const [], _now),
       );
       expect(decoded.articles, isEmpty);
-      expect(
-        decoded.checksumState,
-        LocalArticleBackupChecksum.verified,
-      );
+      expect(decoded.checksumState, LocalArticleBackupChecksum.verified);
     });
 
     test('one edited byte refuses the whole file', () {
@@ -119,7 +113,6 @@ void main() {
         ),
       );
     });
-
 
     test('rejects a file that is not a Local library backup', () {
       expect(
