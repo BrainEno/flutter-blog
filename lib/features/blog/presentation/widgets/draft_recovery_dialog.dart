@@ -34,8 +34,8 @@ Future<DraftRecoveryChoice?> showDraftRecoveryDialog(
         fromOtherBackend != null
             ? context.l10n.draftOtherBackendBody(fromOtherBackend)
             : isOlderThanPublished
-                  ? context.l10n.draftOlderBody
-                  : context.l10n.draftReplaceBody,
+            ? context.l10n.draftOlderBody
+            : context.l10n.draftReplaceBody,
       ),
       actions: [
         NoWaveButton(

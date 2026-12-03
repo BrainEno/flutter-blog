@@ -117,7 +117,13 @@ void main() {
     await db.customStatement(
       'INSERT INTO drafts(blog_id, title, content, tags, updated_at) '
       'VALUES (?, ?, ?, ?, ?)',
-      ['article', '无主草稿', '内容', jsonEncode(['test']), 1],
+      [
+        'article',
+        '无主草稿',
+        '内容',
+        jsonEncode(['test']),
+        1,
+      ],
     );
 
     expect(await here.hasUnclaimedDrafts(), isTrue);
@@ -134,10 +140,7 @@ void main() {
     await there.save(_draft('alice', null, '未命名', year: 2025));
     final here = SqliteBlogDraftStore(db, namespace: _firstBackend);
 
-    final found = await here.newestDraftFromOtherBackend(
-      null,
-      userId: 'alice',
-    );
+    final found = await here.newestDraftFromOtherBackend(null, userId: 'alice');
     expect(found!.draft.blogId, isNull);
     expect(await here.saveIfAbsent(found.draft), isTrue);
     expect((await here.load(null, userId: 'alice'))?.title, '未命名');
@@ -197,11 +200,13 @@ void main() {
     // Recovery is a copy, not a move: the other backend's launch still finds
     // its own draft, so switching back must not find nothing.
     expect((await there.load('article', userId: 'alice'))?.title, '那边那份');
-    final rows = await db.customSelect(
-      'SELECT COUNT(*) AS n FROM account_drafts '
-      'WHERE user_id = ? AND blog_id IS ?',
-      variables: [Variable<String>('alice'), Variable<String>('article')],
-    ).getSingle();
+    final rows = await db
+        .customSelect(
+          'SELECT COUNT(*) AS n FROM account_drafts '
+          'WHERE user_id = ? AND blog_id IS ?',
+          variables: [Variable<String>('alice'), Variable<String>('article')],
+        )
+        .getSingle();
     expect(rows.read<int>('n'), 2);
     // ... and this namespace cannot delete it, whatever the copy's row claims.
     expect(await here.discardIfUnchanged(found.draft), isFalse);

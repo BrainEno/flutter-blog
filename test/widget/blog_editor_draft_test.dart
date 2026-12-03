@@ -101,8 +101,8 @@ class FakeDraftStore implements BlogDraftStore {
     if (failAbsentSave) throw StateError('copy failed');
     final pending = pendingAbsentSave;
     if (pending != null) await pending.future;
-    final existing = scopedDrafts[(draft.userId, draft.blogId)] ??
-        drafts[draft.blogId];
+    final existing =
+        scopedDrafts[(draft.userId, draft.blogId)] ?? drafts[draft.blogId];
     if (existing != null && existing.userId == draft.userId) return false;
     drafts[draft.blogId] = draft;
     return true;
