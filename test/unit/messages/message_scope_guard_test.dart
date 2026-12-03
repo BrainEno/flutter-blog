@@ -130,7 +130,7 @@ void main() {
     expect(requests, 1, reason: 'the one request the rule let through');
   });
 
-  test('the self-message refusal follows the ticket too', () async {
+  test('the self-message refusal reads the ticket, not the session', () async {
     const mine = NowaveSessionFence(userId: 'user-a', generation: 1);
     expect(
       codeOf(
@@ -145,12 +145,36 @@ void main() {
     );
     expect(requests, 0);
 
-    // Same recipient, another account asking: not "yourself" any more.
-    await repository.startConversation(
-      fence: const NowaveSessionFence(userId: 'user-b', generation: 4),
-      recipientId: 'user-a',
-      idempotencyKey: 'key-2',
+    // The same ticket with another recipient is not refused by that rule.
+    expect(
+      codeOf(
+        await repository.startConversation(
+          fence: mine,
+          recipientId: 'user-b',
+          idempotencyKey: 'key-2',
+        ),
+      ),
+      isNotNull,
+      reason: 'the stubbed server answers 500; the rule stayed out of the way',
     );
     expect(requests, 1);
+
+    // The discriminator: the signed-in identity is still user-a, so a rule keyed
+    // to the *session* would refuse this one. It does not. What stops it is the
+    // client's own `_requireSessionFence`, which runs before the request is
+    // built - so the account mismatch never reaches the socket, and that is a
+    // different guard with a different message, not this rule.
+    final other = await repository.startConversation(
+      fence: const NowaveSessionFence(userId: 'user-b', generation: 4),
+      recipientId: 'user-a',
+      idempotencyKey: 'key-3',
+    );
+    expect(
+      codeOf(other),
+      isNot('messages.invalid'),
+      reason: 'not "yourself" when the ticket belongs to somebody else',
+    );
+    expect(requests, 1, reason: 'the guard that refused it never reached HTTP');
+    expect(codeOf(other), isNotNull, reason: 'it still reported a failure');
   });
 }
