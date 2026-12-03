@@ -111,4 +111,5 @@ void main() {
         deviceModulesFor(ContentSourceRegistry.localOnlyLaunch),
       );
     });
+  });
 }
