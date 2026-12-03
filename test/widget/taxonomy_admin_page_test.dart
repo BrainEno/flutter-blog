@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/common/entities/user.dart';
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/nowave/nowave_session.dart';
@@ -89,10 +90,12 @@ class _Taxonomy implements TaxonomyAdminRepository {
 
   @override
   Future<Either<Failure, TaxonomyWrite>> create({
-    required NowaveSessionFence fence,
+    required WriteScope fence,
     required TaxonomyDraft draft,
   }) {
-    creates.add(_Create(fence: fence, draft: draft));
+    // Claims the fence back at the same boundary the production body does, so
+    // the assertions on `_Create.fence` stay identity-level (ADR 0010).
+    creates.add(_Create(fence: NowaveSessionFence.from(fence), draft: draft));
     final result = Completer<Either<Failure, TaxonomyWrite>>();
     createPending.add(result);
     return result.future;
@@ -100,7 +103,7 @@ class _Taxonomy implements TaxonomyAdminRepository {
 
   @override
   Future<Either<Failure, TaxonomyWrite>> remove({
-    required NowaveSessionFence fence,
+    required WriteScope fence,
     required String id,
   }) {
     removeIds.add(id);

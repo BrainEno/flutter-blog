@@ -1,3 +1,4 @@
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/error_mapper.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/network/connection_checker.dart';
@@ -59,10 +60,15 @@ class FeaturedShelfRepositoryImpl implements FeaturedShelfRepository {
 
   @override
   Future<Either<Failure, FeaturedShelfSaveResult>> save({
-    required NowaveSessionFence fence,
+    required WriteScope fence,
     required String locale,
     required List<String> articleIds,
   }) async {
+    // Claims the no-wave fence back from the opaque scope the domain threads
+    // (ADR 0010). The local is named for what it is: from here down the values
+    // are a session identity, and a foreign token fails here rather than
+    // silently saving under the wrong account.
+    final nowave = NowaveSessionFence.from(fence);
     final problem = featuredShelfProblem(articleIds);
     if (problem != null) {
       return left(
@@ -79,8 +85,8 @@ class FeaturedShelfRepositoryImpl implements FeaturedShelfRepository {
       final data = await client.putJsonForViewerOnce(
         '/featured',
         {'articleIds': articleIds},
-        expectedUserId: fence.userId,
-        expectedSessionGeneration: fence.generation,
+        expectedUserId: nowave.userId,
+        expectedSessionGeneration: nowave.generation,
         query: {'locale': locale},
       );
       final entries = _entriesOf(data);
