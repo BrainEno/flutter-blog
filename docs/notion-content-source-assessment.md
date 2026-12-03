@@ -1,6 +1,6 @@
 # Notion 作为第二个内容源：可行性评估与实施方案
 
-> 状态：draft ｜ 最后核对：2026-12-03 @ 7e68b94 ｜ 范围：评估稿 + 部分实现——直连 Notion 数据库的运行时内容源**未实现**；编辑器内经 no-wave 后端的 Notion bundle 导入 / 导出**已实现**（#287）
+> 状态：draft ｜ 最后核对：2026-12-04 @ 41a27d8 ｜ 范围：评估稿 + 部分实现——直连 Notion 数据库的运行时内容源**未实现**；编辑器内经 no-wave 后端的 Notion bundle 导入 / 导出**已实现**（#287）
 
 > 本文仍是**评估稿**：直接读取 Notion 数据库、将它作为第二个文章内容源的方案尚未
 > 实现（以下各节描述的都是这一部分）。已经落地的是另一件事：编辑器内经 no-wave 后端的
@@ -102,7 +102,7 @@
   第二步必须失败）保持不变，改的是“领域只认识一个不透明 token”。
 - 风险：低（机械替换 + 现有 `user_edit_fence_test.dart` / `me_scoped_fence_test.dart`
   是回归网）。
-- 落地状态（2026-12-03 @ 7e68b94，**除 Notion 组外已完成**，见
+- 落地状态（2026-12-04 @ 41a27d8，**已完成**：领域侧对 `NowaveSessionFence` 的 import 归零，见
   [ADR 0010](adr/0010-domain-signatures-take-an-opaque-write-scope.md)）：9 个仓储接口
   （`blog_repository.dart`、`comment_repository.dart`、`featured_shelf_repository.dart`、
   `taxonomy_admin_repository.dart`、`message_repository.dart`、`notification_repository.dart`、
@@ -113,10 +113,12 @@
   实现的接口」，放进功能领域里会让 `core/nowave` 反向 import 功能层；② 评估把成本押在「40 个测试
   文件要改」，实测决定成本的是 mock 框架给 `any()` 造兜底值的方式（mocktail 按 `element is T` 取，
   所以注册过的 concrete fence 天然满足 `WriteScope`，mock 一行未改）；真正要改的是**手写 fake**
-  （7 个文件），它们的参数类型必须跟着接口走。名单里剩 4 个文件，全是 Notion 组：
-  `notion_import_plan.dart` 逐字段读 `userId`/`generation` 做计划等价，而 `NotionImageUploader`
-  把 fence 存成**字段**、`NotionImportRepositoryImpl` 又把它交给 plan——这三个文件与
-  `notion_export.dart` 是一个不可分的改动单元，得先回答「scope 的等价是什么」。
+  （7 个文件），它们的参数类型必须跟着接口走。Notion 组 4 个文件（`notion_export.dart`、
+  `notion_import.dart`、`notion_image_upload.dart`、`notion_import_plan.dart`）在第三片一起落地：
+  它们是一个不可分的改动单元——plan 要判断「还是不是同一张票」，`NotionImageUploader` 又把票存成
+  字段——所以先回答「scope 的等价是什么」（`NowaveSessionFence` 自己定义值相等，plan 只比较不读字段），
+  再换签名。原评估以为这一步会需要给 `WriteScope` 加成员，实测**不需要**：领域唯一需要的动作是
+  「相等吗」，而那正是零成员接口允许的问题（ADR 0010 补记 3）。
 
 ### B2 启动时只允许一个后端
 

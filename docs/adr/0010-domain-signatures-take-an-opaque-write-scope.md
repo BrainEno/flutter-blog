@@ -1,9 +1,10 @@
 # 0010 领域签名收不透明的 WriteScope，源的 session 类型留在源自己的数据层
 
-> 状态：active ｜ 最后核对：2026-12-03 @ 7e68b94
+> 状态：active ｜ 最后核对：2026-12-04 @ 41a27d8
 
-本决策：accepted（两段已落地：9 个仓储接口 + 6 个只透传的 usecase；名单里剩 4 个 Notion 领域
-文件，另有一条本 ADR 的扫描扩宽后新逮到的债，见文末补记）｜ 日期：2026-12-02 ｜ 相关：[0002 本地存储按来源命名空间隔离](0002-source-namespaced-local-storage.md)、
+本决策：accepted（三段已落地：9 个仓储接口 + 6 个只透传的 usecase + Notion 那 4 个领域文件；
+领域侧 import `NowaveSessionFence` 的数量是 **0**，棘轮因此改成硬规则，并新加一条「scope 必须
+自己实现值相等」。本 ADR 扫描扩宽后新逮到的那条债仍未清，见文末补记 3）｜ 日期：2026-12-02 ｜ 相关：[0002 本地存储按来源命名空间隔离](0002-source-namespaced-local-storage.md)、
 [0003 内容源用能力声明](0003-capability-declared-content-sources.md)、
 [0009 「源」是一等对象](0009-derive-content-sources-once-and-read-capabilities.md)、
 [多来源程序评估](../multi-source-program.md)
@@ -35,9 +36,15 @@
   `fromOrNull(scope)`。实现体里只在这一行把票换成 `NowaveSessionFence`，往下才是
   `userId`/`generation`。外来票抛 `StateError`（不是 `ArgumentError`：这是装配不一致，
   不是用户输入坏了），消息只有一份。
-- 守卫用**双向棘轮**（`test/unit/core/content_source_guard_test.dart`）：领域文件 import
+- 守卫用**双向棘轮**（`test/unit/core/content_source_guard_test.dart`）：推进期间领域文件 import
   `nowave_session_fence.dart` 必须落在名单里；名单里的文件若已经不 import 了，测试也失败。
   于是「分片推进」这件事不需要有人记得——列表自己会过期。
+- 名单清空之后它换成**硬规则**（同文件，第三片）：`lib/features/**/domain/**` 里出现那个 import
+  就是失败。为了让「扫不到」不被当成「通过」，硬规则带一条反向断言：同一个 pattern 在被允许的
+  那一层（`/data/`）必须仍然数得出文件——收窄点还在，规则才有东西可守。
+- 还加了一条**形状规则**：`lib/` 里每个 `implements WriteScope` 的类必须自己写 `operator ==` 与
+  `hashCode`。领域只许比较 scope、不许读 scope，所以「相等」只能由发票的一方定义；漏掉的后果不是
+  崩溃而是静默：默认的身份相等会把每次重建重新 mint 的票当成换人，多步流程白白作废。
 
 分片顺序：本 PR 走 `BlogRepository`、`CommentRepository`、`FeaturedShelfRepository`、
 `TaxonomyAdminRepository`（它们的领域侧只传递、不读取，且 mock 侧零改动）。
@@ -55,12 +62,15 @@
   `fence.userId`/`fence.generation` 来做计划等价比较。那里要先回答的是「scope 的等价是什么」
   （要不要给 fence 加值相等？加了会不会顺手把别处的身份比较也改成 `==`？），这是另一个决定，
   不该塞进一次「签名中性化」的改动里。其余 14 个同理，各自跟着自己的入口分片走。
+  ——那两条问句在第三片各自有了答案，见文末补记 3：加值相等，别处的身份比较**不**跟着改。
 - **等真机/第二个源到位再做**：这一片的价值正是让「第二个源」在领域层不需要新签名；等到那时做，
   就是同时改两套调用点。
 
 ## 后果
 
-- 4 个仓储接口的领域文件不再 import `core/nowave/`；调用侧（presentation、usecase）**一行未改**——
+- 4 个仓储接口的领域文件不再 import `core/nowave/`（第三片之后：整个 `lib/features/**/domain/**` 都不再
+  import `NowaveSessionFence`，只剩 `comment.dart` 那条 `NowaveSessionIdentity`，见补记 3）；调用侧
+  （presentation、usecase）**一行未改**——
   传 fence 的站点满足 `WriteScope` 参数是向上转型。这是「先加不透明类型、再换签名」这个顺序买到的东西。
 - **mock 侧零改动，原因是实测出来的**：`publish_queue_runner_test.dart` 有 20 多个
   `any(named: 'sessionFence')`，按经验这类改动会撞上「mocktail 没注册该类型的兜底值」。
@@ -94,3 +104,44 @@ Notion 四个文件整体留到「scope 的等价是什么」有答案为止。�
 `SessionEpoch` 之类的跨源名字（ADR 0009 否决过给没有第二个源的概念取名），而是进第二条名单、写明
 理由与出路（把 identity 在装配点直接交给 bloc，让 usecase 忘掉它）。名单本身仍是双向的：新增会红，
 清掉不删也会红，而 `seen` 非空那条断言保证「扫不到」不会被当成「通过」。
+
+## 补记 3：Notion 组落地，以及它要的那个决定（2026-12-04）
+
+前两片把「只透传」的都清完了，剩下的 4 个文件不是透传：`NotionImportPlan` 要回答「这张票还是不是
+我预览时那张」。所以这一片的正文不是改签名，而是回答 ADR 一开始问的那句「scope 的等价是什么」。
+
+**答案：值相等，而且只在发票那一层定义。** `NowaveSessionFence` 加了 `operator ==` / `hashCode`
+（两个字段都比），类本身改成 `final class`——不 final 的话 `other is NowaveSessionFence` 就会让一个
+带额外状态的子类与一张干净的票相等，而「身份快照被子类加料」正是这个类型最不该有的事。为什么不是
+别的两种做法：
+
+- **在 `WriteScope` 上放一个 `sameScope(Object)` 之类的方法**：那是把「什么算同一张票」写成跨源算法,
+  第二个源实现它时仍然要读自己的字段——领域只是换了个姿势读身份，0010 的整条理由会绕回来。
+- **让 plan 继续存 `NowaveSessionFence`**（把它当 Notion 功能内部的例外）：那 4 个文件里的另外 3 个
+  仍然得 import 源类型才能把值喂给它，棘轮就得给一个功能领域文件开永久豁免；而 plan 存 `Object`
+  再 `as` 回去等于把协变参数那条否决的理由重犯一遍。
+- **别处也一起改成 `==`**（例如 `comment_event.dart` 的 `props` 现在逐字段列
+  `fence?.userId, fence?.generation`）：值相等让那种写法**变成**等价的，但它读的是 presentation 层
+  自己的字段、与「领域能不能读 scope」无关，顺手统一只会把一片收口做成一片重构。它留给
+  `comment.dart` 那条接线一起收（见下）。
+
+`==` 不是纯为 plan 加的：fence 在每个读 session 的地方重新 mint（`EditorNotionCoordinator` 每次
+开表就用 `userId`/`generation` 组一张），身份相等会把「父级重建」读成「换人」，于是预览白丢。测试
+里那条 `reminted` 断言刻意从 `_fence` 的字段**运行时**取值——写成 `const` 会被规范化成同一个对象，
+身份比较也能过，那条测试就什么都没了。
+
+**顺带清掉的一条：plan 自己那句 `fence.userId.isEmpty`。** 领域文件不能读 scope，所以它要么搬进
+`WriteScope` 的 getter（否决，见上），要么删。查了实现才敢删：`NowaveApiClient.postJsonForViewerOnce`
+在建请求**之前**就跑 `matches()`，其中一条就是 `expectedUserId.isNotEmpty`，`_request` 里的
+`_requireSessionFence` 同样拒空 `userId`——而 plan 只可能从这两个调用返回的响应里 mint。原来的检查
+因此在 app 里根本到不了；`test/unit/blog/notion_import_test.dart` 里新增的那条测试钉的是**边界**给出
+的 `auth.sessionChanged`，不是请求数——检查在请求之前，请求数两种情况都是 0，分不出对错（上一轮
+`message_scope_guard_test` 就是栽在这个假设上）。
+
+**还剩什么。** `comment.dart` 的 `CreateComment` 仍持 `NowaveSessionIdentity`（fence 之外的第二条
+名单，规则 8 现在只剩它一个）。它不是透传，是**读**，出路仍是接线而不是取名。`lib/features/**/domain/**`
+对 `core/nowave/` 的 import 现在只剩它这一处，等它清掉，规则 8 也转成硬规则，那一层就与 no-wave
+彻底解绑。
+
+**未验证：无本地 Dart SDK，`flutter analyze` / `flutter test` / `dart format` 全部依赖 CI**；上面的
+「检查在请求之前」是读 `nowave_api_client.dart` 的实现得出的，不是跑出来的。
