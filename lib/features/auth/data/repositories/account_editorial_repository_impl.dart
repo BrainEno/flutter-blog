@@ -1,3 +1,4 @@
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/error_mapper.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/nowave/nowave_api_client.dart';
@@ -18,8 +19,11 @@ class AccountEditorialRepositoryImpl implements AccountEditorialRepository {
 
   @override
   Future<Either<Failure, AccountEditorialCapacity>> readCapacity(
-    NowaveSessionFence fence,
+    WriteScope scope,
   ) async {
+    // The domain threads an opaque `WriteScope` (ADR 0010); this is the no-wave
+    // body, so the ticket becomes a fence again right here, before any request.
+    final fence = NowaveSessionFence.from(scope);
     try {
       // `followRedirects: false` because this is a session-scoped read: an
       // off-origin redirect would hand the answer to a server that is not the

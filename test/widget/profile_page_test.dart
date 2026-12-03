@@ -4,9 +4,9 @@ import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/common/entities/user.dart';
 import 'package:belog/core/common/widgets/no_wave_action_row.dart';
 import 'package:belog/core/common/widgets/no_wave_avatar.dart';
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/design/components/no_wave_loading_label.dart';
 import 'package:belog/core/error/failures.dart';
-import 'package:belog/core/nowave/nowave_session_fence.dart';
 import 'package:belog/core/nowave/session/session_identity.dart';
 import 'package:belog/core/theme/app_theme_mode.dart';
 import 'package:belog/core/theme/theme.dart';
@@ -54,7 +54,7 @@ class _FakeEditorialRepository implements AccountEditorialRepository {
 
   @override
   Future<Either<Failure, AccountEditorialCapacity>> readCapacity(
-    NowaveSessionFence fence,
+    WriteScope scope,
   ) async {
     calls++;
     final answer = capacity;
@@ -99,16 +99,14 @@ class _BadgeRepository implements NotificationRepository {
   int calls = 0;
 
   @override
-  Future<Either<Failure, int>> unreadCount({
-    required NowaveSessionFence fence,
-  }) async {
+  Future<Either<Failure, int>> unreadCount({required WriteScope fence}) async {
     calls++;
     return right(count);
   }
 
   @override
   Future<Either<Failure, NotificationPage>> list({
-    required NowaveSessionFence fence,
+    required WriteScope fence,
     int limit = 50,
     String? cursor,
   }) async => right(const NotificationPage(items: [], nextCursor: null));
@@ -116,13 +114,12 @@ class _BadgeRepository implements NotificationRepository {
   @override
   Future<Either<Failure, AppNotification>> markRead(
     String id, {
-    required NowaveSessionFence fence,
+    required WriteScope fence,
   }) async => throw UnimplementedError('not asked from the profile page');
 
   @override
-  Future<Either<Failure, int>> markAllRead({
-    required NowaveSessionFence fence,
-  }) async => throw UnimplementedError('not asked from the profile page');
+  Future<Either<Failure, int>> markAllRead({required WriteScope fence}) async =>
+      throw UnimplementedError('not asked from the profile page');
 }
 
 class _Harness {

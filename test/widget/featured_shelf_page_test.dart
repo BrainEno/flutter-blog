@@ -119,7 +119,7 @@ class _Editorial implements AccountEditorialRepository {
 
   @override
   Future<Either<Failure, AccountEditorialCapacity>> readCapacity(
-    NowaveSessionFence fence,
+    WriteScope scope,
   ) async {
     calls++;
     final answer = capacity;

@@ -101,8 +101,12 @@ void main() {
       bloc.add(const CommentSubmitted(content: 'old account text'));
       await _tick();
       expect(bloc.state.submitting, isTrue);
-      expect(sent!.sessionFence!.userId, 'a');
-      expect(sent!.sessionFence!.generation, 1);
+      // `CreateCommentParams.sessionFence` is an opaque `WriteScope` (ADR 0010);
+      // the bloc fills it from the no-wave session, so reading the account back
+      // means claiming the ticket the way the implementation does.
+      final sentFence = NowaveSessionFence.from(sent!.sessionFence!);
+      expect(sentFence.userId, 'a');
+      expect(sentFence.generation, 1);
       identity.switchTo('b');
       await _tick();
       expect(bloc.state.submitting, isFalse);
@@ -132,7 +136,10 @@ void main() {
       bloc.add(const CommentSubmitted(content: 'same text'));
       await _tick();
       expect(seen.map((p) => p.idempotencyKey), ['key-0', 'key-1']);
-      expect(seen.map((p) => p.sessionFence!.userId), ['a', 'b']);
+      expect(seen.map((p) => NowaveSessionFence.from(p.sessionFence!).userId), [
+        'a',
+        'b',
+      ]);
     },
   );
 

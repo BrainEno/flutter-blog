@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/nowave/nowave_session_fence.dart';
 import 'package:belog/core/nowave/session/session_identity.dart';
@@ -137,11 +138,11 @@ class FakeMessageRepository implements MessageRepository {
 
   @override
   Future<Either<Failure, List<Conversation>>> conversations({
-    required NowaveSessionFence fence,
+    required WriteScope fence,
     int limit = 50,
   }) async {
     calls.add('conversations');
-    fences.add(fence);
+    fences.add(NowaveSessionFence.from(fence));
     final gate = conversationsGate;
     if (gate != null) await gate.future;
     final failure = conversationsFailure;
@@ -152,10 +153,10 @@ class FakeMessageRepository implements MessageRepository {
   @override
   Future<Either<Failure, Conversation>> conversation(
     String conversationId, {
-    required NowaveSessionFence fence,
+    required WriteScope fence,
   }) async {
     calls.add('conversation:$conversationId');
-    fences.add(fence);
+    fences.add(NowaveSessionFence.from(fence));
     final failure = conversationFailure;
     if (failure != null) return left(failure);
     final conversation = conversationResult;
@@ -171,12 +172,12 @@ class FakeMessageRepository implements MessageRepository {
   @override
   Future<Either<Failure, List<ConversationMessage>>> messages(
     String conversationId, {
-    required NowaveSessionFence fence,
+    required WriteScope fence,
     int limit = 100,
     String? before,
   }) async {
     calls.add('messages:$conversationId');
-    fences.add(fence);
+    fences.add(NowaveSessionFence.from(fence));
     beforeCursors.add(before);
     final failure = messagesFailure;
     if (failure != null) return left(failure);
@@ -186,10 +187,10 @@ class FakeMessageRepository implements MessageRepository {
   @override
   Future<Either<Failure, bool>> markRead(
     String conversationId, {
-    required NowaveSessionFence fence,
+    required WriteScope fence,
   }) async {
     calls.add('markRead:$conversationId');
-    fences.add(fence);
+    fences.add(NowaveSessionFence.from(fence));
     final failure = markReadFailure;
     if (failure != null) return left(failure);
     return right(markReadResult);
@@ -198,12 +199,12 @@ class FakeMessageRepository implements MessageRepository {
   @override
   Future<Either<Failure, Conversation>> updateParticipants(
     String conversationId, {
-    required NowaveSessionFence fence,
+    required WriteScope fence,
     List<String> addUserIds = const [],
     List<String> removeUserIds = const [],
   }) async {
     calls.add('updateParticipants:$conversationId');
-    fences.add(fence);
+    fences.add(NowaveSessionFence.from(fence));
     participantUpdateRequests.add((
       id: conversationId,
       addUserIds: List.unmodifiable(addUserIds),
@@ -240,10 +241,10 @@ class FakeMessageRepository implements MessageRepository {
   @override
   Future<Either<Failure, bool>> deleteConversation(
     String conversationId, {
-    required NowaveSessionFence fence,
+    required WriteScope fence,
   }) async {
     calls.add('delete:$conversationId');
-    fences.add(fence);
+    fences.add(NowaveSessionFence.from(fence));
     deletedConversationIds.add(conversationId);
     final gate = deleteConversationGate;
     if (gate != null) await gate.future;
@@ -254,12 +255,12 @@ class FakeMessageRepository implements MessageRepository {
 
   @override
   Future<Either<Failure, Conversation>> startConversation({
-    required NowaveSessionFence fence,
+    required WriteScope fence,
     required String recipientId,
     required String idempotencyKey,
   }) async {
     calls.add('start:$recipientId');
-    fences.add(fence);
+    fences.add(NowaveSessionFence.from(fence));
     startRequests.add((recipient: recipientId, key: idempotencyKey));
     final failure = startFailure;
     if (failure != null) return left(failure);
@@ -269,12 +270,12 @@ class FakeMessageRepository implements MessageRepository {
   @override
   Future<Either<Failure, ConversationMessage>> sendMessage(
     String conversationId, {
-    required NowaveSessionFence fence,
+    required WriteScope fence,
     required String body,
     required String idempotencyKey,
   }) async {
     calls.add('send:$conversationId');
-    fences.add(fence);
+    fences.add(NowaveSessionFence.from(fence));
     sendRequests.add((body: body, key: idempotencyKey));
     final failure = sendFailure;
     if (failure != null) return left(failure);

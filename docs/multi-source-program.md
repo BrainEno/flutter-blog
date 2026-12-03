@@ -1,6 +1,6 @@
 # 多来源、本地优先：程序评估与分期计划
 
-> 状态：draft ｜ 最后核对：2026-12-01 @ f22f585
+> 状态：draft ｜ 最后核对：2026-12-03 @ 7e68b94
 
 本页回答一个问题：**「把本 App 升级成支持 no-wave / Notion / 本地三种独立内容源的统一
 写作客户端」这件事，在当前代码里到底缺什么、什么已经在了、什么必须 owner 先决定**。
@@ -135,10 +135,21 @@ Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
   在自己的边界上用 `NowaveSessionFence.from` / `fromOrNull` 认回票，外来票抛 `StateError`。
   调用侧一行未改（向上转型），mock 侧也一行未改——mocktail 的 `_getFallbackValue<T>()` 用
   `element is T` 匹配，注册过的 concrete fence 满足任何父类型（这条实测结论写进 ADR 0010，是给
-  后续分片省一次「先猜框架行为」的循环）。剩下 15 个领域文件由 `content_source_guard_test.dart`
-  的**双向棘轮**名单管着：领域新增文件 import 那个类型会失败，名单里的文件改完不删也会失败。
+  后续分片省一次「先猜框架行为」的循环）。第一次推送时剩下 15 个领域文件由
+  `content_source_guard_test.dart` 的**双向棘轮**名单管着：领域新增文件 import 那个类型会失败，
+  名单里的文件改完不删也会失败。
   「presentation 层与 40 个测试文件跟着改」这个预估方向错了：真正的分片边界是「谁在领域里**读**
   这个类型」（`notion_import_plan.dart` 要先决定 scope 的等价），不是文件数。
+- P0-4 第二片**已落地**（同一 ADR）：`message`、`notification`、`account_session`、`user`、
+  `account_editorial` 五个仓储接口与六个透传 usecase 换成 `WriteScope`，五个 no-wave 实现体各自
+  在第一行用 `NowaveSessionFence.from` 认回票（`message_repository_impl` 里「不能把自己加进/踢出
+  会话」这类**业务规则读值**留在实现体，不冒充领域规则；`test/unit/messages/message_scope_guard_test.dart`
+  钉住「外来票在请求发出前就被拒」与「规则跟着票走、不跟着当前会话走」）；7 个手写 fake 跟着改签名，
+  mock 侧仍然零改动。棘轮从「不看 fence」扩成「不看 `core/nowave/` 的任何东西」，扩完立刻逮到一处
+  **文档没记**的洞：`comment.dart` 的 `CreateComment` 持有 `NowaveSessionIdentity`，让 comment bloc
+  能订 `identityChanges` 并在每个 await 后比 `activeUserId`/`sessionGeneration`。它被记进第二条名单
+  而不是就地抽象——给「身份变了没有」取一个跨源名字，正是 ADR 0009 否决过的预支；出路是接线
+  （DI 直接把 identity 交给 bloc，让 usecase 忘掉它），不是加抽象。
 
 **P1 Local 成为一等数据源（3 个 PR）**
 

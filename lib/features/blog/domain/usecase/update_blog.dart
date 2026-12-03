@@ -1,5 +1,5 @@
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/failures.dart';
-import 'package:belog/core/nowave/nowave_session_fence.dart';
 import 'package:belog/core/usecase/usecase.dart';
 import 'package:belog/features/blog/domain/entities/article_revision.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
@@ -43,7 +43,7 @@ class UpdateBlogParams {
   final String title;
   final String content;
   final List<String> tags;
-  final NowaveSessionFence sessionFence;
+  final WriteScope sessionFence;
 
   /// The edition this save belongs to (the article's own `locale`). Null means
   /// the current content language; naming the wrong one rewrites the wrong

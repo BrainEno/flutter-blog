@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/nowave/nowave_session_fence.dart';
 import 'package:belog/features/messages/domain/entities/conversation.dart';
@@ -20,16 +21,20 @@ class _Repository extends FakeMessageRepository {
 
   @override
   Future<Either<Failure, List<Conversation>>> conversations({
-    required NowaveSessionFence fence,
+    required WriteScope fence,
     int limit = 50,
   }) async {
+    // The repository interface takes the opaque scope (ADR 0010); this fake
+    // narrows it exactly where the no-wave implementation does, so the two
+    // assertions below still name the account rather than any ticket.
+    final nowave = NowaveSessionFence.from(fence);
     calls.add('conversations');
-    fences.add(fence);
+    fences.add(nowave);
     limits.add(limit);
-    if (fence.userId == gateUser) await gate.future;
+    if (nowave.userId == gateUser) await gate.future;
     final failure = conversationsFailure;
     if (failure != null) return left(failure);
-    return right(conversationsByUser[fence.userId] ?? conversationsResult);
+    return right(conversationsByUser[nowave.userId] ?? conversationsResult);
   }
 }
 

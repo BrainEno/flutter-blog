@@ -1,5 +1,5 @@
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/failures.dart';
-import 'package:belog/core/nowave/nowave_session_fence.dart';
 import 'package:belog/features/auth/domain/account_editorial_capacity.dart';
 import 'package:fpdart/fpdart.dart';
 
@@ -9,13 +9,13 @@ import 'package:fpdart/fpdart.dart';
 /// same reason the session list is: one narrow, fenced read that a screen can
 /// hold without pulling the whole sign-in contract into a test double.
 abstract interface class AccountEditorialRepository {
-  /// Asks `GET /me` who this account is, fenced to the [fence] that asked.
+  /// Asks `GET /me` who this account is, scoped to the [scope] that asked.
   ///
   /// A failure is reported as a [Failure] instead of [AccountEditorialCapacity
   /// .unknown]: "the request did not answer" and "the answer named no role"
   /// are different facts, and a screen that guessed from the first would keep
   /// an entry point alive on a network that can no longer justify it.
   Future<Either<Failure, AccountEditorialCapacity>> readCapacity(
-    NowaveSessionFence fence,
+    WriteScope scope,
   );
 }

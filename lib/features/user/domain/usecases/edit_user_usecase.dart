@@ -1,6 +1,6 @@
 import 'package:belog/core/common/entities/user.dart';
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/failures.dart';
-import 'package:belog/core/nowave/nowave_session_fence.dart';
 import 'package:belog/core/usecase/usecase.dart';
 import 'package:belog/features/user/domain/repositories/user_repository.dart';
 import 'package:fpdart/fpdart.dart';
@@ -37,10 +37,11 @@ class EditUserParams {
   final String bio;
   final String website;
 
-  /// The account that opened the form (see `EditUserParams` callers): carried
-  /// through the profile read, the avatar upload and the profile write so a
-  /// switch in between cannot redirect the save into another account (#104).
-  final NowaveSessionFence sessionFence;
+  /// The scope the form was opened with: carried through the profile read, the
+  /// avatar upload and the profile write so a switch in between cannot redirect
+  /// the save into another account (#104). The domain hands it on without being
+  /// able to read it - see ADR 0010.
+  final WriteScope sessionFence;
 
   EditUserParams({
     required this.userId,

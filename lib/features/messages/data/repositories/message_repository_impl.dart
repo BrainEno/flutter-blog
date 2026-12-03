@@ -1,4 +1,5 @@
 import 'package:belog/core/config/app_limits.dart';
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/error_mapper.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/nowave/nowave_api_client.dart';
@@ -31,15 +32,19 @@ class MessageRepositoryImpl implements MessageRepository {
 
   @override
   Future<Either<Failure, List<Conversation>>> conversations({
-    required NowaveSessionFence fence,
+    required WriteScope fence,
     int limit = AppLimits.conversationPageSize,
   }) async {
+    // The domain threads an opaque `WriteScope` (ADR 0010); no-wave is the
+    // source this repository talks to, so it claims the ticket back here - and
+    // only here. A scope from another source fails with one clear message.
+    final nowave = NowaveSessionFence.from(fence);
     final bounded = _bound(limit);
     try {
       final data = await client.getJson(
         '/conversations',
         query: {'limit': '$bounded'},
-        sessionFence: fence,
+        sessionFence: nowave,
         followRedirects: false,
       );
       if (data is! List || data.length > bounded) {
@@ -54,14 +59,18 @@ class MessageRepositoryImpl implements MessageRepository {
   @override
   Future<Either<Failure, Conversation>> conversation(
     String conversationId, {
-    required NowaveSessionFence fence,
+    required WriteScope fence,
   }) async {
+    // The domain threads an opaque `WriteScope` (ADR 0010); no-wave is the
+    // source this repository talks to, so it claims the ticket back here - and
+    // only here. A scope from another source fails with one clear message.
+    final nowave = NowaveSessionFence.from(fence);
     final invalid = _invalidConversationId(conversationId);
     if (invalid != null) return left(invalid);
     try {
       final data = await client.getJson(
         '/conversations/${Uri.encodeComponent(conversationId)}',
-        sessionFence: fence,
+        sessionFence: nowave,
         followRedirects: false,
       );
       return right(conversationFromRow(data));
@@ -73,10 +82,14 @@ class MessageRepositoryImpl implements MessageRepository {
   @override
   Future<Either<Failure, List<ConversationMessage>>> messages(
     String conversationId, {
-    required NowaveSessionFence fence,
+    required WriteScope fence,
     int limit = AppLimits.messagePageSize,
     String? before,
   }) async {
+    // The domain threads an opaque `WriteScope` (ADR 0010); no-wave is the
+    // source this repository talks to, so it claims the ticket back here - and
+    // only here. A scope from another source fails with one clear message.
+    final nowave = NowaveSessionFence.from(fence);
     final invalid = _invalidConversationId(conversationId);
     if (invalid != null) return left(invalid);
     if (before != null && before.isEmpty) {
@@ -95,7 +108,7 @@ class MessageRepositoryImpl implements MessageRepository {
       final data = await client.getJson(
         '/conversations/${Uri.encodeComponent(conversationId)}/messages',
         query: {'limit': '$bounded', 'before': ?before},
-        sessionFence: fence,
+        sessionFence: nowave,
         followRedirects: false,
       );
       if (data is! List || data.length > bounded) {
@@ -110,15 +123,19 @@ class MessageRepositoryImpl implements MessageRepository {
   @override
   Future<Either<Failure, bool>> markRead(
     String conversationId, {
-    required NowaveSessionFence fence,
+    required WriteScope fence,
   }) async {
+    // The domain threads an opaque `WriteScope` (ADR 0010); no-wave is the
+    // source this repository talks to, so it claims the ticket back here - and
+    // only here. A scope from another source fails with one clear message.
+    final nowave = NowaveSessionFence.from(fence);
     final invalid = _invalidConversationId(conversationId);
     if (invalid != null) return left(invalid);
     try {
       final data = await client.putJson(
         '/conversations/${Uri.encodeComponent(conversationId)}/read',
         null,
-        sessionFence: fence,
+        sessionFence: nowave,
       );
       if (data is! bool) {
         // Anything but an explicit `true` would let the screen say "read"
@@ -134,14 +151,18 @@ class MessageRepositoryImpl implements MessageRepository {
   @override
   Future<Either<Failure, bool>> deleteConversation(
     String conversationId, {
-    required NowaveSessionFence fence,
+    required WriteScope fence,
   }) async {
+    // The domain threads an opaque `WriteScope` (ADR 0010); no-wave is the
+    // source this repository talks to, so it claims the ticket back here - and
+    // only here. A scope from another source fails with one clear message.
+    final nowave = NowaveSessionFence.from(fence);
     final invalid = _invalidConversationId(conversationId);
     if (invalid != null) return left(invalid);
     try {
       final data = await client.deleteJson(
         '/conversations/${Uri.encodeComponent(conversationId)}',
-        sessionFence: fence,
+        sessionFence: nowave,
         followRedirects: false,
       );
       if (data is! bool) {
@@ -158,25 +179,29 @@ class MessageRepositoryImpl implements MessageRepository {
   @override
   Future<Either<Failure, Conversation>> updateParticipants(
     String conversationId, {
-    required NowaveSessionFence fence,
+    required WriteScope fence,
     List<String> addUserIds = const [],
     List<String> removeUserIds = const [],
   }) async {
+    // The domain threads an opaque `WriteScope` (ADR 0010); no-wave is the
+    // source this repository talks to, so it claims the ticket back here - and
+    // only here. A scope from another source fails with one clear message.
+    final nowave = NowaveSessionFence.from(fence);
     final invalid = _invalidConversationId(conversationId);
     if (invalid != null) return left(invalid);
     final removeIds = removeUserIds.toSet();
     if (_invalidParticipantIds(addUserIds) ||
         _invalidParticipantIds(removeUserIds) ||
         addUserIds.any(removeIds.contains) ||
-        addUserIds.contains(fence.userId) ||
-        removeUserIds.contains(fence.userId)) {
+        addUserIds.contains(nowave.userId) ||
+        removeUserIds.contains(nowave.userId)) {
       return left(_invalidParticipantUpdate());
     }
     try {
       final data = await client.patchJson(
         '/conversations/${Uri.encodeComponent(conversationId)}/participants',
         {'addUserIds': addUserIds, 'removeUserIds': removeUserIds},
-        sessionFence: fence,
+        sessionFence: nowave,
         followRedirects: false,
       );
       return right(conversationFromRow(data));
@@ -189,10 +214,14 @@ class MessageRepositoryImpl implements MessageRepository {
 
   @override
   Future<Either<Failure, Conversation>> startConversation({
-    required NowaveSessionFence fence,
+    required WriteScope fence,
     required String recipientId,
     required String idempotencyKey,
   }) async {
+    // The domain threads an opaque `WriteScope` (ADR 0010); no-wave is the
+    // source this repository talks to, so it claims the ticket back here - and
+    // only here. A scope from another source fails with one clear message.
+    final nowave = NowaveSessionFence.from(fence);
     if (recipientId.isEmpty ||
         recipientId.trim() != recipientId ||
         recipientId.length > maxUserIdLength) {
@@ -204,7 +233,7 @@ class MessageRepositoryImpl implements MessageRepository {
         ),
       );
     }
-    if (recipientId == fence.userId) {
+    if (recipientId == nowave.userId) {
       // Talking to yourself is not a private message; refusing here keeps the
       // server from having to answer a nonsensical conversation.
       return left(
@@ -231,7 +260,7 @@ class MessageRepositoryImpl implements MessageRepository {
           'participantIds': [recipientId],
         },
         extraHeaders: {'Idempotency-Key': idempotencyKey},
-        sessionFence: fence,
+        sessionFence: nowave,
       );
       return right(conversationFromRow(data));
     } catch (error) {
@@ -242,10 +271,14 @@ class MessageRepositoryImpl implements MessageRepository {
   @override
   Future<Either<Failure, ConversationMessage>> sendMessage(
     String conversationId, {
-    required NowaveSessionFence fence,
+    required WriteScope fence,
     required String body,
     required String idempotencyKey,
   }) async {
+    // The domain threads an opaque `WriteScope` (ADR 0010); no-wave is the
+    // source this repository talks to, so it claims the ticket back here - and
+    // only here. A scope from another source fails with one clear message.
+    final nowave = NowaveSessionFence.from(fence);
     final invalid = _invalidConversationId(conversationId);
     if (invalid != null) return left(invalid);
     if (body.isEmpty || body.trim() != body || body.length > maxMessageLength) {
@@ -271,7 +304,7 @@ class MessageRepositoryImpl implements MessageRepository {
         '/conversations/${Uri.encodeComponent(conversationId)}/messages',
         {'body': body},
         extraHeaders: {'Idempotency-Key': idempotencyKey},
-        sessionFence: fence,
+        sessionFence: nowave,
       );
       return right(messageFromRow(data));
     } catch (error) {

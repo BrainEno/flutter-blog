@@ -1,20 +1,20 @@
 import 'package:belog/core/config/app_limits.dart';
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/failures.dart';
-import 'package:belog/core/nowave/nowave_session_fence.dart';
 import 'package:belog/features/messages/domain/entities/conversation.dart';
 import 'package:belog/features/messages/domain/entities/conversation_message.dart';
 import 'package:fpdart/fpdart.dart';
 
 /// The signed-in account's private conversations (`conversations*`).
 ///
-/// Every call takes a [NowaveSessionFence]: a conversation belongs to one
-/// account pair, and a response that arrives after a sign-in switch must not be
-/// adopted by whoever replaced it. Nothing here is persisted.
+/// Every call takes the [WriteScope] the call belongs to: a conversation belongs
+/// to one account pair, and a response that arrives after a sign-in switch must
+/// not be adopted by whoever replaced it. Nothing here is persisted.
 abstract interface class MessageRepository {
   /// The member's conversations, newest activity first. The server caps a page
   /// at 100 and has no cursor, so this is the newest window only.
   Future<Either<Failure, List<Conversation>>> conversations({
-    required NowaveSessionFence fence,
+    required WriteScope fence,
     int limit = AppLimits.conversationPageSize,
   });
 
@@ -24,14 +24,14 @@ abstract interface class MessageRepository {
   /// does not exist; membership is not something the server lets anyone probe.
   Future<Either<Failure, Conversation>> conversation(
     String conversationId, {
-    required NowaveSessionFence fence,
+    required WriteScope fence,
   });
 
   /// One page of messages, oldest first. [before] is the id of the oldest
   /// message already on screen; older pages are addressed by it.
   Future<Either<Failure, List<ConversationMessage>>> messages(
     String conversationId, {
-    required NowaveSessionFence fence,
+    required WriteScope fence,
     int limit = AppLimits.messagePageSize,
     String? before,
   });
@@ -43,7 +43,7 @@ abstract interface class MessageRepository {
   /// loaded. That is why the app makes this an explicit action.
   Future<Either<Failure, bool>> markRead(
     String conversationId, {
-    required NowaveSessionFence fence,
+    required WriteScope fence,
   });
 
   /// Permanently deletes a conversation for every participant.
@@ -52,7 +52,7 @@ abstract interface class MessageRepository {
   /// gone; callers must not treat it as a successful delete.
   Future<Either<Failure, bool>> deleteConversation(
     String conversationId, {
-    required NowaveSessionFence fence,
+    required WriteScope fence,
   });
 
   /// Adds or removes conversation members; only the creator may manage them.
@@ -61,7 +61,7 @@ abstract interface class MessageRepository {
   /// The endpoint accepts at most 20 distinct IDs in either list.
   Future<Either<Failure, Conversation>> updateParticipants(
     String conversationId, {
-    required NowaveSessionFence fence,
+    required WriteScope fence,
     List<String> addUserIds = const [],
     List<String> removeUserIds = const [],
   });
@@ -73,7 +73,7 @@ abstract interface class MessageRepository {
   /// keep it while retrying the same intent, or a lost response becomes a
   /// second conversation.
   Future<Either<Failure, Conversation>> startConversation({
-    required NowaveSessionFence fence,
+    required WriteScope fence,
     required String recipientId,
     required String idempotencyKey,
   });
@@ -85,7 +85,7 @@ abstract interface class MessageRepository {
   /// `duplicate` flag says the server replayed an earlier write.
   Future<Either<Failure, ConversationMessage>> sendMessage(
     String conversationId, {
-    required NowaveSessionFence fence,
+    required WriteScope fence,
     required String body,
     required String idempotencyKey,
   });

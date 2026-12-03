@@ -1,5 +1,5 @@
+import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/failures.dart';
-import 'package:belog/core/nowave/nowave_session_fence.dart';
 import 'package:belog/core/nowave/session/session_identity.dart';
 import 'package:belog/core/usecase/usecase.dart';
 import 'package:belog/features/blog/domain/entities/comment.dart';
@@ -42,7 +42,7 @@ class CreateCommentParams {
   final String content;
   final String? parentCommentId;
   final String idempotencyKey;
-  final NowaveSessionFence? sessionFence;
+  final WriteScope? sessionFence;
 
   CreateCommentParams({
     required this.slug,
@@ -54,7 +54,7 @@ class CreateCommentParams {
 }
 
 /// Write boundary for a comment correction. The server checks authorship; the
-/// local fence prevents a dialog opened in one session from using another.
+/// scope check prevents a dialog opened in one session from using another.
 class EditComment {
   const EditComment(this.commentRepository);
   final CommentRepository commentRepository;
@@ -62,7 +62,7 @@ class EditComment {
   Future<Either<Failure, Comment>> call({
     required String commentId,
     required String content,
-    required NowaveSessionFence sessionFence,
+    required WriteScope sessionFence,
   }) => commentRepository.editComment(
     commentId: commentId,
     content: content,
@@ -77,7 +77,7 @@ class DeleteComment implements UseCase<void, String> {
   @override
   Future<Either<Failure, void>> call(
     String commentId, {
-    NowaveSessionFence? sessionFence,
+    WriteScope? sessionFence,
   }) {
     if (sessionFence == null) return Future.value(left(Failure.auth('请先登录账户')));
     return commentRepository.deleteComment(

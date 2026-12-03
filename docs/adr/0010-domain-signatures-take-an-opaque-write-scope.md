@@ -1,9 +1,9 @@
 # 0010 领域签名收不透明的 WriteScope，源的 session 类型留在源自己的数据层
 
-> 状态：active ｜ 最后核对：2026-12-02 @ dd79c0d
+> 状态：active ｜ 最后核对：2026-12-03 @ 7e68b94
 
-本决策：accepted（第一段已落地：4 个 blog 仓储接口；其余 15 个领域文件按分片跟进）｜
-日期：2026-12-02 ｜ 相关：[0002 本地存储按来源命名空间隔离](0002-source-namespaced-local-storage.md)、
+本决策：accepted（两段已落地：9 个仓储接口 + 6 个只透传的 usecase；名单里剩 4 个 Notion 领域
+文件，另有一条本 ADR 的扫描扩宽后新逮到的债，见文末补记）｜ 日期：2026-12-02 ｜ 相关：[0002 本地存储按来源命名空间隔离](0002-source-namespaced-local-storage.md)、
 [0003 内容源用能力声明](0003-capability-declared-content-sources.md)、
 [0009 「源」是一等对象](0009-derive-content-sources-once-and-read-capabilities.md)、
 [多来源程序评估](../multi-source-program.md)
@@ -76,3 +76,21 @@
   调用方选实现）。这一点写在 `from` 的文档注释里；棘轮保证领域侧不会先偷偷长出第二个版本。
 - 未验证：本轮无 Dart SDK 可用，`flutter analyze`/`flutter test`/`dart format` 全部依赖 CI；
   「mock 侧零改动」这一条也是 CI 的 `flutter test` 判定，不是本地跑出来的。
+
+## 补记：第二片落地的两件事（2026-12-03）
+
+**分片边界由「谁实现这个接口」决定，不由「谁出现这个类型名」决定。** 原计划把四个 usecase 与
+`notion_image_upload.dart` 放在同一片（都只是透传）。读代码后拆开：usecase 的 params 字段一旦改成
+`WriteScope`，它转手调用的那个接口就必须先接受 `WriteScope`，否则是向下转型——所以 `EditUserParams`
+必须跟着 `UserRepository` 走，而不是跟着「改动大小」走；`NotionImageUploader` 把 fence 存成字段并
+交给 `NotionImportRepository`，就与那个接口绑成同一个改动单元，而该接口又把值交给 plan 去读，于是
+Notion 四个文件整体留到「scope 的等价是什么」有答案为止。名单从 15 缩到 4，剩的都是这一组。
+
+**棘轮的第二条：不看 fence，看 `core/nowave/` 的一切。** 只盯一个文件名，规则就只是关于那个文件的。
+把扫描扩到整个 `core/nowave/`（fence 自己那条名单除外，避免同一文件被两条规则重复计数）之后，第一个
+被逮到的就是文档里没有的：`lib/features/blog/domain/usecase/comment.dart` 的 `CreateComment` 持有
+`NowaveSessionIdentity`——`comment_bloc` 靠它订 `identityChanges`、在每个 await 之后比
+`activeUserId`/`sessionGeneration`。这是**读**，不是透传，处理方式与 plan 那条一样：不就地发明
+`SessionEpoch` 之类的跨源名字（ADR 0009 否决过给没有第二个源的概念取名），而是进第二条名单、写明
+理由与出路（把 identity 在装配点直接交给 bloc，让 usecase 忘掉它）。名单本身仍是双向的：新增会红，
+清掉不删也会红，而 `seen` 非空那条断言保证「扫不到」不会被当成「通过」。

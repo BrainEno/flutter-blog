@@ -4,8 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/source_files.dart';
 
-/// Two rules that keep the source layer from decaying into the thing it
-/// replaced, both from ADR 0003/0009:
+/// The rules that keep the source layer from decaying into the thing it
+/// replaced, all of them ADR 0002/0003/0009/0010 with a scan behind them:
 ///
 /// 1. `StartupMode` is not a branch condition. It records what the composition
 ///    root decided about `API_BASE_URL`; consumers ask the registry for the
@@ -16,10 +16,19 @@ import '../../support/source_files.dart';
 ///    `ContentSourceCapabilities` field names become a contract; a field nobody
 ///    reads is a permanently misleading claim ("this source has no comments" -
 ///    said by code that never checks).
+/// 3. The namespace derivation has one caller set, no store re-derives or
+///    normalizes an origin for itself, and the composition root hands every
+///    store the same expression (ADR 0002, ADR 0009).
+/// 4. A `domain/` file may not name a source's session types - neither the
+///    fence itself nor anything else under `core/nowave/`. Both lists are
+///    ratchets in both directions, so a shard that finishes a file has to say
+///    so here (ADR 0010).
 ///
-/// Both are freeze-not-migrate in the same shape as
+/// All are freeze-not-migrate in the same shape as
 /// `test/unit/design/component_usage_guard_test.dart`: they fail on new
 /// violations and on speculative declarations, so the layer cannot be half-built.
+/// The last test pins the fingerprints the scans match on, because a guard that
+/// stopped matching is indistinguishable from a rule that passed.
 void main() {
   test('nobody branches on the launch mode outside the mode itself', () {
     final offenders = <String>[];
@@ -186,27 +195,21 @@ void main() {
     // to be source-neutral, and every later source then needs a parallel
     // signature instead of issuing its own `WriteScope`.
     //
-    // Four blog repositories are fenced by the opaque scope now. The list is a
-    // ratchet in both directions: a new file that imports the fence fails, and a
-    // shard that frees one has to delete it here - so the list cannot quietly stop
-    // matching the tree, and "the scan still sees its scope" is proved by the
-    // last expect rather than asserted.
+    // Eleven files left this list in the second shard; every repository
+    // interface and usecase that only *carried* a fence now carries a scope.
+    // What is left is the Notion group, and it is left for a reason that is not
+    // size: `NotionImportRepositoryImpl` hands the token to `NotionImportPlan`,
+    // which reads `userId` and `generation` to decide whether a preview plan is
+    // still the plan for *this* session. Widening that pair without deciding what
+    // scope equality means would move the read into a `WriteScope` getter - the
+    // second source's identity model, guessed. The list stays a ratchet in both
+    // directions: a new file that imports the fence fails, and a shard that frees
+    // one has to delete it here.
     const stillNamingTheFence = {
-      'lib/features/auth/domain/repository/account_editorial_repository.dart',
       'lib/features/blog/domain/notion_export/notion_export.dart',
       'lib/features/blog/domain/notion_import/notion_image_upload.dart',
       'lib/features/blog/domain/notion_import/notion_import.dart',
       'lib/features/blog/domain/notion_import/notion_import_plan.dart',
-      'lib/features/blog/domain/usecase/comment.dart',
-      'lib/features/blog/domain/usecase/update_blog.dart',
-      'lib/features/blog/domain/usecase/upload_article_image.dart',
-      'lib/features/blog/domain/usecase/upload_blog.dart',
-      'lib/features/messages/domain/repositories/message_repository.dart',
-      'lib/features/notifications/domain/repositories/notification_repository.dart',
-      'lib/features/user/domain/repositories/account_session_repository.dart',
-      'lib/features/user/domain/repositories/user_repository.dart',
-      'lib/features/user/domain/usecases/edit_user_usecase.dart',
-      'lib/features/user/domain/usecases/get_user_media_library_page.dart',
     };
     final found = <String>{};
     for (final file in dartFilesUnder('lib/features')) {
@@ -245,6 +248,58 @@ void main() {
     );
   });
 
+  test('a domain file does not lean on another nowave abstraction', () {
+    // The fence is not the only no-wave type a domain file could reach for, and
+    // a rule that names one file is a rule about that file. This is the same
+    // ratchet widened to everything under `core/nowave/`, because the second
+    // shard found one by reading the tree instead of the plan: `CreateComment`
+    // holds a `NowaveSessionIdentity`, so a signature nobody flagged still
+    // required the no-wave session layer.
+    //
+    // It stays listed rather than fixed mid-shard. The comment bloc subscribes to
+    // `identityChanges` and compares `activeUserId` / `sessionGeneration` after
+    // every await; that is a *read* of the source's identity model, and giving it
+    // a source-neutral name before a second remote source exists is the guessing
+    // ADR 0009 refuses. The way out is wiring, not abstraction: hand the identity
+    // to the bloc at the composition root and let the usecase forget it.
+    const alsoNamedByDomain = {'lib/features/blog/domain/usecase/comment.dart'};
+    final seen = <String>{};
+    final other = <String>{};
+    for (final file in dartFilesUnder('lib/features')) {
+      final path = file.path.replaceAll(Platform.pathSeparator, '/');
+      if (!path.contains('/domain/')) continue;
+      for (final line in file.readAsLinesSync()) {
+        if (!line.contains("package:belog/core/nowave/")) continue;
+        seen.add(path);
+        if (_nowaveImport.hasMatch(line)) other.add(path);
+      }
+    }
+
+    final added = other.difference(alsoNamedByDomain).toList()..sort();
+    expect(
+      added,
+      isEmpty,
+      reason:
+          'a domain file may thread an opaque WriteScope and nothing else from '
+          'one source; naming another of its types in the domain needs the '
+          'reason this list carries. Offenders:\n${added.join('\n')}',
+    );
+    final stale = alsoNamedByDomain.difference(other).toList()..sort();
+    expect(
+      stale,
+      isEmpty,
+      reason:
+          'these files stopped importing another nowave type, so the list is '
+          'stale - delete them, which is the point of having one: '
+          '${stale.join(', ')}',
+    );
+    expect(
+      seen,
+      isNotEmpty,
+      reason: 'the scan matched no import at all, so it is not scanning',
+    );
+  });
+
   test('the scan still sees its scope', () {
     expect(dartFilesUnder('lib').length, greaterThan(50));
     expect(
@@ -277,6 +332,21 @@ void main() {
       _declaredCapabilities(['  final bool remoteRoutes;', '  int x = 1;']),
       ['remoteRoutes'],
     );
+    // The widened ratchet has to keep the fence apart from everything else
+    // named `core/nowave/`: matching both would double-count the Notion files,
+    // matching neither would free every other abstraction in the domain.
+    expect(
+      _nowaveImport.hasMatch(
+        "import 'package:belog/core/nowave/session/session_identity.dart';",
+      ),
+      isTrue,
+    );
+    expect(
+      _nowaveImport.hasMatch(
+        "import 'package:belog/core/nowave/nowave_session_fence.dart';",
+      ),
+      isFalse,
+    );
   });
 }
 
@@ -291,6 +361,12 @@ final RegExp _namespaceArgument = RegExp(r'^\s*namespace:\s*([^,]+),?$');
 /// A hand-rolled namespace: reading `.origin` off a `Uri`, or trimming a
 /// trailing slash off a path - the two halves of the rule `backendKeyOf` owns.
 final RegExp _handRolledNamespace = RegExp(r'\.origin\b|endsWith\(.?/.?\)');
+
+/// A domain import of any no-wave abstraction except the fence, which the rule
+/// above owns - so a file is never counted by both ratchets.
+final RegExp _nowaveImport = RegExp(
+  r"^import 'package:belog/core/nowave/(?!nowave_session_fence)[^']*\.dart';$",
+);
 
 /// The capability field names declared in `content_source.dart`.
 List<String> _declaredCapabilities(List<String> lines) {
