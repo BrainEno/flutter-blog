@@ -33,6 +33,10 @@ abstract interface class BlogDraftStore {
   /// the incoming copy's. Implementations must write under their own namespace,
   /// so a recovered row belongs to this scope from then on and the original
   /// stays where it was (ADR 0002's rule for cross-source copies).
+  ///
+  /// Like [save], this assigns [BlogDraft.id] to the row written *here*: after
+  /// a successful copy the draft no longer describes the foreign row, and a
+  /// later cleanup through it touches only this namespace's row.
   Future<bool> saveIfAbsent(BlogDraft draft);
 
   /// Delete only the exact snapshot (scope, id, timestamp and content). Used

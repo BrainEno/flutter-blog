@@ -8,11 +8,11 @@ import 'package:drift/drift.dart' show Variable;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// The cross-namespace half of ADR 0002: a launch that points at another backend
+/// The cross-namespace half of ADR 0002: a launch pointing at another backend
 /// must not merge rows, and it must not lose the author's text either.
 ///
-/// These tests are the boundary in both directions - what the recovery probe may
-/// see, and what it may not. They run against the real SQLite store rather than
+/// The boundary in both directions: what the recovery probe may see, and what
+/// it may not. They run against the real SQLite store rather than
 /// a fake because the whole question is the `backend` column: a fake could not
 /// mis-scope a query and would pass whatever this file asked.
 
@@ -78,17 +78,28 @@ void main() {
       isNull,
     );
     expect(await here.load('article', userId: 'alice'), isNotNull);
-    // An account id is the only ownership evidence a draft row carries, so no
-    // id match means no offer - not even a count.
+    // 空着不说的两半在这儿各自钉住：bob 在同一个 blog_id 下确实有一行（下面按
+    // bob 的身份问就拿得到），alice 问时却是空的——`user_id` 过滤就是这条路径
+    // 上的越权防线。
     expect(
       await here.newestDraftFromOtherBackend('article', userId: 'carol'),
       isNull,
+      reason: 'an account id is the only ownership evidence a draft carries',
     );
-    expect(
-      await here.newestDraftFromOtherBackend('article', userId: 'bob'),
-      isNull,
-      reason: 'another account wrote it, whoever is reading this screen',
+    // 同账号、另一篇文章：找得到。少一半过滤也能通过上面三条，所以留这条正向
+    // 对照——它证明「按文章收敛」不是被账号过滤顺手做掉的。
+    final otherArticle = await here.newestDraftFromOtherBackend(
+      'other-article',
+      userId: 'alice',
     );
+    expect(otherArticle?.draft.title, '别的文章');
+    // 换成 bob 的身份来问，就能拿到 bob 自己那一行。这不是越权，而是这条路径的
+    // 定义：问的人只能看见以他自己账号存下的东西。
+    final asBob = await here.newestDraftFromOtherBackend(
+      'article',
+      userId: 'bob',
+    );
+    expect(asBob?.draft.title, '别人的草稿');
   });
 
   test('the newest of several other backends is the one offered', () async {
@@ -105,7 +116,7 @@ void main() {
       userId: 'alice',
     );
     expect(found!.draft.title, '最新的一份');
-    expect(found!.backend, _thirdBackend);
+    expect(found.backend, _thirdBackend);
   });
 
   test('an unattributed legacy draft is never offered', () async {
@@ -143,7 +154,7 @@ void main() {
 
     final found = await here.newestDraftFromOtherBackend(null, userId: 'alice');
     expect(found!.draft.blogId, isNull);
-    expect(await here.saveIfAbsent(found!.draft), isTrue);
+    expect(await here.saveIfAbsent(found.draft), isTrue);
     expect((await here.load(null, userId: 'alice'))?.title, '未命名');
   });
 
@@ -179,7 +190,9 @@ void main() {
     expect(copied?.summary, '');
     expect(copied?.expectedRevision, _revision);
     // The copy says when that text was written, not when it was recovered.
-    expect(copied?.updatedAt, DateTime.utc(2025));
+    // `toUtc()` is not ceremony: rows keep microseconds since the epoch, and
+    // Dart's DateTime equality also compares the UTC flag.
+    expect(copied?.updatedAt.toUtc(), DateTime.utc(2025));
     // A row id is this table's business: keeping the foreign one would let a
     // later cleanup aim a DELETE at a row this namespace does not own.
     expect(copied?.id, isNot(original.id));
@@ -209,8 +222,13 @@ void main() {
         )
         .getSingle();
     expect(rows.read<int>('n'), 2);
-    // ... and this namespace cannot delete it, whatever the copy's row claims.
-    expect(await here.discardIfUnchanged(found!.draft), isFalse);
+    // `saveIfAbsent` assigns the new local row id onto the draft it wrote - the
+    // same contract `save` has - so from here the object describes *this*
+    // namespace's row, and discarding it is legitimate. What stays impossible
+    // is reaching the foreign row through it.
+    expect(await here.discardIfUnchanged(found.draft), isTrue);
+    expect(await here.load('article', userId: 'alice'), isNull);
+    expect((await there.load('article', userId: 'alice'))?.title, '那边那份');
   });
 
   test('saveIfAbsent refuses an existing draft of this namespace', () async {
