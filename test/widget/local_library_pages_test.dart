@@ -1,6 +1,7 @@
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/common/entities/user.dart';
 import 'package:belog/core/config/app_durations.dart';
+import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/features/local_library/data/local_article_repository_impl.dart';
 import 'package:belog/features/local_library/data/sqlite_local_article_store.dart';
@@ -15,6 +16,7 @@ import 'package:belog/router/app_router.dart';
 import 'package:belog/router/local_only_router.dart';
 import 'package:belog/router/route_paths.dart';
 import 'package:drift/native.dart';
+import 'package:fpdart/fpdart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -33,6 +35,98 @@ Future<List<LocalArticle>> _listed(
 ) async {
   final result = await tester.runAsync(() => repository.list());
   return result!.fold((failure) => fail(failure.message), (list) => list);
+}
+
+/// The body of the new-draft slot, read outside the widget tree because the
+/// store is only reachable through the repository the page was given.
+Future<String> _slotBody(
+  WidgetTester tester,
+  LocalArticleRepository repo,
+) async {
+  final result = await tester.runAsync(
+    () => repo.getAutosave(LocalArticleIds.newDraftSlot),
+  );
+  final buffer = result!.fold(
+    (failure) => fail('slot unreadable: ${failure.code}'),
+    (buffer) => buffer,
+  );
+  return buffer?.body ?? '';
+}
+
+/// The same library with two switches a test can flip: the new-draft slot's
+/// read, and the create that would move a draft onto a row. Everything else
+/// forwards, so a page that writes over a draft it could not read is caught by
+/// this file instead of argued about in review.
+class _FaultySlotRepository implements LocalArticleRepository {
+  _FaultySlotRepository(this.inner);
+
+  final LocalArticleRepository inner;
+
+  /// Flipped by a test to stand in for storage coming back.
+  bool readFails = true;
+
+  /// True holds the row back, which keeps an editor on the state it would
+  /// otherwise leave the moment its debounced save lands.
+  bool createFails = false;
+
+  @override
+  Future<Either<Failure, LocalAutosave?>> getAutosave(String id) {
+    if (readFails && LocalArticleIds.isNewDraftSlot(id)) {
+      return Future.value(
+        left(
+          const Failure(
+            'slot unreadable',
+            kind: FailureKind.storage,
+            code: LocalArticleFailureCodes.storage,
+          ),
+        ),
+      );
+    }
+    return inner.getAutosave(id);
+  }
+
+  @override
+  Future<Either<Failure, List<LocalArticle>>> list({
+    String? folder,
+    String? query,
+  }) => inner.list(folder: folder, query: query);
+
+  @override
+  Future<Either<Failure, LocalArticle?>> get(String id) => inner.get(id);
+
+  @override
+  Future<Either<Failure, LocalArticle>> create(LocalArticle article) {
+    if (createFails) {
+      return Future.value(
+        left(
+          const Failure(
+            'disk full',
+            kind: FailureKind.storage,
+            code: LocalArticleFailureCodes.storage,
+          ),
+        ),
+      );
+    }
+    return inner.create(article);
+  }
+
+  @override
+  Future<Either<Failure, LocalArticle>> commit(
+    LocalArticle article, {
+    required int expectedRevision,
+    DateTime? absorbsAutosaveSavedAtOrBefore,
+  }) => inner.commit(
+    article,
+    expectedRevision: expectedRevision,
+    absorbsAutosaveSavedAtOrBefore: absorbsAutosaveSavedAtOrBefore,
+  );
+
+  @override
+  Future<Either<Failure, void>> putAutosave(LocalAutosave autosave) =>
+      inner.putAutosave(autosave);
+
+  @override
+  Future<Either<Failure, void>> delete(String id) => inner.delete(id);
 }
 
 Future<void> _pumpLocalApp(WidgetTester tester, GoRouter router) async {
@@ -425,4 +519,134 @@ void main() {
     );
     expect(exporter.calls, hasLength(1));
   });
+
+  testWidgets(
+    'a slot nobody can read is a notice with a retry, not a blank page',
+    (tester) async {
+      // The cubit refuses to write; this file is where the refusal becomes the
+      // author's news. A quiet 「nothing here」 on a failed read is how a storage
+      // hiccup turns into 「my draft is gone」 - and then into a write over a
+      // draft nobody looked at.
+      await repository.putAutosave(
+        LocalAutosave(
+          articleId: LocalArticleIds.newDraftSlot,
+          title: '槽里那份读不出来',
+          body: '别盖掉它',
+          baseRevision: 0,
+          savedAt: _t0,
+        ),
+      );
+      final storage = _FaultySlotRepository(repository);
+      repository = storage;
+      await _pumpLocalApp(tester, localRouter());
+      await tester.tap(find.text(_zh.localLibraryNew));
+      await settle(tester);
+
+      expect(find.byKey(const ValueKey('local-editor-slot')), findsOneWidget);
+      expect(find.text(_zh.localEditorSlotUnreadable), findsOneWidget);
+      expect(find.text(_zh.actionRetry), findsOneWidget);
+      expect(
+        find.text(_zh.localEditorStatusSaved),
+        findsNothing,
+        reason: 'nothing landed, so nothing may say it did',
+      );
+
+      // Typing is allowed and goes nowhere durable: the notice outlives the
+      // keystroke, and the slot keeps the text behind the failed read.
+      await tester.enterText(find.byType(TextField).at(1), '读不到也要能继续打');
+      await tester.pump(AppDurations.localAutosaveDebounce);
+      await settle(tester);
+
+      expect(await _slotBody(tester, repository), '别盖掉它');
+      expect(find.text(_zh.localEditorSlotUnreadable), findsOneWidget);
+      expect(await _listed(tester, repository), isEmpty);
+    },
+  );
+
+  testWidgets('a retry that can read hands the draft back to the fields', (
+    tester,
+  ) async {
+    await repository.putAutosave(
+      LocalAutosave(
+        articleId: LocalArticleIds.newDraftSlot,
+        title: '槽里那份读不出来',
+        body: '别盖掉它',
+        baseRevision: 0,
+        savedAt: _t0,
+      ),
+    );
+    final storage = _FaultySlotRepository(repository);
+    repository = storage;
+    await _pumpLocalApp(tester, localRouter());
+    await tester.tap(find.text(_zh.localLibraryNew));
+    await settle(tester);
+
+    expect(find.text('槽里那份读不出来'), findsNothing);
+
+    // The fill is one-shot, and the state it filled on was the empty, failed
+    // one - so a retry that does not re-arm it hands the draft back to a screen
+    // that still shows nothing.
+    storage.readFails = false;
+    await tester.tap(find.text(_zh.actionRetry));
+    await settle(tester);
+
+    expect(find.text('槽里那份读不出来'), findsOneWidget);
+    expect(find.text('别盖掉它'), findsOneWidget);
+    expect(find.text(_zh.localEditorRecovered), findsOneWidget);
+    expect(find.text(_zh.localEditorSlotUnreadable), findsNothing);
+    expect(find.text(_zh.actionRetry), findsNothing);
+    expect(
+      await _listed(tester, repository),
+      isEmpty,
+      reason: 'a retry looks; it does not decide to have an article',
+    );
+  });
+
+  testWidgets(
+    'a draft from elsewhere is left alone when the save cannot land',
+    (tester) async {
+      // The worst shape of the retry: the slot turns out to hold somebody
+      // else's draft, and this editor's own text cannot become a row either.
+      // Nothing may be given up to make the situation resolve - both texts
+      // stay exactly where they are, and the screen says which is which.
+      await repository.putAutosave(
+        LocalAutosave(
+          articleId: LocalArticleIds.newDraftSlot,
+          title: '别人的稿子',
+          body: '别替我写字',
+          baseRevision: 0,
+          savedAt: _t0,
+        ),
+      );
+      final storage = _FaultySlotRepository(repository);
+      repository = storage;
+      await _pumpLocalApp(tester, localRouter());
+      await tester.tap(find.text(_zh.localLibraryNew));
+      await settle(tester);
+
+      await tester.enterText(find.byType(TextField).at(1), '我这边打的字');
+      storage.readFails = false;
+      storage.createFails = true;
+      await tester.tap(find.text(_zh.actionRetry));
+      await tester.pump(AppDurations.localAutosaveDebounce);
+      await settle(tester);
+
+      expect(find.text(_zh.localEditorSlotElsewhere), findsOneWidget);
+      expect(
+        find.text(_zh.localEditorStatusSaved),
+        findsNothing,
+        reason: 'the create failed, so the row does not exist',
+      );
+      expect(
+        find.text('我这边打的字'),
+        findsOneWidget,
+        reason: 'the author keeps their text in front of them',
+      );
+      expect(
+        await _slotBody(tester, repository),
+        '别替我写字',
+        reason: 'a draft this editor did not write is not its to replace',
+      );
+    },
+  );
 }

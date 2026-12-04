@@ -16,6 +16,29 @@ enum LocalSaveStatus { idle, unsaved, saving, saved, failed }
 /// failure codes. The page turns it into an ARB message.
 enum LocalEditorError { conflict, notFound, storage }
 
+/// What this editor is allowed to do with the new-draft slot (ADR 0011).
+///
+/// The axis is *knowledge*, not health: a write may only replace text the
+/// editor has seen. 「The read came back empty」 and 「the read failed」 are
+/// different answers, and only the first one licenses writing over the slot -
+/// which is the whole reason a failed read is not treated as no draft.
+enum LocalDraftSlotAccess {
+  /// The slot has been read, so the editor knows what a write would replace.
+  writable,
+
+  /// Nothing is known about the slot: the read failed, or a write to it could
+  /// not be confirmed. While it is in this state the editor writes nothing at
+  /// all - not the slot, and not a row whose create would be asked to hand over
+  /// a buffer nobody has seen. [LocalEditorCubit.retrySlotRead] is the way out.
+  unknown,
+
+  /// The slot holds a draft this editor did not write, and the text in its
+  /// fields differs from it. The two cannot be merged into one text, so neither
+  /// is written over: the slot keeps its draft for the next open, and the
+  /// author's own text is protected by the row it becomes instead.
+  elsewhere,
+}
+
 class LocalEditorState extends Equatable {
   const LocalEditorState({
     this.loading = true,
@@ -27,6 +50,7 @@ class LocalEditorState extends Equatable {
     this.recovered = false,
     this.missing = false,
     this.deleted = false,
+    this.slotAccess = LocalDraftSlotAccess.writable,
   });
 
   final bool loading;
@@ -45,6 +69,10 @@ class LocalEditorState extends Equatable {
   final bool missing;
   final bool deleted;
 
+  /// Whether the new-draft slot may be written; see [LocalDraftSlotAccess].
+  /// Only meaningful for an article that has no row yet.
+  final LocalDraftSlotAccess slotAccess;
+
   LocalEditorState copyWith({
     bool? loading,
     String? articleId,
@@ -56,6 +84,7 @@ class LocalEditorState extends Equatable {
     bool? recovered,
     bool? missing,
     bool? deleted,
+    LocalDraftSlotAccess? slotAccess,
   }) => LocalEditorState(
     loading: loading ?? this.loading,
     articleId: articleId ?? this.articleId,
@@ -66,6 +95,7 @@ class LocalEditorState extends Equatable {
     recovered: recovered ?? this.recovered,
     missing: missing ?? this.missing,
     deleted: deleted ?? this.deleted,
+    slotAccess: slotAccess ?? this.slotAccess,
   );
 
   @override
@@ -79,7 +109,24 @@ class LocalEditorState extends Equatable {
     recovered,
     missing,
     deleted,
+    slotAccess,
   ];
+}
+
+/// Whether a row-less draft is now durable where it has to be. See
+/// [LocalEditorCubit._keepNewDraft], the only thing that produces it.
+enum _DraftKeep {
+  /// The slot holds exactly the text that was handed to it, confirmed.
+  kept,
+
+  /// The slot was not this editor's to write - a row already holds the text, or
+  /// the draft in the slot belongs to another draft's author. Nothing to keep,
+  /// nothing refused.
+  notNeeded,
+
+  /// The slot could not be written or its write could not be confirmed. A row
+  /// must not be created on top of this: that is the moment a draft disappears.
+  blocked,
 }
 
 /// The article editor's state machine: autosave, recovery and delete.
@@ -108,6 +155,15 @@ class LocalEditorState extends Equatable {
 ///   0009) costs nothing the author typed. Opening a new article reads the slot
 ///   back and says so. Leaving the page the usual way flushes; a page torn
 ///   down without one still keeps its text through [bufferOnExit].
+/// * **A slot nobody has read is a slot nothing is written to.** A failed read
+///   (or a write that could not be confirmed) puts the editor in
+///   [LocalDraftSlotAccess.unknown]: the author keeps typing, but neither the
+///   slot nor a row is written, because a create would be asked to hand over a
+///   buffer nobody has seen. [retrySlotRead] is the way out, and it reads only.
+/// * **One save cycle is one text and one instant.** The slot write and the row
+///   write take the same snapshot and the same clock reading, so the handover
+///   inside the insert is exact and a draft is never recovered twice; and no
+///   row is created until the slot write has reported the text as kept.
 /// * **Delete wins.** After [deleteArticle], queued and scheduled saves do
 ///   nothing, and the repository refuses to revive the row.
 class LocalEditorCubit extends Cubit<LocalEditorState> {
@@ -156,7 +212,7 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
   Future<void> load() async {
     final id = state.articleId;
     if (id == null) {
-      await _loadNewDraft();
+      await _readNewDraftSlot();
       return;
     }
     final result = await _repository.get(id);
@@ -228,27 +284,61 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
   /// library. The draft becomes an article on the next keystroke, which is the
   /// same rule the untouched editor already follows.
   ///
-  /// A slot read that fails is reported as nothing being there, because that is
-  /// what the author can still do about it: the fields open empty and typing
-  /// writes the slot again. The failure itself goes to the log, since a storage
-  /// error is a diagnosis and not a sentence about their text.
-  Future<void> _loadNewDraft() async {
+  /// **An unreadable slot is not an empty one.** A failed read used to open a
+  /// blank editor and log at debug, which turned a storage hiccup into "your
+  /// draft is gone" - and then the next autosave wrote over whatever the failed
+  /// read could not see. A read that fails is now reported as what it is: a
+  /// slot whose contents are unknown, with the editor refusing to write to it
+  /// until somebody has read it. See [LocalDraftSlotAccess].
+  Future<void> _readNewDraftSlot({bool afterTyping = false}) async {
     final buffered = await _repository.getAutosave(
       LocalArticleIds.newDraftSlot,
     );
     if (isClosed) return;
     final failure = buffered.fold<Failure?>((f) => f, (_) => null);
     if (failure != null) {
-      AppLogger.debug(
-        'local editor: new-draft slot unread (${failure.code}); opening blank',
+      AppLogger.error(
+        'local editor: new-draft slot unread (${failure.code}); refusing to '
+        'overwrite it until a read succeeds',
       );
-      _set(state.copyWith(loading: false));
+      _set(
+        state.copyWith(
+          loading: false,
+          status: LocalSaveStatus.failed,
+          error: LocalEditorError.storage,
+          slotAccess: LocalDraftSlotAccess.unknown,
+        ),
+      );
       return;
     }
     final buffer = buffered.fold<LocalAutosave?>((_) => null, (b) => b);
     if (buffer == null ||
         (buffer.title.trim().isEmpty && buffer.body.trim().isEmpty)) {
-      _set(state.copyWith(loading: false));
+      _set(
+        state.copyWith(
+          loading: false,
+          slotAccess: LocalDraftSlotAccess.writable,
+          clearError: true,
+        ),
+      );
+      return;
+    }
+    // Retrying after the author has typed is a different situation from opening:
+    // now there are two drafts, the one in the slot and the one in front of the
+    // author, and neither may be written over the other. So the slot keeps its
+    // text - the row this editor creates is a new place, not the other draft's
+    // place - and the screen says so instead of picking a winner.
+    if (afterTyping &&
+        (buffer.title != _latestTitle || buffer.body != _latestBody)) {
+      _set(
+        state.copyWith(
+          loading: false,
+          status: LocalSaveStatus.unsaved,
+          // 「别处也有一份，你的内容保住了」正是这句话的意思，不必为它再造一句。
+          error: LocalEditorError.conflict,
+          slotAccess: LocalDraftSlotAccess.elsewhere,
+        ),
+      );
       return;
     }
     // `_dirty` stays false on purpose, and it is the difference between a
@@ -266,8 +356,31 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
         body: buffer.body,
         recovered: true,
         status: LocalSaveStatus.unsaved,
+        slotAccess: LocalDraftSlotAccess.writable,
+        clearError: true,
       ),
     );
+  }
+
+  /// Looks at the slot again after a read failed or a write went unconfirmed,
+  /// which is the only way out of [LocalDraftSlotAccess.unknown].
+  ///
+  /// It reads and nothing else: a retry that also wrote would let the recovery
+  /// path decide to overwrite the draft it is still trying to find out about.
+  /// The author's own text stays in the fields either way, so a retry costs
+  /// nothing and can be offered as many times as the storage needs one.
+  Future<void> retrySlotRead() async {
+    if (state.slotAccess == LocalDraftSlotAccess.writable) return;
+    if (isClosed || state.articleId != null || _deleted) return;
+    await _readNewDraftSlot(afterTyping: _dirty);
+    // A retry is not only a look. Text typed while writes were held is still
+    // owed its write, and now that the slot is known it can have one; without
+    // this the author would have to press a key to unlock what they already
+    // typed. `unknown` is left alone on purpose - a retry that failed again has
+    // nothing to protect yet.
+    if (_dirty && state.slotAccess != LocalDraftSlotAccess.unknown) {
+      _scheduleSave();
+    }
   }
 
   /// Records the author's latest text and schedules a save.
@@ -276,7 +389,24 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
     _latestTitle = title;
     _latestBody = body;
     _dirty = true;
-    _set(state.copyWith(status: LocalSaveStatus.unsaved, clearError: true));
+    // Typing does not fix an unreadable slot, so it does not hide the message
+    // about one either: `elsewhere` and `unknown` both outlive a keystroke.
+    //
+    // The state carries the text itself, not only the fact that it changed,
+    // because the page seeds its fields from the state exactly once and a retry
+    // re-arms that fill. A state still holding the empty read - while the
+    // author's text lived only here - would then pour nothing into the fields,
+    // the next keystroke would send that nothing back here, and an
+    // 「unreadable」 would have become a lost draft through the side door.
+    final slotUnknown = state.slotAccess != LocalDraftSlotAccess.writable;
+    _set(
+      state.copyWith(
+        title: title,
+        body: body,
+        status: LocalSaveStatus.unsaved,
+        clearError: !slotUnknown,
+      ),
+    );
     _leadCreate();
     _scheduleSave();
   }
@@ -291,24 +421,39 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
   void _leadCreate() {
     if (_leadCreateDone || state.articleId != null) return;
     if (_latestTitle.trim().isEmpty && _latestBody.trim().isEmpty) return;
+    // No lead create while the slot is a mystery: it would hand over a buffer
+    // nobody has read. The flag is left alone, so the keystroke that follows a
+    // successful retry gets the row - nothing the author typed is lost, only
+    // deferred until the storage can be trusted again.
+    if (state.slotAccess == LocalDraftSlotAccess.unknown) return;
     _leadCreateDone = true;
     final run = _queue.then((_) async {
       if (_deleted || state.articleId != null) return;
       final id = _pendingId ??= _newId();
       final now = _now();
+      // One snapshot, one clock reading, two writers. The text as it stands
+      // when this run starts - not as it was on the first keystroke - goes to
+      // the slot *and* to the row, which is what makes the handover inside the
+      // insert exact: the row holds byte-for-byte what the slot held, so
+      // dropping the slot cannot cost anything. Buffering one text and creating
+      // another is how a create that lands leaves the slot holding text the row
+      // already took over, and how the next open offers the same draft twice.
+      final title = _latestTitle;
+      final body = _latestBody;
       // Durable first, then the row. The order is the whole point: a create
       // that never lands - a full disk, a handle that will not open, a process
       // killed in this instant - used to leave nothing to come back to.
-      await _keepNewDraft(now: now);
+      final kept = await _keepNewDraft(now: now, title: title, body: body);
       if (isClosed || _deleted) return;
-      // The text as it stands when this run starts, not as it was on the first
-      // keystroke: typing that happened while the queue was busy is written too,
-      // so the row is never left holding a strictly older draft than the buffer.
+      if (kept == _DraftKeep.blocked) {
+        // Nothing is protected, so nothing goes to a write that may also fail.
+        return;
+      }
       final created = await _repository.create(
         LocalArticle(
           id: id,
-          title: _latestTitle,
-          body: _latestBody,
+          title: title,
+          body: body,
           createdAt: now,
           updatedAt: now,
         ),
@@ -322,7 +467,13 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
       }
       _base = created.fold<LocalArticle?>((_) => null, (a) => a);
       _revision = _base?.revision ?? 0;
-      _set(state.copyWith(articleId: id));
+      _set(
+        state.copyWith(
+          articleId: id,
+          // The row is the durable place from here on, slot rules included.
+          slotAccess: LocalDraftSlotAccess.writable,
+        ),
+      );
     });
     _queue = run.then<void>((_) {}, onError: (_) {});
   }
@@ -344,19 +495,41 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
 
   /// Best-effort durable copy of the pending text for a teardown that never
   /// reached [flush] - a router replacing the page, a view discarded by the
-  /// system. Only the buffer is written, never the article row, and no state is
-  /// emitted, so it is safe (and pointless to await) after the cubit is closed.
+  /// system. Only the buffer is written, never the article row, so a late
+  /// completion cannot overwrite anything the author did next; after the cubit
+  /// is closed the write still goes, and the state update that comes with a
+  /// failure is simply skipped.
   ///
-  /// A failure here is logged rather than shown: the page is going away and
-  /// there is no author to read a banner. The text is still in the article row
-  /// if any save succeeded, and the next open restores this buffer if it did
-  /// not.
+  /// A failure here is reported, not swallowed, and not merely logged at debug:
+  /// this is the one path with no later save to notice anything, and text that
+  /// did not reach the disk is the app's news to tell, not a diagnostic.
+  /// [AppLogger.error] is the level it gets, which is also what the diagnostics
+  /// buffer keeps for support. And when the cubit outlives the page - a
+  /// backgrounding that never tore anything down - the state says `failed`,
+  /// because nothing that failed may be read as a save that succeeded.
   Future<void> bufferOnExit() async {
     if (_deleted || !_dirty || state.missing) return;
     // An article that never got its row writes to the slot instead of giving
     // up, which is the case this method exists for: a teardown is exactly the
     // moment there is no later save to report anything.
-    final id = state.articleId ?? LocalArticleIds.newDraftSlot;
+    final id = state.articleId;
+    if (id == null) {
+      final kept = await _keepNewDraft(
+        now: _now(),
+        title: _latestTitle,
+        body: _latestBody,
+      );
+      if (kept == _DraftKeep.blocked) {
+        // Text that never reached a row is leaving with this page, and there is
+        // no later save left to notice. The log is the only record the draft
+        // still has, so it is not a debug line: 「静默丢弃」 starts as a line that
+        // only the writer of the code can read.
+        AppLogger.error(
+          'local editor: a draft with no row is being left behind unwritten',
+        );
+      }
+      return;
+    }
     final result = await _repository.putAutosave(
       LocalAutosave(
         articleId: id,
@@ -367,9 +540,20 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
       ),
     );
     result.fold<void>(
-      (failure) => AppLogger.debug(
-        'local editor: unsaved buffer not kept (${failure.code})',
-      ),
+      (failure) {
+        AppLogger.error(
+          'local editor: unsaved buffer not kept (${failure.code})',
+          error: failure,
+        );
+        if (!isClosed) {
+          _set(
+            state.copyWith(
+              status: LocalSaveStatus.failed,
+              error: _errorOf(failure),
+            ),
+          );
+        }
+      },
       (_) {},
     );
   }
@@ -391,7 +575,12 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
     final title = _latestTitle;
     final body = _latestBody;
     final now = _now();
-    _set(state.copyWith(status: LocalSaveStatus.saving, clearError: true));
+    _set(
+      state.copyWith(
+        status: LocalSaveStatus.saving,
+        clearError: state.slotAccess == LocalDraftSlotAccess.writable,
+      ),
+    );
 
     final id = state.articleId;
     if (id == null) {
@@ -399,14 +588,21 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
         // Nothing worth keeping: an untouched new article is not written. The
         // slot is told the same thing, which is how a draft the author emptied
         // on purpose stops being offered back on the next open.
-        await _keepNewDraft(now: now, blank: true);
+        final cleared = await _keepNewDraft(
+          now: now,
+          title: title,
+          body: body,
+          blank: true,
+        );
         if (isClosed) return;
+        if (cleared == _DraftKeep.blocked) return _holdWrites();
         _dirty = false;
         _set(state.copyWith(status: LocalSaveStatus.idle));
         return;
       }
-      await _keepNewDraft(now: now);
+      final kept = await _keepNewDraft(now: now, title: title, body: body);
       if (isClosed) return;
+      if (kept == _DraftKeep.blocked) return _holdWrites();
       final newId = _pendingId ??= _newId();
       final created = await _repository.create(
         LocalArticle(
@@ -425,7 +621,12 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
       }
       _base = created.fold<LocalArticle?>((_) => null, (a) => a);
       _revision = _base?.revision ?? 0;
-      _set(state.copyWith(articleId: newId));
+      _set(
+        state.copyWith(
+          articleId: newId,
+          slotAccess: LocalDraftSlotAccess.writable,
+        ),
+      );
     } else {
       final base = _base;
       if (base == null) {
@@ -478,25 +679,72 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
     }
   }
 
-  /// Keeps the text of an article that has no row yet in the device slot.
+  /// Keeps [title]/[body] in the device slot for an article that has no row yet.
   ///
-  /// It stops the moment a row exists, because from then on the article itself
-  /// is the durable place and the slot has been handed over (the store drops it
-  /// in the insert's transaction). Failures are not reported here: the callers
-  /// are a keystroke and a teardown, and neither has an author left to read a
-  /// banner - the save path reports on its own.
-  Future<void> _keepNewDraft({
+  /// Stops the moment a row exists, because from then on the article itself is
+  /// the durable place and the slot has been handed over (the store drops it in
+  /// the insert's transaction). It also stops while the slot is
+  /// [LocalDraftSlotAccess.elsewhere]: that text belongs to another draft, and
+  /// this editor's callers all have somewhere else to put theirs.
+  ///
+  /// The result of the write is looked at, and it decides what the caller may
+  /// do next: only [_DraftKeep.kept] means the text is on disk, which is what
+  /// a create is allowed to be built on. A write that failed leaves the slot
+  /// [LocalDraftSlotAccess.unknown] - after a write nobody confirmed, the editor
+  /// does not know what the slot holds either way, which is the same position a
+  /// failed read leaves it in - and says so through the state as well as the
+  /// log, because "the buffer is not there" is a fact about the author's text.
+  Future<_DraftKeep> _keepNewDraft({
     required DateTime now,
+    required String title,
+    required String body,
     bool blank = false,
   }) async {
-    if (state.articleId != null) return;
-    await _repository.putAutosave(
+    if (state.articleId != null) return _DraftKeep.notNeeded;
+    switch (state.slotAccess) {
+      case LocalDraftSlotAccess.elsewhere:
+        return _DraftKeep.notNeeded;
+      case LocalDraftSlotAccess.unknown:
+        return _DraftKeep.blocked;
+      case LocalDraftSlotAccess.writable:
+        break;
+    }
+    final result = await _repository.putAutosave(
       LocalAutosave(
         articleId: LocalArticleIds.newDraftSlot,
-        title: blank ? '' : _latestTitle,
-        body: blank ? '' : _latestBody,
+        title: blank ? '' : title,
+        body: blank ? '' : body,
         baseRevision: 0,
         savedAt: now,
+      ),
+    );
+    final failure = result.fold<Failure?>((f) => f, (_) => null);
+    if (failure == null) return _DraftKeep.kept;
+    AppLogger.error(
+      'local editor: new-draft slot not kept (${failure.code}); nothing will '
+      'be written to it until a read succeeds',
+      error: failure,
+    );
+    _set(
+      state.copyWith(
+        status: LocalSaveStatus.failed,
+        error: _errorOf(failure),
+        slotAccess: LocalDraftSlotAccess.unknown,
+      ),
+    );
+    return _DraftKeep.blocked;
+  }
+
+  /// Ends a save cycle that the slot is holding up. The status must not stay on
+  /// `saving` for a write that will not be attempted, and the text stays dirty:
+  /// a retry owes it another try, and the sentence on screen is the one the
+  /// failed read or write already put there.
+  void _holdWrites() {
+    _set(
+      state.copyWith(
+        status: LocalSaveStatus.unsaved,
+        error: LocalEditorError.storage,
+        slotAccess: LocalDraftSlotAccess.unknown,
       ),
     );
   }
@@ -522,8 +770,20 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
       // only thing to remove is the slot's copy. Leaving it behind would mean
       // an author who chose 「删除」 finds the same text waiting on the next
       // open - a refusal to obey the one instruction that was unambiguous.
-      await _keepNewDraft(now: _now(), blank: true);
+      final kept = await _keepNewDraft(
+        now: _now(),
+        title: _latestTitle,
+        body: _latestBody,
+        blank: true,
+      );
       if (isClosed) return false;
+      if (kept == _DraftKeep.blocked) {
+        // The text is still in the slot, so the article is not gone and the
+        // next open will hand it back. Reporting a delete that did not happen
+        // would be worse than the failure the author can retry.
+        _deleted = false;
+        return false;
+      }
     } else {
       final result = await _repository.delete(id);
       if (isClosed) return false;

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/storage/app_database.dart';
+import 'package:belog/core/utils/app_logger.dart';
 import 'package:belog/features/local_library/data/local_article_repository_impl.dart';
 import 'package:belog/features/local_library/data/sqlite_local_article_store.dart';
 import 'package:belog/features/local_library/domain/local_article.dart';
@@ -27,9 +28,16 @@ class _CountingRepository implements LocalArticleRepository {
   bool failCommits = false;
   bool failCreates = false;
 
-  /// True makes the *read* of the new-draft slot fail, which is the only thing
-  /// that can go wrong while a new editor is opening.
+  /// True makes the *read* of the new-draft slot fail - the only thing that can
+  /// go wrong while a new editor is opening.
   bool failSlotRead = false;
+
+  /// True makes a *write* to the new-draft slot fail. The editor has to notice:
+  /// a row may only be built on a buffer this method confirmed.
+  bool failSlotWrite = false;
+
+  /// True makes every buffer write fail, a saved article's own included.
+  bool failBufferWrite = false;
 
   /// The ids `putAutosave` was asked to write, in order - which is how a test
   /// can see *where* an unsaved change went without reaching into the store.
@@ -42,6 +50,12 @@ class _CountingRepository implements LocalArticleRepository {
   bool gateCreates = false;
   final createStarted = Completer<void>();
   final createGate = Completer<void>();
+
+  /// The same door on the buffer write, for the case where the author types
+  /// while one is in flight. Opt-in for the same reason as `gateCreates`.
+  bool gateBuffers = false;
+  final bufferStarted = Completer<void>();
+  final bufferGate = Completer<void>();
 
   /// 最近一次提交声明"吸收到这里"的时刻；null 表示走的是旧的粗契约。
   DateTime? lastAbsorbedAt;
@@ -94,8 +108,22 @@ class _CountingRepository implements LocalArticleRepository {
   }
 
   @override
-  Future<Either<Failure, void>> putAutosave(LocalAutosave autosave) {
+  Future<Either<Failure, void>> putAutosave(LocalAutosave autosave) async {
     buffered.add(autosave.articleId);
+    if (gateBuffers) {
+      if (!bufferStarted.isCompleted) bufferStarted.complete();
+      await bufferGate.future;
+    }
+    final isSlot = LocalArticleIds.isNewDraftSlot(autosave.articleId);
+    if (failBufferWrite || (failSlotWrite && isSlot)) {
+      return left(
+        const Failure(
+          'buffer unwritable',
+          kind: FailureKind.storage,
+          code: LocalArticleFailureCodes.storage,
+        ),
+      );
+    }
     return inner.putAutosave(autosave);
   }
 
@@ -123,6 +151,27 @@ T _ok<T>(Either<Failure, T> result) => result.fold(
   (failure) => throw StateError('${failure.code}: ${failure.message}'),
   (value) => value,
 );
+
+/// Puts a draft in the new-draft slot from outside the editor, which is how a
+/// test creates the one situation the editor must not guess about: a buffer
+/// that was there before anybody read it.
+Future<void> _putSlot(
+  LocalArticleRepository repository, {
+  String title = '读不到的那份',
+  String body = '还在槽里',
+}) async {
+  _ok(
+    await repository.putAutosave(
+      LocalAutosave(
+        articleId: LocalArticleIds.newDraftSlot,
+        title: title,
+        body: body,
+        baseRevision: 0,
+        savedAt: _t0,
+      ),
+    ),
+  );
+}
 
 LocalArticle _seed({String body = 'saved'}) => LocalArticle(
   id: _id,
@@ -193,14 +242,20 @@ void main() {
   group('the new-draft slot', () {
     const slot = LocalArticleIds.newDraftSlot;
 
-    LocalEditorCubit newEditor({bool holdsCreate = false}) {
+    LocalEditorCubit newEditor({
+      bool holdsCreate = false,
+      bool holdsBuffer = false,
+    }) {
       counting.gateCreates = holdsCreate;
+      counting.gateBuffers = holdsBuffer;
       final cubit = editorFor(counting, articleId: null);
       addTearDown(cubit.close);
-      // A gated create must be released before the database closes, or the
-      // queue dies holding a write to a handle that is already gone.
+      // A gated write must be released before the database closes, or the
+      // queue dies holding a write to a handle that is already gone. Each gate
+      // is released by the test that asked for it - or by these two lines.
       addTearDown(() {
         if (!counting.createGate.isCompleted) counting.createGate.complete();
+        if (!counting.bufferGate.isCompleted) counting.bufferGate.complete();
       });
       return cubit;
     }
@@ -340,22 +395,252 @@ void main() {
       expect(_ok(await repository.getAutosave(slot)), isNull);
     });
 
-    test(
-      'an unreadable slot opens blank instead of failing the editor',
-      () async {
-        // A storage error is a diagnosis, not a reason to refuse to show an
-        // empty editor: the author still has somewhere to type, and typing
-        // writes the slot again.
+    test('an unreadable slot is an error, not an empty editor', () async {
+      // This case used to expect the opposite, and review said no: opening a
+      // blank editor on a failed read agrees with the author that their draft
+      // is not there, and the next keystroke then writes over a text nobody
+      // looked at. 「unreadable」 is its own answer, with its own state.
+      await _putSlot(repository, '读不到的那份', '还在槽里');
+      counting.failSlotRead = true;
+      final cubit = newEditor();
+      AppLogger.clearDiagnostics();
+      await cubit.load();
+
+      expect(cubit.state.loading, isFalse);
+      expect(cubit.state.title, isEmpty);
+      expect(cubit.state.recovered, isFalse);
+      expect(cubit.state.status, LocalSaveStatus.failed);
+      expect(cubit.state.error, LocalEditorError.storage);
+      expect(cubit.state.slotAccess, LocalDraftSlotAccess.unknown);
+      expect(
+        AppLogger.diagnosticsReport(),
+        contains('new-draft slot unread'),
+        reason: 'a possible loss of user text is not a debug line',
+      );
+      expect(
+        _ok(await repository.getAutosave(slot))?.body,
+        '还在槽里',
+        reason: 'unread is no licence to replace what the slot holds',
+      );
+    });
+
+    // Everything under this name is a storage answer the editor must not
+    // confuse with another one. 「没有草稿」「读不到」and「这一笔没落盘」are three
+    // facts; the editor used to treat the last two as the first, and both
+    // times it was the author's text that paid for the confusion.
+    group('when storage fails', () {
+      test('an empty slot opens an editor that may write', () async {
+        final cubit = newEditor();
+        await cubit.load();
+
+        expect(cubit.state.slotAccess, LocalDraftSlotAccess.writable);
+        expect(cubit.state.status, LocalSaveStatus.idle);
+        expect(cubit.state.error, isNull);
+        expect(cubit.state.recovered, isFalse);
+      });
+
+      test('typing while the slot is unknown writes nothing', () async {
+        await _putSlot(repository);
         counting.failSlotRead = true;
         final cubit = newEditor();
         await cubit.load();
 
-        expect(cubit.state.loading, isFalse);
-        expect(cubit.state.title, isEmpty);
-        expect(cubit.state.recovered, isFalse);
-        expect(cubit.state.status, LocalSaveStatus.idle);
-      },
-    );
+        cubit.edit(title: '我在这里打字', body: '但槽读不到');
+
+        expect(await cubit.flush(), isFalse);
+        expect(
+          counting.buffered,
+          isEmpty,
+          reason: 'refused before the write, not failed inside one',
+        );
+        expect(_ok(await repository.list()), isEmpty, reason: 'no row either');
+        expect(_ok(await repository.getAutosave(slot))?.body, '还在槽里');
+        expect(cubit.state.slotAccess, LocalDraftSlotAccess.unknown);
+        expect(
+          cubit.state.status,
+          LocalSaveStatus.unsaved,
+          reason: 'held back, never thrown away',
+        );
+      });
+
+      test('a retry reads the slot and hands the draft back', () async {
+        await _putSlot(repository);
+        counting.failSlotRead = true;
+        final cubit = newEditor();
+        await cubit.load();
+        expect(cubit.state.slotAccess, LocalDraftSlotAccess.unknown);
+
+        counting.failSlotRead = false;
+        await cubit.retrySlotRead();
+
+        expect(cubit.state.slotAccess, LocalDraftSlotAccess.writable);
+        expect(cubit.state.title, '读不到的那份');
+        expect(cubit.state.body, '还在槽里');
+        expect(cubit.state.recovered, isTrue);
+        expect(cubit.state.error, isNull);
+        expect(
+          _ok(await repository.list()),
+          isEmpty,
+          reason: 'a retry looks; it does not decide to have an article',
+        );
+        expect(counting.buffered, isEmpty);
+      });
+
+      test('a retry that finds another draft lets both live', () async {
+        // Two drafts of an article that has no row: the slot's, and the one the
+        // author typed while the slot was unreadable. Picking a winner is not
+        // the editor's call, so its own text becomes a row and the slot keeps
+        // the other - the next open offers that one, not a duplicate.
+        await _putSlot(repository, title: '别人的稿子', body: '别替我写字');
+        counting.failSlotRead = true;
+        final cubit = newEditor();
+        await cubit.load();
+        cubit.edit(title: '我这边的', body: '读不到的时候打的字');
+
+        counting.failSlotRead = false;
+        await cubit.retrySlotRead();
+
+        expect(cubit.state.slotAccess, LocalDraftSlotAccess.elsewhere);
+        expect(cubit.state.error, LocalEditorError.conflict);
+        expect(_ok(await repository.getAutosave(slot))?.body, '别替我写字');
+
+        expect(await cubit.flush(), isTrue);
+        expect(_ok(await repository.get(_id))?.body, '读不到的时候打的字');
+        expect(
+          _ok(await repository.getAutosave(slot))?.body,
+          '别替我写字',
+          reason: 'the slot holds a text this row does not, so it stays',
+        );
+      });
+
+      test('a failed slot write stops the create behind it', () async {
+        counting.failSlotWrite = true;
+        final cubit = newEditor();
+        AppLogger.clearDiagnostics();
+        await cubit.load();
+
+        cubit.edit(title: '存不了的字', body: '第二次按键也一样');
+        expect(await cubit.flush(), isFalse);
+
+        expect(
+          counting.buffered,
+          [slot],
+          reason: 'the write was tried, then refused',
+        );
+        expect(counting.commits, 0);
+        expect(
+          _ok(await repository.list()),
+          isEmpty,
+          reason: 'an unconfirmed buffer may not be traded for a row',
+        );
+        expect(cubit.state.slotAccess, LocalDraftSlotAccess.unknown);
+        expect(cubit.state.status, LocalSaveStatus.failed);
+        expect(
+          AppLogger.diagnosticsReport(),
+          contains('new-draft slot not kept'),
+          reason: 'reported, and above the debug level',
+        );
+
+        // The retry is what unlocks it: once the slot has been read, the same
+        // text goes through, and nothing had to be typed again.
+        counting.failSlotWrite = false;
+        await cubit.retrySlotRead();
+        expect(await cubit.flush(), isTrue);
+        expect(_ok(await repository.get(_id))?.body, '第二次按键也一样');
+      });
+
+      test('an exit that cannot keep a draft says so', () async {
+        // `bufferOnExit` is the one path with no later save to notice a
+        // failure, so it is the one path allowed to stay silent about nothing.
+        counting.failSlotWrite = true;
+        final cubit = newEditor();
+        await cubit.load();
+        cubit.edit(title: '要走但存不下', body: '槽写不进去');
+        AppLogger.clearDiagnostics();
+
+        await cubit.bufferOnExit();
+
+        expect(
+          AppLogger.diagnosticsReport(),
+          contains('left behind unwritten'),
+          reason: 'an exit that loses a draft has no banner to leave behind, '
+              'so the record has to be the log',
+        );
+        expect(cubit.state.status, LocalSaveStatus.failed);
+        expect(cubit.state.slotAccess, LocalDraftSlotAccess.unknown);
+        expect(
+          _ok(await repository.getAutosave(slot)),
+          isNull,
+          reason: 'a write nobody confirmed is not a reason to try a second one',
+        );
+      });
+
+      test('a refused buffer is never reported as saved', () async {
+        await seed();
+        final cubit = editorFor(counting);
+        addTearDown(cubit.close);
+        await cubit.load();
+        counting.failBufferWrite = true;
+        cubit.edit(title: 'Title', body: '离场时写不进去');
+        expect(await cubit.flush(), isFalse);
+        AppLogger.clearDiagnostics();
+
+        await cubit.bufferOnExit();
+
+        expect(cubit.state.status, LocalSaveStatus.failed);
+        expect(cubit.state.error, LocalEditorError.storage);
+        expect(
+          AppLogger.diagnosticsReport(),
+          contains('unsaved buffer not kept'),
+          reason: 'an exit that lost the text says so somewhere',
+        );
+        expect(
+          _ok(await repository.get(_id))?.body,
+          'saved',
+          reason: 'a failed buffer write is not a rewrite of the row',
+        );
+      });
+
+      test('text typed mid-write leaves no orphan in the slot', () async {
+        // The text the slot is given has to be the text the row is built from:
+        // buffer A, create B, and the handover inside the insert finds a draft
+        // the row does not hold - so the slot keeps A forever, and the next new
+        // article is handed a text this row already took over. Both gates hold
+        // that instant open long enough to look inside it.
+        final cubit = newEditor(holdsCreate: true, holdsBuffer: true);
+        await cubit.load();
+        cubit.edit(title: '第一句', body: 'A');
+        await counting.bufferStarted.future;
+        cubit.edit(title: '第一句', body: 'AB');
+
+        expect(counting.buffered, [slot]);
+        counting.bufferGate.complete();
+        counting.createGate.complete();
+        expect(await cubit.flush(), isTrue);
+
+        expect(_ok(await repository.get(_id))?.body, 'AB');
+        expect(
+          _ok(await repository.getAutosave(slot)),
+          isNull,
+          reason: 'the row holds the buffered text, so the slot hands it over',
+        );
+        expect(
+          counting.buffered,
+          [slot, _id],
+          reason: 'the newer keystrokes went to the row, not back to the slot',
+        );
+
+        final reopened = newEditor();
+        await reopened.load();
+        expect(reopened.state.recovered, isFalse);
+        expect(reopened.state.title, isEmpty);
+        expect(
+          reopened.state.body,
+          isEmpty,
+          reason: 'a handed-over draft is not offered a second time',
+        );
+      });
+    });
 
     test('deleting an unsaved draft drops the slot too', () async {
       await repository.putAutosave(

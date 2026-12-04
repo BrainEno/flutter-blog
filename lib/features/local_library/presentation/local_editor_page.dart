@@ -4,6 +4,7 @@ import 'package:belog/core/config/app_durations.dart';
 import 'package:belog/core/content_source/content_source_status.dart';
 import 'package:belog/core/design/components/no_wave_confirm_dialog.dart';
 import 'package:belog/core/design/components/no_wave_loading_label.dart';
+import 'package:belog/core/design/components/no_wave_notice.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/utils/show_snackbar.dart';
@@ -129,6 +130,15 @@ class _LocalEditorViewState extends State<_LocalEditorView>
     }
   }
 
+  /// Re-reading the slot is the only repair this screen has, and it is the
+  /// author's press rather than a timer of ours. Re-arming [_filled] is what
+  /// lets a draft the retry finds actually reach the fields: the fill is
+  /// one-shot, and the state it fired on was the empty, failed one.
+  void _retrySlotRead() {
+    _filled = false;
+    unawaited(context.read<LocalEditorCubit>().retrySlotRead());
+  }
+
   void _onEdit() {
     context.read<LocalEditorCubit>().edit(title: _title.text, body: _body.text);
   }
@@ -243,6 +253,29 @@ class _LocalEditorViewState extends State<_LocalEditorView>
           if (state.recovered) ...[
             const SizedBox(height: NoWaveSpacing.small),
             Text(l10n.localEditorRecovered),
+          ],
+          if (state.slotAccess != LocalDraftSlotAccess.writable &&
+              state.articleId == null) ...[
+            const SizedBox(height: NoWaveSpacing.small),
+            // An empty slot and an unreadable one are different facts, and the
+            // author is told which one they are looking at - the alternative is
+            // a screen that quietly agrees that their draft is gone.
+            NoWaveNotice(
+              key: const ValueKey('local-editor-slot'),
+              tone: state.slotAccess == LocalDraftSlotAccess.unknown
+                  ? NoWaveNoticeTone.error
+                  : NoWaveNoticeTone.warning,
+              isLive: true,
+              message: state.slotAccess == LocalDraftSlotAccess.unknown
+                  ? l10n.localEditorSlotUnreadable
+                  : l10n.localEditorSlotElsewhere,
+              actionLabel: state.slotAccess == LocalDraftSlotAccess.unknown
+                  ? l10n.actionRetry
+                  : null,
+              onAction: state.slotAccess == LocalDraftSlotAccess.unknown
+                  ? _retrySlotRead
+                  : null,
+            ),
           ],
           const SizedBox(height: NoWaveSpacing.medium),
           TextField(

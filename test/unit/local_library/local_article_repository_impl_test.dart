@@ -54,6 +54,20 @@ void main() {
     expect(stored?.revision, 0);
   });
 
+  test('an unreadable slot is not an empty slot', () async {
+    // The layer that decides what 「读不到」 means, and the reason the editor can
+    // tell the two apart at all: no buffer is `right(null)`, a database that
+    // has gone away is a storage failure. Fold them together here and no care
+    // upstream could recover the difference.
+    const slot = LocalArticleIds.newDraftSlot;
+    expect(_right(await repository.getAutosave(slot)), isNull);
+    await database.close();
+    expect(
+      _left(await repository.getAutosave(slot)).code,
+      LocalArticleFailureCodes.storage,
+    );
+  });
+
   test('a missing article is a null read, not a failure', () async {
     expect(_right(await repository.get('local:ffff')), isNull);
   });

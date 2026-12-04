@@ -191,6 +191,29 @@ void main() {
     expect((await store.getAutosave(slot))?.body, 'newer than the insert');
   });
 
+  test('a slot buffer written later survives the handover', () async {
+    // Same text, later instant: another window typed the very same thing after
+    // this create began. Deleting the slot then would assume that editor's save
+    // is in this row too, and it is not. The fence is two conditions and both
+    // have to hold, so this pins the half the text match cannot carry.
+    const slot = LocalArticleIds.newDraftSlot;
+    await store.putAutosave(
+      LocalAutosave(
+        articleId: slot,
+        title: 'T',
+        body: '同一句话',
+        baseRevision: 0,
+        savedAt: _t0.add(const Duration(minutes: 5)),
+      ),
+    );
+    await store.create(_new('local:3', body: '同一句话'));
+    expect(
+      (await store.getAutosave(slot))?.body,
+      '同一句话',
+      reason: 'saved_at is after created_at, so nothing may be deleted',
+    );
+  });
+
   test('the slot never names a row', () async {
     // `ensureLocalId` accepts it - it is a Local id - so each row write has to
     // say no for itself, or a bug could put an article where a draft lives.
