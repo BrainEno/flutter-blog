@@ -27,6 +27,10 @@ class _CountingRepository implements LocalArticleRepository {
   bool failCommits = false;
   bool failCreates = false;
 
+  /// True makes the *read* of the new-draft slot fail, which is the only thing
+  /// that can go wrong while a new editor is opening.
+  bool failSlotRead = false;
+
   /// The ids `putAutosave` was asked to write, in order - which is how a test
   /// can see *where* an unsaved change went without reaching into the store.
   final buffered = <String>[];
@@ -92,8 +96,20 @@ class _CountingRepository implements LocalArticleRepository {
   }
 
   @override
-  Future<Either<Failure, LocalAutosave?>> getAutosave(String id) =>
-      inner.getAutosave(id);
+  Future<Either<Failure, LocalAutosave?>> getAutosave(String id) {
+    if (failSlotRead && LocalArticleIds.isNewDraftSlot(id)) {
+      return Future.value(
+        left(
+          const Failure(
+            'slot unreadable',
+            kind: FailureKind.storage,
+            code: LocalArticleFailureCodes.storage,
+          ),
+        ),
+      );
+    }
+    return inner.getAutosave(id);
+  }
 
   @override
   Future<Either<Failure, void>> delete(String id) => inner.delete(id);
@@ -321,6 +337,23 @@ void main() {
       final stored = _ok(await repository.list());
       expect(stored.map((a) => a.body), ['还没成篇，今天写完了']);
       expect(_ok(await repository.getAutosave(slot)), isNull);
+    });
+
+    test(
+      'an unreadable slot opens blank instead of failing the editor',
+      () async {
+      // A storage error is a diagnosis, not a reason to refuse to show an
+      // empty editor: the author still has somewhere to type, and typing
+      // writes the slot again.
+      counting.failSlotRead = true;
+      final cubit = newEditor();
+      counting.createGate.complete();
+      await cubit.load();
+
+      expect(cubit.state.loading, isFalse);
+      expect(cubit.state.title, isEmpty);
+      expect(cubit.state.recovered, isFalse);
+      expect(cubit.state.status, LocalSaveStatus.idle);
     });
 
     test('deleting an unsaved draft drops the slot too', () async {
