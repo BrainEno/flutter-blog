@@ -400,7 +400,7 @@ void main() {
       // blank editor on a failed read agrees with the author that their draft
       // is not there, and the next keystroke then writes over a text nobody
       // looked at. 「unreadable」 is its own answer, with its own state.
-      await _putSlot(repository, '读不到的那份', '还在槽里');
+      await _putSlot(repository);
       counting.failSlotRead = true;
       final cubit = newEditor();
       AppLogger.clearDiagnostics();
