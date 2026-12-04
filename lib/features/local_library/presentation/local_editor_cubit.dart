@@ -233,8 +233,9 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
   /// writes the slot again. The failure itself goes to the log, since a storage
   /// error is a diagnosis and not a sentence about their text.
   Future<void> _loadNewDraft() async {
-    final buffered =
-        await _repository.getAutosave(LocalArticleIds.newDraftSlot);
+    final buffered = await _repository.getAutosave(
+      LocalArticleIds.newDraftSlot,
+    );
     if (isClosed) return;
     final failure = buffered.fold<Failure?>((f) => f, (_) => null);
     if (failure != null) {

@@ -265,7 +265,7 @@ void main() {
   );
 
   test(
-    'K. switching sources costs an in-progress draft nothing',
+    'K. switching which sources are active costs an in-progress draft nothing',
     () async {
       // P1-3's second line, run instead of promised. Switching which sources
       // are active means a different launch in this app (ADR 0009 derives them

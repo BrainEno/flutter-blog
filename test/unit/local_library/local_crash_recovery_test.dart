@@ -95,7 +95,7 @@ void main() {
   );
 
   test(
-    'a new draft outlives a launch that never created its row',
+    'a new draft outlives a launch that never got as far as a row',
     () async {
       // What a kill in front of the first create leaves: an article that does
       // not exist, and text that lives only in the device slot. The next launch
