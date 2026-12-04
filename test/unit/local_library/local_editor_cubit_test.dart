@@ -35,9 +35,11 @@ class _CountingRepository implements LocalArticleRepository {
   /// can see *where* an unsaved change went without reaching into the store.
   final buffered = <String>[];
 
-  /// Completed when a create is first attempted, and by the test when it may
-  /// proceed: together they let a test look at the world while the row of a
-  /// brand-new article is in flight.
+  /// `create` parks until `createGate` completes, and `createStarted` fires
+  /// first, so a test can look at the world while the row of a brand-new
+  /// article is in flight. Opt-in on purpose: a gate every save walked into
+  /// would stall every test in this file that only wants an article created.
+  bool gateCreates = false;
   final createStarted = Completer<void>();
   final createGate = Completer<void>();
 
@@ -55,8 +57,10 @@ class _CountingRepository implements LocalArticleRepository {
 
   @override
   Future<Either<Failure, LocalArticle>> create(LocalArticle article) async {
-    if (!createStarted.isCompleted) createStarted.complete();
-    await createGate.future;
+    if (gateCreates) {
+      if (!createStarted.isCompleted) createStarted.complete();
+      await createGate.future;
+    }
     if (failCreates) {
       return left(
         const Failure(
@@ -189,7 +193,8 @@ void main() {
   group('the new-draft slot', () {
     const slot = LocalArticleIds.newDraftSlot;
 
-    LocalEditorCubit newEditor() {
+    LocalEditorCubit newEditor({bool holdsCreate = false}) {
+      counting.gateCreates = holdsCreate;
       final cubit = editorFor(counting, articleId: null);
       addTearDown(cubit.close);
       // A gated create must be released before the database closes, or the
@@ -201,7 +206,7 @@ void main() {
     }
 
     test('the text is durable before the row exists', () async {
-      final cubit = newEditor();
+      final cubit = newEditor(holdsCreate: true);
       await cubit.load();
       cubit.edit(title: '起个头', body: '第一段');
       await counting.createStarted.future;
@@ -235,7 +240,6 @@ void main() {
         final cubit = newEditor();
         await cubit.load();
         cubit.edit(title: '起个头', body: '第一段');
-        counting.createGate.complete();
         expect(await cubit.flush(), isTrue);
         expect(_ok(await repository.get(_id))?.title, '起个头');
         expect(_ok(await repository.getAutosave(slot)), isNull);
@@ -247,7 +251,6 @@ void main() {
       () async {
         counting.failCreates = true;
         final cubit = newEditor();
-        counting.createGate.complete();
         await cubit.load();
         cubit.edit(title: '只写了一半', body: '磁盘不肯收');
 
@@ -267,7 +270,6 @@ void main() {
       // only durable copy of a new draft was a save that had already landed.
       counting.failCreates = true;
       final cubit = newEditor();
-      counting.createGate.complete();
       await cubit.load();
       cubit.edit(title: '关掉就走', body: '没有落库的一刻');
       await cubit.bufferOnExit();
@@ -285,7 +287,6 @@ void main() {
         ),
       );
       final cubit = newEditor();
-      counting.createGate.complete();
       await cubit.load();
 
       expect(cubit.state.title, '昨天的开头');
@@ -308,7 +309,6 @@ void main() {
         ),
       );
       final cubit = newEditor();
-      counting.createGate.complete();
       await cubit.load();
 
       expect(
@@ -331,7 +331,6 @@ void main() {
         ),
       );
       final cubit = newEditor();
-      counting.createGate.complete();
       await cubit.load();
       cubit.edit(title: '昨天的开头', body: '还没成篇，今天写完了');
 
@@ -349,7 +348,6 @@ void main() {
         // writes the slot again.
         counting.failSlotRead = true;
         final cubit = newEditor();
-        counting.createGate.complete();
         await cubit.load();
 
         expect(cubit.state.loading, isFalse);
@@ -370,7 +368,6 @@ void main() {
         ),
       );
       final cubit = newEditor();
-      counting.createGate.complete();
       await cubit.load();
       expect(cubit.state.recovered, isTrue);
 
@@ -390,7 +387,6 @@ void main() {
         ),
       );
       final cubit = newEditor();
-      counting.createGate.complete();
       await cubit.load();
       cubit.edit(title: ' ', body: '');
 
