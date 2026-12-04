@@ -22,11 +22,12 @@ import 'package:go_router/go_router.dart';
 /// not when the router is, so a router can be created before the Local module
 /// is registered (and in tests). That is also why the status thunk has to be
 /// total: a builder that looks up a service which is not there would not be a
-/// crash on a screen nobody reaches, it would be an empty library. The editor routes take the repository and the status but not
-/// the exporter and the importer: both are whole-library actions, so the only
-/// screen that offers either is the list. They are separate ports for the same
-/// reason the editor is given neither - a page that can ask for a file has no
-/// business being built by a route that never shows one.
+/// crash on a screen nobody reaches, it would be an empty library. The editor
+/// routes take the repository and the status but not the exporter and the
+/// importer: both are whole-library actions, so the only screen that offers
+/// either is the list. They are separate ports for the same reason the editor
+/// is given neither - a page that can ask for a file has no business being
+/// built by a route that never shows one.
 ///
 /// Every one of the three builders passes [sourceStatus] even though
 /// `LocalEditorPage.sourceStatus` has a default. A default is only honest for a

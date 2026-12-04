@@ -29,7 +29,8 @@ class _FakeFile {
   int reads = 0;
   int sizes = 0;
 
-  LocalBackupPicker get pick => () async => XFile('chosen-backup.json');
+  LocalBackupPicker get pick =>
+      () async => XFile('chosen-backup.json');
 
   LocalBackupSizer get size => (file) async {
     sizes++;
@@ -65,12 +66,11 @@ String _refusal(String kind) {
 }
 
 void main() {
-  Future<LocalArticleBackup?> read(_FakeFile file) =>
-      LocalLibraryImporter(
-        pick: file.pick,
-        size: file.size,
-        read: file.read,
-      ).requestBackup();
+  Future<LocalArticleBackup?> read(_FakeFile file) => LocalLibraryImporter(
+    pick: file.pick,
+    size: file.size,
+    read: file.read,
+  ).requestBackup();
 
   group('LocalLibraryImporter', () {
     test('a cancelled picker is a null answer, not an error', () async {

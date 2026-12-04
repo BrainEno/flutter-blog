@@ -22,7 +22,7 @@ String localLibraryImportIssue(
   LocalArticleFormatIssue.editedOrTruncated => l10n.localImportIssueEdited,
   LocalArticleFormatIssue.newerVersion => l10n.localImportIssueNewerVersion,
   LocalArticleFormatIssue.unknownAlgorithm =>
-      l10n.localImportIssueUnknownAlgorithm,
+    l10n.localImportIssueUnknownAlgorithm,
   LocalArticleFormatIssue.malformed => l10n.localImportIssueMalformed,
   LocalArticleFormatIssue.tooLarge => l10n.localImportIssueTooLarge,
 };

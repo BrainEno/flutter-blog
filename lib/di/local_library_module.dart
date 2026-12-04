@@ -25,9 +25,7 @@ void registerLocalLibraryModule(GetIt locator, AppDatabase database) {
     // container has both. This module is the `local` row of `sourceModules`,
     // which is what puts them in *both* launch shapes from one line here.
     ..registerLazySingleton<LocalArticleExporter>(() => LocalLibraryExporter())
-    ..registerLazySingleton<LocalArticleImporter>(
-      () => LocalLibraryImporter(),
-    );
+    ..registerLazySingleton<LocalArticleImporter>(() => LocalLibraryImporter());
 }
 
 /// The [DependencyModule] form used by `appModules`: the Local source needs

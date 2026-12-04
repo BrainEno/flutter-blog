@@ -66,10 +66,7 @@ void main() {
         reason: '数量这句话里没有数量',
       );
       expect(l10n.localImportReplaces(1), isNot(l10n.localImportReplaces(3)));
-      expect(
-        l10n.localImportUnchanged(0),
-        isNot(l10n.localImportUnchanged(4)),
-      );
+      expect(l10n.localImportUnchanged(0), isNot(l10n.localImportUnchanged(4)));
       expect(
         l10n.localImportDone(1, 2),
         isNot(l10n.localImportDone(2, 1)),

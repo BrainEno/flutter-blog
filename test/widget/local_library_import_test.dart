@@ -11,7 +11,6 @@ import 'package:belog/router/local_only_router.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
 
 import '../support/recording_local_exporter.dart';
 import '../support/recording_local_importer.dart';
@@ -47,9 +46,8 @@ String _backup(List<LocalArticle> articles) =>
 /// Both halves change together, because a file that claims to be version 2 and
 /// carries no checksum is a refusal rather than an old file, and the screen has
 /// to tell those two apart.
-String _unsigned(List<LocalArticle> articles) =>
-    _backup(articles)
-        .replaceFirst(RegExp(r'"checksum": "[^"]*",\s*'), '')
+String _unsigned(List<LocalArticle> articles) => _backup(articles)
+    .replaceFirst(RegExp(r'"checksum": "[^"]*",\s*'), '')
         .replaceFirst('"version": 2', '"version": 1');
 
 void main() {
@@ -112,10 +110,8 @@ void main() {
   Future<void> confirm(WidgetTester tester) =>
       tester.tap(find.byKey(const ValueKey('local-import-confirm')));
 
-  Finder snackBar(String message) => find.descendant(
-    of: find.byType(SnackBar),
-    matching: find.text(message),
-  );
+  Finder snackBar(String message) =>
+      find.descendant(of: find.byType(SnackBar), matching: find.text(message));
 
   testWidgets('a new article is added, and the sheet said it would be', (
     tester,
@@ -229,9 +225,7 @@ void main() {
     await seed(tester, _article(id: _devId, title: '设备上的', body: '设备正文'));
     await pumpLibrary(tester);
     importer = RecordingLocalArticleImporter(
-      text: _backup([
-        _article(id: _devId, title: '设备上的', body: '文件正文，旧的'),
-      ]),
+      text: _backup([_article(id: _devId, title: '设备上的', body: '文件正文，旧的')]),
     );
 
     await tapImport(tester);
