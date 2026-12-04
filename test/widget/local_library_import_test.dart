@@ -48,7 +48,7 @@ String _backup(List<LocalArticle> articles) =>
 /// to tell those two apart.
 String _unsigned(List<LocalArticle> articles) => _backup(articles)
     .replaceFirst(RegExp(r'"checksum": "[^"]*",\s*'), '')
-        .replaceFirst('"version": 2', '"version": 1');
+    .replaceFirst('"version": 2', '"version": 1');
 
 void main() {
   late AppDatabase database;
