@@ -1,6 +1,6 @@
 # 多来源、本地优先：程序评估与分期计划
 
-> 状态：draft ｜ 最后核对：2026-12-06 @ e61d3df
+> 状态：draft ｜ 最后核对：2026-12-07 @ 67a16db
 
 本页回答一个问题：**「把本 App 升级成支持 no-wave / Notion / 本地三种独立内容源的统一
 写作客户端」这件事，在当前代码里到底缺什么、什么已经在了、什么必须 owner 先决定**。
@@ -224,6 +224,15 @@ Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
   ADR 0002 补记）：换 `API_BASE_URL` 重启后，前一个后端里自动保存的草稿不再只是「在磁盘上但
   永远读不到」——编辑器打开时问一句，愿意就 `saveIfAbsent` 复制进当前 namespace（原行不动），
   不愿意就什么都不发生，且**不叠加**在既有「发现草稿」那题之上、作者一开始打字就整题不出现。
+  **本机库这一半也落地了**（2026-12-07，[ADR 0011](adr/0011-new-draft-slot-a-buffer-without-a-row.md)）：
+  它问的不是「另一个 namespace 里的草稿读得到吗」，而是更前面的一格——一篇从没写进行的新文章，
+  它的未保存文本本来就无处可挂（`local_article_autosaves` 拒绝没有行的缓冲区，那是 ADR 0005
+  的兜底）。编辑器补一行（第一个按键）缩小了窗口却没关掉：create 在队列里、也可能被拒。现在
+  `LocalArticleIds.newDraftSlot` 是那张表承认的唯一例外，create 落地时按「文本相同且不比行旧」
+  交接，读回来不建行、不算 dirty，空文本等于放弃这份新稿。跑法：`test/integration/local_first_scenarios_test.dart`
+  的 K 场景（local-only 容器写、下一个 launch 读、再下一个 launch 只剩行）与
+  `test/widget/local_library_pages_test.dart` 的两条走查；「窗口里已经落盘」那一格由一扇挡住
+  create 的门钉住（`test/unit/local_library/local_editor_cubit_test.dart`）。
   两条边界写清楚：`ContentSourceRegistry` 是 per-launch 派生的，**没有运行时切源入口**，所以
   「尚未落盘的当前缓冲」在杀进程时照旧会丢，这一格不在本轮范围；本机库自己的
   `local_articles` 也不需要这套机制（namespace 是常量 `local`，换后端不会把它藏起来）。

@@ -516,7 +516,14 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
     _timer = null;
     await _queue;
     final id = state.articleId;
-    if (id != null) {
+    if (id == null) {
+      // The delete button is offered for a brand-new article too, and there the
+      // only thing to remove is the slot's copy. Leaving it behind would mean
+      // an author who chose 「删除」 finds the same text waiting on the next
+      // open - a refusal to obey the one instruction that was unambiguous.
+      await _keepNewDraft(now: _now(), blank: true);
+      if (isClosed) return false;
+    } else {
       final result = await _repository.delete(id);
       if (isClosed) return false;
       final failure = result.fold<Failure?>((f) => f, (_) => null);

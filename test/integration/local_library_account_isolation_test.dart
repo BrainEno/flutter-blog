@@ -136,6 +136,50 @@ void main() {
     expect(stored.map((a) => a.title), ['正在写']);
   }, timeout: const Timeout(Duration(seconds: 20)));
 
+  test('换账号不吞掉没写完的新稿，也不替它建篇', () async {
+    // The slot is device state, exactly like the rows beside it (ADR 0002):
+    // signing in as somebody else must neither hide the draft nor promote it.
+    final harness = await LocalTestDatabase.create('isolation-new-draft');
+    var db = await harness.open();
+    await SqliteLocalArticleStore(db).putAutosave(
+      LocalAutosave(
+        articleId: LocalArticleIds.newDraftSlot,
+        title: '谁登录都要接着写',
+        body: '账号换了，字还是那些字',
+        baseRevision: 0,
+        savedAt: t0,
+      ),
+    );
+    await harness.closeAll();
+
+    db = await harness.open();
+    final reopened = SqliteLocalArticleStore(db);
+    final repository = LocalArticleRepositoryImpl(reopened);
+    final session = AppUserCubit();
+    addTearDown(session.close);
+    final cubit = LocalEditorCubit(
+      repository: repository,
+      articleId: null,
+      debounce: const Duration(hours: 1),
+      now: () => t0,
+    );
+    addTearDown(() => cubit.isClosed ? null : cubit.close());
+
+    session.updateUser(user('a'));
+    await cubit.load();
+    expect(cubit.state.recovered, isTrue);
+    expect(cubit.state.title, '谁登录都要接着写');
+    session.updateUser(user('b'));
+    session.updateUser(null);
+
+    expect(await cubit.flush(), isTrue);
+    expect(await reopened.list(), isEmpty, reason: '读回来不是决定要有一篇');
+    expect(
+      (await reopened.getAutosave(LocalArticleIds.newDraftSlot))?.body,
+      '账号换了，字还是那些字',
+    );
+  }, timeout: const Timeout(Duration(seconds: 20)));
+
   test('旧会话里留下的异步写落到设备库，而不是某个账号的私有区', () async {
     final harness = await LocalTestDatabase.create('isolation-late-write');
     var db = await harness.open();

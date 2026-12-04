@@ -1,6 +1,6 @@
 # SQLite storage
 
-> 状态：active ｜ 最后核对：2026-12-04 @ e654231
+> 状态：active ｜ 最后核对：2026-12-07 @ 67a16db
 
 Drift on SQLite is the **only** local store: theme preference, drafts, the
 bounded article cache, reading history, read-aloud preferences, the no-wave
@@ -83,6 +83,30 @@ document one version and migrate another.
 SQLite 会拒绝第二条，`saveIfAbsent` 返回 false，界面只说「草稿已更改」。
 
 `local_articles` 不参与这件事：它的 namespace 是常量 `local`，换后端不会让它变得不可见。
+
+### 本机库的新稿槽：一行还不存在时，文本放在哪
+
+`local_article_autosaves` 的写入有一条硬规则：`INSERT ... SELECT ... WHERE EXISTS`
+——文章行不存在就不写缓冲区。这是 ADR 0005 的兜底，防的是「删掉的文章从自己的缓冲区里长回来」。
+
+但「行还不存在」有一种情况不是「行被删了」：作者正在 `/local/new` 里打字，那篇文章第一次 create
+还在队列里、或者已经失败。编辑器为此在第一按键就补一行，可那仍然留着一个窗口——被杀死的进程
+不会等队列。所以这一张表承认**唯一一个**例外：主键 `local:new`（`LocalArticleIds.newDraftSlot`）。
+
+它只装缓冲区，永远不装行，因此每个行写入都单独拒它（`ensureNotNewDraftSlot`），而
+`ensureLocalId` 放过它。它也不会有歧义：真实 id 只能是 `local:` 加 32 位小写十六进制。
+
+三条配套规则，都是为了让这个例外不变成新的漏口：
+
+- **create 交接，不是 create 清空。** 插入行的那个事务里，只有当槽里的 `title`/`body` 与这一行
+  完全相同、且 `saved_at <= created_at` 时才删槽。另一个窗口在这之后又打了字，那份文本不在这个
+  行里，删掉它就是这里一切规则要避免的「静默丢失」。（单看时间戳不够：导入整份备份时，
+  文件里的 `createdAt` 也可能晚于槽。）
+- **空文本对槽是删除，对文章是记录。** 槽没有行可以「不同」，所以「作者把两个框都清了」与
+  「本来就没有新稿」是同一句话；而行存在时，空缓冲区是一个真实的差异，必须留着。
+- **读回来不等于替他建一篇。** 打开新稿界面只把槽里的文本放进输入框并标成未保存，
+  不写行、也不算 dirty。行是作者的决定：下一次按键，或者离开时的那次 flush。否则「点开看看」
+  就会在库里多出一篇，而一份没人认领的旧槽会在每次打开时重复它。
 
 ### 迁移是一个事务，而且必须能重跑
 

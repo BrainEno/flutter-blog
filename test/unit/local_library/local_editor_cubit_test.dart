@@ -323,6 +323,26 @@ void main() {
       expect(_ok(await repository.getAutosave(slot)), isNull);
     });
 
+    test('deleting an unsaved draft drops the slot too', () async {
+      await repository.putAutosave(
+        LocalAutosave(
+          articleId: slot,
+          title: '要扔掉的',
+          body: '别再给我看',
+          baseRevision: 0,
+          savedAt: _t0,
+        ),
+      );
+      final cubit = newEditor();
+      counting.createGate.complete();
+      await cubit.load();
+      expect(cubit.state.recovered, isTrue);
+
+      expect(await cubit.deleteArticle(), isTrue);
+      expect(_ok(await repository.getAutosave(slot)), isNull);
+      expect(_ok(await repository.list()), isEmpty);
+    });
+
     test('emptying the fields drops the slot', () async {
       await repository.putAutosave(
         LocalAutosave(

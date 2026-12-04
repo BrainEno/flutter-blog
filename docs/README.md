@@ -1,6 +1,6 @@
 # 文档索引
 
-> 状态：active ｜ 最后核对：2026-11-30 @ 5f66205
+> 状态：active ｜ 最后核对：2026-12-07 @ 67a16db
 
 以当前源码和 GitHub issue/PR 状态为准。审计文件固定在所列快照，不是自动更新
 的部署或生产验收报告；未合并 PR 不代表主线功能。根 [README](../README.md)
@@ -27,7 +27,7 @@
 
 ## 架构决策与多来源
 
-- [架构决策记录索引](adr/README.md)：客户端为什么开始记 ADR、约定是什么、现有十条。
+- [架构决策记录索引](adr/README.md)：客户端为什么开始记 ADR、约定是什么、现有十一条。
 - [0001 引入 ADR](adr/0001-record-architecture-decisions.md)、
   [0002 本地存储按来源命名空间](adr/0002-source-namespaced-local-storage.md)、
   [0003 内容源用能力声明](adr/0003-capability-declared-content-sources.md)（proposed）。
@@ -38,6 +38,7 @@
 - [0008 本机库导出的形状与损失说明](adr/0008-local-library-export-shape-and-loss-reporting.md)（proposed）。
 - [0009 「源」是一等对象](adr/0009-derive-content-sources-once-and-read-capabilities.md)（proposed）。
 - [0010 领域签名收不透明的 WriteScope](adr/0010-domain-signatures-take-an-opaque-write-scope.md)（accepted，第一段已落地）。
+- [0011 新稿槽：一行还不存在时文本放哪](adr/0011-new-draft-slot-a-buffer-without-a-row.md)（accepted）。
 - [多来源、本地优先：程序评估与分期计划](multi-source-program.md)：23 条验收按「谁能做」
   分堆、旧评估 8 个前置的复核结果、P0–P4 分期，以及需要 owner 提供的五项外部输入。
 - [朗读功能](read-aloud.md)：操作、平台语音和设备/隐私边界。
