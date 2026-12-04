@@ -232,33 +232,35 @@ void main() {
     test(
       'a create that lands with the slot text hands the slot over',
       () async {
-      final cubit = newEditor();
-      await cubit.load();
-      cubit.edit(title: '起个头', body: '第一段');
-      counting.createGate.complete();
-      expect(await cubit.flush(), isTrue);
-      expect(_ok(await repository.get(_id))?.title, '起个头');
-      expect(_ok(await repository.getAutosave(slot)), isNull);
-    });
+        final cubit = newEditor();
+        await cubit.load();
+        cubit.edit(title: '起个头', body: '第一段');
+        counting.createGate.complete();
+        expect(await cubit.flush(), isTrue);
+        expect(_ok(await repository.get(_id))?.title, '起个头');
+        expect(_ok(await repository.getAutosave(slot)), isNull);
+      },
+    );
 
     test(
       'a refused create keeps the text, and the author is not moved on',
       () async {
-      counting.failCreates = true;
-      final cubit = newEditor();
-      counting.createGate.complete();
-      await cubit.load();
-      cubit.edit(title: '只写了一半', body: '磁盘不肯收');
+        counting.failCreates = true;
+        final cubit = newEditor();
+        counting.createGate.complete();
+        await cubit.load();
+        cubit.edit(title: '只写了一半', body: '磁盘不肯收');
 
-      expect(await cubit.flush(), isFalse);
-      expect(cubit.state.status, LocalSaveStatus.failed);
-      expect(_ok(await repository.list()), isEmpty);
-      expect(
-        _ok(await repository.getAutosave(slot))?.title,
-        '只写了一半',
-        reason: 'a refused write may not also cost the text',
-      );
-    });
+        expect(await cubit.flush(), isFalse);
+        expect(cubit.state.status, LocalSaveStatus.failed);
+        expect(_ok(await repository.list()), isEmpty);
+        expect(
+          _ok(await repository.getAutosave(slot))?.title,
+          '只写了一半',
+          reason: 'a refused write may not also cost the text',
+        );
+      },
+    );
 
     test('a teardown with no row still keeps the text', () async {
       // `bufferOnExit` used to return here: there was no id to address, so the
@@ -342,19 +344,20 @@ void main() {
     test(
       'an unreadable slot opens blank instead of failing the editor',
       () async {
-      // A storage error is a diagnosis, not a reason to refuse to show an
-      // empty editor: the author still has somewhere to type, and typing
-      // writes the slot again.
-      counting.failSlotRead = true;
-      final cubit = newEditor();
-      counting.createGate.complete();
-      await cubit.load();
+        // A storage error is a diagnosis, not a reason to refuse to show an
+        // empty editor: the author still has somewhere to type, and typing
+        // writes the slot again.
+        counting.failSlotRead = true;
+        final cubit = newEditor();
+        counting.createGate.complete();
+        await cubit.load();
 
-      expect(cubit.state.loading, isFalse);
-      expect(cubit.state.title, isEmpty);
-      expect(cubit.state.recovered, isFalse);
-      expect(cubit.state.status, LocalSaveStatus.idle);
-    });
+        expect(cubit.state.loading, isFalse);
+        expect(cubit.state.title, isEmpty);
+        expect(cubit.state.recovered, isFalse);
+        expect(cubit.state.status, LocalSaveStatus.idle);
+      },
+    );
 
     test('deleting an unsaved draft drops the slot too', () async {
       await repository.putAutosave(
