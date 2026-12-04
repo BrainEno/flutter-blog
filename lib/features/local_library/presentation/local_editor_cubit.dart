@@ -100,11 +100,14 @@ class LocalEditorState extends Equatable {
 ///   left by a crash is restored on the next open, if it still applies. A
 ///   buffer that no longer applies - typed against a revision that has moved
 ///   on - is kept and reported, never written over and never silently dropped.
-/// * **A new article gets a row on the first keystroke**, before the debounce
-///   elapses, because a buffer needs an article to hang on: without it, text
-///   typed into a brand-new article lives only in memory and a crash costs the
-///   whole article. Leaving the page the usual way flushes; a page torn down
-///   without one still keeps its text through [bufferOnExit].
+/// * **A new article's first characters are durable before it has a row.** It
+///   gets that row on the first keystroke, before the debounce elapses, and the
+///   window in front of it is covered by [LocalArticleIds.newDraftSlot]: every
+///   unsaved change to a never-created article is written there first, so a
+///   refused create, a kill, or a relaunch into a different launch shape (ADR
+///   0009) costs nothing the author typed. Opening a new article reads the slot
+///   back and says so. Leaving the page the usual way flushes; a page torn
+///   down without one still keeps its text through [bufferOnExit].
 /// * **Delete wins.** After [deleteArticle], queued and scheduled saves do
 ///   nothing, and the repository refuses to revive the row.
 class LocalEditorCubit extends Cubit<LocalEditorState> {
@@ -153,7 +156,7 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
   Future<void> load() async {
     final id = state.articleId;
     if (id == null) {
-      _set(state.copyWith(loading: false));
+      await _loadNewDraft();
       return;
     }
     final result = await _repository.get(id);
@@ -215,6 +218,57 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
     if (recovered) _scheduleSave();
   }
 
+  /// Opens a brand-new article: no row to read, so the only thing it can have
+  /// is the device slot's text.
+  ///
+  /// The text goes into the fields and is called what it is - unsaved, restored
+  /// - and nothing is written yet, because opening a screen is not the author's
+  /// decision to have an article. An author who opens the new-article screen,
+  /// reads their draft back, and decides against it must not find a row in the
+  /// library. The draft becomes an article on the next keystroke, which is the
+  /// same rule the untouched editor already follows.
+  ///
+  /// A slot read that fails is reported as nothing being there, because that is
+  /// what the author can still do about it: the fields open empty and typing
+  /// writes the slot again. The failure itself goes to the log, since a storage
+  /// error is a diagnosis and not a sentence about their text.
+  Future<void> _loadNewDraft() async {
+    final buffered =
+        await _repository.getAutosave(LocalArticleIds.newDraftSlot);
+    if (isClosed) return;
+    final failure = buffered.fold<Failure?>((f) => f, (_) => null);
+    if (failure != null) {
+      AppLogger.debug(
+        'local editor: new-draft slot unread (${failure.code}); opening blank',
+      );
+      _set(state.copyWith(loading: false));
+      return;
+    }
+    final buffer = buffered.fold<LocalAutosave?>((_) => null, (b) => b);
+    if (buffer == null ||
+        (buffer.title.trim().isEmpty && buffer.body.trim().isEmpty)) {
+      _set(state.copyWith(loading: false));
+      return;
+    }
+    // `_dirty` stays false on purpose, and it is the difference between a
+    // recovery and a resurrection: the row this text becomes has to be the
+    // author's decision, not the screen's. A resumed draft therefore saves on
+    // the next keystroke like any other new article, and an author who reads it
+    // and leaves finds it waiting in the slot again - not duplicated in the
+    // library.
+    _latestTitle = buffer.title;
+    _latestBody = buffer.body;
+    _set(
+      state.copyWith(
+        loading: false,
+        title: buffer.title,
+        body: buffer.body,
+        recovered: true,
+        status: LocalSaveStatus.unsaved,
+      ),
+    );
+  }
+
   /// Records the author's latest text and schedules a save.
   void edit({required String title, required String body}) {
     if (_deleted || state.missing || state.loading) return;
@@ -241,6 +295,11 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
       if (_deleted || state.articleId != null) return;
       final id = _pendingId ??= _newId();
       final now = _now();
+      // Durable first, then the row. The order is the whole point: a create
+      // that never lands - a full disk, a handle that will not open, a process
+      // killed in this instant - used to leave nothing to come back to.
+      await _keepNewDraft(now: now);
+      if (isClosed || _deleted) return;
       // The text as it stands when this run starts, not as it was on the first
       // keystroke: typing that happened while the queue was busy is written too,
       // so the row is never left holding a strictly older draft than the buffer.
@@ -293,8 +352,10 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
   /// not.
   Future<void> bufferOnExit() async {
     if (_deleted || !_dirty || state.missing) return;
-    final id = state.articleId;
-    if (id == null) return;
+    // An article that never got its row writes to the slot instead of giving
+    // up, which is the case this method exists for: a teardown is exactly the
+    // moment there is no later save to report anything.
+    final id = state.articleId ?? LocalArticleIds.newDraftSlot;
     final result = await _repository.putAutosave(
       LocalAutosave(
         articleId: id,
@@ -334,11 +395,17 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
     final id = state.articleId;
     if (id == null) {
       if (title.trim().isEmpty && body.trim().isEmpty) {
-        // Nothing worth keeping: an untouched new article is not written.
+        // Nothing worth keeping: an untouched new article is not written. The
+        // slot is told the same thing, which is how a draft the author emptied
+        // on purpose stops being offered back on the next open.
+        await _keepNewDraft(now: now, blank: true);
+        if (isClosed) return;
         _dirty = false;
         _set(state.copyWith(status: LocalSaveStatus.idle));
         return;
       }
+      await _keepNewDraft(now: now);
+      if (isClosed) return;
       final newId = _pendingId ??= _newId();
       final created = await _repository.create(
         LocalArticle(
@@ -408,6 +475,29 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
       _set(state.copyWith(status: LocalSaveStatus.unsaved));
       _scheduleSave();
     }
+  }
+
+  /// Keeps the text of an article that has no row yet in the device slot.
+  ///
+  /// It stops the moment a row exists, because from then on the article itself
+  /// is the durable place and the slot has been handed over (the store drops it
+  /// in the insert's transaction). Failures are not reported here: the callers
+  /// are a keystroke and a teardown, and neither has an author left to read a
+  /// banner - the save path reports on its own.
+  Future<void> _keepNewDraft({
+    required DateTime now,
+    bool blank = false,
+  }) async {
+    if (state.articleId != null) return;
+    await _repository.putAutosave(
+      LocalAutosave(
+        articleId: LocalArticleIds.newDraftSlot,
+        title: blank ? '' : _latestTitle,
+        body: blank ? '' : _latestBody,
+        baseRevision: 0,
+        savedAt: now,
+      ),
+    );
   }
 
   void _fail(Failure failure) {

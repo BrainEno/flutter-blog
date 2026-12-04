@@ -123,6 +123,72 @@ void main() {
     expect((await _listed(tester, repository)).single.title, 'Draft');
   });
 
+  testWidgets(
+    'a new article opens holding the draft the last launch left behind',
+    (tester) async {
+      // The slot is the only durable place an article that never got a row has,
+      // so the screen that would create one is also the screen that has to read
+      // it back - named as unsaved, and without a row until the author says so.
+      await repository.putAutosave(
+        LocalAutosave(
+          articleId: LocalArticleIds.newDraftSlot,
+          title: '上次没写完',
+          body: '一行都还没进库',
+          baseRevision: 0,
+          savedAt: _t0,
+        ),
+      );
+      await _pumpLocalApp(tester, localRouter());
+      await tester.tap(find.text(_zh.localLibraryNew));
+      await settle(tester);
+
+      expect(find.text('上次没写完'), findsOneWidget);
+      expect(find.text(_zh.localEditorRecovered), findsOneWidget);
+      expect(find.text(_zh.localEditorStatusUnsaved), findsOneWidget);
+      expect(await _listed(tester, repository), isEmpty);
+
+      // Reading a draft back and leaving is not a decision to have an article.
+      await tester.tap(find.byTooltip(_zh.actionBack));
+      await settle(tester);
+      expect(find.byType(LocalEditorPage), findsNothing);
+      expect(await _listed(tester, repository), isEmpty);
+    },
+  );
+
+  testWidgets('typing after that resume is what makes it an article', (
+    tester,
+  ) async {
+    await repository.putAutosave(
+      LocalAutosave(
+        articleId: LocalArticleIds.newDraftSlot,
+        title: '上次没写完',
+        body: '一行都还没进库',
+        baseRevision: 0,
+        savedAt: _t0,
+      ),
+    );
+    await _pumpLocalApp(tester, localRouter());
+    await tester.tap(find.text(_zh.localLibraryNew));
+    await settle(tester);
+
+    await tester.enterText(find.byType(TextField).at(1), '今天补完的一段');
+    await tester.pump(AppDurations.localAutosaveDebounce);
+    await settle(tester);
+
+    final stored = await _listed(tester, repository);
+    expect(stored.map((a) => a.title), ['上次没写完']);
+    expect(stored.single.body, '今天补完的一段');
+    // The row holds the text now, so the slot gives it up: the next new article
+    // must open empty, not offer the same draft a second time.
+    final left = await tester.runAsync(
+      () => repository.getAutosave(LocalArticleIds.newDraftSlot),
+    );
+    expect(
+      left!.fold((failure) => fail(failure.message), (buffer) => buffer),
+      isNull,
+    );
+  });
+
   testWidgets('delete asks first and removes the article once confirmed', (
     tester,
   ) async {

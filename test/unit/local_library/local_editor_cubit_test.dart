@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/features/local_library/data/local_article_repository_impl.dart';
@@ -23,6 +25,17 @@ class _CountingRepository implements LocalArticleRepository {
   final LocalArticleRepository inner;
   int commits = 0;
   bool failCommits = false;
+  bool failCreates = false;
+
+  /// The ids `putAutosave` was asked to write, in order - which is how a test
+  /// can see *where* an unsaved change went without reaching into the store.
+  final buffered = <String>[];
+
+  /// Completed when a create is first attempted, and by the test when it may
+  /// proceed: together they let a test look at the world while the row of a
+  /// brand-new article is in flight.
+  final createStarted = Completer<void>();
+  final createGate = Completer<void>();
 
   /// 最近一次提交声明"吸收到这里"的时刻；null 表示走的是旧的粗契约。
   DateTime? lastAbsorbedAt;
@@ -37,8 +50,20 @@ class _CountingRepository implements LocalArticleRepository {
   Future<Either<Failure, LocalArticle?>> get(String id) => inner.get(id);
 
   @override
-  Future<Either<Failure, LocalArticle>> create(LocalArticle article) =>
-      inner.create(article);
+  Future<Either<Failure, LocalArticle>> create(LocalArticle article) async {
+    if (!createStarted.isCompleted) createStarted.complete();
+    await createGate.future;
+    if (failCreates) {
+      return left(
+        const Failure(
+          'disk full',
+          kind: FailureKind.storage,
+          code: LocalArticleFailureCodes.storage,
+        ),
+      );
+    }
+    return inner.create(article);
+  }
 
   @override
   Future<Either<Failure, LocalArticle>> commit(
@@ -61,8 +86,10 @@ class _CountingRepository implements LocalArticleRepository {
   }
 
   @override
-  Future<Either<Failure, void>> putAutosave(LocalAutosave autosave) =>
-      inner.putAutosave(autosave);
+  Future<Either<Failure, void>> putAutosave(LocalAutosave autosave) {
+    buffered.add(autosave.articleId);
+    return inner.putAutosave(autosave);
+  }
 
   @override
   Future<Either<Failure, LocalAutosave?>> getAutosave(String id) =>
@@ -141,6 +168,184 @@ void main() {
     expect(await cubit.flush(), isTrue);
     expect(counting.commits, 0);
     expect(_ok(await repository.list()), isEmpty);
+  });
+
+  group('the new-draft slot', () {
+    const slot = LocalArticleIds.newDraftSlot;
+
+    LocalEditorCubit newEditor() {
+      final cubit = editorFor(counting, articleId: null);
+      addTearDown(cubit.close);
+      // A gated create must be released before the database closes, or the
+      // queue dies holding a write to a handle that is already gone.
+      addTearDown(() {
+        if (!counting.createGate.isCompleted) counting.createGate.complete();
+      });
+      return cubit;
+    }
+
+    test('the text is durable before the row exists', () async {
+      final cubit = newEditor();
+      await cubit.load();
+      cubit.edit(title: '起个头', body: '第一段');
+      await counting.createStarted.future;
+
+      expect(
+        counting.buffered,
+        contains(slot),
+        reason: 'the slot is written before the create, not after it',
+      );
+      expect(_ok(await repository.get(_id)), isNull);
+      expect(
+        _ok(await repository.getAutosave(slot))?.body,
+        '第一段',
+        reason: 'this is the text a crash would otherwise cost',
+      );
+
+      counting.createGate.complete();
+      expect(await cubit.flush(), isTrue);
+      expect(_ok(await repository.get(_id))?.body, '第一段');
+      expect(
+        _ok(await repository.getAutosave(slot)),
+        isNull,
+        reason: 'the row holds exactly this text, so the slot hands it over',
+      );
+      expect(counting.buffered.first, slot);
+    });
+
+    test(
+      'a create that lands with the slot text hands the slot over',
+      () async {
+      final cubit = newEditor();
+      await cubit.load();
+      cubit.edit(title: '起个头', body: '第一段');
+      counting.createGate.complete();
+      expect(await cubit.flush(), isTrue);
+      expect(_ok(await repository.get(_id))?.title, '起个头');
+      expect(_ok(await repository.getAutosave(slot)), isNull);
+    });
+
+    test(
+      'a refused create keeps the text, and the author is not moved on',
+      () async {
+      counting.failCreates = true;
+      final cubit = newEditor();
+      counting.createGate.complete();
+      await cubit.load();
+      cubit.edit(title: '只写了一半', body: '磁盘不肯收');
+
+      expect(await cubit.flush(), isFalse);
+      expect(cubit.state.status, LocalSaveStatus.failed);
+      expect(_ok(await repository.list()), isEmpty);
+      expect(
+        _ok(await repository.getAutosave(slot))?.title,
+        '只写了一半',
+        reason: 'a refused write may not also cost the text',
+      );
+    });
+
+    test('a teardown with no row still keeps the text', () async {
+      // `bufferOnExit` used to return here: there was no id to address, so the
+      // only durable copy of a new draft was a save that had already landed.
+      counting.failCreates = true;
+      final cubit = newEditor();
+      counting.createGate.complete();
+      await cubit.load();
+      cubit.edit(title: '关掉就走', body: '没有落库的一刻');
+      await cubit.bufferOnExit();
+      expect(_ok(await repository.getAutosave(slot))?.body, '没有落库的一刻');
+    });
+
+    test('opening a new article reads the slot back and says so', () async {
+      await repository.putAutosave(
+        LocalAutosave(
+          articleId: slot,
+          title: '昨天的开头',
+          body: '还没成篇',
+          baseRevision: 0,
+          savedAt: _t0,
+        ),
+      );
+      final cubit = newEditor();
+      counting.createGate.complete();
+      await cubit.load();
+
+      expect(cubit.state.title, '昨天的开头');
+      expect(cubit.state.body, '还没成篇');
+      expect(cubit.state.recovered, isTrue);
+      expect(cubit.state.status, LocalSaveStatus.unsaved);
+      expect(cubit.state.articleId, isNull);
+      expect(_ok(await repository.list()), isEmpty);
+      expect(counting.commits, 0);
+    });
+
+    test('reading a draft back is not a decision to have an article', () async {
+      await repository.putAutosave(
+        LocalAutosave(
+          articleId: slot,
+          title: '昨天的开头',
+          body: '还没成篇',
+          baseRevision: 0,
+          savedAt: _t0,
+        ),
+      );
+      final cubit = newEditor();
+      counting.createGate.complete();
+      await cubit.load();
+
+      expect(
+        await cubit.flush(),
+        isTrue,
+        reason: 'leaving is allowed; it must not create a row',
+      );
+      expect(_ok(await repository.list()), isEmpty);
+      expect(_ok(await repository.getAutosave(slot))?.title, '昨天的开头');
+    });
+
+    test('typing after a resume makes it an article, once', () async {
+      await repository.putAutosave(
+        LocalAutosave(
+          articleId: slot,
+          title: '昨天的开头',
+          body: '还没成篇',
+          baseRevision: 0,
+          savedAt: _t0,
+        ),
+      );
+      final cubit = newEditor();
+      counting.createGate.complete();
+      await cubit.load();
+      cubit.edit(title: '昨天的开头', body: '还没成篇，今天写完了');
+
+      expect(await cubit.flush(), isTrue);
+      final stored = _ok(await repository.list());
+      expect(stored.map((a) => a.body), ['还没成篇，今天写完了']);
+      expect(_ok(await repository.getAutosave(slot)), isNull);
+    });
+
+    test('emptying the fields drops the slot', () async {
+      await repository.putAutosave(
+        LocalAutosave(
+          articleId: slot,
+          title: '昨天的开头',
+          body: '还没成篇',
+          baseRevision: 0,
+          savedAt: _t0,
+        ),
+      );
+      final cubit = newEditor();
+      counting.createGate.complete();
+      await cubit.load();
+      cubit.edit(title: ' ', body: '');
+
+      expect(await cubit.flush(), isTrue);
+      expect(_ok(await repository.list()), isEmpty);
+      expect(
+        _ok(await repository.getAutosave(slot)),
+        isNull,
+        reason: 'an erased draft must stop being offered on the next open',
+      );
+    });
   });
 
   test('a burst of edits collapses into one debounced write', () async {

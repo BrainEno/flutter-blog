@@ -95,6 +95,42 @@ void main() {
   );
 
   test(
+    'a new draft outlives a launch that never created its row',
+    () async {
+      // What a kill in front of the first create leaves: an article that does
+      // not exist, and text that lives only in the device slot. The next launch
+      // has to find both - including that there is still no row, because
+      // reading a draft back is not the author's decision to have an article.
+      final harness = await LocalTestDatabase.create('new-draft-across-launch');
+      var db = await harness.open();
+      await SqliteLocalArticleStore(db).putAutosave(
+        LocalAutosave(
+          articleId: LocalArticleIds.newDraftSlot,
+          title: '没有成篇',
+          body: '重启前打下的字',
+          baseRevision: 0,
+          savedAt: t0,
+        ),
+      );
+      await harness.closeAll();
+
+      db = await harness.open();
+      final reopened = await openedEditor(repositoryOver(db), articleId: null);
+      expect(reopened.state.recovered, isTrue);
+      expect(reopened.state.title, '没有成篇');
+      expect(reopened.state.body, '重启前打下的字');
+      expect(reopened.state.articleId, isNull);
+      expect(await harness.countRows('local_articles'), 0);
+
+      // And the slot is still there while the author decides, so a second
+      // launch that ends the same way loses nothing either.
+      await reopened.flush();
+      expect(await harness.countRows('local_articles'), 0);
+    },
+    timeout: const Timeout(Duration(seconds: 20)),
+  );
+
+  test(
     'a buffer typed against an older revision never overwrites the row',
     () async {
       final harness = await LocalTestDatabase.create('buffer-older');

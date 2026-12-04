@@ -263,4 +263,77 @@ void main() {
       expect(stored?.revision, 1);
     },
   );
+
+  test(
+    'K. switching sources costs an in-progress draft nothing',
+    () async {
+      // P1-3's second line, run instead of promised. Switching which sources
+      // are active means a different launch in this app (ADR 0009 derives them
+      // once, from `API_BASE_URL`), so what has to be true is that a draft's
+      // durability does not depend on the shape it was typed in. Which
+      // registrations each shape carries is `test/unit/di/`'s business; this
+      // case is about the bytes on disk between two launches.
+      final directory = Directory.systemTemp.createTempSync('local_first_k');
+      addTearDown(() => directory.deleteSync(recursive: true));
+      final file = File('${directory.path}/belog.sqlite');
+
+      // Launch 1: local-only, signed out, no client. The author types into an
+      // article that never got a row, and the launch ends there - the state a
+      // killed process leaves, written the way the editor writes it.
+      final offline = AppDatabase.open(file);
+      final offlineLocator = GetIt.asNewInstance();
+      registerLocalOnlyModules(
+        offlineLocator,
+        offline,
+        ContentSourceRegistry.localOnlyLaunch,
+      );
+      final localOnly = offlineLocator<LocalArticleRepository>();
+      _ok(
+        await localOnly.putAutosave(
+          LocalAutosave(
+            articleId: LocalArticleIds.newDraftSlot,
+            title: '切源前起的头',
+            body: '两个形状之间没有落库的字',
+            baseRevision: 0,
+            savedAt: _t0,
+          ),
+        ),
+      );
+      await offlineLocator.reset();
+      await offline.close();
+
+      // Launch 2: same device, a build with a backend and an account. The
+      // editor opens empty-looking and finds the draft; a save moves it onto a
+      // row, which is the point of the slot.
+      final online = AppDatabase.open(file);
+      final onlineRepo = LocalArticleRepositoryImpl(
+        SqliteLocalArticleStore(online),
+      );
+      final editor = _editor(onlineRepo, id: null);
+      await editor.load();
+      expect(editor.state.recovered, isTrue, reason: '另一个形状起的草稿不该在换形状时变成没写过');
+      expect(editor.state.body, '两个形状之间没有落库的字');
+      expect(_ok(await onlineRepo.list()), isEmpty, reason: '读回来不是替他建一篇');
+      editor.edit(title: '切源前起的头', body: '今天写完了');
+      expect(await editor.flush(), isTrue);
+      expect(
+        _ok(await onlineRepo.getAutosave(LocalArticleIds.newDraftSlot)),
+        isNull,
+        reason: '行有了，槽就该空',
+      );
+      await editor.close();
+      await online.close();
+
+      // Launch 3: back to local-only. The article is there, the slot is not.
+      final backOffline = AppDatabase.open(file);
+      addTearDown(backOffline.close);
+      final back = LocalArticleRepositoryImpl(
+        SqliteLocalArticleStore(backOffline),
+      );
+      final titles = _ok(await back.list()).map((a) => a.title).toList();
+      expect(titles, ['切源前起的头']);
+      expect(_ok(await back.getAutosave(LocalArticleIds.newDraftSlot)), isNull);
+    },
+    timeout: const Timeout(Duration(seconds: 30)),
+  );
 }
