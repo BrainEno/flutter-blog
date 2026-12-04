@@ -10,11 +10,15 @@ import 'package:belog/core/utils/app_logger.dart';
 import 'package:belog/core/utils/format_date.dart';
 import 'package:belog/core/utils/show_snackbar.dart';
 import 'package:belog/features/local_library/domain/local_article.dart';
+import 'package:belog/features/local_library/domain/local_article_codec.dart';
 import 'package:belog/features/local_library/domain/local_article_export.dart';
+import 'package:belog/features/local_library/domain/local_article_import.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
 import 'package:belog/features/local_library/presentation/local_library_cubit.dart';
 import 'package:belog/features/local_library/presentation/local_library_export_sheet.dart';
+import 'package:belog/features/local_library/presentation/local_library_import_sheet.dart';
 import 'package:belog/features/local_library/presentation/local_library_source_line.dart';
+import 'package:belog/l10n/app_localizations.dart';
 import 'package:belog/router/route_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -27,6 +31,7 @@ class LocalLibraryPage extends StatelessWidget {
     super.key,
     required this.repository,
     required this.exporter,
+    required this.importer,
     this.sourceStatus = ContentSourceStatus.deviceOnly,
   });
 
@@ -38,6 +43,12 @@ class LocalLibraryPage extends StatelessWidget {
   /// touching the file system - and so the Local-only container can offer it
   /// with no client registered at all.
   final LocalArticleExporter exporter;
+
+  /// Asking the author for a file and reading it back. The mirror of
+  /// [exporter], for the same three reasons: no file system in a test, no
+  /// client or session in the Local-only container, and a cancellation that is
+  /// an answer rather than an error.
+  final LocalArticleImporter importer;
 
   /// Which content sources this build has, for the one row that says so.
   ///
@@ -51,15 +62,30 @@ class LocalLibraryPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) => LocalLibraryCubit(repository)..load(),
-      child: _LocalLibraryView(exporter: exporter, sourceStatus: sourceStatus),
+      child: _LocalLibraryView(
+        repository: repository,
+        exporter: exporter,
+        importer: importer,
+        sourceStatus: sourceStatus,
+      ),
     );
   }
 }
 
 class _LocalLibraryView extends StatefulWidget {
-  const _LocalLibraryView({required this.exporter, required this.sourceStatus});
+  const _LocalLibraryView({
+    required this.repository,
+    required this.exporter,
+    required this.importer,
+    required this.sourceStatus,
+  });
 
+  /// Handed to the import flow directly, the way the view already holds
+  /// [exporter]: a write this deliberate is not a cubit event, and the
+  /// repository is the only thing that can refuse it.
+  final LocalArticleRepository repository;
   final LocalArticleExporter exporter;
+  final LocalArticleImporter importer;
   final ContentSourceStatus sourceStatus;
 
   @override
@@ -149,6 +175,117 @@ class _LocalLibraryViewState extends State<_LocalLibraryView> {
     }
   }
 
+  /// True while a file is being read and the confirmation sheet is open. The
+  /// import disables itself the way the export does: two overlapping imports
+  /// would each be answering a preview of a library the other has already
+  /// changed, and the second one's write conditions are then known-stale.
+  bool _importing = false;
+
+  /// What the last import could not do, and what it did without proof. Shown as
+  /// a notice rather than a snackbar for the same reason the export notes are:
+  /// it describes the library the author is about to keep reading, and a
+  /// snackbar leaves before they have.
+  List<String> _importNotes = const [];
+
+  /// Reads a backup file, says what it would do, and writes only what the
+  /// author confirmed - nothing else, and nothing retried.
+  Future<void> _import() async {
+    if (_importing) return;
+    final l10n = context.l10n;
+    final state = context.read<LocalLibraryCubit>().state;
+    if (state.status == LocalLibraryStatus.failed) {
+      // Same rule as the export, and for a sharper reason here: the plan is
+      // built *against* the list on screen, so comparing a file with a failed
+      // read would call existing articles "new" and offer to add duplicates.
+      showSnackBar(context, l10n.localLibraryLoadFailed);
+      return;
+    }
+    setState(() {
+      _importing = true;
+      _importNotes = const [];
+    });
+    try {
+      final backup = await _readBackup(l10n);
+      if (backup == null) return;
+      if (!mounted) return;
+      // Read the library again rather than reusing `state`: the plan is a claim
+      // about what is on disk *now*, and the author could have gone to the
+      // editor and back while the picker was open.
+      final current = context.read<LocalLibraryCubit>().state;
+      final plan = buildLocalArticleImportPlan(
+        backup: backup,
+        current: current.articles,
+      );
+      if (plan.entries.isEmpty) {
+        // A valid file with nothing in it. Not a failure, and not a reason to
+        // show a confirm sheet whose buttons would both do the same thing.
+        showSnackBar(context, l10n.localImportEmptyFile);
+        return;
+      }
+      if (!plan.writesAnything) {
+        showSnackBar(context, l10n.localImportNothingToWrite);
+        return;
+      }
+      if (!await showLocalLibraryImportSheet(context, plan)) return;
+      if (!mounted) return;
+      final report = await applyLocalArticleImport(
+        plan: plan,
+        repository: widget.repository,
+      );
+      if (!mounted) return;
+      if (!report.clean) {
+        // The stable codes say which refusal each row met - a newer revision,
+        // a row deleted while the sheet was open, storage refusing the write.
+        // The screen states the outcome instead, because all three share one:
+        // nothing of the author's was overwritten.
+        AppLogger.debug(
+          'local library import refusals: '
+          '${[for (final refusal in report.failures) refusal.code].join(', ')}',
+        );
+      }
+      setState(() {
+        _importNotes = [
+          if (backup.checksumState == LocalArticleBackupChecksum.absent)
+            l10n.localImportUnproven,
+          if (!report.clean) ...[
+            l10n.localImportRefusedHeader,
+            for (final refusal in report.failures) refusal.article.title,
+          ],
+        ];
+      });
+      showSnackBar(context, l10n.localImportDone(report.added, report.updated));
+      // The list is reloaded last, so the rows the author reads under the
+      // snackbar are already the ones the import wrote.
+      await context.read<LocalLibraryCubit>().load(query: current.query);
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'the Local library import failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (mounted) showSnackBar(context, l10n.localImportFailed);
+    } finally {
+      if (mounted) setState(() => _importing = false);
+    }
+  }
+
+  /// Asks for a file, and turns "the file is not importable" into the one
+  /// sentence that says what to do about it. `null` is the author's own cancel,
+  /// which needs no reply at all.
+  Future<LocalArticleBackup?> _readBackup(AppLocalizations l10n) async {
+    try {
+      return await widget.importer.requestBackup();
+    } on LocalArticleFormatException catch (error) {
+      // Logged with the codec's reason, answered with the author's: the reason
+      // names fields and offsets, and a phone is not where that is read.
+      AppLogger.debug('Local library import refused: ${error.message}');
+      if (mounted) {
+        showSnackBar(context, localLibraryImportIssue(l10n, error.issue));
+      }
+      return null;
+    }
+  }
+
   Future<void> _confirmDelete(LocalArticle article) async {
     final l10n = context.l10n;
     final confirmed = await showNoWaveConfirmDialog(
@@ -170,6 +307,12 @@ class _LocalLibraryViewState extends State<_LocalLibraryView> {
       appBar: AppBar(
         title: Text(l10n.localLibraryTitle),
         actions: [
+          IconButton(
+            key: const ValueKey('local-library-import'),
+            tooltip: l10n.localLibraryImportAction,
+            icon: const Icon(Icons.file_download_outlined),
+            onPressed: _importing ? null : () => unawaited(_import()),
+          ),
           IconButton(
             key: const ValueKey('local-library-export'),
             tooltip: l10n.localLibraryExportAction,
@@ -201,6 +344,18 @@ class _LocalLibraryViewState extends State<_LocalLibraryView> {
                     l10n.localExportLossHeader,
                     for (final line in _exportNotes) line,
                   ].join('\n'),
+                ),
+                const SizedBox(height: NoWaveSpacing.medium),
+              ],
+              // The import's own notice, kept separate from the export's
+              // because they describe two different things: a file the author
+              // may still be sending, and the library they are standing in.
+              if (_importNotes.isNotEmpty) ...[
+                NoWaveNotice(
+                  key: const ValueKey('local-import-notes'),
+                  tone: NoWaveNoticeTone.warning,
+                  isLive: true,
+                  message: _importNotes.join('\n'),
                 ),
                 const SizedBox(height: NoWaveSpacing.medium),
               ],

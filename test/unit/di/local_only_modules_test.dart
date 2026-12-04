@@ -36,11 +36,14 @@ void main() {
       expect(locator.isRegistered<LocalArticleRepository>(), isTrue);
       expect(locator<LocalArticleRepository>(), isNotNull);
 
-      // Exporting is a Local-only capability: it writes a file and opens the
-      // system sheet, so the offline container must have it too - otherwise the
-      // one thing a signed-out author can do with their library is missing.
+      // Exporting and importing are Local-only capabilities: one writes a file
+      // and opens the system sheet, the other reads a file back. If the offline
+      // container lacked either, the one thing a signed-out author can do with
+      // their library would be missing - and the round trip is the point.
       expect(locator.isRegistered<LocalArticleExporter>(), isTrue);
       expect(locator<LocalArticleExporter>(), isNotNull);
+      expect(locator.isRegistered<LocalArticleImporter>(), isTrue);
+      expect(locator<LocalArticleImporter>(), isNotNull);
 
       // The Local source cannot reach no-wave: the client, the session and the
       // auth bloc are simply not in this container.

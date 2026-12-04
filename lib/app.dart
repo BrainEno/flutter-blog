@@ -10,6 +10,7 @@ import 'package:belog/core/utils/global_snackbar.dart';
 import 'package:belog/init_dependencies.dart';
 import 'package:belog/l10n/app_localizations.dart';
 import 'package:belog/features/local_library/domain/local_article_export.dart';
+import 'package:belog/features/local_library/domain/local_article_import.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
 import 'package:belog/router/app_router.dart';
 import 'package:belog/router/local_only_router.dart';
@@ -60,6 +61,7 @@ class _NoWaveAppState extends State<NoWaveApp> {
       createLocalOnlyRouter(
         repository: () => serviceLocator<LocalArticleRepository>(),
         exporter: () => serviceLocator<LocalArticleExporter>(),
+        importer: () => serviceLocator<LocalArticleImporter>(),
       );
 
   @override

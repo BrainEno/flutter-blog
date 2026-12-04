@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 
+import '../support/recording_local_importer.dart';
 import '../support/recording_local_exporter.dart';
 import '../support/settle.dart';
 
@@ -199,7 +200,11 @@ void main() {
         locale: const Locale('zh'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: LocalLibraryPage(repository: repository, exporter: exporter),
+        home: LocalLibraryPage(
+          repository: repository,
+          exporter: exporter,
+          importer: RecordingLocalArticleImporter(cancelled: true),
+        ),
       ),
     );
     await settle(tester);
@@ -240,6 +245,7 @@ void main() {
         home: LocalLibraryPage(
           repository: repository,
           exporter: RecordingLocalArticleExporter(),
+          importer: RecordingLocalArticleImporter(cancelled: true),
         ),
       ),
     );
@@ -265,6 +271,7 @@ Future<void> _pumpEditor(
   final router = createLocalOnlyRouter(
     repository: () => repository,
     exporter: () => RecordingLocalArticleExporter(),
+    importer: () => RecordingLocalArticleImporter(cancelled: true),
   );
   addTearDown(router.dispose);
   await tester.pumpWidget(

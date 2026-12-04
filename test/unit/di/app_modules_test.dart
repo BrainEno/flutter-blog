@@ -14,6 +14,7 @@ import 'package:belog/di/app_modules.dart';
 import 'package:belog/di/dependency_context.dart';
 import 'package:belog/features/local_library/data/sqlite_local_article_store.dart';
 import 'package:belog/features/local_library/domain/local_article_export.dart';
+import 'package:belog/features/local_library/domain/local_article_import.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
 import 'package:belog/features/auth/auth_session_sync.dart';
 import 'package:belog/features/auth/data/datasources/auth_remote_data_source.dart';
@@ -220,6 +221,7 @@ const Map<String, _Row<Object>> _resolutions = {
   'PasswordRecoveryRepository': _Row<PasswordRecoveryRepository>(),
   'LocalArticleRepository': _Row<LocalArticleRepository>(),
   'LocalArticleExporter': _Row<LocalArticleExporter>(),
+  'LocalArticleImporter': _Row<LocalArticleImporter>(),
   'PublishQueueCubit': _Row<PublishQueueCubit>(),
   'PublishQueueDrainer': _Row<PublishQueueDrainer>(),
   'PublishQueueRunner': _Row<PublishQueueRunner>(),

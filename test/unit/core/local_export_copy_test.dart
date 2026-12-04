@@ -52,10 +52,11 @@ void main() {
   }
 
   test('an import-only note has no wording until something can show it', () {
-    // `titleInferred` and `unknownKey` are produced while *reading* a file, and
-    // no importer exists yet. Shipping catalog strings for them would be copy
-    // no screen can reach - so the mapping answers null, and the exhaustive
-    // switch is what makes adding the importer ask for its wording.
+    // `titleInferred` and `unknownKey` are produced while *reading* a Markdown
+    // or text file, and the importer this app has reads backups - whose codec
+    // reports nothing. Catalog strings for them would still be copy no screen
+    // can reach, so the mapping answers null and the exhaustive switch is what
+    // makes the day a Markdown reader lands ask for its wording.
     for (final l10n in [_zh, _en]) {
       expect(
         localLibraryExportNote(l10n, ConversionNoteCode.titleInferred),

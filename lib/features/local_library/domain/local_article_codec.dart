@@ -6,9 +6,51 @@ import 'package:belog/features/local_library/domain/local_article.dart';
 ///
 /// A malformed import is rejected as a whole; the codec never returns a
 /// partial article list, so a half-readable backup cannot quietly drop rows.
+/// Why a file could not be turned into library rows.
+///
+/// A screen reads this instead of [LocalArticleFormatException.message]: the
+/// message is English prose for the log, and what the author can *do* differs
+/// per case - pick another file, re-export it, or update the app. The codec is
+/// the thing that knows which case it is, so the reason lives on its exception
+/// and nowhere else; `local_import_copy_test.dart` demands wording for every
+/// value, so a new one cannot ship without a sentence to show.
+enum LocalArticleFormatIssue {
+  /// Not a Local backup at all: the root is another shape, or its `format`
+  /// names something else.
+  notABackup,
+
+  /// Its own checksum does not match the articles, or the checksum field is
+  /// missing or broken in a file that promises one. Incomplete, or changed
+  /// after it was written - which is exactly when importing would be unsafe.
+  editedOrTruncated,
+
+  /// Written by a newer app than this one.
+  newerVersion,
+
+  /// The file claims a checksum this build cannot compute, so nothing can be
+  /// said about whether it is whole.
+  unknownAlgorithm,
+
+  /// A row the file says it has cannot be read.
+  malformed,
+
+  /// Refused before it was read: no file of this size is one author's library
+  /// export, and reading it into memory is the failure being prevented.
+  tooLarge,
+}
+
 class LocalArticleFormatException implements Exception {
   final String message;
-  const LocalArticleFormatException(this.message);
+
+  /// What to tell the author. The default is
+  /// [LocalArticleFormatIssue.malformed], so a refusal gets a label only where
+  /// the label changes what the author can do about it.
+  final LocalArticleFormatIssue issue;
+
+  const LocalArticleFormatException(
+    this.message, {
+    this.issue = LocalArticleFormatIssue.malformed,
+  });
 
   @override
   String toString() => 'LocalArticleFormatException: $message';
@@ -131,13 +173,22 @@ abstract final class LocalArticleCodec {
     try {
       decoded = jsonDecode(text);
     } on FormatException catch (error) {
-      throw LocalArticleFormatException('not JSON: ${error.message}');
+      throw LocalArticleFormatException(
+        'not JSON: ${error.message}',
+        issue: LocalArticleFormatIssue.notABackup,
+      );
     }
     if (decoded is! Map<String, Object?>) {
-      throw const LocalArticleFormatException('backup root is not an object');
+      throw const LocalArticleFormatException(
+        'backup root is not an object',
+        issue: LocalArticleFormatIssue.notABackup,
+      );
     }
     if (decoded['format'] != backupFormat) {
-      throw const LocalArticleFormatException('not a Local library backup');
+      throw const LocalArticleFormatException(
+        'not a Local library backup',
+        issue: LocalArticleFormatIssue.notABackup,
+      );
     }
     final version = decoded['version'];
     if (version is! int || version < 1) {
@@ -146,11 +197,15 @@ abstract final class LocalArticleCodec {
     if (version > backupVersion) {
       throw LocalArticleFormatException(
         'backup version $version is newer than supported $backupVersion',
+        issue: LocalArticleFormatIssue.newerVersion,
       );
     }
     final rows = decoded['articles'];
     if (rows is! List) {
-      throw const LocalArticleFormatException('backup has no article list');
+      throw const LocalArticleFormatException(
+        'backup has no article list',
+        issue: LocalArticleFormatIssue.malformed,
+      );
     }
     final articles = <LocalArticle>[];
     final seen = <String>{};
@@ -188,11 +243,15 @@ abstract final class LocalArticleCodec {
     if (checksum is! String) {
       throw const LocalArticleFormatException(
         'a version-2 backup must carry a checksum',
+        issue: LocalArticleFormatIssue.editedOrTruncated,
       );
     }
     final separator = checksum.indexOf(':');
     if (separator <= 0) {
-      throw const LocalArticleFormatException('backup checksum is malformed');
+      throw const LocalArticleFormatException(
+        'backup checksum is malformed',
+        issue: LocalArticleFormatIssue.editedOrTruncated,
+      );
     }
     final algorithm = checksum.substring(0, separator);
     if (algorithm != backupChecksumAlgorithm) {
@@ -200,12 +259,14 @@ abstract final class LocalArticleCodec {
       // of what a checksum is for.
       throw LocalArticleFormatException(
         'backup checksum algorithm $algorithm is not understood',
+        issue: LocalArticleFormatIssue.unknownAlgorithm,
       );
     }
     final digest = backupDigest(canonicalBackupArticles(articles));
     if (checksum.substring(separator + 1) != digest) {
       throw const LocalArticleFormatException(
         'backup does not match its checksum - it was edited or truncated',
+        issue: LocalArticleFormatIssue.editedOrTruncated,
       );
     }
     return LocalArticleBackupChecksum.verified;

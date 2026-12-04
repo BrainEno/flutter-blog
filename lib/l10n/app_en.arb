@@ -1471,5 +1471,57 @@
   "localExportDone": "The file is with the share sheet",
   "localExportFailed": "Nothing was written; your library is untouched.",
   "localExportEmpty": "There is nothing to export yet.",
-  "localExportShareTitle": "Local article library export"
+  "localExportShareTitle": "Local article library export",
+
+  "localLibraryImportAction": "Import from a file",
+  "localImportTitle": "What this file would do",
+  "localImportHint": "Nothing is written until you confirm, and no article of yours is deleted.",
+  "localImportAdds": "{count, plural, =0{no new articles} one{# new article} other{# new articles}}",
+  "@localImportAdds": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "localImportReplaces": "{count, plural, =0{nothing to replace} one{# article to replace} other{# articles to replace}}",
+  "@localImportReplaces": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "localImportUnchanged": "{count} already the same",
+  "@localImportUnchanged": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "localImportReplacedHeader": "These would take the file's version",
+  "localImportUnproven": "This file predates checksums, so nothing proves it arrived whole.",
+  "localImportRefusedHeader": "Some articles were not written - nothing of yours was overwritten.",
+  "localImportConfirm": "Import these articles",
+  "localImportDone": "Imported {added} new and {replaced} replaced.",
+  "@localImportDone": {
+    "placeholders": {
+      "added": {
+        "type": "int"
+      },
+      "replaced": {
+        "type": "int"
+      }
+    }
+  },
+  "localImportNothingToWrite": "The library already holds exactly these articles; nothing was written.",
+  "localImportEmptyFile": "That backup holds no articles.",
+  "localImportFailed": "Nothing was imported; your library is untouched.",
+  "localImportIssueNotABackup": "That file is not a Local article library backup.",
+  "localImportIssueEdited": "The file does not match its own checksum - it is truncated or was edited.",
+  "localImportIssueNewerVersion": "This backup was written by a newer version of the app.",
+  "localImportIssueUnknownAlgorithm": "This backup names a checksum format this version cannot read.",
+  "localImportIssueMalformed": "A line in the file could not be read, so nothing was imported.",
+  "localImportIssueTooLarge": "That file is larger than this app reads, so it was not opened."
 }

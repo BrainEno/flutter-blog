@@ -40,9 +40,10 @@ String? localLibraryExportNote(
 ) => switch (code) {
   ConversionNoteCode.metadataDropped => l10n.localExportNoteMetadataDropped,
   ConversionNoteCode.formatFlattened => l10n.localExportNoteFormatFlattened,
-  // The two below are an import's notes. No importer exists yet, so a string
-  // for them would be copy nothing can reach; the switch stays exhaustive so
-  // the day one lands, the compiler asks for its wording.
+  // The two below come from *reading* a Markdown or text file. The importer
+  // that exists reads backups, whose codec reports no notes at all, so there
+  // is still no screen for these; the switch stays exhaustive so the day that
+  // reader lands, the compiler asks for its wording.
   ConversionNoteCode.titleInferred => null,
   ConversionNoteCode.unknownKey => null,
 };

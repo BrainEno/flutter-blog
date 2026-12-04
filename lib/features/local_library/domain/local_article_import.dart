@@ -236,3 +236,22 @@ String? _rejected(Either<Failure, LocalArticle> result) => result.fold<String?>(
   (failure) => failure.code ?? failure.kind.name,
   (_) => null,
 );
+
+/// Asking the author for a backup file, behind the port the page holds.
+///
+/// This is the one place the feature reads bytes that another app wrote, so it
+/// is a port for exactly the reason [LocalArticleExporter] is one: the page can
+/// be driven through a whole import without a file system, and a Local-only
+/// launch - no client, no session - can still offer it.
+///
+/// Implementations live in `data/`; the two things they may not do are report a
+/// cancellation as a failure, and half-read a file they have refused.
+abstract interface class LocalArticleImporter {
+  /// Asks for a file and reads it as a backup.
+  ///
+  /// `null` is the author's own answer - they changed their mind - and must
+  /// leave the library and the notice area exactly as they were. A file that
+  /// cannot be imported throws [LocalArticleFormatException] carrying the
+  /// [LocalArticleFormatIssue] the screen turns into a sentence.
+  Future<LocalArticleBackup?> requestBackup();
+}

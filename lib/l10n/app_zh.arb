@@ -1180,5 +1180,26 @@
   "localExportDone": "文件已交给分享面板",
   "localExportFailed": "没能写成文件，库里的内容没受影响。",
   "localExportEmpty": "还没有可导出的文章。",
-  "localExportShareTitle": "本机文章库导出"
+  "localExportShareTitle": "本机文章库导出",
+
+  "localLibraryImportAction": "从文件导入",
+  "localImportTitle": "这份文件会做什么",
+  "localImportHint": "你确认之前不会写任何东西，也不会删掉你的任何一篇。",
+  "localImportAdds": "{count, plural, other{新增 {count} 篇}}",
+  "localImportReplaces": "{count, plural, other{替换 {count} 篇}}",
+  "localImportUnchanged": "已经相同：{count} 篇",
+  "localImportReplacedHeader": "这几篇会换成文件里的版本",
+  "localImportUnproven": "这份文件早于校验和，没有任何东西能证明它完整。",
+  "localImportRefusedHeader": "有几篇没有写入；你写的内容没有被覆盖。",
+  "localImportConfirm": "导入这些文章",
+  "localImportDone": "导入完成：新增 {added} 篇，替换 {replaced} 篇。",
+  "localImportNothingToWrite": "库里已经就是这些内容，没有写入任何东西。",
+  "localImportEmptyFile": "这份备份里没有文章。",
+  "localImportFailed": "没有导入任何内容，你的库没有被改动。",
+  "localImportIssueNotABackup": "这个文件不是本机的文章库备份。",
+  "localImportIssueEdited": "文件与自己的校验和不一致——被截断或被人改过。",
+  "localImportIssueNewerVersion": "这份备份由更新版本的应用写出。",
+  "localImportIssueUnknownAlgorithm": "这份备份用了本版本读不懂的校验方式。",
+  "localImportIssueMalformed": "文件里有一行读不出来，因此没有导入任何内容。",
+  "localImportIssueTooLarge": "这个文件超过应用愿意读的大小，因此没有打开它。"
 }
