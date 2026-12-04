@@ -595,14 +595,20 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
           blank: true,
         );
         if (isClosed) return;
-        if (cleared == _DraftKeep.blocked) return _holdWrites();
+        if (cleared == _DraftKeep.blocked) {
+          _holdWrites();
+          return;
+        }
         _dirty = false;
         _set(state.copyWith(status: LocalSaveStatus.idle));
         return;
       }
       final kept = await _keepNewDraft(now: now, title: title, body: body);
       if (isClosed) return;
-      if (kept == _DraftKeep.blocked) return _holdWrites();
+      if (kept == _DraftKeep.blocked) {
+        _holdWrites();
+        return;
+      }
       final newId = _pendingId ??= _newId();
       final created = await _repository.create(
         LocalArticle(
