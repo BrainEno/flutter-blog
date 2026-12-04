@@ -1,20 +1,23 @@
-# 本机文章库的导出
+# 本机文章库的导出与导入
 
-> 状态：active ｜ 最后核对：2026-12-06 @ e61d3df
+> 状态：active ｜ 最后核对：2026-12-07 @ 96f25dd
 
 「本机文章库」（`lib/features/local_library/`）是**只属于这台设备**的写作区：不登录也能用，
-内容不进 no-wave 后端，也不参与任何同步。本页只讲它的**导出**：把整库写成一个文件、交给系统
-分享面板。库本身的读写与冲突语义在 [ADR 0005](adr/0005-local-write-atomicity-and-conflict-reporting.md)
+内容不进 no-wave 后端，也不参与任何同步。本页讲它的**导出**（把整库写成一个文件、交给系统
+分享面板）与**导入**（读回这样一个文件）。文件名仍叫 `local-library-export.md`：ADR 与
+程序文档都用这个路径引它，改名字会让那些引用一起烂掉，所以留名改题。
+库本身的读写与冲突语义在 [ADR 0005](adr/0005-local-write-atomicity-and-conflict-reporting.md)
 和 [SQLite 存储](sqlite-storage.md)。
 
 ## 能做什么
 
-- 列表页右上角一个 `ios_share` 图标，一次导出**整个库**——不是选中若干篇。
+- 列表页右上角两个图标：`ios_share` 一次导出**整个库**，`file_download` 从一个文件**整库导入**
+  ——两者都不是选中若干篇，也不问「要哪几篇」。
 - 问一次格式，写一个文件：
   | 格式 | 文件 | 装了什么 | 能不能读回来 |
   | --- | --- | --- | --- |
-  | `backup` | `belog-local-backup-<YYYYMMDD>-<HHMMSS>.json` | `LocalArticleCodec.encodeBackup` 的全部字段（含 `revision`、时间戳、目录），外面套 `format`/`version: 2`/`exportedAt`/`checksum` | 能，`decodeBackup` 是它的逆 |
-  | `markdown` | `belog-local-markdown-….md` | 每篇一段 `---` 头部（`title`/`summary`/`tags`/`folder`，空的省略）+ 正文 | 半能：`decodeMarkdown` 存在，但**没有导入入口** |
+  | `backup` | `belog-local-backup-<YYYYMMDD>-<HHMMSS>.json` | `LocalArticleCodec.encodeBackup` 的全部字段（含 `revision`、时间戳、目录），外面套 `format`/`version: 2`/`exportedAt`/`checksum` | 能，列表页那个 `file_download` 就是它：`decodeBackup` 是它的逆 |
+  | `markdown` | `belog-local-markdown-….md` | 每篇一段 `---` 头部（`title`/`summary`/`tags`/`folder`，空的省略）+ 正文 | 半能：`decodeMarkdown` 存在，但**没有导入入口**——导入只认 backup |
   | `text` | `belog-local-text-….txt` | 只有「标题 / 空行 / 正文」 | 半能，同上 |
 - 名字里的时间是**本地**时间，因为它是作者在分享面板里认文件的依据。
 - 文件写在应用临时目录，落哪儿由分享面板决定；导出前会先删掉**自己**留下的旧文件
@@ -27,26 +30,28 @@
 的 note 按 code **去重后**汇总，库页把它们列在搜索框上方的 `NoWaveNotice` 里，而不是塞进会自己
 消失的 snackbar——那份说明描述的文件此刻可能还在分享。
 
-只有 `metadataDropped` 与 `formatFlattened` 有中文文案。`titleInferred` 与 `unknownKey` 是**读**
-文件时才会产生的 note，本机库现在没有导入入口，所以 `localLibraryExportNote()` 对它们返回
-`null`：目录里放一句没有屏幕能显示的文案，比少一句更糟（`test/unit/core/ui_copy_literals_test.dart`
-的规矩是整个界面都走 ARB）。switch 保持穷尽，所以哪天真加导入，编译器会逼着补文案。
+只有 `metadataDropped` 与 `formatFlattened` 有中文文案。`titleInferred` 与 `unknownKey` 是读
+`markdown`/`text` 时才会产生的 note，而导入只读 backup——backup 的 codec 不产生任何 note，
+所以这两个仍然没有屏幕，`localLibraryExportNote()` 对它们照旧返回 `null`：目录里放一句没有
+屏幕能显示的文案，比少一句更糟（`test/unit/core/ui_copy_literals_test.dart` 的规矩是整个界面
+都走 ARB，`test/unit/core/local_import_copy_test.dart` 则反向要求**导入那 20 句每句都有人引用**）。
+switch 保持穷尽，所以哪天真读 `markdown`，编译器会逼着补文案。
 
 ## 没做什么（以及为什么）
 
-- **导入没有屏幕。** 相撞时的策略这一轮定了，界面上还按不了它：`decodeBackup` 读出文件，
-  `buildLocalArticleImportPlan` 按 id 把每一行分成 `add`/`update`/`unchanged`，
-  `applyLocalArticleImport` 只写计划点名的行——新增走 `create`（id 被占了就是冲突，不覆盖），
-  改动走 `commit` 并拿预览时看到的 `revision` 当写条件（作者在确认框开着的时候又改了一次，
-  这一行会被**拒**，不会被重试）。这套语义与它的测试都在 `domain/local_article_import.dart` 与
-  `test/unit/local_library/local_article_import_test.dart`；缺的是一个把三类数量报给人看、
-  并让人按一次的界面（以及 `markdown`/`text` 那两条只写了 codec 的路）。写在这里而不去补那个界面，
-  是 ADR 0008 的原顺序：先让「丢了什么」有地方说，再给按钮。
+- **导入只读 backup 文件。** 选到一个 `markdown` 或 `text` 时，界面说的是「这不是本机的文章库
+  备份」，而不是想办法读它——`decodeMarkdown`/`decodeText` 依然只有测试调用。理由不是懒：
+  那两个格式**不保证**能读回原样（`text` 连标签都不带），把它们接进一个会写库的入口，等于把
+  「导出丢了什么」这笔账在导入时悄悄抹掉。
+- **导入不能挑篇。** 与导出对称：整库进、整库出，预览里给的是三类数量与会被替换的那几篇的
+  标题，不是一排复选框。逐条挑选要的是另一套语义（挑中之后的顺序、只导入一半标签怎么办），
+  那些还没有决定。
 - **没有 DOCX。** `pubspec.yaml` 里没有任何 docx 读写依赖，codec 文件注释也写了：WordprocessingML
   是一个需要自己写出的 zip，把 `.md` 改名不是转换（ADR 0001 的 P2 判断）。
 - **没有多文件分享。** 12 篇也是 1 个文件。多文件分享是对「平台上每个接收方都会取全部附件」的承诺，
   而它的失败方式是安静地只拿第一篇。
-- **按钮不排队。** 一次导出进行中，图标禁用而不是允许第二次点击：同秒的两个文件名相同，会互相覆盖。
+- **按钮不排队。** 导出进行中那个图标禁用而不是允许第二次点击：同秒的两个文件名相同，会互相覆盖。
+  导入也一样，而且理由更硬：两次读取对着的是同一个库，后一次的预览会踩在前一次刚写完的版本上。
 
 ## 时间戳的一个坑
 
@@ -72,14 +77,37 @@
 - **它证明的是完整性，不是来源。** 所以字段叫 `checksum`，不叫 signature：一个能验它的 app 也能
   伪造它。任何地方都不可以把「校验和相符」读成「这确实是本机写出去的那份」。
 - **v1 文件不算故障。** 那时还没有这个字段：`decodeBackup` 返回
-  `LocalArticleBackupChecksum.absent`，导入照做，但界面必须说「这份文件早于校验和，未经核对」。
+  `LocalArticleBackupChecksum.absent`，导入照做，而界面把「这份文件早于校验和，未经核对」写在
+  确认**之前**（它会改变要不要按下去）与确认**之后**（它描述的是留下的是一个没核对过的库）。
   一句假话（把它报成已验证）与一句夸大的话（把它报成损坏）在这里是同一类错误。
+  `test/widget/local_library_import_test.dart` 钉的是这两处都在。
 - **v2 文件对不上就整份拒绝**，不做「先导入读得懂的行」。这个 app 没有第二个能伪造该值的写入者，
   所以不匹配只有两种解释：文件被改过，或被截断——两种都不值得赌一半。
 - 算法是纯 Dart 的 FNV-1a32（`pubspec.yaml` 里没有直接的 `crypto` 依赖），乘法拆成两个半截，
   使中间值不超过 2^53：VM 上是 64 位整数、JS 编译里是 double，一个依赖宿主整数宽度的校验和比没有
   更糟。`backupDigest` 因此是公开的，并被 `local_article_codec_test.dart` 钉在参考实现的已知值上
   （`""`、`"a"`、`"foobar"`），而不是钉在这段代码自己的输出上。
+
+## 导入这一侧
+
+`file_download` → 选一个文件 → 预览 → 确认 → 结果。中间三件事各有各的位置：
+
+- **读**（`LocalArticleImporter`）只负责「把作者选中的那个文件变成一份
+  `LocalArticleBackup`」：取消就是 `null`（不报失败、也不报成功），拒绝就是
+  `LocalArticleFormatException`，异常带着 `issue`——`notABackup`、`editedOrTruncated`、
+  `newerVersion`、`unknownAlgorithm`、`malformed`、`tooLarge` 六个各有一句界面话，因为它们的
+  **处置**不同（换一个文件 / 重新导出一次 / 升级应用）。文案侧由
+  `local_import_copy_test.dart` 要求「六个理由六句话」，不许挤成一句。
+- **决定**（`buildLocalArticleImportPlan` + `showLocalLibraryImportSheet`）在写之前把三类数量报出来：
+  新增几篇、替换几篇、几篇已经一样。`writesAnything` 为假时**不弹确认框**——两个按钮都做同一件事的
+  框是噪声；空备份走另一句「这份备份里没有文章」。
+- **写**（`applyLocalArticleImport`）只写计划点名的行，被拒的行列进结果、留在库页上方那条
+  `NoWaveNotice` 里，而不是塞进会自己消失的 snackbar；被拒的原因（冲突 / 行已删除 / 存储拒绝）
+  只有稳定 code，所以进日志不上屏——屏幕上说的是三件事共同的那句：你写的内容没有被覆盖。
+
+两条边界是刻意的：读之前先查文件大小（`AppLimits.localLibraryImportMaxBytes`，32 MiB），
+超了就回答「没有打开它」；系统选择器**不按扩展名过滤**，因为一个平台实现不好的过滤器会给出一张
+空列表，而空列表是一句都说不出口的失败——认不出文件是 codec 的活，它认得出还会说清楚。
 
 ## 接线
 
@@ -88,3 +116,10 @@
 `temporaryDirectory`、`share`、`clock`。跟 `DiagnosticsFileExporter` 与 `UserDataExporter` 同一个
 形状，因此也能用同样的方式测：单测给临时目录 + 记录用的 sharer + 定死的钟，widget 测试用
 `test/support/recording_local_exporter.dart`，一个字节都不写。
+
+导入是同一形状的另一半：端口 `LocalArticleImporter`（`domain/local_article_import.dart`，与计划、
+预览、落库同一个文件），实现 `data/local_library_import.dart` 的 `LocalLibraryImporter`，三个缝是
+`pick`、`size`、`read`——把「读多大」「读什么」分开，才可能在没有磁盘的测试里递一个 33 MiB 的文件。
+widget 测试用 `test/support/recording_local_importer.dart`：它只假充选择器，codec、计划、仓储与
+SQLite 都是真的——否则「页面把导入做对了」这种断言可以靠伪造计划蒙过去。两个端口都由
+`sourceModules` 里 `local` 那一行注册，因此两种启动形状同时有它们（见 ADR 0009 的补记）。

@@ -196,9 +196,13 @@ Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
   v2 对不上就整份拒绝），`buildLocalArticleImportPlan` 按 id 把每一行分成新增/改动/没变，
   `applyLocalArticleImport` 只写计划点名的行、改动以预览时的 `revision` 为写条件、被拒的行列进
   报告（不重试）。也就是「导入前 diff 预览，拒绝静默覆盖」这句话现在有了数据形状与测试
-  （`test/unit/local_library/local_article_import_test.dart`）。**仍然待办的是界面**：本机库没有
-  「读文件」这个入口，所以那份预览还没人按；TXT 的读侧同理只有 codec。理由写在
-  `docs/local-library-export.md`——文案要连着屏幕走，不然就是目录里一句没人显示的话。
+  （`test/unit/local_library/local_article_import_test.dart`）。**界面也落地了**（2026-12-07）：
+  库页右上角多一个 `file_download`，选文件 → 预览（三类数量 + 会被替换的那几篇标题 + v1 的保留句）
+  → 确认 → 结果；被拒的行留在库页上方那条 `NoWaveNotice` 里而不是 snackbar，拒绝的 code 进日志。
+  端口 `LocalArticleImporter` 的三个缝（`pick`/`size`/`read`）与只假充选择器的测试替身
+  （codec、计划、仓储、SQLite 全用真的）写在 `docs/local-library-export.md` 的「导入这一侧」。
+  **P1-2 剩下的**：`markdown`/`text` 的读侧仍只有 codec——导出不保证可逆的格式，不该接进一个会
+  写库的入口；以及逐条挑选，那要先决定「只导入一半」时的顺序语义。
 - P1-3 统一文章列表 UI：显示「当前源 / 账户或工作区 / 来源 / 保存状态 / 网络状态」，
   切源不丢正在编辑的内容（这条要在 P1 就测，别等 Notion）。**第一行已落地**：本机库列表顶部
   由 `ContentSourceStatus` 说出「来源：这台设备」+（若有）后端 namespace，保存状态仍由既有的
