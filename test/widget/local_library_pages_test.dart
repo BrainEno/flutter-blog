@@ -536,7 +536,11 @@ void main() {
           savedAt: _t0,
         ),
       );
-      final storage = _FaultySlotRepository(repository);
+      // The page gets the failing one; the assertions read through the real
+      // one, because 「what is in the slot」 is the thing being checked and a
+      // check that cannot look is not a check.
+      final real = repository;
+      final storage = _FaultySlotRepository(real);
       repository = storage;
       await _pumpLocalApp(tester, localRouter());
       await tester.tap(find.text(_zh.localLibraryNew));
@@ -557,7 +561,7 @@ void main() {
       await tester.pump(AppDurations.localAutosaveDebounce);
       await settle(tester);
 
-      expect(await _slotBody(tester, repository), '别盖掉它');
+      expect(await _slotBody(tester, real), '别盖掉它');
       expect(find.text(_zh.localEditorSlotUnreadable), findsOneWidget);
       expect(await _listed(tester, repository), isEmpty);
     },
@@ -575,7 +579,8 @@ void main() {
         savedAt: _t0,
       ),
     );
-    final storage = _FaultySlotRepository(repository);
+    final real = repository;
+    final storage = _FaultySlotRepository(real);
     repository = storage;
     await _pumpLocalApp(tester, localRouter());
     await tester.tap(find.text(_zh.localLibraryNew));
@@ -596,7 +601,7 @@ void main() {
     expect(find.text(_zh.localEditorSlotUnreadable), findsNothing);
     expect(find.text(_zh.actionRetry), findsNothing);
     expect(
-      await _listed(tester, repository),
+      await _listed(tester, real),
       isEmpty,
       reason: 'a retry looks; it does not decide to have an article',
     );
@@ -618,7 +623,8 @@ void main() {
           savedAt: _t0,
         ),
       );
-      final storage = _FaultySlotRepository(repository);
+      final real = repository;
+      final storage = _FaultySlotRepository(real);
       repository = storage;
       await _pumpLocalApp(tester, localRouter());
       await tester.tap(find.text(_zh.localLibraryNew));
@@ -643,7 +649,7 @@ void main() {
         reason: 'the author keeps their text in front of them',
       );
       expect(
-        await _slotBody(tester, repository),
+        await _slotBody(tester, real),
         '别替我写字',
         reason: 'a draft this editor did not write is not its to replace',
       );

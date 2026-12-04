@@ -193,6 +193,12 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
   bool _dirty = false;
   bool _deleted = false;
 
+  /// True from the instant a slot write was refused until a read has been
+  /// confirmed again. It exists so `failed` survives: a later cycle that is
+  /// merely *held* (nothing attempted, so nothing newly failed) must not walk
+  /// the report of a real write failure back to `unsaved`.
+  bool _slotWriteFailed = false;
+
   /// The id handed to a brand-new article the moment the author starts typing.
   /// Kept apart from `state.articleId` so the page still knows the article has
   /// no saved row yet until the create actually lands.
@@ -311,6 +317,9 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
       );
       return;
     }
+    // From here the slot has been read, so a refused write is no longer the
+    // last thing the editor knows about it.
+    _slotWriteFailed = false;
     final buffer = buffered.fold<LocalAutosave?>((_) => null, (b) => b);
     if (buffer == null ||
         (buffer.title.trim().isEmpty && buffer.body.trim().isEmpty)) {
@@ -723,6 +732,7 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
     );
     final failure = result.fold<Failure?>((f) => f, (_) => null);
     if (failure == null) return _DraftKeep.kept;
+    _slotWriteFailed = true;
     AppLogger.error(
       'local editor: new-draft slot not kept (${failure.code}); nothing will '
       'be written to it until a read succeeds',
@@ -738,14 +748,21 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
     return _DraftKeep.blocked;
   }
 
-  /// Ends a save cycle that the slot is holding up. The status must not stay on
-  /// `saving` for a write that will not be attempted, and the text stays dirty:
-  /// a retry owes it another try, and the sentence on screen is the one the
-  /// failed read or write already put there.
+  /// Ends a save cycle that the slot is holding up, and does one thing: nothing
+  /// may sit on `saving` for a write that will not be attempted. The text stays
+  /// dirty, so a retry still owes it a try.
+  ///
+  /// It steps aside when a write already reported itself. `_keepNewDraft` puts
+  /// `failed` on the state when the slot refused the text, and a refusal to
+  /// *attempt* anything must not walk that report back to `unsaved`: the
+  /// author's last write really did fail, and that is the news.
   void _holdWrites() {
+    if (state.status != LocalSaveStatus.saving) return;
     _set(
       state.copyWith(
-        status: LocalSaveStatus.unsaved,
+        status: _slotWriteFailed
+            ? LocalSaveStatus.failed
+            : LocalSaveStatus.unsaved,
         error: LocalEditorError.storage,
         slotAccess: LocalDraftSlotAccess.unknown,
       ),
