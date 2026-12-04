@@ -484,7 +484,20 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
         ),
       );
     });
-    _queue = run.then<void>((_) {}, onError: (_) {});
+    // Nothing is left to report this to: no author awaits a leading create, and
+    // the debounced save owns any retry. So an error that escapes the Either -
+    // a port that threw instead of folding, which is the one way this text can
+    // be lost without a word - is put in the log rather than dropped.
+    _queue = run.then<void>(
+      (_) {},
+      onError: (Object error, StackTrace stackTrace) {
+        AppLogger.error(
+          'local editor: the first create of a new article threw',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      },
+    );
   }
 
   void _scheduleSave() {
