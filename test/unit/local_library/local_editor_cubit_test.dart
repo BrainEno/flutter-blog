@@ -457,8 +457,8 @@ void main() {
         expect(_ok(await repository.getAutosave(slot))?.body, '还在槽里');
         expect(cubit.state.slotAccess, LocalDraftSlotAccess.unknown);
         expect(
-          cubit.state.status,
-          LocalSaveStatus.unsaved,
+          cubit.state.body,
+          '但槽读不到',
           reason: 'held back, never thrown away',
         );
       });
@@ -502,6 +502,7 @@ void main() {
 
         expect(cubit.state.slotAccess, LocalDraftSlotAccess.elsewhere);
         expect(cubit.state.error, LocalEditorError.conflict);
+        expect(cubit.state.body, '读不到的时候打的字');
         expect(_ok(await repository.getAutosave(slot))?.body, '别替我写字');
 
         expect(await cubit.flush(), isTrue);
@@ -522,11 +523,7 @@ void main() {
         cubit.edit(title: '存不了的字', body: '第二次按键也一样');
         expect(await cubit.flush(), isFalse);
 
-        expect(
-          counting.buffered,
-          [slot],
-          reason: 'the write was tried, then refused',
-        );
+        expect(counting.buffered, [slot], reason: 'tried, then refused');
         expect(counting.commits, 0);
         expect(
           _ok(await repository.list()),
@@ -563,15 +560,14 @@ void main() {
         expect(
           AppLogger.diagnosticsReport(),
           contains('left behind unwritten'),
-          reason: 'an exit that loses a draft has no banner to leave behind, '
-              'so the record has to be the log',
+          reason: 'an exit that loses a draft has only this log',
         );
         expect(cubit.state.status, LocalSaveStatus.failed);
         expect(cubit.state.slotAccess, LocalDraftSlotAccess.unknown);
         expect(
           _ok(await repository.getAutosave(slot)),
           isNull,
-          reason: 'a write nobody confirmed is not a reason to try a second one',
+          reason: 'an unconfirmed write is not a reason to try again',
         );
       });
 

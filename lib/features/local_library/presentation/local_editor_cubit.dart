@@ -539,23 +539,20 @@ class LocalEditorCubit extends Cubit<LocalEditorState> {
         savedAt: _now(),
       ),
     );
-    result.fold<void>(
-      (failure) {
-        AppLogger.error(
-          'local editor: unsaved buffer not kept (${failure.code})',
-          error: failure,
+    result.fold<void>((failure) {
+      AppLogger.error(
+        'local editor: unsaved buffer not kept (${failure.code})',
+        error: failure,
+      );
+      if (!isClosed) {
+        _set(
+          state.copyWith(
+            status: LocalSaveStatus.failed,
+            error: _errorOf(failure),
+          ),
         );
-        if (!isClosed) {
-          _set(
-            state.copyWith(
-              status: LocalSaveStatus.failed,
-              error: _errorOf(failure),
-            ),
-          );
-        }
-      },
-      (_) {},
-    );
+      }
+    }, (_) {});
   }
 
   /// Saves any pending text and reports whether everything is on disk. The
