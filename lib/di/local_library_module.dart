@@ -2,8 +2,10 @@ import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/di/dependency_context.dart';
 import 'package:belog/features/local_library/data/local_article_repository_impl.dart';
 import 'package:belog/features/local_library/data/local_library_export.dart';
+import 'package:belog/features/local_library/data/local_library_import.dart';
 import 'package:belog/features/local_library/data/sqlite_local_article_store.dart';
 import 'package:belog/features/local_library/domain/local_article_export.dart';
+import 'package:belog/features/local_library/domain/local_article_import.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
 import 'package:get_it/get_it.dart';
 
@@ -18,9 +20,12 @@ void registerLocalLibraryModule(GetIt locator, AppDatabase database) {
     ..registerLazySingleton<LocalArticleRepository>(
       () => LocalArticleRepositoryImpl(locator<SqliteLocalArticleStore>()),
     )
-    // Exporting writes a file and opens the share sheet: no client, no
-    // session, so the Local-only container has it too.
-    ..registerLazySingleton<LocalArticleExporter>(() => LocalLibraryExporter());
+    // Exporting writes a file and opens the share sheet, and importing reads
+    // one back: neither needs a client or a session, so the Local-only
+    // container has both. This module is the `local` row of `sourceModules`,
+    // which is what puts them in *both* launch shapes from one line here.
+    ..registerLazySingleton<LocalArticleExporter>(() => LocalLibraryExporter())
+    ..registerLazySingleton<LocalArticleImporter>(() => LocalLibraryImporter());
 }
 
 /// The [DependencyModule] form used by `appModules`: the Local source needs

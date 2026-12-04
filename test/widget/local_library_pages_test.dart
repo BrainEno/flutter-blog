@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import '../support/recording_local_importer.dart';
 import '../support/recording_local_exporter.dart';
 import '../support/settle.dart';
 
@@ -68,6 +69,9 @@ void main() {
     final router = createLocalOnlyRouter(
       repository: () => repository,
       exporter: () => exporter,
+      // Nothing in this file asks for a file; `cancelled: true` says so rather
+      // than leaving a fake that would answer with a refusal if it were called.
+      importer: () => RecordingLocalArticleImporter(cancelled: true),
     );
     addTearDown(router.dispose);
     return router;

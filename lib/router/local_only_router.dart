@@ -1,5 +1,6 @@
 import 'package:belog/core/content_source/content_source_status.dart';
 import 'package:belog/features/local_library/domain/local_article_export.dart';
+import 'package:belog/features/local_library/domain/local_article_import.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
 import 'package:belog/router/local_library_routes.dart';
 import 'package:belog/router/route_paths.dart';
@@ -13,11 +14,13 @@ import 'package:go_router/go_router.dart';
 GoRouter createLocalOnlyRouter({
   required LocalArticleRepository Function() repository,
   required LocalArticleExporter Function() exporter,
+  required LocalArticleImporter Function() importer,
 }) => GoRouter(
   initialLocation: RoutePaths.localLibrary,
   routes: localLibraryRoutes(
     repository: repository,
     exporter: exporter,
+    importer: importer,
     // Total, not a fallback: this router is only built when no API origin was
     // compiled in, so there is genuinely no remote source to name here.
     sourceStatus: () => ContentSourceStatus.deviceOnly,

@@ -14,6 +14,7 @@ import 'package:belog/di/app_modules.dart';
 import 'package:belog/di/dependency_context.dart';
 import 'package:belog/features/local_library/data/sqlite_local_article_store.dart';
 import 'package:belog/features/local_library/domain/local_article_export.dart';
+import 'package:belog/features/local_library/domain/local_article_import.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
 import 'package:belog/features/auth/auth_session_sync.dart';
 import 'package:belog/features/auth/data/datasources/auth_remote_data_source.dart';
@@ -220,6 +221,7 @@ const Map<String, _Row<Object>> _resolutions = {
   'PasswordRecoveryRepository': _Row<PasswordRecoveryRepository>(),
   'LocalArticleRepository': _Row<LocalArticleRepository>(),
   'LocalArticleExporter': _Row<LocalArticleExporter>(),
+  'LocalArticleImporter': _Row<LocalArticleImporter>(),
   'PublishQueueCubit': _Row<PublishQueueCubit>(),
   'PublishQueueDrainer': _Row<PublishQueueDrainer>(),
   'PublishQueueRunner': _Row<PublishQueueRunner>(),
@@ -285,6 +287,12 @@ class _MemoryStore implements NowaveSessionStore {
   Future<void> write(NowaveSessionData session) async => stored = session;
 }
 
+/// The modules of a launch that has every declared source.
+///
+/// [appModules] is itself derived from `sourceModules` and a registry, so this
+/// test walks the list the app builds rather than a copy that can fall behind.
+final List<DependencyModule> _fullLaunchModules = appModules;
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -326,11 +334,15 @@ void main() {
 
   /// A container wired the way `initDependencies` wires the app: the eager
   /// `ConnectionChecker` first, then the modules.
-  GetIt build({List<DependencyModule> modules = appModules}) {
+  GetIt build({List<DependencyModule>? modules}) {
     final locator = GetIt.asNewInstance();
     containers.add(locator);
     locator.registerSingleton<ConnectionChecker>(_Offline());
-    registerAppModules(locator, context, modules: modules);
+    registerAppModules(
+      locator,
+      context,
+      modules: modules ?? _fullLaunchModules,
+    );
     return locator;
   }
 
@@ -416,22 +428,25 @@ void main() {
 
   test('module order does not matter: reversed modules resolve too', () async {
     final failures = await resolveAll(
-      build(modules: appModules.reversed.toList()),
+      build(modules: _fullLaunchModules.reversed.toList()),
     );
     expect(failures, isEmpty, reason: failures.join('\n'));
   });
 
   test('registering a module twice fails loudly instead of rewiring', () {
     final locator = build();
-    expect(() => registerAppModules(locator, context), throwsA(isA<Error>()));
+    expect(
+      () => registerAppModules(locator, context, modules: _fullLaunchModules),
+      throwsA(isA<Error>()),
+    );
   });
 
   test('every module registers something and none overlap', () {
     final seen = <String, int>{};
-    for (var index = 0; index < appModules.length; index++) {
+    for (var index = 0; index < _fullLaunchModules.length; index++) {
       final locator = GetIt.asNewInstance();
       containers.add(locator);
-      appModules[index](locator, context);
+      _fullLaunchModules[index](locator, context);
       for (final name in _resolutions.keys) {
         if (!_resolutions[name]!.isRegisteredOn(locator)) continue;
         expect(

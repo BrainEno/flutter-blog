@@ -70,11 +70,15 @@ void main() {
         now: _now,
       );
 
+      final decoded = LocalArticleCodec.decodeBackup(file.contents);
       expect(
-        LocalArticleCodec.decodeBackup(file.contents),
+        decoded.articles,
         articles,
         reason: '写出去又读不回来，就不叫备份；round-trip 是这一个格式的全部意义',
       );
+      // 刚写出去的文件必须是「已核对」，不是「未经核对」：导出侧与 codec 共用同一个
+      // 规范化形式，这里只要不是 verified，就说明两边开始算不一样的东西了。
+      expect(decoded.checksumState, LocalArticleBackupChecksum.verified);
       expect(
         jsonDecode(file.contents),
         isA<Map<String, Object?>>()

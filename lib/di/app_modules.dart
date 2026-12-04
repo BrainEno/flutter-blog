@@ -1,47 +1,40 @@
-import 'package:belog/di/auth_module.dart';
-import 'package:belog/di/authors_module.dart';
-import 'package:belog/di/blog_module.dart';
-import 'package:belog/di/categories_module.dart';
-import 'package:belog/di/comments_module.dart';
-import 'package:belog/di/core_module.dart';
+// The module set is a projection of the content sources; see
+// `content_source_modules.dart` for the table it is projected from.
+import 'package:belog/core/content_source/content_source_registry.dart';
+import 'package:belog/di/content_source_modules.dart';
 import 'package:belog/di/dependency_context.dart';
-import 'package:belog/di/editor_module.dart';
-import 'package:belog/di/inbox_module.dart';
-import 'package:belog/di/local_library_module.dart';
-import 'package:belog/di/publish_queue_module.dart';
-import 'package:belog/di/user_module.dart';
 import 'package:get_it/get_it.dart';
 
-/// Every feature module, in the order `initDependencies` registers them.
+/// The modules a launch with every declared source present registers.
 ///
-/// The order is kept stable for readable diffs, not for correctness: modules
-/// only register factories and lazy singletons, so none of them resolves
-/// anything while registering. The one eager registration -
-/// `ConnectionChecker`, which owns the shared HTTP client - is made by the
-/// composition root *before* these run. A new feature adds one file under
-/// `lib/di/` and one line here.
-const List<DependencyModule> appModules = [
-  registerEditorModule,
-  registerAuthModule,
-  registerBlogModule,
-  registerCommentsModule,
-  registerAuthorsModule,
-  registerCategoriesModule,
-  registerUserModule,
-  registerInboxModule,
-  registerPublishQueueModule,
-  registerCoreModule,
-  registerLocalLibraryFromContext,
-];
+/// Derived from [sourceModules] and a registry, not maintained here: this list
+/// used to be the second of two hand-written lists (the other was the body of
+/// `registerLocalOnlyModules`), and nothing linked them, so a feature could be
+/// wired for one launch shape and missing from the other. Use [appModulesFor]
+/// with the launch's own registry - that is what `initDependencies` does - and
+/// treat this only as the full-app view the module-order and no-overlap tests
+/// walk through.
+final List<DependencyModule> appModules = appModulesFor(_everySource);
 
-/// Registers [modules] (all of [appModules] by default) on [locator].
+/// A registry with every declared source in it, for [appModules] above.
 ///
-/// Registering the same module twice throws: GetIt refuses a second
-/// registration of a type, which is how an accidental double wiring shows up.
+/// The origin is a placeholder: nothing resolves it, and
+/// `ContentSourceRegistry.forLaunch` only needs a *valid* one to publish the
+/// no-wave source. A real launch never uses this - it passes its own.
+final ContentSourceRegistry _everySource = ContentSourceRegistry.forLaunch(
+  apiOrigin: Uri.parse('https://wiring-check.example.invalid'),
+);
+
+/// Registers [modules] on [locator].
+///
+/// The list is required rather than defaulted to [appModules] on purpose: a
+/// caller must say which sources it is assembling for. Registering the same
+/// module twice throws - GetIt refuses a second registration of a type - which
+/// is how an accidental double wiring shows up.
 void registerAppModules(
   GetIt locator,
   DependencyContext context, {
-  List<DependencyModule> modules = appModules,
+  required List<DependencyModule> modules,
 }) {
   for (final register in modules) {
     register(locator, context);

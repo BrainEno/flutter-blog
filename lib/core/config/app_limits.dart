@@ -83,6 +83,13 @@ abstract final class AppLimits {
   /// the author rather than left uploading for an hour.
   static const int notionImportMaxImages = 60;
 
+  /// The largest backup file the Local library will read. A size is checked
+  /// before the file is put into memory, because the file comes from another
+  /// app (a share sheet, a downloads folder) and a String of a gigabyte is an
+  /// out-of-memory kill rather than a message. No library this app exported
+  /// gets near it: 32 MiB of Markdown is hundreds of long articles.
+  static const int localLibraryImportMaxBytes = 32 * 1024 * 1024;
+
   // --- Display ------------------------------------------------------------
 
   /// Characters (code points) of body text a list row shows under a title

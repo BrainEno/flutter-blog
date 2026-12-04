@@ -72,6 +72,7 @@ import 'package:belog/features/user/presentation/pages/reading_history_page.dart
 
 import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/features/local_library/domain/local_article_export.dart';
+import 'package:belog/features/local_library/domain/local_article_import.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
 import 'package:belog/init_dependencies.dart';
 import 'package:belog/router/home_shell.dart';
@@ -201,6 +202,7 @@ AppRouterHandle createAppRouter({
       ...localLibraryRoutes(
         repository: () => serviceLocator<LocalArticleRepository>(),
         exporter: () => serviceLocator<LocalArticleExporter>(),
+        importer: () => serviceLocator<LocalArticleImporter>(),
         // Guarded for the same reason the thunks above it are lazy: a router
         // can be built before the source module is registered (and in a test
         // that registers only what one route needs). Throwing there is not a

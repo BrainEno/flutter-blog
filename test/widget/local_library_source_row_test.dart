@@ -16,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:go_router/go_router.dart';
 
+import '../support/recording_local_importer.dart';
 import '../support/recording_local_exporter.dart';
 import '../support/settle.dart';
 
@@ -135,6 +136,7 @@ void main() {
     final router = createLocalOnlyRouter(
       repository: () => _EmptyLibrary(),
       exporter: () => RecordingLocalArticleExporter(),
+      importer: () => RecordingLocalArticleImporter(cancelled: true),
     );
     addTearDown(router.dispose);
     await tester.pumpWidget(
@@ -171,6 +173,7 @@ Future<void> _pump(
     routes: localLibraryRoutes(
       repository: () => _EmptyLibrary(),
       exporter: () => RecordingLocalArticleExporter(),
+      importer: () => RecordingLocalArticleImporter(cancelled: true),
       sourceStatus: status,
     ),
   );
