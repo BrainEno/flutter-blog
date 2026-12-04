@@ -1,6 +1,6 @@
 # SQLite storage
 
-> 状态：active ｜ 最后核对：2026-12-07 @ 67a16db
+> 状态：active ｜ 最后核对：2026-12-04 @ 8b03efa
 
 Drift on SQLite is the **only** local store: theme preference, drafts, the
 bounded article cache, reading history, read-aloud preferences, the no-wave
@@ -107,6 +107,17 @@ SQLite 会拒绝第二条，`saveIfAbsent` 返回 false，界面只说「草稿�
 - **读回来不等于替他建一篇。** 打开新稿界面只把槽里的文本放进输入框并标成未保存，
   不写行、也不算 dirty。行是作者的决定：下一次按键，或者离开时的那次 flush。否则「点开看看」
   就会在库里多出一篇，而一份没人认领的旧槽会在每次打开时重复它。
+
+**「读不到」在这一层是另一种答案，编辑器据此分三种状态办事。** `LocalArticleRepositoryImpl`
+把仓储层的异常一律折成 `left(Failure)`，而「没有缓冲区」是 `right(null)`——这两句话在
+`getAutosave` 上必须能被区分开，因为下游要靠它决定能不能覆盖。于是 `LocalEditorCubit` 持有
+`LocalDraftSlotAccess`：读过才知道替换有授权（`writable`）；读失败或写入未被确认就是什么都不知道
+（`unknown`），此时槽不写、行也不建，只有 `retrySlotRead()`（只读）能把它解回 `writable`；
+读到的是别人的草稿而手上有不同的字，就谁也不盖谁（`elsewhere`），这份字改由新建的行保管。
+同一句话反过来也成立：`putAutosave` 的 `left` 不只来自异常——存储层「这一笔没写进去」
+（`WHERE EXISTS` 没命中）同样返回 `left`，所以「写了」只在 `right` 里成立，
+而第一次建行只允许站在 `right` 上。细则与被否决的方案见
+[ADR 0011](adr/0011-new-draft-slot-a-buffer-without-a-row.md)。
 
 ### 迁移是一个事务，而且必须能重跑
 
