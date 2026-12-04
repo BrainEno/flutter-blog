@@ -65,6 +65,12 @@ void main() {
     await database.close();
   });
 
+  /// The page is given its ports when the route builds it, so every fake has
+  /// to be assigned *before* this call. The thunk in front of each one only
+  /// defers the lookup from app start to page build - which is what lets a test
+  /// swap `importer` between cases, and it is also why a swap after this line
+  /// is a silent no-op: the author would be tapping the previous case's picker,
+  /// which cancels, and a cancelled import shows nothing at all.
   Future<void> pumpLibrary(WidgetTester tester) async {
     final router = createLocalOnlyRouter(
       repository: () => repository,
@@ -201,8 +207,8 @@ void main() {
   testWidgets('identical content is not offered as a write', (tester) async {
     final same = _article(id: _devId);
     await seed(tester, same);
-    await pumpLibrary(tester);
     importer = RecordingLocalArticleImporter(text: _backup([same]));
+    await pumpLibrary(tester);
 
     await tapImport(tester);
     await settle(tester);
@@ -223,10 +229,10 @@ void main() {
     tester,
   ) async {
     await seed(tester, _article(id: _devId, title: '设备上的', body: '设备正文'));
-    await pumpLibrary(tester);
     importer = RecordingLocalArticleImporter(
       text: _backup([_article(id: _devId, title: '设备上的', body: '文件正文，旧的')]),
     );
+    await pumpLibrary(tester);
 
     await tapImport(tester);
     await settle(tester);
