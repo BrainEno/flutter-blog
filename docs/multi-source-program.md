@@ -19,7 +19,7 @@
 | --- | --- | --- |
 | 没有 no-wave **账户**也能启动并使用 | 已成立 | `lib/boot/boot_sequence.dart` 的会话恢复有超时兜底，超时只写一行 debug 日志；`article (guest)` 是 persona sweep 的常规一屏 |
 | 没有配置 no-wave **后端**也能启动 | **不成立** | `runBootSequence()` 的第一句就是 `initDependencies()`，而它缺 `API_BASE_URL` 会抛错，由 `lib/boot/startup_failure_app.dart` 渲染成整屏失败 |
-| 本地数据不依赖 no-wave token | 已成立 | 草稿/发布队列/离线库/缓存/阅读历史全部落在 SQLite（`lib/core/storage/app_database.dart`，schema v22），读写不经过 token |
+| 本地数据不依赖 no-wave token | 已成立 | 草稿/发布队列/离线库/缓存/阅读历史全部落在 SQLite（`lib/core/storage/app_database.dart`，`schemaVersion` 23；v22 删除了结构化草稿表），读写不经过 token |
 | 本地行不会被另一个后端串读 | 已成立，且比旧评估更完整；命名空间也成了「源」的数据 | `blog_cache` 与 `reading_history` 的主键已含 `backend`；每个写入方在构造时 `_backend = nowaveNamespaceFor(apiBaseUrl)`，而 `backendKeyOf` 对非 HTTP(S) 直接抛错，所以没有 `''` 命名空间可漏；2026-12-01 起这条推导**只有 `lib/core/content_source/` 一个入口**（守卫：`test/unit/core/content_source_guard_test.dart`） |
 | 离线可写、可恢复、可续写 | 已成立 | `docs/publish-queue.md`、`docs/unclaimed-drafts.md`、`docs/offline-library.md` 与各自测试 |
 | Markdown 原生编辑 | 已成立 | `lib/features/blog/domain/authoring/article_markdown.dart` 与自研渲染器（`pubspec.yaml` 注释说明了为什么不用第三方 markdown widget） |
@@ -40,7 +40,7 @@ Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
 | --- | --- | --- |
 | B1 | 领域契约里带 no-wave 类型（`NowaveSessionFence`） | **仍在**，但旧评估写「风险：低」**低估了**：实测 `NowaveSessionFence` 在 `lib/` 出现 175 次、涉及 65 个文件，另有 40 个测试文件引用它。它不是机械替换，需要按层拆成若干 PR |
 | B2 | 启动只允许一个后端 | 仍在（见上表）；`CONTENT_SOURCE` 类配置不存在 |
-| B3 | 本地缓存身份里没有「源」 | **已做**（`backend` 进主键，v17 原子重建；v22 现状）。要做的只是把「backend = API origin」泛化成「namespace = 每个源自己给」 |
+| B3 | 本地缓存身份里没有「源」 | **已做**（`backend` 进主键，v17 原子重建；现为 v23）。要做的只是把「backend = API origin」泛化成「namespace = 每个源自己给」 |
 | B4 | 文章 id 同时是三样东西 | 部分改善：`Blog.id`（slug 寻址）与 `authoringArticleId`（服务端 UUID）已经分开，且注释写明各自用途；仍没有 `source` 维度，深链/分享仍只认 no-wave 形状 |
 | B5 | 正文模型是 no-wave 的 block 版本 | 仍成立，但性质是**好消息**：`document == null` 时回退 Markdown 渲染，所以「Notion → Markdown」这条路本来就有落点 |
 | B6 | UI 假设所有能力都存在 | 仍在：没有能力声明，`评论/点赞/关注/回收站/服务端搜索/媒体上传` 都是直接接的 |

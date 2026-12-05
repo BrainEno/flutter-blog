@@ -40,6 +40,17 @@ const _opensServerAddresses = <String, String>{
       'a link href inside the article body',
 };
 
+/// A call to the plugin's launch functions, by name: `launchUrl(` and its
+/// string form `launchUrlString(`, bare or behind a private wrapper such as
+/// `_launchUrl(`. Deliberately not anchored with `\b`, so the wrapper is still
+/// a launch. It does not match `canLaunchUrl(`, which opens nothing.
+final _launchCall = RegExp(r'launchUrl(String)?\s*\(');
+
+/// Files that may import the plugin at all. An import is the earlier gate: a
+/// file holding `url_launcher` can reach any entry point, including ones this
+/// file's call-site pattern does not name.
+const _mayImportLauncher = <String>{_door, ..._compiledInLinks};
+
 void main() {
   /// A file's code lines: comment text is dropped, so a doc comment that names
   /// the plugin is not mistaken for a call site.
@@ -59,7 +70,7 @@ void main() {
     for (final file in dartFilesUnder('lib')) {
       final path = file.path.replaceAll(Platform.pathSeparator, '/');
       final code = codeLines(file).join('\n');
-      if (code.contains('launchUrl(')) hits.add(path);
+      if (_launchCall.hasMatch(code)) hits.add(path);
     }
     return hits;
   }
@@ -91,6 +102,41 @@ void main() {
             'a widget test count what would have left the app.',
       );
     });
+  });
+
+  test('the call-site pattern bites on the names it must catch', () {
+    // A positive control: a pattern that matches nothing would pass forever.
+    for (final sample in <String>[
+      'launchUrl(uri)',
+      'launchUrl (uri)',
+      'launchUrlString(value)',
+      '  return _launchUrl(uri);',
+    ]) {
+      expect(_launchCall.hasMatch(sample), isTrue, reason: sample);
+    }
+    expect(
+      _launchCall.hasMatch('final ok = await canLaunchUrl(uri);'),
+      isFalse,
+      reason: 'canLaunchUrl only asks; it must not count as a hand-off',
+    );
+  });
+
+  test('only the door and the about page import the plugin', () {
+    final importers = <String>{};
+    for (final file in dartFilesUnder('lib')) {
+      final path = file.path.replaceAll(Platform.pathSeparator, '/');
+      final code = codeLines(file).join('\n');
+      if (code.contains("'package:url_launcher/")) importers.add(path);
+    }
+    expect(
+      importers,
+      _mayImportLauncher,
+      reason:
+          'a new file that imports url_launcher can open addresses without '
+          'going through ArticleResourceOpener. Route it through the door, or '
+          'add it to _mayImportLauncher in the same commit and say why:\n'
+          '${importers.join('\n')}',
+    );
   });
 
   test('the scan reaches the files it protects', () {
