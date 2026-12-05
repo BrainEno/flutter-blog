@@ -73,8 +73,14 @@ class SqliteLocalArticleStore {
   /// article can reach here (the editor creates the row on the first keystroke
   /// and the debounced save follows it), and the loser must be able to tell the
   /// author that instead of showing a storage error.
+  ///
+  /// A create is also the one moment the new-draft slot gives up its text: the
+  /// row now holds it, so keeping the buffer would mean the next `/local/new`
+  /// offers the same draft again. See [_handOverNewDraft] for what has to be
+  /// true before anything is deleted.
   Future<LocalArticle> create(LocalArticle article) async {
     LocalArticleIds.ensureLocalId(article.id);
+    LocalArticleIds.ensureNotNewDraftSlot(article.id);
     return _db.transaction(() async {
       final existing = await _db
           .customSelect(
@@ -90,9 +96,32 @@ class SqliteLocalArticleStore {
         'created_at, updated_at, revision) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)',
         _values(article),
       );
+      await _handOverNewDraft(article);
       return article.copyWith(revision: 0);
     });
   }
+
+  /// Drops the new-draft buffer this row took over, in the insert's
+  /// transaction.
+  ///
+  /// Two conditions, because a create is not always the writer's own handover:
+  /// the slot has to hold *this* text, and it has to have been written no later
+  /// than this row's `created_at` - the same clock reading the editor gave its
+  /// own buffer write. A newer or different buffer belongs to another window
+  /// that typed after this create started, and its text is not in this row;
+  /// deleting it would be the silent loss every rule here exists to avoid. An
+  /// import that inserts this exact text first is the case the timestamp
+  /// covers, and the text alone would not.
+  Future<void> _handOverNewDraft(LocalArticle article) => _db.customStatement(
+    'DELETE FROM local_article_autosaves WHERE article_id = ? '
+    'AND saved_at <= ? AND title = ? AND body = ?',
+    [
+      LocalArticleIds.newDraftSlot,
+      article.createdAt.toUtc().millisecondsSinceEpoch,
+      article.title,
+      article.body,
+    ],
+  );
 
   /// Saves [article] only if the stored revision still equals
   /// [expectedRevision]. Returns the article at the next revision.
@@ -107,6 +136,7 @@ class SqliteLocalArticleStore {
     required int expectedRevision,
   }) async {
     LocalArticleIds.ensureLocalId(article.id);
+    LocalArticleIds.ensureNotNewDraftSlot(article.id);
     final changed = await _db.customUpdate(
       'UPDATE local_articles SET title = ?, body = ?, summary = ?, tags = ?, '
       'folder = ?, updated_at = ?, revision = revision + 1 '
@@ -140,6 +170,7 @@ class SqliteLocalArticleStore {
   /// method does not ask.
   Future<void> delete(String id) async {
     LocalArticleIds.ensureLocalId(id);
+    LocalArticleIds.ensureNotNewDraftSlot(id);
     await _db.transaction(() async {
       await clearAutosave(id);
       await _db.customStatement('DELETE FROM local_articles WHERE id = ?', [
@@ -155,8 +186,36 @@ class SqliteLocalArticleStore {
   /// ... WHERE EXISTS`). A debounced autosave that fires after a delete
   /// therefore cannot leave an orphan buffer behind, and cannot bring the
   /// article back. Returns false when nothing was stored.
+  /// The one exception is [LocalArticleIds.newDraftSlot]: the text of an
+  /// article that has never been written has no row to belong to, and a buffer
+  /// is the only place it can be durable. For that id alone the row check is
+  /// skipped, and empty text deletes the slot instead of storing it - with no
+  /// row to differ from, "the author cleared both fields" and "there is no
+  /// draft" are the same statement, and the next open should be blank.
   Future<bool> putAutosave(LocalAutosave autosave) async {
     LocalArticleIds.ensureLocalId(autosave.articleId);
+    if (LocalArticleIds.isNewDraftSlot(autosave.articleId)) {
+      if (autosave.title.trim().isEmpty && autosave.body.trim().isEmpty) {
+        await clearAutosave(autosave.articleId);
+        return true;
+      }
+      await _db.customStatement(
+        'INSERT INTO local_article_autosaves '
+        '(article_id, title, body, base_revision, saved_at) '
+        'VALUES (?, ?, ?, ?, ?) '
+        'ON CONFLICT(article_id) DO UPDATE SET title = excluded.title, '
+        'body = excluded.body, base_revision = excluded.base_revision, '
+        'saved_at = excluded.saved_at',
+        [
+          autosave.articleId,
+          autosave.title,
+          autosave.body,
+          autosave.baseRevision,
+          autosave.savedAt.toUtc().millisecondsSinceEpoch,
+        ],
+      );
+      return true;
+    }
     final changed = await _db.customUpdate(
       'INSERT INTO local_article_autosaves '
       '(article_id, title, body, base_revision, saved_at) '

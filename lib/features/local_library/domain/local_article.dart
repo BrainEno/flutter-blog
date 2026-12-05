@@ -100,6 +100,35 @@ abstract final class LocalArticleIds {
 
   static bool isLocalId(String id) => id.startsWith(prefix);
 
+  /// The buffer slot of the article that does not exist yet.
+  ///
+  /// An autosave needs a row to belong to (ADR 0005, `docs/sqlite-storage.md`):
+  /// a buffer whose article is gone is what lets a deleted text grow back, so
+  /// the store refuses to write one. A brand-new draft is the one case where
+  /// "no row yet" is not a deleted row - the author is typing into `/local/new`
+  /// and the first keystroke's create is in flight, or has failed. With no home
+  /// of its own, that text is durable only from the moment a row exists, and
+  /// that window is where a crash or a relaunch lands.
+  ///
+  /// So one id is reserved for it. It holds a buffer and never a row: every row
+  /// write refuses it. It cannot collide with a real article either, because
+  /// [fromRandomHex] only produces `local:` plus 32 lowercase hex digits.
+  static const String newDraftSlot = 'local:new';
+
+  static bool isNewDraftSlot(String id) => id == newDraftSlot;
+
+  /// The check a *row* write adds on top of [ensureLocalId]: the slot names a
+  /// buffer, so a create, commit or delete that asks for it is a caller bug.
+  static void ensureNotNewDraftSlot(String id) {
+    if (isNewDraftSlot(id)) {
+      throw ArgumentError.value(
+        id,
+        'id',
+        'the new-draft slot holds unsaved text only - it never names a row',
+      );
+    }
+  }
+
   /// The check every *write* path uses, so a no-wave slug or a hand-written
   /// location can never address a row here. Throwing (rather than returning
   /// false) is deliberate: these ids come from routes and import files, and a

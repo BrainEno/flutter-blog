@@ -1446,6 +1446,8 @@
   "localEditorStatusSaved": "Saved on this device",
   "localEditorStatusFailed": "Not saved yet. Your text is still here; it will retry.",
   "localEditorRecovered": "Restored text that was not saved before the app closed.",
+  "localEditorSlotUnreadable": "This device's unsaved-draft storage could not be read. Until a read succeeds the editor writes nothing at all - neither the draft slot nor a new article - so it cannot overwrite a draft it cannot see.",
+  "localEditorSlotElsewhere": "The unsaved-draft slot holds a draft written somewhere else. It is left as it is, and what you are typing here becomes its own article.",
   "localEditorErrorConflict": "This article was changed elsewhere. Your text is kept; reopen it to load the latest version.",
   "localEditorErrorNotFound": "This article no longer exists.",
   "localEditorErrorStorage": "Saving failed on this device.",

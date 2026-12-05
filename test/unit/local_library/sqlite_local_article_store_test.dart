@@ -131,6 +131,105 @@ void main() {
     expect(await store.getAutosave('local:ghost'), isNull);
   });
 
+  test('the new-draft slot holds a buffer with no row to belong to', () async {
+    // The one id the row check is skipped for, and the reason it earns that:
+    // an article that has never been written has nowhere else to keep its text.
+    const slot = LocalArticleIds.newDraftSlot;
+    expect(
+      await store.getAutosave(slot),
+      isNull,
+      reason: 'nothing typed yet, so nothing to recover',
+    );
+    expect(await store.putAutosave(_buffer(slot, 'first characters')), isTrue);
+    expect((await store.getAutosave(slot))?.body, 'first characters');
+    expect(await store.list(), isEmpty, reason: 'a slot is not an article');
+  });
+
+  test('an empty slot write is a delete, not a stored nothing', () async {
+    const slot = LocalArticleIds.newDraftSlot;
+    await store.putAutosave(_buffer(slot, 'typed then erased'));
+    await store.putAutosave(
+      LocalAutosave(
+        articleId: slot,
+        title: '',
+        body: '   ',
+        baseRevision: 0,
+        savedAt: _t0,
+      ),
+    );
+    expect(await store.getAutosave(slot), isNull);
+
+    // The asymmetry is deliberate: an article that does have a row keeps its
+    // blank buffer, because for it "the fields are empty" is a difference from
+    // what is stored, and a difference is what a buffer records.
+    await store.create(_new('local:1', body: 'saved'));
+    await store.putAutosave(_buffer('local:1', ''));
+    expect((await store.getAutosave('local:1'))?.body, isEmpty);
+  });
+
+  test('a create hands the slot over to the row it inserts', () async {
+    const slot = LocalArticleIds.newDraftSlot;
+    await store.putAutosave(_buffer(slot, 'the draft'));
+    await store.create(_new('local:2', body: 'the draft'));
+    expect(await store.getAutosave(slot), isNull, reason: 'the row holds it');
+  });
+
+  test('a create leaves a slot buffer the row does not hold', () async {
+    // Another window kept typing: that text is not in this insert, and dropping
+    // it would be the silent loss the two-part fence exists to prevent.
+    const slot = LocalArticleIds.newDraftSlot;
+    await store.putAutosave(
+      LocalAutosave(
+        articleId: slot,
+        title: 'T',
+        body: 'newer than the insert',
+        baseRevision: 0,
+        savedAt: _t0.add(const Duration(minutes: 5)),
+      ),
+    );
+    await store.create(_new('local:2', body: 'the draft'));
+    expect((await store.getAutosave(slot))?.body, 'newer than the insert');
+  });
+
+  test('a slot buffer written later survives the handover', () async {
+    // Same text, later instant: another window typed the very same thing after
+    // this create began. Deleting the slot then would assume that editor's save
+    // is in this row too, and it is not. The fence is two conditions and both
+    // have to hold, so this pins the half the text match cannot carry.
+    const slot = LocalArticleIds.newDraftSlot;
+    await store.putAutosave(
+      LocalAutosave(
+        articleId: slot,
+        title: 'T',
+        body: '同一句话',
+        baseRevision: 0,
+        savedAt: _t0.add(const Duration(minutes: 5)),
+      ),
+    );
+    await store.create(_new('local:3', body: '同一句话'));
+    expect(
+      (await store.getAutosave(slot))?.body,
+      '同一句话',
+      reason: 'saved_at is after created_at, so nothing may be deleted',
+    );
+  });
+
+  test('the slot never names a row', () async {
+    // `ensureLocalId` accepts it - it is a Local id - so each row write has to
+    // say no for itself, or a bug could put an article where a draft lives.
+    const slot = LocalArticleIds.newDraftSlot;
+    expect(() => store.create(_new(slot)), throwsArgumentError);
+    expect(
+      () => store.update(_new(slot), expectedRevision: 0),
+      throwsArgumentError,
+    );
+    expect(() => store.delete(slot), throwsArgumentError);
+    expect(
+      LocalArticleIds.newDraftSlot,
+      isNot(matches(r'^local:[0-9a-f]{32}$')),
+    );
+  });
+
   test('autosave keeps only the latest buffer per article', () async {
     await store.create(_new('local:1'));
     await store.putAutosave(_buffer('local:1', 'a'));

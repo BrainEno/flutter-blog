@@ -1155,6 +1155,8 @@
   "localEditorStatusSaved": "已保存到本设备",
   "localEditorStatusFailed": "尚未保存成功。内容仍在编辑器中，会自动重试。",
   "localEditorRecovered": "已恢复上次关闭前未保存的内容。",
+  "localEditorSlotUnreadable": "这台设备的「未保存新稿」存储读不出来。在读取成功之前，编辑器不会写入任何东西——既不写新稿槽，也不新建文章，免得盖掉它看不见的草稿。",
+  "localEditorSlotElsewhere": "未保存新稿的槽里留着一份别处写的草稿，它会被原样留下；你在这里写的会存成另一篇文章。",
   "localEditorErrorConflict": "这篇文章已在别处修改。你的内容已保留，重新打开可加载最新版本。",
   "localEditorErrorNotFound": "这篇文章已不存在。",
   "localEditorErrorStorage": "本设备上保存失败。",
