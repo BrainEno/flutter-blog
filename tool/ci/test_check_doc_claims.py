@@ -43,6 +43,47 @@ class DocumentationClaimCheckTest(unittest.TestCase):
             text=True,
         )
 
+    def test_stale_flutter_version_in_prose_is_reported(self) -> None:
+        # The SDK version a document tells a developer to install is a fact
+        # the repository pins; a stale one is a broken instruction (#440).
+        self.write("tool/flutter_version.txt", "3.47.8\n")
+        self.write(
+            "docs/guide.md",
+            f"# Guide\n\n{STATUS}\n"
+            "This project is pinned to **Flutter 3.29.0**.\n",
+        )
+
+        result = self.run_check()
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("says Flutter 3.29.0", result.stderr)
+        self.assertIn("tool/flutter_version.txt pins 3.47.8", result.stderr)
+
+    def test_the_pinned_flutter_version_in_prose_is_accepted(self) -> None:
+        self.write("tool/flutter_version.txt", "3.47.8\n")
+        self.write(
+            "docs/guide.md",
+            f"# Guide\n\n{STATUS}\n"
+            "This project is pinned to **Flutter 3.47.8**.\n",
+        )
+
+        result = self.run_check()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_a_stale_flutter_version_without_the_pin_file_is_ignored(self) -> None:
+        # A minimal fixture tree has no pin, so there is nothing to compare
+        # against and the rule keeps out of the way.
+        self.write(
+            "docs/guide.md",
+            f"# Guide\n\n{STATUS}\n"
+            "This project is pinned to **Flutter 3.29.0**.\n",
+        )
+
+        result = self.run_check()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_stale_dependency_pin_claim_in_prose_is_reported(self) -> None:
         # The number a developer pastes when `flutter pub get` cannot solve must
         # be the one pubspec declares; a bump that forgets the prose is a lie

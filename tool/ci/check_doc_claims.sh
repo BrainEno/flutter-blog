@@ -284,6 +284,40 @@ if declared_pin is not None:
                 f"rewrite the prose in the same commit"
             )
 
+# The Flutter version the repository pins is a fact the documents repeat, and
+# a stale one is a broken instruction: `docs/local-development.md` tells a
+# developer which SDK to install, and `docs/troubleshooting.md` tells them
+# what to paste when `pub get` will not solve. Both are read by somebody
+# whose next step is to run the command, so a version that no longer matches
+# `tool/flutter_version.txt` is worse than no version at all.
+#
+# The rule is per line, and it only fires where a line mentions Flutter and
+# a version number: the pinned SDK is a three-part number, so the line has
+# to say which one it means. Archived snapshots are skipped - a snapshot
+# that says "we were on 3.29.0" is doing its job.
+#
+# The pin itself is the source of truth, and `scripts/tests/test_flutter_pin.py`
+# already checks that every workflow uses it. What is missing is the other
+# half: the prose.
+flutter_pin_file = root / "tool" / "flutter_version.txt"
+if flutter_pin_file.exists():
+    flutter_pin = flutter_pin_file.read_text(encoding="utf-8").strip()
+    flutter_mention = re.compile(
+        r"^.*flutter[^a-z0-9]*`?([0-9]+\.[0-9]+\.[0-9]+).*$",
+        re.IGNORECASE | re.MULTILINE,
+    )
+    for document in live_documents + [root / "AGENTS.md"]:
+        if not document.exists():
+            continue
+        relative = document.relative_to(root).as_posix()
+        source = document.read_text(encoding="utf-8")
+        for match in flutter_mention.finditer(source):
+            if match.group(1) != flutter_pin:
+                problems.append(
+                    f"{relative}: says Flutter {match.group(1)}, but "
+                    f"tool/flutter_version.txt pins {flutter_pin}"
+                )
+
 # Only backticked repository paths are checked. URLs and prose that happen to
 # contain a slash are deliberately outside this small contract. A glob or an
 # angle-bracket placeholder is documentation notation rather than one concrete
