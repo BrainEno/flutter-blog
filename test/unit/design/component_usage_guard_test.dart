@@ -59,8 +59,6 @@ void main() {
     'features/blog/presentation/read_aloud/read_aloud_controls.dart': 2,
     'features/blog/presentation/read_aloud/read_aloud_dock.dart': 2,
     'features/blog/presentation/search/recent_search_list.dart': 2,
-    'features/blog/presentation/widgets/article_category_label.dart': 2,
-    'features/blog/presentation/widgets/article_tag_label.dart': 2,
     'features/blog/presentation/widgets/draft_recovery_dialog.dart': 1,
     'features/messages/presentation/pages/message_participants_sheet.dart': 9,
     'features/messages/presentation/pages/message_thread_page.dart': 2,
