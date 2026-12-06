@@ -614,16 +614,19 @@ void main() {
       // number that would read as a total.
       expect(find.text('≥5'), findsOneWidget);
 
-      // The screen reader is told the difference too.
+      // The screen reader is told the difference too. The two labels are
+      // matched whole: "5 unread" is a prefix of the message one, which
+      // says "At least 5 unread messages in ...", so a partial match would
+      // find both and prove nothing.
       expect(
         find.bySemanticsLabel(
-          RegExp(RegExp.escape(l10n.notificationsUnreadCount(5))),
+          RegExp('^${RegExp.escape(l10n.notificationsUnreadCount(5))}\$'),
         ),
         findsOneWidget,
       );
       expect(
         find.bySemanticsLabel(
-          RegExp(RegExp.escape(l10n.messagesUnreadRecentCount(5))),
+          RegExp('^${RegExp.escape(l10n.messagesUnreadRecentCount(5))}\$'),
         ),
         findsOneWidget,
       );

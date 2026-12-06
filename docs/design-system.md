@@ -72,10 +72,12 @@
 | `NoWaveRadius.pill` | 999 | 胶囊：未读计数角标、面板拖拽条；无论位数和系统字号，两端都保持圆形 |
 | `NoWaveStroke.hairline` | 1 | 分隔线、输入框边框、角标描边 |
 | `NoWaveStroke.focus` | 2 | 焦点环、聚焦输入框边框 |
+| `NoWaveIconSize.tiny` | 16 | 压在正文下方的小字形（链接旁的邮件标记） |
 | `NoWaveIconSize.inline` | 18 | 与元信息文字同行 |
 | `NoWaveIconSize.row` | 20 | 行尾箭头、更多 |
 | `NoWaveIconSize.action` | 22 | 行动行前导图标、独立图标按钮 |
 | `NoWaveIconSize.display` | 48 | 空态/对话框里的装饰字形 |
+| `NoWaveIconSize.illustration` | 55 | 封面空槽里的字形：比行内图标大，比空态插画小，又要安静到能待在提示文字后面 |
 | `NoWaveSizes.tapTarget` | 48 | 最小点击区域 |
 | `NoWaveSizes.primaryAction` | 52 | 整宽主按钮高度 |
 | `NoWaveSizes.row` | 64 | 可点列表行最小高度 |
@@ -91,6 +93,9 @@
 | `NoWaveSizes.editorFieldMaxHeight` | 300 | 编辑器输入框长到多少就开始滚动（随字号缩放，始终是同样行数） |
 | `NoWaveSizes.emptyStateOffset` | 48 | 空态/加载态在列表里从多高开始 |
 | `NoWaveSizes.listThumbnail` | 56 | 列表行前导缩略图（骨架屏的列表行） |
+| `NoWaveSizes.sheetHandleWidth` | 36 | 面板顶部那道可拖拽短横的宽度 |
+| `NoWaveSizes.sheetHandleHeight` | 4 | 那道短横的厚度 |
+| `NoWaveSizes.avatarLargeRadius` | 60 | 编辑资料页头像圆的半径（与里面的字形同大） |
 | `NoWaveSizes.listThumbnailSmall` | 48 | 行内还要放操作时的小缩略图（回收站、评论头像框） |
 | `NoWaveSizes.bylineAvatar` | 40 | 阅读页署名行的方形头像：配两行字，不是独立的缩略图 |
 | `NoWaveSizes.splashColumns` | 6 | 冷启动幕布切成的竖列数 |
@@ -161,6 +166,17 @@
 | `hoverAlpha` | 25（≈10%） | 指针悬停的强调色洗色：比焦点浅，悬停是浏览，焦点是键盘用户必须找得到的决定 |
 | `disabledAlpha` | 97（≈38%） | 禁用控件的前景色 |
 | `skeletonAlpha` | 28（≈11%） | 骨架屏填充：纸色和墨色两侧都用前景色的 11% |
+| `borderAlpha` | 130（≈51%） | 卡片或方块的描边：粗到能画出边，弱到能待在内容后面 |
+| `chipAlpha` | 38（≈15%） | 小标签被按下时的那层洗色 |
+| `outlineAlpha` | 178（≈70%） | 选择型标签的描边 |
+| `outlineFaintAlpha` | 153（≈60%） | 深色底上那个空槽的虚线：深底需要更实才看得见 |
+| `outlineStrongAlpha` | 204（≈80%） | 浅色底上同一个空槽的虚线：浅底会把弱虚线洗没 |
+| `surfaceSelectedAlpha` | 153（≈60%） | 选中标签的底色 |
+| `surfaceIdleAlpha` | 102（≈40%） | 未选中标签的底色 |
+| `surfaceFaintAlpha` | 76（≈30%） | 占位块的底色 |
+| `surfaceEmptyAlpha` | 38（≈15%） | 只剩一圈虚线的空槽的底色 |
+| `scrimAlpha` | 89（≈35%） | 裁剪时压暗四周的遮罩：够让页面退后，又不至于把画面全吃掉 |
+| `guideAlpha` | 216（≈85%） | 裁剪框自己的参考线：被裁到的那个边是画面上最亮的东西 |
 
 用 alpha 而不是写死的灰，是因为同一条线要画在纸色和墨色两种底色上。
 

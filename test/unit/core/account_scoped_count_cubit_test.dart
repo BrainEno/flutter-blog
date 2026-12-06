@@ -45,6 +45,13 @@ class _CountCubit extends AccountScopedCountCubit {
   /// The gate a response waits on, per account, when set.
   final Map<String, Completer<void>> gates = {};
 
+  /// The answers the reads give back, in the order they are asked for.
+  ///
+  /// Two refreshes of the same account are otherwise indistinguishable - they
+  /// would both answer the account's count - so a test that wants to see
+  /// which one the badge keeps scripts the two numbers here.
+  final List<int> answers = [];
+
   /// Whether the read fails.
   bool fails = false;
 
@@ -61,6 +68,7 @@ class _CountCubit extends AccountScopedCountCubit {
     final gate = gates[fence.userId];
     if (gate != null) await gate.future;
     if (fails) return left(const Failure('offline', kind: FailureKind.network));
+    if (answers.isNotEmpty) return right(answers.removeAt(0));
     return right(counts[fence.userId] ?? 0);
   }
 }
@@ -220,18 +228,24 @@ void main() {
     await _settle();
     expect(cubit.state, 4);
 
-    cubit.gates['user-a'] = Completer<void>();
+    // Two refreshes in flight, each waiting on its own gate. The second
+    // one is asked for last, so its answer is the one that counts.
+    cubit.answers.addAll([1, 9]);
+    final olderGate = Completer<void>();
+    final newerGate = Completer<void>();
+    cubit.gates['user-a'] = olderGate;
     final older = cubit.refresh();
-    cubit.gates['user-a'] = Completer<void>();
+    cubit.gates['user-a'] = newerGate;
     final newer = cubit.refresh();
 
-    cubit.gates['user-a']!.complete();
+    newerGate.complete();
     await newer;
-    cubit.gates['user-a']!.complete();
-    await older;
+    expect(cubit.state, 9);
 
-    // The first refresh to finish is the one that was asked for last.
-    expect(cubit.state, 4);
+    // The older answer arrives late and must not overwrite the newer one.
+    olderGate.complete();
+    await older;
+    expect(cubit.state, 9);
   });
 
   test('a response after close cannot emit', () async {
@@ -241,8 +255,15 @@ void main() {
     final subscription = cubit.stream.listen(emitted.add);
     addTearDown(subscription.cancel);
 
+    // The read is still in flight when the badge closes.
+    final gate = Completer<void>();
+    cubit.gates['user-a'] = gate;
     cubit.start();
     await cubit.close();
+
+    // The answer arrives after the badge is gone and must be dropped.
+    gate.complete();
+    await _settle();
 
     expect(emitted, isEmpty);
     expect(cubit.state, 0);
