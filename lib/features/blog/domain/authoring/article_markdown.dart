@@ -35,9 +35,6 @@ class EditableArticleBody {
 /// The code language written when a fence names none - the web editor's.
 const String articleDefaultCodeLanguage = 'text';
 
-const int _maxListItems = AppLimits.markdownListMaxItems;
-const int _maxCodeLanguageLength = AppLimits.markdownCodeLanguageMaxLength;
-
 /// The body of [document] as editable Markdown, or null when it cannot be
 /// represented without loss.
 ///

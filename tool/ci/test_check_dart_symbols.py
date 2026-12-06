@@ -247,6 +247,84 @@ class DartScopeGateTest(unittest.TestCase):
         self.assertEqual(len(problems), 1)
         self.assertIn("Token", problems[0])
 
+    def test_a_private_name_nothing_reads_is_reported(self) -> None:
+        # A constant that moved to `AppLimits` leaves an alias behind, and
+        # the alias is still a declaration that nothing reads. The analyzer
+        # calls it `unused_element`.
+        self.write(
+            "lib/a.dart",
+            "const int _maxItems = 10;\n"
+            "void use() {}\n",
+        )
+        problems = self.check()
+        self.assertEqual(len(problems), 1)
+        self.assertIn("_maxItems", problems[0])
+        self.assertIn("lib/a.dart", problems[0])
+
+    def test_a_private_name_the_library_reads_is_quiet(self) -> None:
+        self.write(
+            "lib/a.dart",
+            "const int _maxItems = 10;\n"
+            "int use() => _maxItems;\n",
+        )
+        self.assertEqual(self.check(), [])
+
+    def test_a_private_name_a_part_reads_is_quiet(self) -> None:
+        # A part shares its owner's namespace, so the owner sees the read.
+        self.write(
+            "lib/owner.dart",
+            "part 'part.dart';\n"
+            "const int _maxItems = 10;\n",
+        )
+        self.write(
+            "lib/part.dart",
+            "part of 'owner.dart';\n"
+            "int use() => _maxItems;\n",
+        )
+        self.assertEqual(self.check(), [])
+
+    def test_a_private_name_only_in_a_comment_is_still_unused(self) -> None:
+        # A comment is not a read.
+        self.write(
+            "lib/a.dart",
+            "// _maxItems is the old name.\n"
+            "const int _maxItems = 10;\n"
+            "void use() {}\n",
+        )
+        problems = self.check()
+        self.assertEqual(len(problems), 1)
+        self.assertIn("_maxItems", problems[0])
+
+    def test_a_private_name_only_in_a_string_is_still_unused(self) -> None:
+        self.write(
+            "lib/a.dart",
+            "const String label = '_maxItems';\n"
+            "const int _maxItems = 10;\n"
+            "void use() {}\n",
+        )
+        problems = self.check()
+        self.assertEqual(len(problems), 1)
+        self.assertIn("_maxItems", problems[0])
+
+    def test_a_spread_call_is_a_read(self) -> None:
+        # `...name(` is a spread, not a member access, so the name after it
+        # is a plain read.
+        self.write(
+            "lib/a.dart",
+            "List<int> _copy(List<int> source) => source;\n"
+            "List<int> use(List<int> source) => [..._copy(source)];\n",
+        )
+        self.assertEqual(self.check(), [])
+
+    def test_a_simple_interpolation_is_a_read(self) -> None:
+        # `'$name'` reads the name it names.
+        self.write(
+            "lib/a.dart",
+            "const String _suffix = '...';\n"
+            "String use(String word) => '$word$_suffix';\n",
+        )
+        self.assertEqual(self.check(), [])
+
     # ------------------------------------------------------------------
     # the tree itself
     # ------------------------------------------------------------------

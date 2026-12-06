@@ -30,8 +30,6 @@ class ExtractedBlogContent {
   final String coverUrl;
 }
 
-const int _kMaxBlockTextLength = AppLimits.articleBlockMaxTextLength;
-
 /// Whether the current plain editor can rebuild the server's body without
 /// dropping structured block types, inline formatting or image metadata.
 /// Unknown versions and shapes fail closed. Block IDs are regenerated when

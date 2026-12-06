@@ -86,6 +86,35 @@ LOCAL_DECLARATION = re.compile(
 )
 
 
+# A private top-level declaration. A private name cannot be imported, so it
+# lives in the library that declares it and nowhere else - which means it can
+# be checked for use without being a type checker.
+PRIVATE_DECLARATION = re.compile(
+    r"^(?:abstract\s+|sealed\s+|final\s+|base\s+|interface\s+|mixin\s+)*"
+    r"class\s+(_[A-Za-z_]\w*)",
+    re.MULTILINE,
+)
+PRIVATE_CONST = re.compile(
+    r"^(?:const|final|late\s+final|var)\s+"
+    r"(?:[A-Za-z_][\w<>,\.\?\[\]\s]*?\s+)?(_[A-Za-z_]\w*)\s*=",
+    re.MULTILINE,
+)
+PRIVATE_FUNCTION = re.compile(
+    r"^(?:[A-Za-z_(\[][\w<>,\.\?\[\]\s(){}]*?\s+)"
+    r"(_[a-zA-Z_]\w*)(?:<[^>]*>)?\s*\(",
+    re.MULTILINE,
+)
+
+
+def private_declarations(code: str) -> set[str]:
+    """The private top-level names a library declares."""
+    names: set[str] = set()
+    for pattern in (PRIVATE_DECLARATION, PRIVATE_CONST, PRIVATE_FUNCTION):
+        for name in pattern.findall(code):
+            names.add(name)
+    return names
+
+
 def local_declarations(code: str) -> set[str]:
     """The names a file declares for itself.
 
@@ -211,6 +240,21 @@ def strip_comments_and_strings(source: str) -> str:
                 index += 2
                 scan_code("}")
                 continue
+            if source[index] == "$" and index + 1 < length:
+                # A simple interpolation - `'$name'` - is code too: it reads
+                # the name it names.
+                nxt = source[index + 1]
+                if nxt.isalpha() or nxt == "_":
+                    start = index + 1
+                    while start < length and (
+                        source[start].isalnum() or source[start] == "_"
+                    ):
+                        start += 1
+                    # The name is kept, the dollar is not: a `$` in front of
+                    # it would read as a member access to the scanner below.
+                    out.append(" " + source[index + 1:start] + " ")
+                    index = start
+                    continue
             index += 1
         out.append(" ")
 
@@ -368,8 +412,55 @@ class Scope:
         return names
 
 
+def find_unused_private_declarations(scope: Scope) -> list[str]:
+    """A private top-level name nothing in its own library reads.
+
+    A private name cannot be imported, so the only place it can be read is
+    the library that declares it - the file and its parts. When a constant
+    moves to `AppLimits` and the call sites move with it, the alias it left
+    behind is still a declaration and nothing reads it. The analyzer says
+    "unused_element"; this says which file and which name, before the
+    analyzer runs.
+
+    The check is deliberately narrow: only private top-level declarations,
+    and only names that appear exactly once in the library - once for the
+    declaration and never again. A name mentioned in a comment or a string
+    does not count, because neither is a read.
+    """
+    problems: list[str] = []
+    for rel, library in sorted(scope.libraries.items()):
+        owner = imports_gate.part_owner(library, scope.libraries)
+        if owner is not None:
+            # A part shares its owner's namespace, so the check belongs to
+            # the owner and counts the part's text too.
+            continue
+        text = strip_comments_and_strings(library.source)
+        for part_uri in library.parts:
+            target = (library.path.parent / part_uri).resolve()
+            for other_rel, other in scope.libraries.items():
+                if other.path == target:
+                    text += "\n" + strip_comments_and_strings(other.source)
+                    break
+        declared = private_declarations(text)
+        # A spread - `...name` - is not a member access, so the name after
+        # it is a plain read.
+        counted_text = text.replace('...', '   ')
+        for name in sorted(declared):
+            # The declaration itself is one occurrence. A second one means
+            # something reads it.
+            pattern = r"(?<![\w.$])" + re.escape(name) + r"\b"
+            if len(re.findall(pattern, counted_text)) > 1:
+                continue
+            problems.append(
+                f"{rel}: declares the private name {name}, which nothing in "
+                f"this library reads"
+            )
+    return problems
+
+
 def find_problems(scope: Scope) -> list[str]:
     problems: list[str] = []
+    problems.extend(find_unused_private_declarations(scope))
     for rel, library in sorted(scope.libraries.items()):
         visible = scope.visible_names(rel)
         code = strip_comments_and_strings(library.source)

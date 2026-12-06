@@ -161,11 +161,7 @@ void main() {
   /// header fields live too.
   String? categoryOf(String path) {
     if (!File(path).existsSync()) return null;
-    final header = File(path)
-        .readAsStringSync()
-        .split('\n')
-        .take(8)
-        .join('\n');
+    final header = File(path).readAsStringSync().split('\n').take(8).join('\n');
     return _category.firstMatch(header)?.group(1);
   }
 
