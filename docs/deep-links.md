@@ -1,6 +1,6 @@
 # 分享与深链（#21）
 
-> 状态：active ｜ 最后核对：2026-11-25 @ d076e1b
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-11-25 @ d076e1b
 
 > 从根 README 移出（#298）。行为以 `lib/core/utils/article_deep_link.dart` 与
 > `lib/router/app_router.dart` 为准。

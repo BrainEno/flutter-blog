@@ -9,7 +9,8 @@ from tempfile import TemporaryDirectory
 
 
 SCRIPT = Path(__file__).with_name("check_doc_claims.sh")
-STATUS = "> 状态：active ｜ 最后核对：2026-11-16 @ fixture\n"
+STATUS = "> 状态：active ｜ 类别：contract ｜ 最后核对：2026-11-16 @ fixture\n"
+ARCHIVED_STATUS = "> 状态：archived ｜ 类别：snapshot ｜ 最后核对：2026-11-02 @ snapshot\n"
 
 
 class DocumentationClaimCheckTest(unittest.TestCase):
@@ -102,8 +103,8 @@ class DocumentationClaimCheckTest(unittest.TestCase):
         self.write(
             "docs/archive/review.md",
             "# Historical review\n\n"
-            "> 状态：archived ｜ 最后核对：2026-11-02 @ snapshot\n\n"
-            "It once said the repository only had one open issue.\n",
+            + ARCHIVED_STATUS
+            + "\nIt once said the repository only had one open issue.\n",
         )
         self.write(
             "docs/README.md",
@@ -157,11 +158,26 @@ class DocumentationClaimCheckTest(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stderr)
 
-    def test_archived_status_outside_archive_is_rejected(self) -> None:
+    def test_missing_category_is_rejected(self) -> None:
+        # The category is what tells the reference scan whether a document's
+        # file references have to resolve (#438). A document without one
+        # would fall out of the scan without anybody noticing.
         self.write(
             "docs/guide.md",
             "# Guide\n\n"
-            "> 状态：archived ｜ 最后核对：2026-11-02 @ snapshot\n",
+            "> 状态：active ｜ 最后核对：2026-11-16 @ fixture\n"
+            "The implementation is `lib/example.dart`.\n",
+        )
+
+        result = self.run_check()
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("missing category", result.stderr)
+
+    def test_archived_status_outside_archive_is_rejected(self) -> None:
+        self.write(
+            "docs/guide.md",
+            "# Guide\n\n" + ARCHIVED_STATUS,
         )
 
         result = self.run_check()

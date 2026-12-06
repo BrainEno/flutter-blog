@@ -1,6 +1,6 @@
 # Agent Development Workflow
 
-> 状态：active ｜ 最后核对：2026-12-06 @ f5269c4
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ f5269c4
 
 This document operationalizes the repository instructions in [`AGENTS.md`](../AGENTS.md). It is intended for Hermes and other coding agents that work through GitHub Issues and Pull Requests.
 

@@ -174,21 +174,53 @@ root_docs = sorted(
 archived_docs = sorted(archived_root.glob("*.md"))
 all_docs = root_docs + archived_docs
 status_pattern = re.compile(r"^> 状态：(active|draft|archived)(?:\s|｜|$)", re.MULTILINE)
+# The category says what a document is *for*, which the status alone cannot:
+# `active` and `draft` are both "in the tree right now", but one of them
+# describes the behaviour the code has and the other describes a plan. The
+# reference scan reads that difference, so it has to be in the file.
+category_pattern = re.compile(r"^> 状态：\S+ ｜ 类别：(contract|snapshot|draft)(?:\s|｜|$)", re.MULTILINE)
 
 index_text = index.read_text(encoding="utf-8")
 for document in all_docs:
     relative = document.relative_to(docs).as_posix()
     text = document.read_text(encoding="utf-8")
-    status = status_pattern.search("\n".join(text.splitlines()[:8]))
+    header = "\n".join(text.splitlines()[:8])
+    status = status_pattern.search(header)
     if status is None:
         problems.append(
-            f"docs/{relative}: missing status header; use '> 状态：active|draft|archived ｜ …'"
+            f"docs/{relative}: missing status header; use '> 状态：active|draft|archived ｜ 类别：… ｜ 最后核对：…'"
         )
         continue
+    category = category_pattern.search(header)
+    if category is None:
+        problems.append(
+            f"docs/{relative}: missing category; use '> 状态：{status.group(1)} ｜ "
+            f"类别：contract|snapshot|draft ｜ …'. The status says whether the "
+            f"document is current; the category says what it is for."
+        )
+        continue
+    # An archived document is a snapshot by definition: it records what was
+    # true on a day, and its references are allowed to have rotted.
     if relative.startswith("archive/") and status.group(1) != "archived":
         problems.append(f"docs/{relative}: archived documents must use status 'archived'")
     if not relative.startswith("archive/") and status.group(1) == "archived":
         problems.append(f"docs/{relative}: archived documents must live under docs/archive")
+    if relative.startswith("archive/") and category.group(1) != "snapshot":
+        problems.append(f"docs/{relative}: archived documents must use category 'snapshot'")
+    # A snapshot is a record of a day, so it lives in the archive - with one
+    # exception. `code-audit.md` is the audit of a named baseline and has
+    # always sat with the living documents, because a reader follows it from
+    # the index rather than from the archive. The Dart side keeps the same
+    # list in `_historicalDocuments` and asserts the two agree.
+    if (
+        not relative.startswith("archive/")
+        and category.group(1) == "snapshot"
+        and relative != "code-audit.md"
+    ):
+        problems.append(
+            f"docs/{relative}: only archived documents (and code-audit.md) "
+            f"may use category 'snapshot'"
+        )
     if relative == "README.md":
         continue
     link = re.compile(r"\]\(" + re.escape(relative) + r"(?:#[^)]+)?\)")

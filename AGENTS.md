@@ -76,6 +76,12 @@ The only generated code left is the ARB localization class, produced by `flutter
 - A UI change carries evidence for the states a diff cannot show: light and dark theme, a 320dp-wide layout, the largest text scale, and the busy/disabled labels. A widget test that asserts those (the `test/widget/no_wave_*_test.dart` files, `test/widget/persona_sweep.dart`) counts as that evidence; a screenshot of one state does not. If a screen is genuinely unaffected, say why rather than leaving the box empty.
 - There is no golden or pixel gate, so a deliberate visual deviation must be written down twice: the reason in the PR description and a comment at the call site, because the code will otherwise look like it broke the rule.
 
+## Documentation
+
+- Every document under `docs/` carries a machine-readable status header: `> 状态：active|draft|archived ｜ 类别：contract|snapshot|draft ｜ 最后核对：<date> @ <commit>`. The status says whether the document is current; the **category** says what it is for, and it is what decides whether the document's file references are checked. `contract` describes the behaviour the code has, so every path it names has to exist. `draft` describes a plan written against the tree as it is today, so the same applies. `snapshot` records what was true on a day, and its references are allowed to have rotted - that is the whole point of a snapshot. `tool/ci/check_doc_claims.sh` rejects a document without a category, and `test/unit/core/docs_contract_test.dart` rejects a document whose references do not resolve, unless the reference is listed per document in its exemption list with a reason.
+- A document that is not in `docs/README.md` is a document nobody will read. The index carries each document's category and the date it was last checked, so a reader can decide whether to read the whole thing; add the entry in the same commit that adds or moves the document.
+- A path that points outside this repository - into a package's own source, at a CI artifact, at a file in another repository, or at a file this repository deleted and the document is recording as deleted - is exempt, but the exemption is listed per document and each one carries a reason. An exemption that no longer matches its document fails the suite, so a stale entry cannot quietly become a hole.
+
 ## Completion report
 
 Every PR or work report must state:

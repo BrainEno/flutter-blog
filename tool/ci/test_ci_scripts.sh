@@ -44,18 +44,37 @@ printf 'void main() {}\n' > "$doc_fixture/lib/example.dart"
 cat > "$doc_fixture/docs/README.md" <<'EOF'
 # Docs
 
-> 状态：active ｜ 最后核对：2026-11-16 @ fixture
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-11-16 @ fixture
 
 [Guide](guide.md)
 EOF
 cat > "$doc_fixture/docs/guide.md" <<'EOF'
 # Guide
 
-> 状态：active ｜ 最后核对：2026-11-16 @ fixture
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-11-16 @ fixture
 
 See `lib/example.dart`.
 EOF
 bash "$doc_claims" --root "$doc_fixture" >/dev/null
+# A document that does not say what it is for cannot be told apart from a
+# snapshot, so the reference scan would not know whether to read it (#438).
+printf '# Uncategorised\n\n> 状态：active ｜ 最后核对：2026-11-16 @ fixture\n' \
+  > "$doc_fixture/docs/uncategorised.md"
+printf '\n[Uncategorised](uncategorised.md)\n' >> "$doc_fixture/docs/README.md"
+expect_failure 'missing category' bash "$doc_claims" --root "$doc_fixture"
+rm "$doc_fixture/docs/uncategorised.md"
+python3 - "$doc_fixture/docs/README.md" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+text = path.read_text(encoding="utf-8")
+path.write_text(
+    re.sub(r"\n\[Uncategorised\]\(uncategorised\.md\)\n", "\n", text),
+    encoding="utf-8",
+)
+PY
 printf '\n现在只剩 #18 开放。\n' >> "$doc_fixture/docs/guide.md"
 expect_failure 'live documentation must not claim' bash "$doc_claims" --root "$doc_fixture"
 

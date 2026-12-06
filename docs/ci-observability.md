@@ -1,6 +1,6 @@
 # CI Validation and Observability
 
-> 状态：active ｜ 最后核对：2026-12-01 @ a7b06d7
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-01 @ a7b06d7
 
 ## Validation layers
 
@@ -160,6 +160,31 @@ envelope/401 刷新重放、会话刷新单飞、contentBlocks 编解码、Markd
 - **每个 `tool/ci/check_*` 必须自带自测**（R2）：要么有 `tool/ci/test_<名>.py`（CI 用
   `python3 -m unittest discover -s tool/ci -p 'test_check*.py' -v` 跑），要么在
   `tool/ci/test_ci_scripts.sh` 里有 fixture。没人演过的门，和已经坏掉的门，从外部看一模一样。
+
+## 文档的类别：引用什么时候必须成立（2026-12-06）
+
+每份 `docs/` 下的文档现在都有一行机器可读的状态头：
+
+```
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ 274cdf74
+```
+
+**状态**回答「这份文档还算不算数」，**类别**回答「这份文档是干什么的」，而类别决定
+它引用的文件路径**必须不必须存在**：
+
+- `contract` —— 描述代码现在的行为，所以它点名的每个文件都得在。
+- `draft` —— 描述一个还没落地的方案，但它是照着今天的代码写的，所以路径同样得在。
+- `snapshot` —— 记录某一天的情况，路径失效是它的本职，不查。
+
+为什么要有这个区分：引用检查以前只扫 4 份文档，其余 50 多份没人管，于是
+`docs/troubleshooting.md` 把读者送去了一个这个仓库从来没有过的 workflow。现在
+`test/unit/core/docs_contract_test.dart` 扫所有 `contract` 和 `draft` 文档，
+`tool/ci/check_doc_claims.sh` 拒绝没有类别的文档，两边对「哪些是快照」的说法必须一致
+（有一条断言专门盯着这件事）。指向仓库之外的路径按文档逐条豁免，每条都写理由；豁免
+和文档对不上会失败，所以过期的豁免不会变成看不见的洞。
+
+`docs/README.md` 的索引现在给每份文档标出类别和最后核对日期，读者可以据此决定要不要
+读全文 —— 这也是把类别写成机器可读的主要动机。
 
 两条都由 `tool/ci/test_check_ci_tooling.py` 自测（11 例，含「快照目录豁免」这条也被钉住）。
 本仓库今天对 R1 是干净的——这条规则的存在是为了让它保持干净，不是为了修旧账。

@@ -1,6 +1,6 @@
 # 路线图与已完成的重点修复
 
-> 状态：active ｜ 最后核对：2026-11-19 @ de5e8bc
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-11-19 @ de5e8bc
 
 > 从根 README 移出（#298）。开放工作以
 > [GitHub issue 列表](https://github.com/BrainEno/flutter-blog/issues) 为准；本页记录

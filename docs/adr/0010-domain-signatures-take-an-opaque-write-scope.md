@@ -1,6 +1,6 @@
 # 0010 领域签名收不透明的 WriteScope，源的 session 类型留在源自己的数据层
 
-> 状态：active ｜ 最后核对：2026-12-05 @ fc20738
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-05 @ fc20738
 
 本决策：**完成**（四段落地：9 个仓储接口 + 6 个只透传的 usecase + Notion 那 4 个领域文件 + 最后
 那条 `comment.dart` 的接线）。`lib/features/**/domain/**` 对 `package:belog/core/nowave/` 的 import

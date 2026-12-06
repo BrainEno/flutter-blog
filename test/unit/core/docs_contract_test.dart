@@ -89,7 +89,22 @@ const _externalReferences = <String, List<String>>{
 };
 
 /// Documents the reference scan skips because they are records of a day.
+///
+/// The category in the status header says the same thing now, so this list
+/// is the fallback for a document whose header has not been updated yet.
 const _historicalDocuments = {'docs/code-audit.md'};
+
+/// The category a document declares in its status header.
+///
+/// `contract` describes the behaviour the code has, so every path it names
+/// has to exist. `draft` describes a plan, and its paths still have to
+/// exist because the plan is written against the tree as it is today.
+/// `snapshot` records what was true on a day, and its references are allowed
+/// to have rotted: that is the whole point of a snapshot.
+final _category = RegExp(
+  r'^> 状态：\S+ ｜ 类别：(contract|snapshot|draft)(?:\s|｜|\$)',
+  multiLine: true,
+);
 
 String _collapsed(String text) => text.replaceAll(RegExp(r'\s+'), ' ');
 
@@ -140,14 +155,34 @@ void main() {
         files.any((candidate) => candidate.endsWith('/$path'));
   }
 
-  /// Every living document, plus the repository README. This is the set the
-  /// reference scan reads. The paths come from the same walk as [files], so
-  /// they are relative to the repository root and comparable with it.
+  /// The category a document declares, or `null` when it declares none.
+  ///
+  /// The header is in the first eight lines, which is where the other
+  /// header fields live too.
+  String? categoryOf(String path) {
+    if (!File(path).existsSync()) return null;
+    final header = File(path)
+        .readAsStringSync()
+        .split('\n')
+        .take(8)
+        .join('\n');
+    return _category.firstMatch(header)?.group(1);
+  }
+
+  /// Every document whose references have to hold, plus the repository
+  /// README. This is the set the reference scan reads.
+  ///
+  /// The paths come from the same walk as [files], so they are relative to
+  /// the repository root and comparable with it. A document is in the scan
+  /// because of its category: `contract` and `draft` describe the tree as it
+  /// is, so the files they name have to exist. A `snapshot` records a day,
+  /// and a snapshot whose references have rotted is doing its job.
   bool isLivingDocument(String path) {
     if (!path.endsWith('.md')) return false;
     if (!path.startsWith('docs/')) return false;
     if (path.startsWith('docs/archive/')) return false;
-    return !_historicalDocuments.contains(path);
+    if (_historicalDocuments.contains(path)) return false;
+    return categoryOf(path) != 'snapshot';
   }
 
   final scanned = <String>[...files.where(isLivingDocument), 'README.md']
@@ -167,6 +202,62 @@ void main() {
     r'|sh|bash|txt|plist|properties|gradle|kts|html|css|py|cmd|ps1'
     r'|rs|swift|kt|java))`',
   );
+
+  test('every document declares what it is for', () {
+    // The category is what decides whether a document's references are
+    // checked, so a document without one would quietly fall out of the scan
+    // - or, worse, be treated as a contract because that is the default
+    // reading. Either way the category has to be written down.
+    final undeclared = <String>[];
+    final counts = <String, int>{};
+    for (final path in files.where((path) => path.startsWith('docs/'))) {
+      if (!path.endsWith('.md')) continue;
+      final category = categoryOf(path);
+      if (category == null) {
+        undeclared.add(path);
+        continue;
+      }
+      counts[category] = (counts[category] ?? 0) + 1;
+    }
+    expect(
+      undeclared,
+      isEmpty,
+      reason:
+          'These documents do not say whether they are a contract, a '
+          'snapshot or a draft, so nobody knows whether their references '
+          'have to hold:\n${undeclared.join('\n')}',
+    );
+    expect(
+      counts.keys,
+      containsAll(<String>['contract', 'snapshot']),
+      reason:
+          'the categories in use are ${counts.keys.toList()}; a category no '
+          'document uses is a category the gate does not know about',
+    );
+  });
+
+  test('the snapshot documents are the ones the shell script knows about', () {
+    // Two gates decide what a snapshot is: this file, which skips its
+    // references, and `tool/ci/check_doc_claims.sh`, which checks the
+    // category. If the two lists drift, a document could be a snapshot for
+    // one and a contract for the other, and the one that skips the scan
+    // would be the one nobody looks at.
+    final snapshots = <String>[
+      for (final path in files.where((path) => path.startsWith('docs/')))
+        if (path.endsWith('.md') && categoryOf(path) == 'snapshot') path,
+    ]..sort();
+    expect(
+      snapshots,
+      <String>[
+        ..._historicalDocuments,
+        for (final path in snapshots)
+          if (path.startsWith('docs/archive/')) path,
+      ]..sort(),
+      reason:
+          'The snapshot documents are ${snapshots.join(', ')}. The list has '
+          'to match the one `tool/ci/check_doc_claims.sh` enforces.',
+    );
+  });
 
   test('every file the documents name still exists', () {
     final broken = <String>[];

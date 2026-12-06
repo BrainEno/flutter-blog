@@ -1,6 +1,6 @@
 # 后端与客户端差距（摘要）
 
-> 状态：active ｜ 最后核对：2026-11-19 @ de5e8bc
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-11-19 @ de5e8bc
 
 > 从根 README 移出（#298）。逐接口核对以 [API 差距审计](nowave-api-gap-audit.md)
 > 及对应 issue 为准；本页只是当前状态的摘要，不代表部署或生产验收结果。
