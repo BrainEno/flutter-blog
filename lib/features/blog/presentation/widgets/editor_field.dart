@@ -139,7 +139,7 @@ class EditorField extends StatelessWidget {
     return Container(
       constraints: BoxConstraints(
         minHeight: 80 * heightScale,
-        maxHeight: 300 * heightScale,
+        maxHeight: NoWaveSizes.editorFieldMaxHeight * heightScale,
       ),
       padding: const EdgeInsets.symmetric(
         vertical: 2.0, // design-token-ok: the field hugs the text it holds

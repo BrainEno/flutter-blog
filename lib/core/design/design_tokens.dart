@@ -302,6 +302,28 @@ abstract final class NoWaveSizes {
   /// it reading as one sheet rather than a stretched phone screen.
   static const contentColumn = 680.0;
 
+  /// Widest the failure screen's own column gets.
+  ///
+  /// The cold-start curtain is the one page a reader sees when the app
+  /// cannot start at all, so its message is set to a column narrow enough to
+  /// read at a glance rather than to the width of a tablet.
+  static const failureColumn = 560.0;
+
+  /// Tallest an image inside an article may get.
+  ///
+  /// A tall screenshot in the body of a piece should not push the text
+  /// under it off the screen, so the image is capped and the rest of its
+  /// height is left empty.
+  static const articleImageMaxHeight = 320.0;
+
+  /// Tallest an editor field may get before it scrolls.
+  ///
+  /// A long field that grows without limit pushes everything below it out of
+  /// reach; a short one that cannot grow hides what the author wrote. The
+  /// height scales with the text size, so the field holds the same number of
+  /// lines at a larger type.
+  static const editorFieldMaxHeight = 300.0;
+
   /// How far an empty or loading state starts below the top of its list.
   ///
   /// Not a spacing step: it says where the state begins, not how two things

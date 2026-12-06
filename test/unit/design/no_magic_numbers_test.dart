@@ -135,6 +135,7 @@ void main() {
           'final c = scheme.onSurface.withAlpha((0.35 * 255).toInt());',
       'Divider height': 'const Divider(height: 1)',
       'Divider thickness': 'const Divider(thickness: 1)',
+      'constraint maximum': 'const BoxConstraints(maxWidth: 560)',
     };
 
     for (final rule in _rules) {
@@ -259,5 +260,27 @@ final _rules = <_Rule>[
   _Rule(
     'Divider thickness',
     RegExp(r'\bDivider\s*\([^)]*?\bthickness:\s*([0-9]+(?:\.[0-9]+)?)'),
+  ),
+  _Rule(
+    'constraint maximum',
+    // Only the constraints a widget lays out with, and only the maximum.
+    //
+    // `pickImage(maxWidth: 1920)` asks the platform for a picture of at
+    // most that many pixels, which is a sampling decision and not a layout
+    // one - it belongs to the image pipeline, not to the design tokens.
+    //
+    // The minimum is deliberately not covered. A minimum is nearly always a
+    // size that fits the content rather than a step on the scale: a badge
+    // wide enough for one digit, an icon's own box, a field tall enough to
+    // show a line of text. Those are optical decisions about that widget,
+    // they are all different numbers, and putting each of them in the token
+    // table would fill it with names no reader would use. A maximum is the
+    // other thing: the width a column stops at, the height an image stops
+    // at, the height a field stops growing at - a layout decision that
+    // another page has to agree with.
+    RegExp(
+      r'\bBoxConstraints\s*\([^)]*?\bmax(?:Width|Height):\s*'
+      r'([0-9]+(?:\.[0-9]+)?)',
+    ),
   ),
 ];

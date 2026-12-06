@@ -86,6 +86,9 @@
 | `NoWaveSizes.coverEditorWidth` | 400 | 编辑器封面框最宽多少（16:10 下即 250 高）：手机上铺满栏宽，平板上到此为止，不把标题和正文挤出首屏 |
 | `NoWaveSizes.maxReadingWidth` | 720 | 平板上的正文最大宽度 |
 | `NoWaveSizes.contentColumn` | 680 | 列表、表单、设置等页面主栏的最大宽度（比正文窄，平板上居中） |
+| `NoWaveSizes.failureColumn` | 560 | 启动失败页那一屏自己的栏宽：App 起不来时读者只看一眼，栏要窄到能一眼读完 |
+| `NoWaveSizes.articleImageMaxHeight` | 320 | 正文里一张图最多长到多少：太高的截图会把下面的文字挤出屏幕 |
+| `NoWaveSizes.editorFieldMaxHeight` | 300 | 编辑器输入框长到多少就开始滚动（随字号缩放，始终是同样行数） |
 | `NoWaveSizes.emptyStateOffset` | 48 | 空态/加载态在列表里从多高开始 |
 | `NoWaveSizes.listThumbnail` | 56 | 列表行前导缩略图（骨架屏的列表行） |
 | `NoWaveSizes.listThumbnailSmall` | 48 | 行内还要放操作时的小缩略图（回收站、评论头像框） |
