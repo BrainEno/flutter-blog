@@ -80,8 +80,8 @@ class _ReadAloudVoicePickerState extends State<ReadAloudVoicePicker> {
               children: [
                 Center(
                   child: Container(
-                    width: 36,
-                    height: 4,
+                    width: NoWaveSizes.sheetHandleWidth,
+                    height: NoWaveSizes.sheetHandleHeight,
                     decoration: BoxDecoration(
                       color: Theme.of(context).colorScheme.outlineVariant,
                       borderRadius: BorderRadius.circular(NoWaveRadius.pill),

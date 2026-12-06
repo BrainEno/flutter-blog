@@ -31,11 +31,11 @@ class EditorTagSelector extends StatelessWidget {
     // primary button and the selected segment.
     final scheme = Theme.of(context).colorScheme;
     final borderColor = isDarkMode
-        ? AppPalette.mutedOnInk.withAlpha((0.7 * 255).toInt())
-        : AppPalette.mutedOnPaper.withAlpha((0.7 * 255).toInt());
+        ? AppPalette.mutedOnInk.withAlpha(NoWaveOpacity.outlineAlpha)
+        : AppPalette.mutedOnPaper.withAlpha(NoWaveOpacity.outlineAlpha);
     final backgroundColor = isDarkMode
-        ? AppPalette.surfaceOnInk.withAlpha((0.6 * 255).toInt())
-        : AppPalette.surfaceOnPaper.withAlpha((0.4 * 255).toInt());
+        ? AppPalette.surfaceOnInk.withAlpha(NoWaveOpacity.surfaceSelectedAlpha)
+        : AppPalette.surfaceOnPaper.withAlpha(NoWaveOpacity.surfaceIdleAlpha);
     final unselectedLabel = isDarkMode ? AppPalette.paper : AppPalette.ink;
     return Wrap(
       spacing: NoWaveSpacing.small,

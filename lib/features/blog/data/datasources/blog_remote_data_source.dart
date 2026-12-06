@@ -1,3 +1,4 @@
+import 'package:belog/core/config/app_limits.dart';
 import 'package:belog/core/error/error_mapper.dart';
 import 'package:belog/core/error/exceptions.dart';
 import 'package:belog/core/error/failures.dart';
@@ -172,20 +173,11 @@ abstract interface class BlogRemoteDataSource {
   Future<bool> isBlogLikedByUser(String userId, String blogId);
 }
 
-/// Upper bound for author/tag/liked listings (the API caps `limit` at 100).
-const int _kListLimit = 100;
-
-/// How many editions one language may contribute to the cross-language
-/// "my articles" read. The server applies `limit` per locale there, so this
-/// is a per-language cap, not a total (three locales can return 150 rows).
-const int _kEditionsPerLocaleLimit = 50;
-
-/// How many taxonomy pages a name lookup may walk before giving up.
-const int _kTagLookupPages = 5;
-
-/// Related articles are a reading suggestion rider (issue #19), not a
-/// primary list: the server caps the endpoint at 50, we show a handful.
-const int _kRelatedLimit = 6;
+// The four limits this data source asks the API for live in `AppLimits`
+// (`articleListLimit`, `articleEditionsPerLocaleLimit`, `tagLookupPages` and
+// `relatedArticlesLimit`). They used to be spelled out here, one per route,
+// which meant the API's `limit` cap was repeated in four places and a fifth
+// route could pick a different number without anything noticing.
 
 /// The narrow shared contract for the extracted read/write operation mixins.
 ///

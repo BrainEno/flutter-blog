@@ -1,0 +1,222 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/source_files.dart';
+
+/// Keeps every page size and row cap in one place (#425).
+///
+/// `AGENTS.md` says a page size or row cap lives in
+/// `lib/core/config/app_limits.dart` and that call sites read the constant.
+/// That rule was true and useless at the same time: twenty-six limits lived
+/// in `lib/features/**` instead, each next to the code that used it, each
+/// spelled its own number. A reader who follows the rule writes a new limit
+/// in `AppLimits`; a reader who follows the precedent writes the next one in
+/// the feature file. The precedent is the louder voice, so the rule eroded.
+///
+/// The scan therefore has two halves, and both matter:
+///
+///   * a **number** may not appear in a feature file. A limit is either
+///     `AppLimits.<name>` or one of the exceptions listed below, and the
+///     exceptions say why they are component parameters rather than
+///     configuration;
+///   * an **alias** is allowed to keep the old public name, because
+///     `kCategoryPageSize` is imported by a dozen files and by tests. The
+///     alias must still point at `AppLimits`, so the value has exactly one
+///     home even though the name lives in two places.
+///
+/// The alias half is what makes the migration possible without a flag day:
+/// the number moves to `AppLimits` first, the name follows when the call
+/// sites are ready.
+void main() {
+  /// The two numbers that stay where they are, and why.
+  ///
+  /// They are component parameters, not configuration: neither is a page size
+  /// the client asks the server for, and neither is a cap on how much of
+  /// something is stored. Moving them to `AppLimits` would say "the server
+  /// decides this", which is not true of either.
+  const componentParameters = <String, String>{
+    'features/blog/presentation/editor/editor_app_bar.dart':
+        '_focusSwitchInBarMinWidth is a layout breakpoint: below it the '
+        'focus-mode switch moves into the overflow menu.',
+    'features/blog/presentation/editor/editor_summary_field.dart':
+        '_counterVisibleFrom is the point at which the character counter '
+        'becomes worth showing.',
+  };
+
+  /// A top-level `const int name = <number>;` - a limit written where it is
+  /// used.
+  ///
+  /// The pattern deliberately stops at the first `;` on the line and only
+  /// accepts a plain number, so a constant that reads another constant
+  /// (`= AppLimits.x`) is not a hit. That is the shape the migration
+  /// produces, and it must not be flagged.
+  final literalLimit = RegExp(
+    r'^const\s+(?:int|double)\s+(\w+)\s*=\s*(-?[0-9]+(?:\.[0-9]+)?)\s*;',
+    multiLine: true,
+  );
+
+  /// A top-level `const int name = AppLimits.<entry>;` - an alias that keeps
+  /// the old name while the value lives in one place.
+  final alias = RegExp(
+    r'^const\s+(?:int|double)\s+(\w+)\s*=\s*AppLimits\.(\w+)\s*;',
+    multiLine: true,
+  );
+
+  final featureFiles =
+      dartFilesUnder('lib/features')
+          .map((file) => file.path.replaceAll(Platform.pathSeparator, '/'))
+          .map((path) => path.replaceFirst('lib/', ''))
+          .toList()
+        ..sort();
+
+  /// The names `AppLimits` actually offers, read from the file itself so the
+  /// scan cannot pass against a constant that was renamed.
+  final appLimits = File('lib/core/config/app_limits.dart').readAsStringSync();
+  final declared = RegExp(r'static\s+const\s+(?:int|double)\s+(\w+)\s*=')
+      .allMatches(appLimits)
+      .map((match) => match.group(1)!)
+      .toSet();
+
+  test('the limits live in AppLimits, not in the feature files', () {
+    final offenders = <String>[];
+    for (final path in featureFiles) {
+      final source = File('lib/$path').readAsStringSync();
+      for (final match in literalLimit.allMatches(source)) {
+        final name = match.group(1)!;
+        if (componentParameters.containsKey(path)) continue;
+        offenders.add('$path: $name = ${match.group(2)}');
+      }
+    }
+    expect(
+      offenders,
+      isEmpty,
+      reason:
+          'These limits are written where they are used. A page size or row '
+          'cap belongs in lib/core/config/app_limits.dart, and the call site '
+          'reads AppLimits.<name>: ${offenders.join(', ')}',
+    );
+  });
+
+  test('every alias points at a constant AppLimits really has', () {
+    // An alias to a name that does not exist is a compile error; one that
+    // exists but means something else is a silent drift. Both are worth
+    // catching before CI does.
+    final broken = <String>[];
+    final aliases = <String, String>{};
+    for (final path in featureFiles) {
+      final source = File('lib/$path').readAsStringSync();
+      for (final match in alias.allMatches(source)) {
+        final local = match.group(1)!;
+        final target = match.group(2)!;
+        aliases[local] = target;
+        if (!declared.contains(target)) {
+          broken.add('$path: $local -> AppLimits.$target (no such entry)');
+        }
+      }
+    }
+    expect(
+      broken,
+      isEmpty,
+      reason:
+          'These aliases point at nothing: ${broken.join(', ')}. Add the entry '
+          'to AppLimits or fix the name.',
+    );
+    // A scan that stopped seeing aliases would pass forever, so the count is
+    // asserted too: it is the number of names that are still in use.
+    expect(
+      aliases.length,
+      greaterThanOrEqualTo(20),
+      reason: 'the alias scan only found ${aliases.length} aliases',
+    );
+  });
+
+  test('the two component parameters are still where they were', () {
+    // The exception list is a closed list, so a file that stops needing an
+    // exception has to say so - otherwise the exception outlives its reason.
+    // The check is per constant name, not per file: a file that gains a
+    // second literal limit has to say why that one is a component parameter
+    // too.
+    const expected = {
+      'features/blog/presentation/editor/editor_app_bar.dart': {
+        '_focusSwitchInBarMinWidth',
+      },
+      'features/blog/presentation/editor/editor_summary_field.dart': {
+        '_counterVisibleFrom',
+      },
+    };
+    final stale = <String>[];
+    for (final entry in componentParameters.entries) {
+      final path = 'lib/${entry.key}';
+      if (!File(path).existsSync()) {
+        stale.add('${entry.key}: the file is gone');
+        continue;
+      }
+      final source = File(path).readAsStringSync();
+      final found = literalLimit
+          .allMatches(source)
+          .map((match) => match.group(1)!)
+          .toSet();
+      for (final name in found.difference(expected[entry.key]!)) {
+        stale.add('${entry.key}: $name is a literal limit without a reason');
+      }
+      for (final name in expected[entry.key]!.difference(found)) {
+        stale.add('${entry.key}: $name is gone, so the exception is stale');
+      }
+    }
+    expect(
+      stale,
+      isEmpty,
+      reason:
+          'These exceptions no longer describe the code. Delete the entry if '
+          'the constant moved, and give a new literal limit its own reason: '
+          '${stale.join(', ')}',
+    );
+  });
+
+  test('the scan can still see both shapes', () {
+    // A gate that matches nothing is worse than no gate: it says the rule
+    // holds about a tree it never looked at.
+    expect(
+      literalLimit.hasMatch('const int kWhatever = 42;'),
+      isTrue,
+      reason: 'the literal limit pattern stopped matching',
+    );
+    expect(
+      literalLimit.hasMatch('const int kWhatever = AppLimits.whatever;'),
+      isFalse,
+      reason: 'an alias must not be counted as a literal',
+    );
+    expect(
+      alias.hasMatch('const int kWhatever = AppLimits.whatever;'),
+      isTrue,
+      reason: 'the alias pattern stopped matching',
+    );
+    expect(
+      declared.length,
+      greaterThanOrEqualTo(30),
+      reason: 'AppLimits only declares ${declared.length} constants',
+    );
+  });
+
+  test('the two popular-order bounds are the same number', () {
+    // The author's popular list and the home feed's popular list are bounded
+    // by the same server constant. They are two entries rather than one
+    // because they are two different routes a reader may compare, so the
+    // check that they still agree lives here.
+    final values = <String, int>{};
+    final declaration = RegExp(
+      r'static\s+const\s+int\s+(\w+)\s*=\s*(\d+)\s*;',
+    );
+    for (final match in declaration.allMatches(appLimits)) {
+      values[match.group(1)!] = int.parse(match.group(2)!);
+    }
+    expect(
+      values['authorPopularMaxOffset'],
+      values['popularFeedMaxOffset'],
+      reason:
+          'the two popular-order bounds disagree; they mirror one server '
+          'constant (MAX_ARTICLE_OFFSET_POPULAR) and must not drift apart',
+    );
+  });
+}

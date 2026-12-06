@@ -255,7 +255,10 @@
 | `NoWaveMenuGroup` | `common/widgets/no_wave_menu_group.dart` | 一组行动行：上面一行灰色小字名（不是眉题，只为长菜单能扫读），下面一道细线收尾；个人中心与「关于」共用 |
 | `NoWaveActionRow` | `common/widgets/no_wave_action_row.dart` | 个人中心式的可点行动行；与文章卡片同样的回应（水波、橙色焦点/悬停洗色、行尾箭头前移），但不下沉 |
 | `NoWaveMasthead` | `common/widgets/no_wave_masthead.dart` | 双字体字标 |
+| `NoWaveWordmark` | `common/widgets/no_wave_wordmark.dart` | 双字体字标本体：`No` 用 Inter Tight 700、`Wave` 用 Instrument Serif 斜体，大小是参数（紧凑抬头与冷启动幕布是同一个形状的不同尺度，不是两个标记）；不带自己的语义，需要标签的调用方自己加（见 `NoWaveMasthead`） |
 | `NoWaveAvatar` | `common/widgets/no_wave_avatar.dart` | 方形头像，失败回退中性图 |
+| `LanguageMenuButton` | `common/widgets/language_menu_button.dart` | 应用内语言选择器（#108）：按钮本身不读状态，菜单打开时才问当前选择，因此可以挂在公共页面和没有全局 bloc 的 widget 测试上；「跟随系统」一项额外说明回退行为，不静默换语言 |
+| `ThemeToggleButton` | `common/widgets/theme_toggle_button.dart` | 切换持久化的明暗主题：方形原生点按区（边长不小于 `NoWaveSizes.tapTarget`）与「下一个模式」的本地化描述；月亮与太阳互相转身代替描边框，免得它成为任何应用栏里唯一的框控件 |
 | `NoWaveListNote` | `design/components/no_wave_list_note.dart` | 列表半路停下时的页脚：下一页加载失败，或这个排序只能翻这么深。一行浅色 `metaLabel`（与「正在加载更多」同一个声音）+ 一个静默按钮；是 `NoWaveStatus` 的小号兄弟 |
 | `NoWaveLoadingLabel` | `design/components/no_wave_loading_label.dart` | 加载态：一道短横线 + 一句文案，没有转圈 |
 | `NoWaveSkeleton` / `...List` / `...Line` / `...Block` / `...Divider` | `design/components/no_wave_skeleton.dart` | 内容形状的占位（列表、行、块、行间细线） |

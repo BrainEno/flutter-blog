@@ -13,7 +13,7 @@ import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/presentation/blocs/blog_liked/blog_liked_bloc.dart';
 import 'package:belog/features/blog/presentation/widgets/blog_grid_item.dart';
 import 'package:belog/features/blog/presentation/widgets/blog_grid_skeleton.dart';
-import 'package:belog/router/app_router.dart';
+import 'package:belog/router/route_observers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';

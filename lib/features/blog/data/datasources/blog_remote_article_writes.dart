@@ -168,12 +168,18 @@ mixin _BlogRemoteWriteOperations on _BlogRemoteOperationContext {
         () => fence == null
             ? client.getJson(
                 '/me/articles/deleted',
-                query: {'limit': '$_kListLimit', 'locale': _locale},
+                query: {
+                  'limit': '$AppLimits.articleListLimit',
+                  'locale': _locale,
+                },
               )
             : client.getJsonForViewer(
                 '/me/articles/deleted',
                 expectedUserId: fence.userId,
-                query: {'limit': '$_kListLimit', 'locale': _locale},
+                query: {
+                  'limit': '$AppLimits.articleListLimit',
+                  'locale': _locale,
+                },
               ),
       );
       if (data is List) {

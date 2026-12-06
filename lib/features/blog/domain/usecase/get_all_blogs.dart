@@ -1,3 +1,4 @@
+import 'package:belog/core/config/app_limits.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/usecase/usecase.dart';
 import 'package:belog/features/blog/domain/entities/blog_feed_page.dart';
@@ -33,7 +34,7 @@ class GetAllBlogs implements UseCase<BlogFeedPage, GetAllBlogsParams> {
 
 /// Page size agreed between the feed pagination and the remote data source.
 /// A page returning fewer items than this means the end of the list.
-const int kBlogPageSize = 10;
+const int kBlogPageSize = AppLimits.blogPageSize;
 
 /// How deep the most-saved order can be read.
 ///
@@ -42,7 +43,7 @@ const int kBlogPageSize = 10;
 /// it has no cursor to resume from, and past the bound the server answers `400`
 /// instead of a page. The client uses the same number to stop before asking for
 /// something that can only be refused.
-const int kPopularFeedMaxOffset = 10000;
+const int kPopularFeedMaxOffset = AppLimits.popularFeedMaxOffset;
 
 class GetAllBlogsParams {
   final int page;

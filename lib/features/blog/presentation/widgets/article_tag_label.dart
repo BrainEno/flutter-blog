@@ -79,7 +79,7 @@ class ArticleTagLabel extends StatelessWidget {
             foregroundColor: foreground,
             // The chip keeps its compact look; the button around it owns the
             // accessible target so labels in a wrap stay visually unchanged.
-            minimumSize: const Size(48, 48),
+            minimumSize: const Size.square(NoWaveSizes.tapTarget),
             // A short label is narrower than the target: keep it on the
             // start edge, where the title under it starts, rather than
             // centred a few points in from the gutter.

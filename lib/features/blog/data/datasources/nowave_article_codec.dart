@@ -1,3 +1,4 @@
+import 'package:belog/core/config/app_limits.dart';
 import 'package:belog/core/error/exceptions.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/features/blog/domain/authoring/article_markdown.dart';
@@ -29,8 +30,7 @@ class ExtractedBlogContent {
   final String coverUrl;
 }
 
-const int _kMaxBlockTextLength = 20000;
-
+const int _kMaxBlockTextLength = AppLimits.articleBlockMaxTextLength;
 /// Whether the current plain editor can rebuild the server's body without
 /// dropping structured block types, inline formatting or image metadata.
 /// Unknown versions and shapes fail closed. Block IDs are regenerated when
@@ -74,6 +74,9 @@ bool supportsPlainEditor({
 /// Splits the plain-text body into paragraphs, bounding each block below
 /// the server's per-block text limit.
 List<String> splitContentParagraphs(String content) {
+  // The limit has a long name; a local alias keeps the arithmetic below
+  // readable without repeating the full path on every line.
+  const limit = AppLimits.articleBlockMaxTextLength;
   final passages = content
       .split(RegExp(r'\n[ \t]*\n'))
       .map((passage) => passage.trim())
@@ -83,7 +86,7 @@ List<String> splitContentParagraphs(String content) {
 
   final bounded = <String>[];
   for (final passage in passages) {
-    if (passage.length <= _kMaxBlockTextLength) {
+    if (passage.length <= limit) {
       bounded.add(passage);
       continue;
     }
@@ -93,8 +96,7 @@ List<String> splitContentParagraphs(String content) {
     final lines = passage.split('\n');
     final buffer = StringBuffer();
     for (final line in lines) {
-      if (buffer.isNotEmpty &&
-          buffer.length + 1 + line.length > _kMaxBlockTextLength) {
+      if (buffer.isNotEmpty && buffer.length + 1 + line.length > limit) {
         bounded.add(buffer.toString());
         buffer.clear();
       }
@@ -104,13 +106,11 @@ List<String> splitContentParagraphs(String content) {
     if (buffer.isNotEmpty) bounded.add(buffer.toString());
   }
   // Hard-chunk anything still over the limit (a single very long line).
-  if (bounded.any((block) => block.length > _kMaxBlockTextLength)) {
+  if (bounded.any((block) => block.length > limit)) {
     final result = <String>[];
     for (final block in bounded) {
-      for (var start = 0; start < block.length; start += _kMaxBlockTextLength) {
-        final end = (start + _kMaxBlockTextLength) < block.length
-            ? start + _kMaxBlockTextLength
-            : block.length;
+      for (var start = 0; start < block.length; start += limit) {
+        final end = (start + limit) < block.length ? start + limit : block.length;
         result.add(block.substring(start, end));
       }
     }

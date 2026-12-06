@@ -78,6 +78,7 @@ import 'package:belog/init_dependencies.dart';
 import 'package:belog/router/home_shell.dart';
 import 'package:belog/router/local_library_routes.dart';
 import 'package:belog/router/read_aloud_route_observers.dart';
+import 'package:belog/router/route_observers.dart';
 import 'package:belog/router/route_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -100,19 +101,6 @@ final GlobalKey<NavigatorState> savedNavigatorKey = GlobalKey<NavigatorState>(
 final GlobalKey<NavigatorState> profileNavigatorKey = GlobalKey<NavigatorState>(
   debugLabel: 'profile',
 );
-
-/// One [RouteObserver] per branch navigator: a single observer instance must
-/// never be attached to more than one navigator at a time. They notify
-/// [RouteAware] pages when the route above them pops, for example so the
-/// saved list can refresh after returning from the viewer.
-final RouteObserver<ModalRoute<void>> feedRouteObserver =
-    RouteObserver<ModalRoute<void>>();
-final RouteObserver<ModalRoute<void>> searchRouteObserver =
-    RouteObserver<ModalRoute<void>>();
-final RouteObserver<ModalRoute<void>> savedRouteObserver =
-    RouteObserver<ModalRoute<void>>();
-final RouteObserver<ModalRoute<void>> profileRouteObserver =
-    RouteObserver<ModalRoute<void>>();
 
 /// Owns a router and the stream subscription that drives its redirects.
 ///

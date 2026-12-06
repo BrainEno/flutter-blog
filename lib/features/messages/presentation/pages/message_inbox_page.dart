@@ -224,7 +224,7 @@ class _MessageInboxViewState extends State<_MessageInboxView> {
                     // Rules start under the names, not under the avatars: the
                     // pictures make their own column.
                     separatorBuilder: (_, _) => const Divider(
-                      height: 1,
+                      height: NoWaveStroke.hairline,
                       indent: _ConversationRow.textInset,
                     ),
                     itemBuilder: (context, index) {

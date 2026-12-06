@@ -1,4 +1,4 @@
-import 'package:belog/features/blog/domain/notion_import/notion_markdown.dart';
+import 'package:belog/features/blog/domain/notion_import/notion_import_types.dart';
 
 /// One CSV export of a Notion database view: the first column is the title
 /// property.

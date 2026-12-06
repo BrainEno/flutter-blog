@@ -64,13 +64,16 @@ class CommentComposer extends StatelessWidget {
                 decoration: InputDecoration(
                   isDense: true,
                   border: InputBorder.none,
-                  prefixIcon: const Icon(Icons.reply, size: 18),
+                  prefixIcon: const Icon(
+                    Icons.reply,
+                    size: NoWaveIconSize.inline,
+                  ),
                   prefixIconConstraints: const BoxConstraints(
                     minWidth: 24,
                     minHeight: 24,
                   ),
                   suffixIcon: IconButton(
-                    icon: const Icon(Icons.close, size: 18),
+                    icon: const Icon(Icons.close, size: NoWaveIconSize.inline),
                     onPressed: onCancelReply,
                     tooltip: context.l10n.cancelReplyTooltip,
                   ),

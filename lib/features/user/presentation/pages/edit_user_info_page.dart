@@ -324,7 +324,7 @@ class _EditUserInfoPageState extends State<EditUserInfoPage> {
                           image: true,
                           label: context.l10n.avatarImage,
                           child: CircleAvatar(
-                            radius: 60,
+                            radius: NoWaveSizes.avatarLargeRadius,
                             backgroundColor: Theme.of(
                               context,
                             ).colorScheme.surface,
@@ -333,7 +333,7 @@ class _EditUserInfoPageState extends State<EditUserInfoPage> {
                                 ? null
                                 : Icon(
                                     Icons.person,
-                                    size: 60,
+                                    size: NoWaveIconSize.avatar,
                                     color: Theme.of(
                                       context,
                                     ).colorScheme.onSurfaceVariant,
@@ -348,7 +348,7 @@ class _EditUserInfoPageState extends State<EditUserInfoPage> {
                           ),
                           child: Icon(
                             Icons.edit,
-                            size: 20,
+                            size: NoWaveIconSize.row,
                             color: Theme.of(context).colorScheme.onPrimary,
                           ),
                         ),

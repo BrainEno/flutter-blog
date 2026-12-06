@@ -1,3 +1,5 @@
+import 'package:belog/core/config/app_limits.dart';
+
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/usecase/search_blogs.dart';
@@ -8,7 +10,7 @@ part 'blog_search_state.dart';
 
 /// Upper bound on query length; longer input is truncated before hitting
 /// the remote search.
-const int kMaxSearchQueryLength = 50;
+const int kMaxSearchQueryLength = AppLimits.searchQueryMaxLength;
 
 /// Title search. Concurrently dispatched searches are restartable: only the
 /// response belonging to the latest request is emitted, so typing quickly
@@ -38,8 +40,8 @@ class BlogSearchBloc extends Bloc<BlogSearchEvent, BlogSearchState> {
       return;
     }
     final generation = ++_generation;
-    final boundedQuery = query.length > kMaxSearchQueryLength
-        ? query.substring(0, kMaxSearchQueryLength)
+    final boundedQuery = query.length > AppLimits.searchQueryMaxLength
+        ? query.substring(0, AppLimits.searchQueryMaxLength)
         : query;
     emit(const BlogSearchLoading());
     final res = await _searchBlogs(SearchBlogsParams(query: boundedQuery));

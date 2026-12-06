@@ -12,7 +12,8 @@ import 'package:belog/core/nowave/session/session_identity.dart';
 import 'package:belog/core/nowave/transport/api_error.dart';
 import 'package:belog/features/blog/domain/notion_import/notion_import.dart';
 import 'package:belog/features/blog/domain/notion_import/notion_import_plan.dart';
-import 'package:belog/features/blog/domain/notion_import/notion_import_source.dart';
+import 'package:belog/features/blog/domain/notion_import/notion_import_types.dart';
+
 import 'package:belog/features/blog/presentation/editor/notion_import_file_picker.dart';
 import 'package:belog/features/blog/presentation/editor/notion_import_messages.dart';
 import 'package:belog/features/blog/presentation/editor/notion_import_sheet.dart';

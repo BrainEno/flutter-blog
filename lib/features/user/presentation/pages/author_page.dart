@@ -273,13 +273,16 @@ class _AuthorPageState extends State<AuthorPage> {
                           if (!isSelf)
                             TextButton.icon(
                               onPressed: _messageAuthor,
-                              icon: const Icon(Icons.mail_outline, size: 16),
+                              icon: const Icon(
+                                Icons.mail_outline,
+                                size: NoWaveIconSize.tiny,
+                              ),
                               label: Text(context.l10n.messagesStart),
                             ),
                         ],
                       ),
                       const SizedBox(height: NoWaveSpacing.section),
-                      const Divider(height: 1),
+                      const Divider(height: NoWaveStroke.hairline),
                       const SizedBox(height: NoWaveSpacing.medium),
                       NoWaveSectionHeading(
                         title: context.l10n.authorArticlesTitle,

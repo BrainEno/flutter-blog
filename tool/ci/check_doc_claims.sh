@@ -256,7 +256,46 @@ if declared_pin is not None:
 # contain a slash are deliberately outside this small contract. A glob or an
 # angle-bracket placeholder is documentation notation rather than one concrete
 # path and is therefore skipped.
-path_pattern = re.compile(r"`((?:lib|docs)/[^`\n]+)`")
+#
+# The set of prefixes is the whole point: it used to be `lib/` and `docs/`,
+# which meant a document could name a workflow, a CI script, a test fixture or
+# an asset that had never existed and nothing would say so. `docs/
+# troubleshooting.md` sent readers to `.github/workflows/flutter-test.yml`, a
+# file this repository has never had, and the check that exists to keep
+# documentation honest could not see it.
+PATH_PREFIXES = (
+    "lib",
+    "docs",
+    "tool",
+    "scripts",
+    "test",
+    "assets",
+    ".github",
+)
+
+# Paths a document names in order to say they are gone. The sentence is the
+# record, not a link, so the path has to stay missing - and if one of these
+# ever comes back, the document is what has to change, not this list.
+REMOVED_PATHS = {
+    "tool/legacy_isar_fixture/": (
+        "docs/sqlite-storage.md",
+        "the Isar fixture generator was removed with the Isar engine",
+    ),
+    "test/fixtures/legacy_isar_3_1_0/": (
+        "docs/sqlite-storage.md",
+        "the Isar import fixture was removed with the Isar engine",
+    ),
+    # A path inside the built APK, not a path in the repository: the audit
+    # script reads the artifact, so it can only be checked against a build.
+    "assets/flutter_assets/assets/": (
+        "docs/releasing.md",
+        "a path inside the built APK, which exists only after a build",
+    ),
+}
+
+path_pattern = re.compile(
+    r"`((?:" + "|".join(re.escape(prefix) for prefix in PATH_PREFIXES) + r")/[^`\n]+)`"
+)
 line_suffix = re.compile(r":\d+(?:-L?\d+)?$")
 for document in live_documents:
     for line_number, line in enumerate(document.read_text(encoding="utf-8").splitlines(), 1):
@@ -265,9 +304,34 @@ for document in live_documents:
             path = line_suffix.sub("", path)
             if any(marker in path for marker in ("*", "<", ">", "…")):
                 continue
+            relative = document.relative_to(root).as_posix()
+            if path in REMOVED_PATHS:
+                owner, reason = REMOVED_PATHS[path]
+                if (root / path).exists():
+                    problems.append(
+                        f"{relative}:{line_number}: {path} is listed as removed "
+                        f"({reason}) but it is in the tree again; update "
+                        f"{owner}"
+                    )
+                elif owner != relative:
+                    problems.append(
+                        f"{relative}:{line_number}: {path} is a removed path "
+                        f"that belongs to {owner}"
+                    )
+                continue
+            # A trailing slash means a directory; `Path.exists` would accept a
+            # file at that path too, which is not what the sentence claims.
+            if path.endswith("/"):
+                if not (root / path.rstrip("/")).is_dir():
+                    problems.append(
+                        f"{relative}:{line_number}: referenced directory does "
+                        f"not exist: {raw_path}"
+                    )
+                continue
             if not (root / path).exists():
-                relative = document.relative_to(root).as_posix()
-                problems.append(f"{relative}:{line_number}: referenced path does not exist: {raw_path}")
+                problems.append(
+                    f"{relative}:{line_number}: referenced path does not exist: {raw_path}"
+                )
 
 if problems:
     print("\n".join(problems), file=sys.stderr)

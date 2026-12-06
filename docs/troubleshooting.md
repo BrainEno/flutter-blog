@@ -26,12 +26,13 @@
   避免再次访问坏镜像。若机器无法访问 `pub.dev`，需要恢复官方源连通性，或换用能返回
   锁定原始归档的可信镜像：`PUB_HOSTED_URL`（包下载镜像）与 `FLUTTER_STORAGE_BASE_URL`
   （Flutter SDK/引擎下载源）都只是开发机上的环境变量，仓库不给它们设默认值。别把
-  「CI 也是这样配的」当成前提：`.github/workflows/flutter-test.yml` 里唯一设置
-  `PUB_HOSTED_URL` 的作业是 `env-contract`，它存在的目的恰恰是断言「镜像覆盖真的生效」，
-  而 `flutter-test`、`flutter-analyze`、`android-release-check` 都不设 Pub 源、直连
-  `pub.dev`。也就是说 PR 的红/绿与你本地用哪个镜像无关，反过来也一样——不要把自己
-  机器上的 `PUB_HOSTED_URL` 顺手写进 PR 的 workflow，那会让「CI 绿」不再等价于
-  「官方源可用」。
+  「CI 也是这样配的」当成前提：仓库里没有任何一个 workflow 设置 `PUB_HOSTED_URL`
+  或 `FLUTTER_STORAGE_BASE_URL`，`.github/workflows/ci.yml` 的 6 个作业
+  （`agent-contract`、`environment-contract`、`format`、`analyze`、`test`、
+  `android-release`）全部直连官方源。也就是说 PR 的红/绿与你本地用哪个镜像无关，
+  反过来也一样——不要把自己机器上的 `PUB_HOSTED_URL` 顺手写进 PR 的 workflow，
+  那会让「CI 绿」不再等价于「官方源可用」。真正会替你校验「镜像覆盖是否生效」的
+  是 `scripts/run_android.cmd`：它在哈希不符时向官方源重试一次。
 - **`flutter pub get` 版本求解失败（`sqlite3` / `hooks` / `record_use` / `meta`）**：
   `sqlite3 >=3.6.0` 经 `hooks` → `record_use` 要求 `meta ^1.19.0`。dev-only 的
   `sqlite3` 下限现在就是 `^3.9.2`，与 `pubspec.lock` 锁定的那一个版本相同——这是 2026-12

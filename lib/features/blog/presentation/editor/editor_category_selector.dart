@@ -60,10 +60,10 @@ class EditorCategorySelector extends StatelessWidget {
     // primary button and the selected segment.
     final scheme = Theme.of(context).colorScheme;
     final muted = isDarkMode ? AppPalette.mutedOnInk : AppPalette.mutedOnPaper;
-    final borderColor = muted.withAlpha((0.7 * 255).toInt());
+    final borderColor = muted.withAlpha(NoWaveOpacity.outlineAlpha);
     final backgroundColor = isDarkMode
-        ? AppPalette.surfaceOnInk.withAlpha((0.6 * 255).toInt())
-        : AppPalette.surfaceOnPaper.withAlpha((0.4 * 255).toInt());
+        ? AppPalette.surfaceOnInk.withAlpha(NoWaveOpacity.surfaceSelectedAlpha)
+        : AppPalette.surfaceOnPaper.withAlpha(NoWaveOpacity.surfaceIdleAlpha);
     final unselectedLabel = isDarkMode ? AppPalette.paper : AppPalette.ink;
     final selectable = categories
         .where((category) => category.id.isNotEmpty)

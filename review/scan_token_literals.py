@@ -26,12 +26,15 @@ BASE_PATTERNS = [
     (r"BorderSide(width:)", rf"BorderSide\([^)]*\bwidth:\s*({NUMBER})"),
 ]
 
-# F-010 要求补上的扫描面。
+# F-010 要求补上的扫描面。规则必须与 Dart 版逐条对应：正则写法、分组位置、
+# 「只看第一个属性」的取舍都照抄，否则两边会各说各话。
 NEW_PATTERNS = [
     (r"Icon(size:)", rf"\bIcon\s*\([^)]*?\bsize:\s*({NUMBER})"),
-    (r"Container(width/height:)", rf"\bContainer\s*\(\s*(?:width|height):\s*({NUMBER})"),
-    (r"Size(w,h)", rf"\bSize\s*\(\s*({NUMBER})\s*,\s*({NUMBER})\s*\)"),
+    (r"Container(width:)", rf"\bContainer\s*\([^)]*?\bwidth:\s*({NUMBER})"),
+    (r"Container(height:)", rf"\bContainer\s*\([^)]*?\bheight:\s*({NUMBER})"),
+    (r"Size(w,h)", rf"\bSize\s*\(\s*({NUMBER})\s*,\s*[0-9]+(?:\.[0-9]+)?\s*\)"),
     (r"withAlpha(N)", rf"\.withAlpha\s*\(\s*({NUMBER})\s*\)"),
+    (r"withAlpha(ratio)", r"\.withAlpha\s*\(\s*\(\s*([0-9.]+)\s*\*\s*255\s*\)\s*\.toInt\(\)\s*\)"),
     (r"Divider(thickness:)", rf"\bDivider\s*\([^)]*?\bthickness:\s*({NUMBER})"),
     (r"Divider(height:)", rf"\bDivider\s*\([^)]*?\bheight:\s*({NUMBER})"),
 ]
@@ -68,14 +71,15 @@ def scan(src, patterns):
     hits = []
     for label, rx in patterns:
         for m in re.finditer(rx, text):
-            for grp in m.groups():
-                if grp is None:
+            # Dart 版只读 group(1)：`_spacingLiterals` 遍历 `_number.allMatches(match.group(1)!)`。
+            grp = m.group(1)
+            if grp is None:
+                continue
+            for num in NUM_RE.finditer(grp):
+                if float(num.group(0)) == 0:
                     continue
-                for num in NUM_RE.finditer(grp):
-                    if float(num.group(0)) == 0:
-                        continue
-                    ln = text.count("\n", 0, m.start()) + 1
-                    hits.append((label, num.group(0), ln, lines[ln - 1].strip()))
+                ln = text.count("\n", 0, m.start()) + 1
+                hits.append((label, num.group(0), ln, lines[ln - 1].strip()))
     return hits
 
 

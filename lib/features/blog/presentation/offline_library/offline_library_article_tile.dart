@@ -46,7 +46,9 @@ class OfflineLibraryArticleTile extends StatelessWidget {
     final l10n = context.l10n;
     final author = authorDisplayName(l10n, article.posterName);
     final theme = Theme.of(context);
-    final border = theme.colorScheme.onSurface.withAlpha(100);
+    final border = theme.colorScheme.onSurface.withAlpha(
+      NoWaveOpacity.dividerAlpha,
+    );
     final matchDescription = matches == null
         ? null
         : l10n.offlineLibraryMatches(_matchFields(l10n, matches.fields));
@@ -65,8 +67,8 @@ class OfflineLibraryArticleTile extends StatelessWidget {
           color: Colors.transparent,
           child: InkWell(
             onTap: onTap,
-            focusColor: AppPalette.orange.withAlpha(55),
-            hoverColor: AppPalette.orange.withAlpha(25),
+            focusColor: AppPalette.orange.withAlpha(NoWaveOpacity.focusAlpha),
+            hoverColor: AppPalette.orange.withAlpha(NoWaveOpacity.hoverAlpha),
             child: Container(
               decoration: BoxDecoration(
                 border: Border(top: BorderSide(color: border)),
@@ -150,7 +152,7 @@ class OfflineLibraryArticleTile extends StatelessWidget {
                   ),
                   const SizedBox(width: NoWaveSpacing.small),
                   const ExcludeSemantics(
-                    child: Icon(Icons.arrow_forward, size: 20),
+                    child: Icon(Icons.arrow_forward, size: NoWaveIconSize.row),
                   ),
                 ],
               ),
@@ -195,7 +197,9 @@ class _TagText extends StatelessWidget {
         vertical: NoWaveSpacing.xs,
       ),
       decoration: BoxDecoration(
-        border: Border.all(color: foreground.withAlpha(130)),
+        border: Border.all(
+          color: foreground.withAlpha(NoWaveOpacity.borderAlpha),
+        ),
       ),
       child: Text(
         label,

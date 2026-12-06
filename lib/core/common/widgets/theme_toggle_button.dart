@@ -33,7 +33,10 @@ class ThemeToggleButton extends StatelessWidget {
       child: IconButton(
         tooltip: label,
         style: IconButton.styleFrom(
-          minimumSize: Size(math.max(48.0, width), math.max(48.0, height)),
+          minimumSize: Size(
+            math.max(NoWaveSizes.tapTarget, width),
+            math.max(NoWaveSizes.tapTarget, height),
+          ),
         ),
         onPressed: () {
           HapticFeedback.lightImpact();

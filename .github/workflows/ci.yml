@@ -42,6 +42,13 @@ jobs:
       # it still bites (docs/ci-observability.md).
       - name: Check CI tooling self-consistency
         run: python3 tool/ci/check_ci_tooling.py
+      - name: Check Dart import graph
+        # The import graph is the one thing `flutter analyze` does not tell
+        # you: it reports an unused import, but two files that import each
+        # other are perfectly legal Dart. The cycles that used to sit in the
+        # Notion import domain and between the router and two pages were
+        # invisible to every gate until this one existed (#439).
+        run: python3 tool/ci/check_dart_imports.py --root .
       - name: Test release validation rules
         run: python3 -m unittest discover -s tool/release -p 'test_*.py' -v
       - name: Test 16 KiB ELF validation

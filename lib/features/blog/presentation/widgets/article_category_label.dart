@@ -1,3 +1,4 @@
+import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/theme/app_palette.dart';
 import 'package:belog/core/theme/no_wave_typography.dart';
@@ -57,7 +58,7 @@ class ArticleCategoryLabel extends StatelessWidget {
               vertical: 2, // design-token-ok: badge padding, optical not a step
             ),
             decoration: BoxDecoration(
-              color: AppPalette.orange.withAlpha(38),
+              color: AppPalette.orange.withAlpha(NoWaveOpacity.chipAlpha),
               // The fill is what separates a category from a tag; the border keeps
               // the same weight as the tag's so neither reads as "more important".
               border: Border.all(color: foreground),
@@ -84,7 +85,7 @@ class ArticleCategoryLabel extends StatelessWidget {
           onPressed: handler,
           style: TextButton.styleFrom(
             foregroundColor: foreground,
-            minimumSize: const Size(48, 48),
+            minimumSize: const Size.square(NoWaveSizes.tapTarget),
             // A short label is narrower than the target: keep it on the
             // start edge, where the title under it starts, rather than
             // centred a few points in from the gutter.

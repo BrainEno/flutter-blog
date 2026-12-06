@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:belog/features/blog/domain/notion_import/notion_import.dart';
+import 'package:belog/features/blog/domain/notion_import/notion_bundle.dart';
 
 /// An image file inside a Notion export, or chosen beside its pages. Its
 /// bytes are read only when a chosen page that uses it is previewed.

@@ -113,7 +113,7 @@ mixin _BlogRemoteReadOperations on _BlogRemoteOperationContext {
     return _guard(() async {
       final data = await client.getJson(
         '/articles/$slug/related',
-        query: {'limit': '$_kRelatedLimit', 'locale': _locale},
+        query: {'limit': '$AppLimits.relatedArticlesLimit', 'locale': _locale},
       );
       return articlePayloadList(data);
     });
@@ -146,7 +146,7 @@ mixin _BlogRemoteReadOperations on _BlogRemoteOperationContext {
     return _guard(() async {
       final data = await client.getJson(
         '/authors/${Uri.encodeComponent(posterId)}/articles',
-        query: {'limit': '$_kListLimit', 'locale': _locale},
+        query: {'limit': '$AppLimits.articleListLimit', 'locale': _locale},
       );
       return articlePayloadList(data);
     });
@@ -157,7 +157,7 @@ mixin _BlogRemoteReadOperations on _BlogRemoteOperationContext {
       final data = await client.getJsonForViewer(
         '/me/articles',
         expectedUserId: userId,
-        query: {'limit': '$_kListLimit', 'locale': _locale},
+        query: {'limit': '$AppLimits.articleListLimit', 'locale': _locale},
       );
       return articlePayloadList(data);
     } on NowaveApiException catch (error) {
@@ -178,7 +178,10 @@ mixin _BlogRemoteReadOperations on _BlogRemoteOperationContext {
       final envelope = await client.getEnvelopeForViewer(
         '/me/articles',
         expectedUserId: userId,
-        query: {'limit': '$_kEditionsPerLocaleLimit', 'allLocales': 'true'},
+        query: {
+          'limit': '$AppLimits.articleEditionsPerLocaleLimit',
+          'allLocales': 'true',
+        },
       );
       final data = envelope.data;
       if (data is! List) {
@@ -238,12 +241,12 @@ mixin _BlogRemoteReadOperations on _BlogRemoteOperationContext {
       // `query` is a server-side substring match, so the answer no longer
       // depends on where the tag sorts. Paging covers the pathological case
       // (a one-letter tag matching hundreds of taxonomies).
-      for (var page = 0; page < _kTagLookupPages; page++) {
+      for (var page = 0; page < AppLimits.tagLookupPages; page++) {
         final data = await client.getJson(
           '/tags',
           query: {
             'query': wanted,
-            'limit': '$_kListLimit',
+            'limit': '$AppLimits.articleListLimit',
             'offset': '$offset',
             'locale': _locale,
           },
@@ -257,8 +260,8 @@ mixin _BlogRemoteReadOperations on _BlogRemoteOperationContext {
             return TagRef(name: tagName, slug: slug);
           }
         }
-        if (tags.length < _kListLimit) return null;
-        offset += _kListLimit;
+        if (tags.length < AppLimits.articleListLimit) return null;
+        offset += AppLimits.articleListLimit;
       }
       // Bounded: a substring that still matches thousands of tags is not a
       // name anybody can browse to, and searching forever would hang the tap.

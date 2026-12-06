@@ -144,7 +144,7 @@ class ArticleReaderHeader extends StatelessWidget {
             color: Colors.transparent,
             child: InkWell(
               onTap: onAuthorTap,
-              focusColor: AppPalette.orange.withAlpha(55),
+              focusColor: AppPalette.orange.withAlpha(NoWaveOpacity.focusAlpha),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   vertical: NoWaveSpacing.small,

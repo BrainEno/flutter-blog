@@ -320,7 +320,7 @@ class _AuthorRow extends StatelessWidget {
             ),
           ),
         ),
-        const Divider(height: 1),
+        const Divider(height: NoWaveStroke.hairline),
       ],
     );
   }
