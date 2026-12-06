@@ -1,30 +1,24 @@
-import 'package:belog/core/design/components/no_wave_column.dart';
-import 'package:belog/core/design/components/no_wave_end_mark.dart';
-import 'package:belog/core/design/components/no_wave_list_note.dart';
-import 'package:belog/core/design/components/no_wave_refresh.dart';
 import 'package:belog/core/common/widgets/no_wave_status.dart';
-import 'package:belog/core/design/components/no_wave_entrance.dart';
-import 'package:belog/core/design/components/no_wave_loading_label.dart';
-import 'package:belog/core/design/design_tokens.dart';
+import 'package:belog/core/design/components/no_wave_refresh.dart';
 import 'package:belog/core/l10n/failure_l10n.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/l10n/tag_l10n.dart';
-import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/presentation/bloc/tag_articles/tag_articles_bloc.dart';
-import 'package:belog/features/blog/presentation/tag_navigation.dart';
-import 'package:belog/features/blog/presentation/widgets/blog_card.dart';
-import 'package:belog/features/blog/presentation/widgets/blog_feed_skeleton.dart';
-import 'package:belog/router/shell_branch_location.dart';
+import 'package:belog/features/blog/presentation/pages/taxonomy_articles_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
-import 'package:belog/router/route_paths.dart';
 
 /// Everything filed under one tag (#106).
 ///
 /// The tag arrives as the name the article stored; the bloc resolves it to
 /// the server taxonomy. A name the server does not know is an explicit state,
 /// never an unfiltered list.
+///
+/// The list, the footer and the skeleton are shared with the category page -
+/// see [TaxonomyArticlesList]. What stays here is the wording: a tag that
+/// the server does not know is "unknown", with the name in the sentence,
+/// because a tag is addressed by the name an article stored and the reader
+/// may well have mistyped it.
 class TagArticlesPage extends StatefulWidget {
   const TagArticlesPage({super.key, required this.tag});
 
@@ -95,26 +89,11 @@ class _TagArticlesPageState extends State<TagArticlesPage> {
         child: BlocBuilder<TagArticlesBloc, TagArticlesState>(
           builder: (context, state) {
             if (state is TagArticlesLoading || state is TagArticlesInitial) {
-              return ListView(
-                padding: const EdgeInsets.fromLTRB(
-                  NoWaveSpacing.page,
-                  NoWaveSpacing.large,
-                  NoWaveSpacing.page,
-                  NoWaveSpacing.section,
-                ),
-                children: [
-                  _contentWidth(
-                    BlogFeedSkeleton(
-                      showFeatured: false,
-                      semanticLabel: l10n.loadingArticles,
-                    ),
-                  ),
-                ],
-              );
+              return const TaxonomyLoadingSkeleton();
             }
             if (state is TagArticlesUnknown) {
-              return _status(
-                NoWaveStatus(
+              return TaxonomyStatusPage(
+                status: NoWaveStatus(
                   message: l10n.tagUnknown(
                     localizedTag(
                       l10n,
@@ -127,8 +106,8 @@ class _TagArticlesPageState extends State<TagArticlesPage> {
               );
             }
             if (state is TagArticlesFailure) {
-              return _status(
-                NoWaveStatus(
+              return TaxonomyStatusPage(
+                status: NoWaveStatus(
                   message: localizedFailure(l10n, state.failure),
                   actionLabel: l10n.actionRetry,
                   onAction: _request,
@@ -137,15 +116,25 @@ class _TagArticlesPageState extends State<TagArticlesPage> {
             }
             if (state is TagArticlesSuccess) {
               if (state.isEmpty) {
-                return _status(
-                  NoWaveStatus(
+                return TaxonomyStatusPage(
+                  status: NoWaveStatus(
                     message: l10n.tagArticlesEmpty(
                       localizedTag(l10n, state.tag.name),
                     ),
                   ),
                 );
               }
-              return NoWaveRefresh(onRefresh: _refresh, child: _list(state));
+              return NoWaveRefresh(
+                onRefresh: _refresh,
+                child: TaxonomyArticlesList(
+                  articles: state.articles,
+                  hasMore: state.hasMore,
+                  loadingMore: state.loadingMore,
+                  loadMoreFailure: state.loadMoreFailure,
+                  onLoadMore: _loadMore,
+                  scrollController: _scrollController,
+                ),
+              );
             }
             return const SizedBox.shrink();
           },
@@ -153,96 +142,4 @@ class _TagArticlesPageState extends State<TagArticlesPage> {
       ),
     );
   }
-
-  Widget _status(Widget status) => ListView(
-    physics: const AlwaysScrollableScrollPhysics(),
-    padding: const EdgeInsets.all(NoWaveSpacing.page),
-    children: [
-      const SizedBox(height: NoWaveSizes.emptyStateOffset),
-      Center(child: status),
-    ],
-  );
-
-  Widget _list(TagArticlesSuccess state) {
-    final l10n = context.l10n;
-    // The page is one list; its first screen sets in once, and a refresh or
-    // next page holds still.
-    return NoWaveEntranceScope(
-      child: ListView.builder(
-        controller: _scrollController,
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(
-          NoWaveSpacing.page,
-          NoWaveSpacing.large,
-          NoWaveSpacing.page,
-          NoWaveSpacing.section,
-        ),
-        // Always a footer: the next page, its failure, or - once the list
-        // is complete - the end mark, so the last card reads as last.
-        itemCount: state.articles.length + 1,
-        itemBuilder: (context, index) {
-          if (index == state.articles.length) {
-            final failed = state.loadMoreFailure;
-            if (failed != null) {
-              return _contentWidth(
-                NoWaveListNote(
-                  message: localizedFailure(l10n, failed),
-                  actionLabel: l10n.actionRetry,
-                  onAction: _loadMore,
-                  live: true,
-                ),
-              );
-            }
-            if (state.loadingMore) {
-              return Padding(
-                padding: const EdgeInsets.all(NoWaveSpacing.medium),
-                child: Center(
-                  child: NoWaveLoadingLabel(
-                    semanticLabel: l10n.loadingMoreArticles,
-                    compact: true,
-                  ),
-                ),
-              );
-            }
-            if (!state.hasMore) {
-              return _contentWidth(
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: NoWaveSpacing.large,
-                  ),
-                  child: NoWaveEndMark(label: l10n.feedNoMore),
-                ),
-              );
-            }
-            // Ask for the next page once the footer is actually built.
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) _loadMore();
-            });
-            return const SizedBox(height: NoWaveSpacing.section);
-          }
-          final Blog blog = state.articles[index];
-          return _contentWidth(
-            NoWaveEntrance(
-              index: index,
-              child: BlogCard(
-                blog: blog,
-                index: index + 1,
-                labelAuthor: true,
-                onTagTap: (tag) => openTagArticles(context, tag),
-                onTap: () => context.push(
-                  shellBranchLocation(
-                    GoRouterState.of(context).uri,
-                    RoutePaths.view(blog.id),
-                  ),
-                  extra: blog,
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _contentWidth(Widget child) => NoWaveColumn(child: child);
 }

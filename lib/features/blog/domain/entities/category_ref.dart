@@ -1,5 +1,7 @@
 import 'package:belog/core/config/app_limits.dart';
 
+import 'taxonomy_ref.dart';
+
 /// How many categories one article may carry.
 ///
 /// The server takes at most 20 on `POST /articles` and, as of the audited
@@ -15,7 +17,7 @@ const int kMaxArticleCategories = AppLimits.articleMaxCategories;
 /// `GET /categories/:slug/articles` accepts, so the client carries it instead
 /// of deriving one from [name]. Names are translated per content language, so
 /// one category has a single slug and one name per language.
-class CategoryRef {
+class CategoryRef implements TaxonomyRef {
   const CategoryRef({
     required this.slug,
     required this.name,
@@ -31,9 +33,11 @@ class CategoryRef {
   /// treats it as "cannot pick this one".
   final String id;
 
+  @override
   final String slug;
 
   /// The display name in the content language the request asked for.
+  @override
   final String name;
 
   /// The editors' blurb in that same language; empty when there is none.

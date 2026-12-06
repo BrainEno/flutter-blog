@@ -126,11 +126,23 @@ abstract final class AppLimits {
   /// One page of an author's article list.
   static const int authorPageSize = 20;
 
+  /// One page of a taxonomy's article list - a category's or a tag's.
+  ///
+  /// The two used to be two numbers that happened to be equal, and the
+  /// "there may be more" check read one of them while the other sat in a
+  /// different file. Changing one would not have changed the other, so the
+  /// page size was really two values that agreed by accident (#428).
+  ///
+  /// One number, because the endpoint is one endpoint: it caps `limit` at
+  /// 100, defaults to 20, and offers the same "a page shorter than the size
+  /// asked for is the end of the list" signal for both.
+  static const int taxonomyPageSize = 20;
+
   /// One page of a category's article list.
-  static const int categoryPageSize = 20;
+  static const int categoryPageSize = taxonomyPageSize;
 
   /// One page of a tag's article list.
-  static const int tagPageSize = 20;
+  static const int tagPageSize = taxonomyPageSize;
 
   /// How many categories the catalog asks for in one request.
   static const int categoryListLimit = 100;

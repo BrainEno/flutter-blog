@@ -1,11 +1,14 @@
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/entities/tag_ref.dart';
+import 'package:belog/features/blog/domain/entities/taxonomy_ref.dart';
 import 'package:belog/features/blog/domain/tag_paging.dart';
 import 'package:belog/features/blog/domain/usecases/get_articles_by_tag.dart';
 import 'package:belog/features/blog/domain/usecases/resolve_tag.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../taxonomy_articles/taxonomy_articles_flow.dart';
 
 part 'tag_articles_event.dart';
 part 'tag_articles_state.dart';
@@ -17,15 +20,18 @@ part 'tag_articles_state.dart';
 /// and "the tag exists but has no articles" are first-class states, because
 /// collapsing them into an empty list is how a browsing page ends up showing
 /// unrelated content (#106).
-class TagArticlesBloc extends Bloc<TagArticlesEvent, TagArticlesState> {
+///
+/// The walk is shared with the category browser - see
+/// [TaxonomyArticlesFlow]. What stays here is what is different about a tag:
+/// it is addressed by name, so it has to be resolved before it can be
+/// walked, and "no such tag" is a failure code of its own.
+class TagArticlesBloc extends Bloc<TagArticlesEvent, TagArticlesState>
+    with TaxonomyArticlesFlow<TagArticlesState> {
   final ResolveTag _resolveTag;
   final GetArticlesByTag _getArticlesByTag;
 
   /// The tag the page is about, in the wording the article stored.
   String? _tagName;
-
-  /// The resolved taxonomy, reused by refresh and load-more.
-  TagRef? _tag;
 
   TagArticlesBloc({
     required ResolveTag resolveTag,
@@ -38,6 +44,83 @@ class TagArticlesBloc extends Bloc<TagArticlesEvent, TagArticlesState> {
     on<TagArticlesMoreRequested>(_onMoreRequested);
   }
 
+  @override
+  int get taxonomyPageSize => kTagPageSize;
+
+  @override
+  String get taxonomyNotFoundCode => 'tag.notFound';
+
+  @override
+  Future<Either<Failure, TaxonomyRef?>> resolveTaxonomyAddress(
+    String address,
+  ) => _resolveTag(ResolveTagParams(name: address));
+
+  @override
+  Future<Either<Failure, List<Blog>>> fetchTaxonomyArticles(
+    String slug,
+    int offset,
+  ) => _getArticlesByTag(TagArticlesParams(slug: slug, offset: offset));
+
+  @override
+  TagArticlesState taxonomyLoadingState() => TagArticlesLoading();
+
+  @override
+  TagArticlesState taxonomyNotFoundState(String address) =>
+      TagArticlesUnknown(tag: address);
+
+  @override
+  TagArticlesState taxonomySuccessState(
+    TaxonomyRef taxonomy,
+    List<Blog> articles,
+    bool hasMore,
+  ) => TagArticlesSuccess(
+    tag: taxonomy as TagRef,
+    articles: articles,
+    hasMore: hasMore,
+  );
+
+  @override
+  TagArticlesState taxonomyFailureState(Failure failure) =>
+      TagArticlesFailure(failure: failure);
+
+  @override
+  TagArticlesState taxonomyLoadingMoreState(TagArticlesState current) =>
+      (current as TagArticlesSuccess).copyWith(
+        loadingMore: true,
+        loadMoreFailure: null,
+      );
+
+  @override
+  TagArticlesState taxonomyLoadedMoreState(
+    TagArticlesState current,
+    List<Blog> articles,
+    bool hasMore,
+  ) {
+    final success = current as TagArticlesSuccess;
+    return TagArticlesSuccess(
+      tag: success.tag,
+      articles: articles,
+      hasMore: hasMore,
+    );
+  }
+
+  @override
+  TagArticlesState taxonomyLoadMoreFailedState(
+    TagArticlesState current,
+    Failure failure,
+  ) => (current as TagArticlesSuccess).copyWith(
+    loadingMore: false,
+    loadMoreFailure: failure,
+  );
+
+  @override
+  String taxonomySlugOf(TagArticlesState current) =>
+      (current as TagArticlesSuccess).tag.slug;
+
+  @override
+  List<Blog> taxonomyArticlesOf(TagArticlesState current) =>
+      (current as TagArticlesSuccess).articles;
+
   Future<void> _onRequested(
     TagArticlesRequested event,
     Emitter<TagArticlesState> emit,
@@ -48,60 +131,18 @@ class TagArticlesBloc extends Bloc<TagArticlesEvent, TagArticlesState> {
       return;
     }
     _tagName = name;
-    _tag = null;
-    await _loadFirstPage(emit);
+    await loadTaxonomyFirstPage(emit, name, null);
   }
 
   Future<void> _onRefreshed(
     TagArticlesRefreshed event,
     Emitter<TagArticlesState> emit,
   ) async {
-    if (_tagName == null) return;
-    await _loadFirstPage(emit);
-  }
-
-  Future<void> _loadFirstPage(Emitter<TagArticlesState> emit) async {
     final name = _tagName;
     if (name == null) return;
-    emit(TagArticlesLoading());
-
     // Reuse the resolved taxonomy on refresh; a tag's slug never changes for
     // a given name, and re-resolving would cost a round trip per pull.
-    var tag = _tag;
-    if (tag == null) {
-      final resolved = await _resolveTag(ResolveTagParams(name: name));
-      TagRef? found;
-      Failure? resolveFailure;
-      resolved.fold((failure) => resolveFailure = failure, (value) {
-        found = value;
-      });
-      final failure = resolveFailure;
-      if (failure != null) {
-        emit(TagArticlesFailure(failure: failure.forPresentation()));
-        return;
-      }
-      final resolvedTag = found;
-      if (resolvedTag == null) {
-        emit(TagArticlesUnknown(tag: name));
-        return;
-      }
-      tag = resolvedTag;
-      _tag = resolvedTag;
-    }
-
-    final res = await _getArticlesByTag(
-      TagArticlesParams(slug: tag.slug, offset: 0),
-    );
-    res.fold(
-      (failure) => emit(_unknownOrFailure(failure)),
-      (articles) => emit(
-        TagArticlesSuccess(
-          tag: tag!,
-          articles: articles,
-          hasMore: articles.length >= kTagPageSize,
-        ),
-      ),
-    );
+    await loadTaxonomyFirstPage(emit, name, resolvedTaxonomy);
   }
 
   Future<void> _onMoreRequested(
@@ -111,42 +152,6 @@ class TagArticlesBloc extends Bloc<TagArticlesEvent, TagArticlesState> {
     final current = state;
     if (current is! TagArticlesSuccess) return;
     if (!current.hasMore || current.loadingMore) return;
-
-    emit(current.copyWith(loadingMore: true, loadMoreFailure: null));
-    final res = await _getArticlesByTag(
-      TagArticlesParams(
-        slug: current.tag.slug,
-        offset: current.articles.length,
-      ),
-    );
-    res.fold(
-      (failure) => emit(
-        current.copyWith(
-          loadingMore: false,
-          loadMoreFailure: failure.forPresentation(),
-        ),
-      ),
-      (more) {
-        // Offset paging can repeat a row when something is published while
-        // the reader scrolls; ids are stable, so drop what is already shown.
-        final seen = current.articles.map((blog) => blog.id).toSet();
-        final added = more.where((blog) => seen.add(blog.id)).toList();
-        emit(
-          TagArticlesSuccess(
-            tag: current.tag,
-            articles: [...current.articles, ...added],
-            hasMore: more.length >= kTagPageSize,
-          ),
-        );
-      },
-    );
-  }
-
-  /// A tag that vanished between resolving and reading is the same state as
-  /// one that never existed: say so rather than showing an empty list.
-  TagArticlesState _unknownOrFailure(Failure failure) {
-    final name = _tagName ?? '';
-    if (failure.code == 'tag.notFound') return TagArticlesUnknown(tag: name);
-    return TagArticlesFailure(failure: failure.forPresentation());
+    await loadTaxonomyMore(emit, current);
   }
 }

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:belog/core/config/app_limits.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/source_files.dart';
@@ -217,6 +218,31 @@ void main() {
       reason:
           'the two popular-order bounds disagree; they mirror one server '
           'constant (MAX_ARTICLE_OFFSET_POPULAR) and must not drift apart',
+    );
+  });
+
+  test('the two taxonomy page sizes are the same number', () {
+    // A category's articles and a tag's articles are the same endpoint with
+    // the same default limit, and the "there may be more" check reads this
+    // number. They were two values that agreed by accident, and changing one
+    // would not have changed the other (#428).
+    //
+    // The values are read rather than parsed out of the source, because the
+    // aliases are written as references to the shared constant and a reader
+    // of the file cannot tell by eye whether they still agree.
+    expect(
+      AppLimits.categoryPageSize,
+      AppLimits.tagPageSize,
+      reason:
+          'the two taxonomy page sizes disagree; they are one endpoint and '
+          'must not drift apart',
+    );
+    expect(
+      AppLimits.taxonomyPageSize,
+      AppLimits.tagPageSize,
+      reason:
+          'the shared taxonomy page size and the tag page size disagree; '
+          'they must be one number',
     );
   });
 }
