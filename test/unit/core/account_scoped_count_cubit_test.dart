@@ -65,10 +65,14 @@ class _CountCubit extends AccountScopedCountCubit {
   Future<Either<Failure, int>> readCount(NowaveSessionFence fence) async {
     calls++;
     fences.add(fence);
+    // The answer is taken when the read is asked for, not when it lands.
+    // Two reads in flight are told apart by the order they were asked in,
+    // so a scripted number belongs to the request, not to the response.
+    final scripted = answers.isEmpty ? null : answers.removeAt(0);
     final gate = gates[fence.userId];
     if (gate != null) await gate.future;
     if (fails) return left(const Failure('offline', kind: FailureKind.network));
-    if (answers.isNotEmpty) return right(answers.removeAt(0));
+    if (scripted != null) return right(scripted);
     return right(counts[fence.userId] ?? 0);
   }
 }
