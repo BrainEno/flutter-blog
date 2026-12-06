@@ -2,6 +2,7 @@ import 'package:belog/core/error/failures.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/entities/taxonomy_ref.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:fpdart/fpdart.dart';
 
 /// The paging half of browsing a taxonomy, shared by the tag browser and
 /// the category browser.
@@ -107,18 +108,25 @@ mixin TaxonomyArticlesFlow<TState> {
     var taxonomy = resolved;
     if (taxonomy == null) {
       final answer = await resolveTaxonomyAddress(address);
-      Failure? failure;
+      Failure? resolveFailure;
       TaxonomyRef? found;
-      answer.fold((error) => failure = error, (value) => found = value);
+      answer.fold((failure) => resolveFailure = failure, (value) {
+        found = value;
+      });
+      // The values were written inside the fold, so they are read out into
+      // locals before they are checked - a closure does not narrow a
+      // variable for the code around it.
+      final failure = resolveFailure;
       if (failure != null) {
         emit(taxonomyFailureState(failure.forPresentation()));
         return;
       }
-      if (found == null) {
+      final foundTaxonomy = found;
+      if (foundTaxonomy == null) {
         emit(taxonomyNotFoundState(address));
         return;
       }
-      taxonomy = found;
+      taxonomy = foundTaxonomy;
     }
     _resolvedTaxonomy = taxonomy;
 
@@ -127,7 +135,7 @@ mixin TaxonomyArticlesFlow<TState> {
       (failure) => emit(taxonomyFailureOrNotFound(failure, address)),
       (articles) => emit(
         taxonomySuccessState(
-          taxonomy!,
+          taxonomy,
           articles,
           articles.length >= taxonomyPageSize,
         ),
@@ -139,30 +147,25 @@ mixin TaxonomyArticlesFlow<TState> {
   ///
   /// The caller has already established that the current state is a success
   /// state with more to come.
-  Future<void> loadTaxonomyMore(
-    Emitter<TState> emit,
-    TState current,
-  ) async {
+  Future<void> loadTaxonomyMore(Emitter<TState> emit, TState current) async {
     emit(taxonomyLoadingMoreState(current));
     final res = await fetchTaxonomyArticles(
       taxonomySlugOf(current),
-      taxonomyArticleCountOf(current),
+      taxonomyArticlesOf(current).length,
     );
     res.fold(
-      (failure) => emit(
-        taxonomyLoadMoreFailedState(current, failure.forPresentation()),
-      ),
+      (failure) =>
+          emit(taxonomyLoadMoreFailedState(current, failure.forPresentation())),
       (more) {
         // Offset paging can repeat a row when something is published while
         // the reader scrolls; ids are stable, so drop what is already shown.
         final seen = taxonomyArticlesOf(current).map((blog) => blog.id).toSet();
         final added = more.where((blog) => seen.add(blog.id)).toList();
         emit(
-          taxonomyLoadedMoreState(
-            current,
-            [...taxonomyArticlesOf(current), ...added],
-            more.length >= taxonomyPageSize,
-          ),
+          taxonomyLoadedMoreState(current, [
+            ...taxonomyArticlesOf(current),
+            ...added,
+          ], more.length >= taxonomyPageSize),
         );
       },
     );

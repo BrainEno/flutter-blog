@@ -64,6 +64,13 @@ jobs:
         # The analyzer reports that as a wall of undefined names; this
         # reports the file and the name, which is a thing to act on.
         run: python3 tool/ci/check_dart_symbols.py --root .
+      - name: Check package type visibility
+        # A type from a package is only visible if something reaches that
+        # package. The shared taxonomy browser named `Either` in three files
+        # and none of them imported `package:fpdart/fpdart.dart` (#428); the
+        # analyzer found it, but the analyzer only runs in CI, so the
+        # mistake cost three native build jobs before anybody saw it.
+        run: python3 tool/ci/check_dart_package_types.py --root . --scope all
       - name: Test release validation rules
         run: python3 -m unittest discover -s tool/release -p 'test_*.py' -v
       - name: Report document anchors that disagree with their issue

@@ -275,6 +275,10 @@ class _ProfileView extends StatelessWidget {
                                         count: unread,
                                         semanticLabel: l10n
                                             .messagesUnreadRecentCount(unread),
+                                        // The message count sums only the
+                                        // newest conversations, so it is a
+                                        // lower bound and says so (#429).
+                                        isLowerBound: true,
                                       )
                                     : null,
                               ),
@@ -426,16 +430,33 @@ class _ProfileView extends StatelessWidget {
 /// The unread count as a pill. [semanticLabel] gives screen readers its
 /// meaning; the visible number is capped so a long count cannot stretch the
 /// row at large text sizes.
+///
+/// [isLowerBound] marks the count as a lower bound rather than a total. The
+/// notification badge is exact - the server counts - while the message badge
+/// sums only the newest conversations, because the API has no global count and
+/// no cursor on the conversation list. Showing the two the same way would let
+/// a reader take "3" for the whole mailbox when it is only the newest fifty
+/// conversations, and then find more unread messages than the badge said
+/// (#429). A "≥" in front of the number says what the number is: at least
+/// this many.
 class _UnreadBadge extends StatelessWidget {
-  const _UnreadBadge({required this.count, required this.semanticLabel});
+  const _UnreadBadge({
+    required this.count,
+    required this.semanticLabel,
+    this.isLowerBound = false,
+  });
 
   final int count;
   final String semanticLabel;
 
+  /// Whether the count is a lower bound rather than an exact total.
+  final bool isLowerBound;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final label = count > 99 ? '99+' : '$count';
+    final digits = count > 99 ? '99+' : '$count';
+    final label = isLowerBound ? '≥$digits' : digits;
     return Semantics(
       label: semanticLabel,
       excludeSemantics: true,

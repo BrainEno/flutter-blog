@@ -91,6 +91,7 @@ class TaxonomyArticlesList extends StatelessWidget {
                     compact: true,
                   ),
                 ),
+              );
             }
             if (!hasMore) {
               return _contentWidth(

@@ -126,6 +126,8 @@ cubit 各写了一套账号切换守卫。这些都不是不知道约定，而�
 | 分页与上限 | `AppLimits` | `lib/core/config/app_limits.dart` | 页大小、行数上限、搜索/分页边界 |
 | 路由 | `RoutePaths` | `lib/router/route_paths.dart` | 路径与跳转地址；动态段统一 `Uri.encodeComponent` |
 | 编译期配置 | `AppSecrets` | `lib/core/secrets/` | `API_BASE_URL`、`WEB_BASE_URL` |
+| 账号级计数角标 | `AccountScopedCountCubit` | `lib/core/common/cubits/account_scoped_count_cubit.dart` | 账号维度的未读数徽标基类：身份订阅、账号围栏、单飞守卫、关闭清理只有一份；子类只提供 `readCount(fence)` 并在构造函数末尾调 `start()` |
+| 标签/分类浏览 | `TaxonomyArticlesFlow` | `lib/features/blog/presentation/bloc/taxonomy_articles/taxonomy_articles_flow.dart` | 标签与分类共用的分页、去重与状态流程；寻址、失败码和状态文案由各 bloc 自己覆写 |
 
 设计令牌（`NoWaveSpacing` / `NoWaveSizes` / `NoWaveRadius` / `NoWaveOpacity` /
 `NoWaveIconSize` / `NoWaveStroke` / `NoWaveMotion`）在
