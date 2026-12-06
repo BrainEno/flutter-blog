@@ -149,9 +149,7 @@ void main() {
         'const EdgeInsets.all(8)',
         'const EdgeInsets.only(left: 8, right: 16)',
       ],
-      'named spacing': [
-        'const Wrap(spacing: 12)',
-      ],
+      'named spacing': ['const Wrap(spacing: 12)'],
       'BorderSide width': [
         'const BorderSide(width: 1)',
         // The colour argument closes a parenthesis of its own, so the width
@@ -162,21 +160,15 @@ void main() {
         'const Icon(Icons.close, size: 18)',
         'Icon(icon, color: c, size: 18)',
       ],
-      'Container width': [
-        'const Container(width: 36)',
-      ],
-      'Container height': [
-        'const Container(height: 4)',
-      ],
+      'Container width': ['const Container(width: 36)'],
+      'Container height': ['const Container(height: 4)'],
       'Size': [
         'const Size(48, 48)',
         // A trailing comma is how the formatter writes it when the arguments
         // do not fit on one line.
         'const Size(48, 48,)',
       ],
-      'Size square': [
-        'const Size.square(48)',
-      ],
+      'Size square': ['const Size.square(48)'],
       'minimumSize': [
         'minimumSize: const Size(48, 48)',
         // The other way a page writes the same floor: the content's own size
@@ -190,15 +182,9 @@ void main() {
       'withAlpha ratio': [
         'final c = scheme.onSurface.withAlpha((0.35 * 255).toInt());',
       ],
-      'Divider height': [
-        'const Divider(height: 1)',
-      ],
-      'Divider thickness': [
-        'const Divider(thickness: 1)',
-      ],
-      'constraint maximum': [
-        'const BoxConstraints(maxWidth: 560)',
-      ],
+      'Divider height': ['const Divider(height: 1)'],
+      'Divider thickness': ['const Divider(thickness: 1)'],
+      'constraint maximum': ['const BoxConstraints(maxWidth: 560)'],
     };
 
     for (final rule in _rules) {
@@ -243,10 +229,9 @@ void main() {
       hasLength(2),
     );
     expect(
-      _offendersIn(
-        'minimumSize: const Size(48, 48)',
-        <_Rule>[_byName('minimumSize')],
-      ),
+      _offendersIn('minimumSize: const Size(48, 48)', <_Rule>[
+        _byName('minimumSize'),
+      ]),
       hasLength(2),
     );
     expect(
@@ -320,18 +305,18 @@ const _digits = r'[0-9]+(?:\.[0-9]+)?';
 /// A rule that reads a number out of a named argument of a call.
 ///
 /// [callee] is the call as the page writes it and [argument] is the name of
-/// the argument. Both are raw strings, so the backslashes of a pattern
-/// survive the concatenation untouched.
-_Rule _named(String name, String callee, String argument) => _Rule(
-  name,
-  RegExp('$callee' + _arguments + r'\b' + '$argument' + r':\s*($_digits)'),
-);
+/// the argument. Both are raw strings, so the backslashes a pattern is
+/// written with survive untouched.
+///
+/// The pattern itself is an ordinary string, because a raw string does not
+/// interpolate: in one, `$_digits` would stay the literal text `$_digits`,
+/// and the rule would then match no number at all.
+_Rule _named(String name, String callee, String argument) =>
+    _Rule(name, RegExp('$callee$_arguments\\b$argument:\\s*($_digits)'));
 
 /// A rule that reads every number out of a call's argument list.
-_Rule _body(String name, String callee) => _Rule(
-  name,
-  RegExp('$callee' + '(' + _arguments + ')'),
-);
+_Rule _body(String name, String callee) =>
+    _Rule(name, RegExp('$callee($_arguments)'));
 
 /// Counts non-zero numbers used as spacing, insets, gaps or border widths.
 ///
@@ -392,19 +377,13 @@ final _rules = <_Rule>[
   _named('Container width', r'\bContainer\s*\(', 'width'),
   _named('Container height', r'\bContainer\s*\(', 'height'),
   _body('Size', r'\bSize\s*\('),
-  _Rule(
-    'Size square',
-    RegExp(r'\bSize\.square\s*\(\s*([0-9]+(?:\.[0-9]+)?)'),
-  ),
+  _Rule('Size square', RegExp(r'\bSize\.square\s*\(\s*([0-9]+(?:\.[0-9]+)?)')),
   // The tap-target floor, in the shape a theme or a button writes it.
   //
   // This one is a rule of its own because the floor is the one number a
   // page must never write down: it is the accessibility baseline, and a
   // literal copy of it is a copy that stops following the token.
-  _body(
-    'minimumSize',
-    r'\bminimumSize:\s*(?:const\s+)?Size(?:\.square)?\s*\(',
-  ),
+  _body('minimumSize', r'\bminimumSize:\s*(?:const\s+)?Size(?:\.square)?\s*\('),
   _Rule(
     'withAlpha',
     RegExp(r'\.withAlpha\s*\(\s*([0-9]+(?:\.[0-9]+)?)\s*,?\s*\)'),

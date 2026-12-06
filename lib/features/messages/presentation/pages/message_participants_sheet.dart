@@ -528,9 +528,7 @@ class _MessageParticipantsSheetState extends State<MessageParticipantsSheet> {
               label: l10n.actionCancel,
               variant: NoWaveButtonVariant.quiet,
               expand: true,
-              onPressed: _updating || _actionsBlocked
-                  ? null
-                  : _returnToMembers,
+              onPressed: _updating || _actionsBlocked ? null : _returnToMembers,
             ),
           ),
       ],
