@@ -4,10 +4,10 @@ import 'package:belog/di/dependency_context.dart';
 import 'package:belog/features/blog/data/datasources/category_remote_data_source.dart';
 import 'package:belog/features/blog/data/repositories/category_repository_impl.dart';
 import 'package:belog/features/blog/domain/repositories/category_repository.dart';
-import 'package:belog/features/blog/domain/usecase/get_articles_by_category.dart';
-import 'package:belog/features/blog/domain/usecase/get_categories.dart';
-import 'package:belog/features/blog/presentation/blocs/categories/categories_cubit.dart';
-import 'package:belog/features/blog/presentation/blocs/category_articles/bloc/category_articles_bloc.dart';
+import 'package:belog/features/blog/domain/usecases/get_articles_by_category.dart';
+import 'package:belog/features/blog/domain/usecases/get_categories.dart';
+import 'package:belog/features/blog/presentation/bloc/categories/categories_cubit.dart';
+import 'package:belog/features/blog/presentation/bloc/category_articles/category_articles_bloc.dart';
 import 'package:get_it/get_it.dart';
 
 /// Public category browsing. One app-lifetime client without an authenticator:

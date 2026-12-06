@@ -475,7 +475,9 @@ class MarkdownRenderer {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(NoWaveRadius.surface),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 320),
+                constraints: const BoxConstraints(
+                  maxHeight: NoWaveSizes.articleImageMaxHeight,
+                ),
                 child: Semantics(
                   image: true,
                   label: (node.attributes['alt'] ?? '').trim().isEmpty

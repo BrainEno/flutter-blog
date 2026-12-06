@@ -1,6 +1,6 @@
 # 0005 本地写入的原子性与「为什么被拒」的区分
 
-> 状态：active ｜ 最后核对：2026-11-29 @ a0890d4
+> 状态：active ｜ 类别：draft ｜ 最后核对：2026-11-29 @ a0890d4
 
 本决策：proposed ｜ 日期：2026-11-29 ｜ 相关：[0002 本地存储按「来源」命名空间隔离](0002-source-namespaced-local-storage.md)、
 [0004 本地优先启动与认证隔离](0004-local-first-startup-and-auth-isolation.md)、

@@ -1,6 +1,6 @@
 # 0011 新稿槽：一行还不存在时，未保存的文本放哪
 
-> 状态：active ｜ 最后核对：2026-12-04 @ 2678b10（同日按「数据安全专项审查」补记，见文末）
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-04 @ 2678b10（同日按「数据安全专项审查」补记，见文末）
 
 本决策：accepted ｜ 日期：2026-12-04 ｜ 相关：[0002 本地存储按「来源」命名空间隔离](0002-source-namespaced-local-storage.md)、
 [0005 本地写入的原子性与「为什么被拒」的区分](0005-local-write-atomicity-and-conflict-reporting.md)、

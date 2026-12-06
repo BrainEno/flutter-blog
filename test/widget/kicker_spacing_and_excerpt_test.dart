@@ -1,4 +1,5 @@
 import 'package:belog/core/config/app_limits.dart';
+import 'package:belog/core/design/components/no_wave_pressable.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/entities/category_ref.dart';
@@ -60,7 +61,9 @@ void main() {
       expect(gap, closeTo(NoWaveSpacing.kickerWord, 0.5));
     }
     // The spacing did not cost the target: each word is still a 48pt button.
-    for (final button in tester.widgetList(find.byType(TextButton))) {
+    final targets = tester.widgetList(find.byType(NoWavePressable));
+    expect(targets, hasLength(_tags.length + 1));
+    for (final button in targets) {
       final size = tester.getSize(find.byWidget(button));
       expect(size.width, greaterThanOrEqualTo(NoWaveSizes.tapTarget));
       expect(size.height, greaterThanOrEqualTo(NoWaveSizes.tapTarget));

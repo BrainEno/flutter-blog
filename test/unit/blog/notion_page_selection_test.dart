@@ -7,7 +7,8 @@ import 'package:belog/core/nowave/nowave_session_fence.dart';
 import 'package:belog/features/blog/domain/notion_import/notion_image_upload.dart';
 import 'package:belog/features/blog/domain/notion_import/notion_import.dart';
 import 'package:belog/features/blog/domain/notion_import/notion_import_plan.dart';
-import 'package:belog/features/blog/domain/notion_import/notion_import_source.dart';
+import 'package:belog/features/blog/domain/notion_import/notion_import_types.dart';
+
 import 'package:belog/features/blog/domain/notion_import/notion_local_images.dart';
 import 'package:belog/features/blog/domain/notion_import/notion_page_selection.dart';
 import 'package:flutter_test/flutter_test.dart';

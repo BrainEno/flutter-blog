@@ -13,8 +13,8 @@ import 'package:belog/core/theme/theme.dart';
 import 'package:belog/core/theme/theme_bloc.dart';
 import 'package:belog/core/theme/theme_preference_store.dart';
 import 'package:belog/features/auth/domain/account_editorial_capacity.dart';
-import 'package:belog/features/auth/domain/repository/account_editorial_repository.dart';
-import 'package:belog/features/auth/domain/repository/auth_repository.dart';
+import 'package:belog/features/auth/domain/repositories/account_editorial_repository.dart';
+import 'package:belog/features/auth/domain/repositories/auth_repository.dart';
 import 'package:belog/features/auth/domain/usecases/current_user.dart';
 import 'package:belog/features/auth/domain/usecases/user_login.dart';
 import 'package:belog/features/auth/domain/usecases/user_sign_out.dart';
@@ -271,6 +271,19 @@ User _user({String name = 'A reader'}) => User(
   updatedAt: DateTime.utc(2025),
 );
 
+/// The badge whose own screen-reader label is exactly [label].
+///
+/// The label is read from the widget rather than from the announcement a
+/// screen reader would read out: the badge's annotation is merged into the
+/// row's own node, so the announcement carries the row's title and the badge
+/// together, and a search for the label in it finds a sentence rather than
+/// the label. Matching the label whole is also what tells the two badges
+/// apart - "5 unread" is a prefix of "At least 5 unread messages in ...", so
+/// a partial match would find both.
+Finder _badgeWithLabel(String label) => find.byWidgetPredicate(
+  (widget) => widget is Semantics && widget.properties.label == label,
+);
+
 void main() {
   for (final locale in [const Locale('zh'), const Locale('en')]) {
     for (final mode in [AppThemeMode.light, AppThemeMode.dark]) {
@@ -479,12 +492,7 @@ void main() {
       expect(harness.notifications.calls, 1);
       expect(find.text('3'), findsOneWidget);
       // A screen reader hears the meaning, not just "3".
-      expect(
-        find.bySemanticsLabel(
-          RegExp(RegExp.escape(l10n.notificationsUnreadCount(3))),
-        ),
-        findsOneWidget,
-      );
+      expect(_badgeWithLabel(l10n.notificationsUnreadCount(3)), findsOneWidget);
       expect(tester.takeException(), isNull);
     } finally {
       // A handle left open fails the test even when every expectation passed.
@@ -510,12 +518,14 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(harness.messages.calls, ['conversations']);
-      expect(find.text('5'), findsOneWidget);
+      // The message count is a lower bound - it sums only the newest
+      // conversations - so the badge says "at least", and the plain
+      // number must not be shown as if it were the whole mailbox (#429).
+      expect(find.text('≥5'), findsOneWidget);
+      expect(find.text('5'), findsNothing);
       expect(find.text(l10n.messagesMenuHint), findsOneWidget);
       expect(
-        find.bySemanticsLabel(
-          RegExp(RegExp.escape(l10n.messagesUnreadRecentCount(5))),
-        ),
+        _badgeWithLabel(l10n.messagesUnreadRecentCount(5)),
         findsOneWidget,
       );
 
@@ -534,8 +544,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(harness.messages.calls, ['conversations', 'conversations']);
-      expect(find.text('5'), findsNothing);
-      expect(find.text('1'), findsOneWidget);
+      expect(find.text('≥5'), findsNothing);
+      expect(find.text('≥1'), findsOneWidget);
       expect(tester.takeException(), isNull);
     } finally {
       semantics.dispose();
@@ -568,6 +578,63 @@ void main() {
     expect(find.text('99+'), findsOneWidget);
     expect(find.text('150'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  // #429: the notification badge is exact - the server counts - and the
+  // message badge is a lower bound, because the API has no global count and
+  // no cursor on the conversation list. Showing the two the same way would
+  // let a reader take "3" for the whole mailbox and then find more unread
+  // messages than the badge said. The two badges therefore have to look
+  // different, and the approximate one must not wear the exact one's
+  // clothes.
+  testWidgets('the two badges do not claim the same kind of precision', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    // Both badges show 5. The exact one may say "5"; the approximate one
+    // may not.
+    final harness = _Harness(_user(), unread: 5, messageUnreadCounts: [5]);
+    addTearDown(harness.dispose);
+    try {
+      await harness.pump(tester);
+      final l10n = lookupAppLocalizations(const Locale('en'));
+
+      final notificationsRow = find.widgetWithText(
+        NoWaveActionRow,
+        l10n.notificationsTitle,
+      );
+      final messagesRow = find.widgetWithText(
+        NoWaveActionRow,
+        l10n.messagesTitle,
+      );
+      await tester.scrollUntilVisible(notificationsRow, 100);
+      await tester.ensureVisible(notificationsRow);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(messagesRow, 100);
+      await tester.ensureVisible(messagesRow);
+      await tester.pumpAndSettle();
+
+      // The exact badge shows the number it was given.
+      expect(find.text('5'), findsOneWidget);
+      // The approximate badge shows a lower bound, and never the bare
+      // number that would read as a total.
+      expect(find.text('≥5'), findsOneWidget);
+
+      // The screen reader is told the difference too. The badge's own label
+      // is matched whole: "5 unread" is a prefix of the message one, which
+      // says "At least 5 unread messages in ...", so a partial match would
+      // find both and prove nothing. The row's title and hint are announced
+      // with the badge, so the merged announcement is longer than the label
+      // - which is why the label the widget carries is what is checked.
+      expect(_badgeWithLabel(l10n.notificationsUnreadCount(5)), findsOneWidget);
+      expect(
+        _badgeWithLabel(l10n.messagesUnreadRecentCount(5)),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    } finally {
+      semantics.dispose();
+    }
   });
 
   testWidgets('closing the inbox re-reads the count', (tester) async {

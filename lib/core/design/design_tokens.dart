@@ -222,6 +222,9 @@ abstract final class NoWaveStroke {
 
 /// Icon sizes, aligned with the type scale they sit next to.
 abstract final class NoWaveIconSize {
+  /// A glyph that sits under body text: a mail mark next to a link.
+  static const tiny = 16.0;
+
   /// Inline with metadata text.
   static const inline = 18.0;
 
@@ -233,6 +236,15 @@ abstract final class NoWaveIconSize {
 
   /// Empty-state and dialog glyphs.
   static const display = 48.0;
+
+  /// The glyph that fills an empty cover slot: bigger than a row icon,
+  /// smaller than an empty-state illustration, and still quiet enough to
+  /// sit behind the hint text.
+  static const illustration = 55.0;
+
+  /// The person glyph inside the edit-profile portrait, which is drawn at
+  /// the same radius as the circle around it.
+  static const avatar = 60.0;
 }
 
 /// Component sizes that are not spacing.
@@ -240,6 +252,18 @@ abstract final class NoWaveSizes {
   /// Minimum touch target. Material's 48dp, restated so tests and new
   /// components have one number to check against.
   static const tapTarget = 48.0;
+
+  /// The drag handle at the top of a sheet: a short pill the reader pulls.
+  static const sheetHandleWidth = 36.0;
+
+  /// Height of that pill.
+  static const sheetHandleHeight = 4.0;
+
+  /// The default square portrait: the reader's byline and profile lists.
+  static const avatar = 80.0;
+
+  /// The edit-profile portrait is a circle of this radius.
+  static const avatarLargeRadius = 60.0;
 
   /// Height of a full-width primary action.
   static const primaryAction = 52.0;
@@ -277,6 +301,28 @@ abstract final class NoWaveSizes {
   /// is scanned, not read line by line, and the wider gutter on a tablet keeps
   /// it reading as one sheet rather than a stretched phone screen.
   static const contentColumn = 680.0;
+
+  /// Widest the failure screen's own column gets.
+  ///
+  /// The cold-start curtain is the one page a reader sees when the app
+  /// cannot start at all, so its message is set to a column narrow enough to
+  /// read at a glance rather than to the width of a tablet.
+  static const failureColumn = 560.0;
+
+  /// Tallest an image inside an article may get.
+  ///
+  /// A tall screenshot in the body of a piece should not push the text
+  /// under it off the screen, so the image is capped and the rest of its
+  /// height is left empty.
+  static const articleImageMaxHeight = 320.0;
+
+  /// Tallest an editor field may get before it scrolls.
+  ///
+  /// A long field that grows without limit pushes everything below it out of
+  /// reach; a short one that cannot grow hides what the author wrote. The
+  /// height scales with the text size, so the field holds the same number of
+  /// lines at a larger type.
+  static const editorFieldMaxHeight = 300.0;
 
   /// How far an empty or loading state starts below the top of its list.
   ///
@@ -399,6 +445,45 @@ abstract final class NoWaveOpacity {
   /// [focusAlpha] because hovering is browsing, while focus is a decision the
   /// keyboard user has to be able to find.
   static const hoverAlpha = 25;
+
+  /// The outline of a tile or a card: 51% of the foreground, strong enough
+  /// to draw the edge and weak enough to stay behind the content.
+  static const borderAlpha = 130;
+
+  /// The press wash on a small chip: 15% of the accent.
+  static const chipAlpha = 38;
+
+  /// The outline of a selector chip: 70% of the muted colour.
+  static const outlineAlpha = 178;
+
+  /// The dashed outline of an empty slot, on a dark surface: 60% of the
+  /// muted colour. A dark surface needs a stronger dash to stay visible.
+  static const outlineFaintAlpha = 153;
+
+  /// The dashed outline of an empty slot, on a light surface: 80% of the
+  /// muted colour, because a light surface washes a weak dash out.
+  static const outlineStrongAlpha = 204;
+
+  /// The surface of a selected chip: 60% of the theme surface.
+  static const surfaceSelectedAlpha = 153;
+
+  /// The surface of an unselected chip: 40% of the theme surface.
+  static const surfaceIdleAlpha = 102;
+
+  /// The surface of a placeholder: 30% of the theme surface.
+  static const surfaceFaintAlpha = 76;
+
+  /// The surface of an empty slot that shows nothing but a dashed edge:
+  /// 15% of the theme surface.
+  static const surfaceEmptyAlpha = 38;
+
+  /// The scrim that dims everything outside a crop rectangle: 35% of the
+  /// ink, enough to recede the page without hiding it.
+  static const scrimAlpha = 89;
+
+  /// The crop rectangle's own guide line: 85% of the paper, so the edge
+  /// being cropped to is the brightest thing on screen.
+  static const guideAlpha = 216;
 }
 
 /// Motion. Short enough to feel like a native tap, long enough to be visible.

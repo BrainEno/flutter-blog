@@ -198,7 +198,11 @@ class BlogCard extends StatelessWidget {
       decoration: quiet || !ruled
           ? null
           : BoxDecoration(
-              border: Border(top: BorderSide(color: foreground.withAlpha(130))),
+              border: Border(
+                top: BorderSide(
+                  color: foreground.withAlpha(NoWaveOpacity.borderAlpha),
+                ),
+              ),
             ),
       padding: const EdgeInsets.symmetric(vertical: NoWaveSpacing.medium),
       child: Column(

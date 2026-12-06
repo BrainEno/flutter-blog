@@ -1,67 +1,11 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:belog/core/config/app_limits.dart';
-import 'package:belog/features/blog/domain/notion_import/notion_import.dart';
+import 'package:belog/features/blog/domain/notion_import/notion_bundle.dart';
+import 'package:belog/features/blog/domain/notion_import/notion_import_types.dart';
 import 'package:belog/features/blog/domain/notion_import/notion_local_images.dart';
 import 'package:belog/features/blog/domain/notion_import/notion_markdown.dart';
 import 'package:belog/features/blog/domain/notion_import/notion_zip.dart';
-
-/// A file the author chose on the device: a no-wave JSON bundle, a Markdown
-/// page exported from Notion, a database CSV or an image beside it, or the
-/// ZIP Notion's "Export → Markdown & CSV" produces.
-class NotionImportFile {
-  const NotionImportFile({required this.name, required this.bytes});
-
-  final String name;
-  final Uint8List bytes;
-}
-
-/// Why a choice could not become a bundle at all. The sheet words each kind;
-/// [name] is the file it is about, when there is one.
-enum NotionImportSourceError {
-  /// More than may be chosen at once, more Markdown and CSV than one
-  /// request carries, or a converted bundle too large for a request.
-  tooLarge,
-
-  /// Not `.json`, `.md`, `.csv`, `.zip` or an image - or more than one JSON
-  /// bundle, or a JSON bundle mixed with other files.
-  unsupportedFile,
-
-  /// A JSON file that is not a no-wave bundle.
-  invalidBundle,
-
-  /// A ZIP that is cut short, split, encrypted, ZIP64 or otherwise unreadable.
-  invalidZip,
-
-  /// A ZIP listing more entries than the reader opens.
-  tooManyEntries,
-
-  /// More than 200 Markdown pages.
-  tooManyPages,
-
-  /// A Markdown file that is not UTF-8 text.
-  invalidText,
-
-  /// Two pages with the same identity: the same export chosen twice.
-  duplicatePage,
-
-  /// Nothing that can become an article: no page has a title.
-  noPages,
-
-  /// Only database CSVs: they carry properties, not articles.
-  csvOnly,
-}
-
-class NotionImportSourceException implements Exception {
-  const NotionImportSourceException(this.error, {this.name = ''});
-
-  final NotionImportSourceError error;
-  final String name;
-
-  @override
-  String toString() => 'NotionImportSourceException(${error.name}, $name)';
-}
 
 /// What was read: the bundle to preview, how many Markdown files went into
 /// it (zero for a JSON bundle), what the conversion could not carry, and the
@@ -180,19 +124,6 @@ NotionBundle _parseBundle(String text, String name) {
           ? NotionImportSourceError.tooLarge
           : NotionImportSourceError.invalidBundle,
       name: name,
-    );
-  }
-}
-
-/// Strict UTF-8, like the desk: a mis-encoded file is refused rather than
-/// imported with replacement characters in it.
-String decodeMarkdown(NotionImportFile file) {
-  try {
-    return utf8.decode(file.bytes);
-  } on FormatException {
-    throw NotionImportSourceException(
-      NotionImportSourceError.invalidText,
-      name: file.name,
     );
   }
 }

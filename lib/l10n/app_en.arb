@@ -1051,7 +1051,7 @@
       }
     }
   },
-  "messagesUnreadRecentCount": "{count} unread messages across the 50 most recent conversations",
+  "messagesUnreadRecentCount": "At least {count} unread messages in the 50 most recent conversations",
   "@messagesUnreadRecentCount": {
     "placeholders": {
       "count": {

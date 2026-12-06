@@ -1,10 +1,10 @@
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/features/blog/domain/entities/article_editions.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
-import 'package:belog/features/blog/domain/usecase/get_author_articles.dart';
-import 'package:belog/features/blog/domain/usecase/get_my_article_editions.dart';
-import 'package:belog/features/blog/domain/usecase/get_my_articles.dart';
-import 'package:belog/features/blog/presentation/blocs/blog_by/bloc/blog_by_bloc.dart';
+import 'package:belog/features/blog/domain/usecases/get_author_articles.dart';
+import 'package:belog/features/blog/domain/usecases/get_my_article_editions.dart';
+import 'package:belog/features/blog/domain/usecases/get_my_articles.dart';
+import 'package:belog/features/blog/presentation/bloc/blog_by/blog_by_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 

@@ -9,7 +9,7 @@ import 'package:belog/core/l10n/failure_l10n.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/theme/no_wave_typography.dart';
 import 'package:belog/features/blog/domain/entities/category_ref.dart';
-import 'package:belog/features/blog/presentation/blocs/categories/categories_cubit.dart';
+import 'package:belog/features/blog/presentation/bloc/categories/categories_cubit.dart';
 import 'package:belog/features/blog/presentation/category_navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -197,7 +197,7 @@ class _CategoryRow extends StatelessWidget {
             ),
           ),
         ),
-        const Divider(height: 1),
+        const Divider(height: NoWaveStroke.hairline),
       ],
     );
   }

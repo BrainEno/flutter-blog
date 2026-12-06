@@ -374,7 +374,7 @@ class CoverGuidePainter extends CustomPainter {
     final frame = Offset.zero & size;
     final kept = keptRect(size);
     final shade = Paint()
-      ..color = AppPalette.ink.withAlpha((0.35 * 255).toInt());
+      ..color = AppPalette.ink.withAlpha(NoWaveOpacity.scrimAlpha);
     canvas.drawPath(
       Path.combine(
         PathOperation.difference,
@@ -386,7 +386,7 @@ class CoverGuidePainter extends CustomPainter {
     final line = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = NoWaveStroke.hairline
-      ..color = AppPalette.paper.withAlpha((0.85 * 255).toInt());
+      ..color = AppPalette.paper.withAlpha(NoWaveOpacity.guideAlpha);
     canvas.drawRect(kept.deflate(NoWaveStroke.hairline / 2), line);
   }
 

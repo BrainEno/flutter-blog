@@ -7,7 +7,7 @@ import 'package:belog/features/blog/data/datasources/sqlite_comment_draft_store.
 import 'package:belog/features/blog/data/repositories/comment_repository_impl.dart';
 import 'package:belog/features/blog/domain/repositories/comment_draft_store.dart';
 import 'package:belog/features/blog/domain/repositories/comment_repository.dart';
-import 'package:belog/features/blog/domain/usecase/comment.dart';
+import 'package:belog/features/blog/domain/usecases/comment.dart';
 import 'package:get_it/get_it.dart';
 
 /// Article comments. `CommentBloc` is page-scoped and built by the viewer

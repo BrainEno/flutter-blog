@@ -2,8 +2,8 @@ import 'dart:convert';
 
 import 'package:belog/core/config/app_limits.dart';
 import 'package:belog/features/blog/domain/notion_import/notion_csv.dart';
-import 'package:belog/features/blog/domain/notion_import/notion_import.dart';
-import 'package:belog/features/blog/domain/notion_import/notion_import_source.dart';
+import 'package:belog/features/blog/domain/notion_import/notion_bundle.dart';
+import 'package:belog/features/blog/domain/notion_import/notion_import_types.dart';
 import 'package:belog/features/blog/domain/notion_import/notion_local_images.dart';
 import 'package:belog/features/blog/domain/notion_import/notion_markdown_warning.dart';
 import 'package:belog/features/blog/domain/notion_import/notion_values.dart';
@@ -11,18 +11,6 @@ import 'package:markdown/markdown.dart' as md;
 
 export 'package:belog/features/blog/domain/notion_import/notion_markdown_warning.dart';
 export 'package:belog/features/blog/domain/notion_import/notion_values.dart';
-
-/// One Markdown page: the file it came from, or the name a pasted page is
-/// given, and its text.
-class NotionMarkdownEntry {
-  const NotionMarkdownEntry(this.name, this.text, {this.pasted = false});
-
-  final String name;
-  final String text;
-
-  /// Pasted rather than read from a file: identified by its title.
-  final bool pasted;
-}
 
 class NotionMarkdownBundle {
   const NotionMarkdownBundle(

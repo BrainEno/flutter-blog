@@ -1,3 +1,5 @@
+import 'package:belog/core/design/components/no_wave_pressable.dart';
+import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/theme/app_palette.dart';
 import 'package:belog/core/theme/no_wave_typography.dart';
@@ -57,7 +59,7 @@ class ArticleCategoryLabel extends StatelessWidget {
               vertical: 2, // design-token-ok: badge padding, optical not a step
             ),
             decoration: BoxDecoration(
-              color: AppPalette.orange.withAlpha(38),
+              color: AppPalette.orange.withAlpha(NoWaveOpacity.chipAlpha),
               // The fill is what separates a category from a tag; the border keeps
               // the same weight as the tag's so neither reads as "more important".
               border: Border.all(color: foreground),
@@ -80,20 +82,27 @@ class ArticleCategoryLabel extends StatelessWidget {
       // sentence above instead of the name twice.
       onTap: handler,
       child: ExcludeSemantics(
-        child: TextButton(
-          onPressed: handler,
-          style: TextButton.styleFrom(
-            foregroundColor: foreground,
-            minimumSize: const Size(48, 48),
-            // A short label is narrower than the target: keep it on the
-            // start edge, where the title under it starts, rather than
-            // centred a few points in from the gutter.
-            alignment: AlignmentDirectional.centerStart,
-            padding: EdgeInsets.zero,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            shape: const RoundedRectangleBorder(),
+        child: NoWavePressable(
+          onTap: handler,
+          // Like the tag label: a plate in a kicker does not sink when
+          // pressed, but it answers the touch with the same wash.
+          sink: false,
+          child: ConstrainedBox(
+            // The target is a full target, wide and high, and the plate sits
+            // on its start edge rather than in the middle of it.
+            constraints: const BoxConstraints(
+              minWidth: NoWaveSizes.tapTarget,
+              minHeight: NoWaveSizes.tapTarget,
+            ),
+            child: Align(
+              // The width factor keeps the label from filling a row it is
+              // sharing: the target is as wide as it needs to be, and no
+              // wider.
+              widthFactor: 1,
+              alignment: AlignmentDirectional.centerStart,
+              child: plate,
+            ),
           ),
-          child: plate,
         ),
       ),
     );

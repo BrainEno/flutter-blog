@@ -1,8 +1,8 @@
 import 'package:belog/core/l10n/content_locale.dart';
 import 'package:belog/core/network/connection_checker.dart';
 import 'package:belog/di/dependency_context.dart';
-import 'package:belog/features/blog/domain/usecase/get_blogs_by_poster.dart';
-import 'package:belog/features/user/bloc/user_edit_bloc.dart';
+import 'package:belog/features/blog/domain/usecases/get_blogs_by_poster.dart';
+import 'package:belog/features/user/presentation/bloc/user_edit/user_edit_bloc.dart';
 import 'package:belog/features/user/data/datasources/user_remote_data_source.dart';
 import 'package:belog/features/user/data/repositories/account_session_repository_impl.dart';
 import 'package:belog/features/user/data/repositories/user_repository_impl.dart';

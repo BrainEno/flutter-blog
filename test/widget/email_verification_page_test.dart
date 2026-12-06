@@ -4,7 +4,7 @@ import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/nowave/nowave_api_client.dart';
 import 'package:belog/core/theme/theme.dart';
 import 'package:belog/features/auth/domain/email_verification.dart';
-import 'package:belog/features/auth/domain/repository/account_security_repository.dart';
+import 'package:belog/features/auth/domain/repositories/account_security_repository.dart';
 import 'package:belog/features/auth/presentation/pages/email_verification_page.dart';
 import 'package:belog/l10n/app_localizations.dart';
 import 'package:belog/core/design/components/no_wave_button.dart';

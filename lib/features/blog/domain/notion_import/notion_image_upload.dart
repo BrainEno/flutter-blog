@@ -3,7 +3,8 @@ import 'dart:typed_data';
 import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/features/blog/domain/notion_import/notion_import.dart';
-import 'package:belog/features/blog/domain/notion_import/notion_import_source.dart';
+import 'package:belog/features/blog/domain/notion_import/notion_import_types.dart';
+
 import 'package:belog/features/blog/domain/notion_import/notion_local_images.dart';
 
 /// How uploading a preview's local images ended.

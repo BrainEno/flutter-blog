@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:belog/features/blog/data/models/blog_model.dart';
-import 'package:belog/features/blog/domain/usecase/get_all_blogs.dart';
+import 'package:belog/features/blog/domain/usecases/get_all_blogs.dart';
 
 /// The server rejected or did not honor a cursor. A first continuation may
 /// fall back to offset; a later one must stop rather than mix strategies.

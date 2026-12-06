@@ -8,7 +8,7 @@ import 'package:belog/l10n/app_localizations.dart';
 import 'package:belog/core/utils/format_date.dart';
 import 'package:belog/core/utils/show_snackbar.dart';
 import 'package:belog/features/blog/domain/entities/deleted_blog.dart';
-import 'package:belog/features/blog/presentation/blocs/recycle_bin/recycle_bin_bloc.dart';
+import 'package:belog/features/blog/presentation/bloc/recycle_bin/recycle_bin_bloc.dart';
 import 'package:belog/features/blog/presentation/widgets/article_cover.dart';
 import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:flutter/material.dart';

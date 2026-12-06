@@ -9,7 +9,7 @@ import 'package:belog/core/l10n/content_locale.dart';
 import 'package:belog/core/nowave/nowave_session.dart';
 import 'package:belog/core/nowave/nowave_session_fence.dart';
 import 'package:belog/features/auth/domain/account_editorial_capacity.dart';
-import 'package:belog/features/auth/domain/repository/account_editorial_repository.dart';
+import 'package:belog/features/auth/domain/repositories/account_editorial_repository.dart';
 import 'package:belog/features/blog/domain/entities/featured_shelf_entry.dart';
 import 'package:belog/features/blog/domain/repositories/featured_shelf_repository.dart';
 import 'package:belog/features/blog/presentation/pages/featured_shelf_page.dart';

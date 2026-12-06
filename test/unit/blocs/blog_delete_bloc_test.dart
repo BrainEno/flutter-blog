@@ -1,8 +1,8 @@
 import 'package:belog/features/blog/domain/repositories/blog_repository.dart';
-import 'package:belog/features/blog/domain/usecase/delete_blog.dart';
-import 'package:belog/features/blog/domain/usecase/update_blog.dart';
-import 'package:belog/features/blog/domain/usecase/upload_blog.dart';
-import 'package:belog/features/blog/presentation/blocs/blog_upload/bloc/blog_upload_bloc.dart';
+import 'package:belog/features/blog/domain/usecases/delete_blog.dart';
+import 'package:belog/features/blog/domain/usecases/update_blog.dart';
+import 'package:belog/features/blog/domain/usecases/upload_blog.dart';
+import 'package:belog/features/blog/presentation/bloc/blog_upload/blog_upload_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:mocktail/mocktail.dart';

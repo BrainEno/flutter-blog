@@ -109,4 +109,123 @@ abstract final class AppLimits {
   /// Headings an article needs before the reader offers a contents list;
   /// with fewer, the list would only repeat what one scroll shows.
   static const int outlineMinHeadings = 3;
+
+  // --- Feed paging --------------------------------------------------------
+  //
+  // The four list routes the API paginates: the home feed, an author's
+  // articles, a category's articles and a tag's articles. They are separate
+  // constants because the API defaults them separately, and a reader who
+  // compares a category page with a tag page should not see a different
+  // number of articles on each without a reason. The API caps `limit` at 100
+  // and offers no total, so "a full page" is the only end-of-list signal
+  // these routes have.
+
+  /// One page of the home feed.
+  static const int blogPageSize = 10;
+
+  /// One page of an author's article list.
+  static const int authorPageSize = 20;
+
+  /// One page of a taxonomy's article list - a category's or a tag's.
+  ///
+  /// The two used to be two numbers that happened to be equal, and the
+  /// "there may be more" check read one of them while the other sat in a
+  /// different file. Changing one would not have changed the other, so the
+  /// page size was really two values that agreed by accident (#428).
+  ///
+  /// One number, because the endpoint is one endpoint: it caps `limit` at
+  /// 100, defaults to 20, and offers the same "a page shorter than the size
+  /// asked for is the end of the list" signal for both.
+  static const int taxonomyPageSize = 20;
+
+  /// One page of a category's article list.
+  static const int categoryPageSize = taxonomyPageSize;
+
+  /// One page of a tag's article list.
+  static const int tagPageSize = taxonomyPageSize;
+
+  /// How many categories the catalog asks for in one request.
+  static const int categoryListLimit = 100;
+
+  /// How deep the popular order of a feed can be read.
+  ///
+  /// Mirrors the server's `MAX_ARTICLE_OFFSET_POPULAR`: the order is
+  /// re-ranked while it is read, so a deep page can only be refused.
+  static const int popularFeedMaxOffset = 10000;
+
+  /// How deep the popular order of an author's list can be read. The bound is
+  /// the same server constant as the home feed's popular order
+  /// ([popularFeedMaxOffset]); it is spelled out here so the two routes can
+  /// be read side by side, and the test below checks that they still agree.
+  static const int authorPopularMaxOffset = 10000;
+
+  // --- Search -------------------------------------------------------------
+
+  /// How many results the search endpoint returns at most.
+  static const int searchMaxResults = 50;
+
+  /// The longest search query the client sends.
+  static const int searchQueryMaxLength = 50;
+
+  // --- Reading ------------------------------------------------------------
+
+  /// How many articles one "related articles" request asks for.
+  static const int relatedArticlesLimit = 6;
+
+  /// How many pages of tag lookup the client walks when it resolves the tags
+  /// of a list of articles.
+  static const int tagLookupPages = 5;
+
+  /// How many editions the API returns for one locale at a time.
+  static const int articleEditionsPerLocaleLimit = 50;
+
+  /// The largest article list one request asks for.
+  static const int articleListLimit = 100;
+
+  // --- Article content ----------------------------------------------------
+
+  /// The longest text block the client keeps from an article.
+  static const int articleBlockMaxTextLength = 20000;
+
+  /// How many list items the Markdown converter keeps from one list.
+  static const int markdownListMaxItems = 100;
+
+  /// The longest code-language name the Markdown converter keeps.
+  static const int markdownCodeLanguageMaxLength = 50;
+
+  /// no-wave's limit on an article summary, in characters.
+  static const int articleSummaryMaxLength = 2000;
+
+  /// How many categories an article may name at once.
+  static const int articleMaxCategories = 20;
+
+  /// How many articles the featured shelf holds.
+  static const int featuredShelfCapacity = 20;
+
+  // --- Taxonomy -----------------------------------------------------------
+
+  /// The longest taxonomy description the server accepts.
+  static const int taxonomyDescriptionMaxLength = 2000;
+
+  /// The longest taxonomy slug the server accepts.
+  static const int taxonomySlugMaxLength = 300;
+
+  // --- Authors ------------------------------------------------------------
+
+  /// How many relationships one author's list returns.
+  static const int authorRelationshipMaxResults = 100;
+
+  /// How many authors one search returns.
+  static const int authorSearchMaxResults = 100;
+
+  /// How deep an author search may page.
+  static const int authorSearchMaxOffset = 100000;
+
+  /// The longest author-search query the client sends.
+  static const int authorSearchQueryMaxLength = 100;
+
+  // --- Diagnostics --------------------------------------------------------
+
+  /// How many records one diagnostics export carries.
+  static const int diagnosticsExportMaxEntries = 100;
 }

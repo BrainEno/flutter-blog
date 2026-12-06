@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/nowave/nowave_session.dart';
-import 'package:belog/core/usecase/usecase.dart';
+import 'package:belog/core/usecases/usecase.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/entities/deleted_blog.dart';
-import 'package:belog/features/blog/domain/usecase/get_deleted_blogs.dart';
-import 'package:belog/features/blog/domain/usecase/restore_deleted_blog.dart';
-import 'package:belog/features/blog/presentation/blocs/recycle_bin/recycle_bin_bloc.dart';
+import 'package:belog/features/blog/domain/usecases/get_deleted_blogs.dart';
+import 'package:belog/features/blog/domain/usecases/restore_deleted_blog.dart';
+import 'package:belog/features/blog/presentation/bloc/recycle_bin/recycle_bin_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:mocktail/mocktail.dart';

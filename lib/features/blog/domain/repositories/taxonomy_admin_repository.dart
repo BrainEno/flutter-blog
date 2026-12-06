@@ -1,3 +1,4 @@
+import 'package:belog/core/config/app_limits.dart';
 import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/features/blog/domain/entities/category_ref.dart';
@@ -7,11 +8,11 @@ import 'package:fpdart/fpdart.dart';
 /// The character cap `POST /taxonomies` puts on a description; longer is a 400
 /// server-side, so the counter on the screen and the check below quote the same
 /// number the deployment enforces.
-const int kTaxonomyDescriptionLimit = 2000;
+const int kTaxonomyDescriptionLimit = AppLimits.taxonomyDescriptionMaxLength;
 
 /// The length cap the app's own reader puts on a slug (`TEXT` in the backend's
 /// body normaliser, mirrored by `_isUsableSlug` where categories are parsed).
-const int kTaxonomySlugLimit = 300;
+const int kTaxonomySlugLimit = AppLimits.taxonomySlugMaxLength;
 
 /// Why this draft cannot be sent, or `null` when it can.
 ///
@@ -28,7 +29,7 @@ const int kTaxonomySlugLimit = 300;
 String? taxonomyDraftProblem(TaxonomyDraft draft) {
   if (draft.name.trim().isEmpty) return 'taxonomy.nameBlank';
   if (!_isReadableSlug(draft.slug)) return 'taxonomy.slugUnreadable';
-  if (draft.description.length > kTaxonomyDescriptionLimit) {
+  if (draft.description.length > AppLimits.taxonomyDescriptionMaxLength) {
     return 'taxonomy.descriptionTooLong';
   }
   return null;
@@ -40,7 +41,7 @@ String? taxonomyDraftProblem(TaxonomyDraft draft) {
 /// before it becomes somebody else's broken catalogue page.
 bool _isReadableSlug(String value) =>
     value.isNotEmpty &&
-    value.length <= kTaxonomySlugLimit &&
+    value.length <= AppLimits.taxonomySlugMaxLength &&
     value == value.trim() &&
     value != '.' &&
     value != '..';

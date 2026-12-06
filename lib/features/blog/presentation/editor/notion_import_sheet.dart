@@ -12,6 +12,7 @@ import 'package:belog/features/blog/domain/notion_import/notion_image_upload.dar
 import 'package:belog/features/blog/domain/notion_import/notion_import.dart';
 import 'package:belog/features/blog/domain/notion_import/notion_import_plan.dart';
 import 'package:belog/features/blog/domain/notion_import/notion_import_source.dart';
+import 'package:belog/features/blog/domain/notion_import/notion_import_types.dart';
 import 'package:belog/features/blog/domain/notion_import/notion_local_images.dart';
 import 'package:belog/features/blog/domain/notion_import/notion_markdown.dart';
 import 'package:belog/features/blog/domain/notion_import/notion_page_selection.dart';
@@ -512,7 +513,7 @@ class _NotionImportSheetState extends State<NotionImportSheet> {
                   ],
                 ),
               ),
-              const Divider(height: 1),
+              const Divider(height: NoWaveStroke.hairline),
               Expanded(
                 child: !_current
                     ? Center(child: Text(l10n.editorSessionChanged))

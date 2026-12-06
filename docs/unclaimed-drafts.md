@@ -1,6 +1,6 @@
 # Unclaimed legacy drafts / 无法确认归属的旧草稿
 
-> 状态：active ｜ 最后核对：2026-12-04 @ e654231
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-04 @ e654231
 
 ## English
 

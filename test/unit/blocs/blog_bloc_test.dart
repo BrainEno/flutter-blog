@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/entities/blog_feed_page.dart';
-import 'package:belog/features/blog/domain/usecase/get_all_blogs.dart';
-import 'package:belog/features/blog/presentation/blocs/blog/blog_bloc.dart';
+import 'package:belog/features/blog/domain/usecases/get_all_blogs.dart';
+import 'package:belog/features/blog/presentation/bloc/blog/blog_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 

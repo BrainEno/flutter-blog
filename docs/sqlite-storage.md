@@ -1,6 +1,6 @@
 # SQLite storage
 
-> 状态：active ｜ 最后核对：2026-12-04 @ 2678b10
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-04 @ 2678b10
 
 Drift on SQLite is the **only** local store: theme preference, drafts, the
 bounded article cache, reading history, read-aloud preferences, the no-wave

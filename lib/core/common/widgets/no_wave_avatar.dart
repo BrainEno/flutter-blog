@@ -1,4 +1,5 @@
 import 'package:belog/core/common/media/no_wave_image_decode_size.dart';
+import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/utils/avatar_url.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -20,7 +21,7 @@ class NoWaveAvatar extends StatelessWidget {
     super.key,
     required this.name,
     this.imageUrl = '',
-    this.size = 80,
+    this.size = NoWaveSizes.avatar,
     this.webBaseUrl,
     this.background,
   });

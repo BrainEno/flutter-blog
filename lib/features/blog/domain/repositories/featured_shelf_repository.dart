@@ -1,3 +1,4 @@
+import 'package:belog/core/config/app_limits.dart';
 import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/features/blog/domain/entities/featured_shelf_entry.dart';
@@ -5,7 +6,7 @@ import 'package:fpdart/fpdart.dart';
 
 /// How many works the shelf holds. The server refuses a longer list outright
 /// (`MAX_FEATURED_ARTICLES`), so this is a ceiling, not a suggestion.
-const int kFeaturedShelfCapacity = 20;
+const int kFeaturedShelfCapacity = AppLimits.featuredShelfCapacity;
 
 /// Why this list cannot be sent, or `null` when it can.
 ///
@@ -16,7 +17,9 @@ const int kFeaturedShelfCapacity = 20;
 /// server checks the same two things - length and duplicates - and refuses the
 /// whole write rather than applying part of it.
 String? featuredShelfProblem(List<String> articleIds) {
-  if (articleIds.length > kFeaturedShelfCapacity) return 'featured.tooMany';
+  if (articleIds.length > AppLimits.featuredShelfCapacity) {
+    return 'featured.tooMany';
+  }
   if (articleIds.toSet().length != articleIds.length) {
     return 'featured.duplicate';
   }

@@ -789,7 +789,7 @@
       }
     }
   },
-  "messagesUnreadRecentCount": "最近 50 个会话中有 {count} 条未读消息",
+  "messagesUnreadRecentCount": "最近 50 个会话中至少有 {count} 条未读消息",
   "@messagesUnreadRecentCount": {
     "placeholders": {
       "count": {

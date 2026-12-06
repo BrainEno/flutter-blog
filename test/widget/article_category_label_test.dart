@@ -1,3 +1,4 @@
+import 'package:belog/core/design/components/no_wave_pressable.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/entities/category_ref.dart';
 import 'package:belog/features/blog/presentation/widgets/article_category_label.dart';
@@ -49,7 +50,7 @@ void main() {
     );
 
     expect(find.text('随笔'), findsOneWidget);
-    expect(find.byType(TextButton), findsNothing);
+    expect(find.byType(NoWavePressable), findsNothing);
     final data = tester
         .getSemantics(find.byType(ArticleCategoryLabel))
         .getSemanticsData();
@@ -69,7 +70,7 @@ void main() {
       ),
     );
 
-    final size = tester.getSize(find.byType(TextButton));
+    final size = tester.getSize(find.byType(NoWavePressable));
     expect(size.width, greaterThanOrEqualTo(48));
     expect(size.height, greaterThanOrEqualTo(48));
 
@@ -80,7 +81,7 @@ void main() {
     expect(data.hasAction(SemanticsAction.tap), isTrue);
     expect(data.label, '浏览分类「随笔」的文章');
 
-    await tester.tap(find.byType(TextButton));
+    await tester.tap(find.text('随笔'));
     expect(taps, 1);
     handle.dispose();
   });

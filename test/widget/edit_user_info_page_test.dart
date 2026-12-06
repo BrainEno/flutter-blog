@@ -5,7 +5,7 @@ import 'package:belog/core/common/entities/user.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/nowave/nowave_session.dart';
 import 'package:belog/core/nowave/nowave_session_fence.dart';
-import 'package:belog/features/user/bloc/user_edit_bloc.dart';
+import 'package:belog/features/user/presentation/bloc/user_edit/user_edit_bloc.dart';
 import 'package:belog/features/user/domain/usecases/edit_user_usecase.dart';
 import 'package:belog/features/user/domain/entities/user_media_asset.dart';
 import 'package:belog/features/user/domain/entities/user_media_page.dart';

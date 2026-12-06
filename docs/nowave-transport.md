@@ -1,6 +1,6 @@
 # no-wave transport layer
 
-> 状态：active ｜ 最后核对：2026-11-16 @ 7fc34ce
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-11-16 @ 7fc34ce
 
 `NowaveApiClient` used to own everything one HTTP call does: compose the URL,
 attach the token, decide what a 401 means, and map the response body. Those are

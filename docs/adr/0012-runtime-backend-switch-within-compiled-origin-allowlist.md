@@ -1,6 +1,6 @@
 # 0012 运行时切换后端：只在编译期白名单内切，切换必须显式、先清会话
 
-> 状态：active ｜ 最后核对：2026-12-05 @ 26c4aed
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-05 @ 26c4aed
 
 本决策：accepted ｜ 日期：2026-12-05 ｜ 相关：[0002 本地存储按「来源」命名空间隔离](0002-source-namespaced-local-storage.md)、
 [0003 内容源用能力声明，不在 UI 里分叉](0003-capability-declared-content-sources.md)、

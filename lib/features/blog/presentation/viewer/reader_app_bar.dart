@@ -7,7 +7,7 @@ import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/utils/article_share.dart';
 import 'package:belog/core/utils/show_snackbar.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
-import 'package:belog/features/blog/presentation/blocs/blog_liked/blog_liked_bloc.dart';
+import 'package:belog/features/blog/presentation/bloc/blog_liked/blog_liked_bloc.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';

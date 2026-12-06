@@ -65,8 +65,8 @@ class _ArticleConflictReviewSheet extends StatelessWidget {
             children: [
               const SizedBox(height: NoWaveSpacing.small),
               Container(
-                height: 4,
-                width: 38,
+                height: NoWaveSizes.sheetHandleHeight,
+                width: NoWaveSizes.sheetHandleWidth,
                 decoration: BoxDecoration(
                   color: Theme.of(context).colorScheme.outlineVariant,
                   borderRadius: BorderRadius.circular(NoWaveRadius.pill),
@@ -350,7 +350,7 @@ class _ConflictField extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(icon, size: 20),
+                Icon(icon, size: NoWaveIconSize.row),
                 const SizedBox(width: NoWaveSpacing.small),
                 Expanded(
                   child: Text(

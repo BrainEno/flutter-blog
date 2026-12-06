@@ -4,7 +4,7 @@ import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/nowave/nowave_api_client.dart';
 import 'package:belog/core/nowave/nowave_session_fence.dart';
 import 'package:belog/features/auth/domain/account_editorial_capacity.dart';
-import 'package:belog/features/auth/domain/repository/account_editorial_repository.dart';
+import 'package:belog/features/auth/domain/repositories/account_editorial_repository.dart';
 import 'package:fpdart/fpdart.dart';
 
 /// Reads the editorial role off `GET /me` without caching it.

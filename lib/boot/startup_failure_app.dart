@@ -66,7 +66,9 @@ class StartupFailureApp extends StatelessWidget {
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(NoWaveSpacing.large),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
+                constraints: const BoxConstraints(
+                  maxWidth: NoWaveSizes.failureColumn,
+                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
