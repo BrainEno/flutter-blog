@@ -1,3 +1,4 @@
+import 'package:belog/core/config/app_limits.dart';
 import 'diagnostics_buffer.dart';
 
 /// Identifies the layout of an exported diagnostics file so a support reader
@@ -10,15 +11,17 @@ const String kDiagnosticsExportFormat = 'belog-diagnostics/1';
 /// The buffer itself keeps up to 200 records for 24 hours; a support
 /// conversation needs the most recent failures, and a smaller file is easier
 /// to review before handing it over.
-const int kDiagnosticsExportMaxEntries = 100;
+const int kDiagnosticsExportMaxEntries = AppLimits.diagnosticsExportMaxEntries;
 
 /// Composes the plain-text document behind "export log file" (issue #306).
 ///
 /// Layout, top to bottom:
 /// 1. a fixed title, the format tag, the UTC generation instant and a scope
 ///    line stating that the export is user-initiated and never uploaded;
+
 /// 2. the sanitized context [header] (app version, build, platform, locale
 ///    and API origin - see `buildDiagnosticsHeader`);
+
 /// 3. a count line, then the newest [maxEntries] records newest-first.
 ///
 /// [entries] are expected oldest-first, exactly as `DiagnosticsBuffer.entries`
@@ -30,7 +33,7 @@ String composeDiagnosticsExport({
   required List<DiagnosticsEntry> entries,
   required DateTime generatedAt,
   Duration window = DiagnosticsBuffer.defaultMaxAge,
-  int maxEntries = kDiagnosticsExportMaxEntries,
+  int maxEntries = AppLimits.diagnosticsExportMaxEntries,
 }) {
   final cap = maxEntries < 0 ? 0 : maxEntries;
   final newestFirst = entries.reversed.take(cap).toList(growable: false);

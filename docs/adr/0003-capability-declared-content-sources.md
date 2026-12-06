@@ -1,6 +1,6 @@
 # 0003 内容源用能力声明，不在 UI 里分叉
 
-> 状态：active ｜ 最后核对：2026-11-29 @ bd202d0
+> 状态：active ｜ 类别：draft ｜ 最后核对：2026-11-29 @ bd202d0
 
 本决策：proposed（等 owner 定形态，见 `docs/multi-source-program.md` §三 B）｜
 日期：2026-11-29 ｜ 相关：[Notion 可行性评估](../notion-content-source-assessment.md)

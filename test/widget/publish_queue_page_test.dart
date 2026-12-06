@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:belog/core/nowave/session/session_identity.dart';
 import 'package:belog/features/blog/domain/entities/publish_queue_entry.dart';
-import 'package:belog/features/blog/presentation/blocs/publish_queue/publish_queue_cubit.dart';
+import 'package:belog/features/blog/presentation/bloc/publish_queue/publish_queue_cubit.dart';
 import 'package:belog/features/blog/presentation/pages/publish_queue_page.dart';
 import 'package:belog/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';

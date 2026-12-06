@@ -1,5 +1,5 @@
 import 'package:belog/core/error/failures.dart';
-import 'package:belog/core/usecase/usecase.dart';
+import 'package:belog/core/usecases/usecase.dart';
 import 'package:belog/features/user/domain/entities/author_profile.dart';
 import 'package:belog/features/user/domain/repositories/author_repository.dart';
 import 'package:fpdart/fpdart.dart';

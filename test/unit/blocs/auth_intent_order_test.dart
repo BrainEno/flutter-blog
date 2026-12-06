@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/common/entities/user.dart';
 import 'package:belog/core/error/failures.dart';
-import 'package:belog/core/usecase/usecase.dart';
+import 'package:belog/core/usecases/usecase.dart';
 import 'package:belog/features/auth/domain/auth_intent_gate.dart';
 import 'package:belog/features/auth/domain/usecases/current_user.dart';
 import 'package:belog/features/auth/domain/usecases/user_login.dart';

@@ -1,6 +1,6 @@
 # 界面设计系统（tokens 与组件）
 
-> 状态：active ｜ 最后核对：2026-11-19 @ 2a86bb2
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ e33c4d7e
 
 本页是客户端「长什么样」的唯一入口：色板、间距、圆角、线宽、动效、断点，以及
 共用组件的 API 和使用规则。目标是让新增页面**不需要**重新决定这些数字——需要时
@@ -72,10 +72,12 @@
 | `NoWaveRadius.pill` | 999 | 胶囊：未读计数角标、面板拖拽条；无论位数和系统字号，两端都保持圆形 |
 | `NoWaveStroke.hairline` | 1 | 分隔线、输入框边框、角标描边 |
 | `NoWaveStroke.focus` | 2 | 焦点环、聚焦输入框边框 |
+| `NoWaveIconSize.tiny` | 16 | 压在正文下方的小字形（链接旁的邮件标记） |
 | `NoWaveIconSize.inline` | 18 | 与元信息文字同行 |
 | `NoWaveIconSize.row` | 20 | 行尾箭头、更多 |
 | `NoWaveIconSize.action` | 22 | 行动行前导图标、独立图标按钮 |
 | `NoWaveIconSize.display` | 48 | 空态/对话框里的装饰字形 |
+| `NoWaveIconSize.illustration` | 55 | 封面空槽里的字形：比行内图标大，比空态插画小，又要安静到能待在提示文字后面 |
 | `NoWaveSizes.tapTarget` | 48 | 最小点击区域 |
 | `NoWaveSizes.primaryAction` | 52 | 整宽主按钮高度 |
 | `NoWaveSizes.row` | 64 | 可点列表行最小高度 |
@@ -86,8 +88,14 @@
 | `NoWaveSizes.coverEditorWidth` | 400 | 编辑器封面框最宽多少（16:10 下即 250 高）：手机上铺满栏宽，平板上到此为止，不把标题和正文挤出首屏 |
 | `NoWaveSizes.maxReadingWidth` | 720 | 平板上的正文最大宽度 |
 | `NoWaveSizes.contentColumn` | 680 | 列表、表单、设置等页面主栏的最大宽度（比正文窄，平板上居中） |
+| `NoWaveSizes.failureColumn` | 560 | 启动失败页那一屏自己的栏宽：App 起不来时读者只看一眼，栏要窄到能一眼读完 |
+| `NoWaveSizes.articleImageMaxHeight` | 320 | 正文里一张图最多长到多少：太高的截图会把下面的文字挤出屏幕 |
+| `NoWaveSizes.editorFieldMaxHeight` | 300 | 编辑器输入框长到多少就开始滚动（随字号缩放，始终是同样行数） |
 | `NoWaveSizes.emptyStateOffset` | 48 | 空态/加载态在列表里从多高开始 |
 | `NoWaveSizes.listThumbnail` | 56 | 列表行前导缩略图（骨架屏的列表行） |
+| `NoWaveSizes.sheetHandleWidth` | 36 | 面板顶部那道可拖拽短横的宽度 |
+| `NoWaveSizes.sheetHandleHeight` | 4 | 那道短横的厚度 |
+| `NoWaveSizes.avatarLargeRadius` | 60 | 编辑资料页头像圆的半径（与里面的字形同大） |
 | `NoWaveSizes.listThumbnailSmall` | 48 | 行内还要放操作时的小缩略图（回收站、评论头像框） |
 | `NoWaveSizes.bylineAvatar` | 40 | 阅读页署名行的方形头像：配两行字，不是独立的缩略图 |
 | `NoWaveSizes.splashColumns` | 6 | 冷启动幕布切成的竖列数 |
@@ -158,6 +166,17 @@
 | `hoverAlpha` | 25（≈10%） | 指针悬停的强调色洗色：比焦点浅，悬停是浏览，焦点是键盘用户必须找得到的决定 |
 | `disabledAlpha` | 97（≈38%） | 禁用控件的前景色 |
 | `skeletonAlpha` | 28（≈11%） | 骨架屏填充：纸色和墨色两侧都用前景色的 11% |
+| `borderAlpha` | 130（≈51%） | 卡片或方块的描边：粗到能画出边，弱到能待在内容后面 |
+| `chipAlpha` | 38（≈15%） | 小标签被按下时的那层洗色 |
+| `outlineAlpha` | 178（≈70%） | 选择型标签的描边 |
+| `outlineFaintAlpha` | 153（≈60%） | 深色底上那个空槽的虚线：深底需要更实才看得见 |
+| `outlineStrongAlpha` | 204（≈80%） | 浅色底上同一个空槽的虚线：浅底会把弱虚线洗没 |
+| `surfaceSelectedAlpha` | 153（≈60%） | 选中标签的底色 |
+| `surfaceIdleAlpha` | 102（≈40%） | 未选中标签的底色 |
+| `surfaceFaintAlpha` | 76（≈30%） | 占位块的底色 |
+| `surfaceEmptyAlpha` | 38（≈15%） | 只剩一圈虚线的空槽的底色 |
+| `scrimAlpha` | 89（≈35%） | 裁剪时压暗四周的遮罩：够让页面退后，又不至于把画面全吃掉 |
+| `guideAlpha` | 216（≈85%） | 裁剪框自己的参考线：被裁到的那个边是画面上最亮的东西 |
 
 用 alpha 而不是写死的灰，是因为同一条线要画在纸色和墨色两种底色上。
 
@@ -255,7 +274,10 @@
 | `NoWaveMenuGroup` | `common/widgets/no_wave_menu_group.dart` | 一组行动行：上面一行灰色小字名（不是眉题，只为长菜单能扫读），下面一道细线收尾；个人中心与「关于」共用 |
 | `NoWaveActionRow` | `common/widgets/no_wave_action_row.dart` | 个人中心式的可点行动行；与文章卡片同样的回应（水波、橙色焦点/悬停洗色、行尾箭头前移），但不下沉 |
 | `NoWaveMasthead` | `common/widgets/no_wave_masthead.dart` | 双字体字标 |
+| `NoWaveWordmark` | `common/widgets/no_wave_wordmark.dart` | 双字体字标本体：`No` 用 Inter Tight 700、`Wave` 用 Instrument Serif 斜体，大小是参数（紧凑抬头与冷启动幕布是同一个形状的不同尺度，不是两个标记）；不带自己的语义，需要标签的调用方自己加（见 `NoWaveMasthead`） |
 | `NoWaveAvatar` | `common/widgets/no_wave_avatar.dart` | 方形头像，失败回退中性图 |
+| `LanguageMenuButton` | `common/widgets/language_menu_button.dart` | 应用内语言选择器（#108）：按钮本身不读状态，菜单打开时才问当前选择，因此可以挂在公共页面和没有全局 bloc 的 widget 测试上；「跟随系统」一项额外说明回退行为，不静默换语言 |
+| `ThemeToggleButton` | `common/widgets/theme_toggle_button.dart` | 切换持久化的明暗主题：方形原生点按区（边长不小于 `NoWaveSizes.tapTarget`）与「下一个模式」的本地化描述；月亮与太阳互相转身代替描边框，免得它成为任何应用栏里唯一的框控件 |
 | `NoWaveListNote` | `design/components/no_wave_list_note.dart` | 列表半路停下时的页脚：下一页加载失败，或这个排序只能翻这么深。一行浅色 `metaLabel`（与「正在加载更多」同一个声音）+ 一个静默按钮；是 `NoWaveStatus` 的小号兄弟 |
 | `NoWaveLoadingLabel` | `design/components/no_wave_loading_label.dart` | 加载态：一道短横线 + 一句文案，没有转圈 |
 | `NoWaveSkeleton` / `...List` / `...Line` / `...Block` / `...Divider` | `design/components/no_wave_skeleton.dart` | 内容形状的占位（列表、行、块、行间细线） |
@@ -801,8 +823,8 @@ favicon 是同一个记号：
   级 widget 测试，而不是像素比对。
 - **编辑器的结构化页面与私信成员面板仍直接用 `FilledButton` / `OutlinedButton`**
   （另有 `editor_body_field.dart` 的 `SegmentedButton`）。`lib/features` 下当前由
-  `component_usage_guard_test.dart` 统计的确切数是 75 处、28 个文件
-  （`TextButton` 55、`AlertDialog` 7、`FilledButton` 8、`OutlinedButton` 5、
+  `component_usage_guard_test.dart` 统计的确切数是 71 处、26 个文件
+  （`TextButton` 51、`AlertDialog` 7、`FilledButton` 8、`OutlinedButton` 5、
   `ElevatedButton` 0），逐文件配额写在该测试的预算表里，所以这个数字不需要有人
   再去数一遍；`IconButton` 43 处属于上面的封闭清单，不计入。它们的 widget
   测试按 Material 类型查找按钮，所以没有一次性换成 `NoWaveButton`；主题把这几类按钮
@@ -811,6 +833,30 @@ favicon 是同一个记号：
   各 `*Container` 不等于强调色且正文对比度 ≥ 4.5:1。其余页面的主行动、次要行动、
   破坏性行动与重试/空态行动都走 `NoWaveButton`；纯文字动作（`TextButton`）与图标
   动作（`IconButton`）由主题保证 48pt 触控目标与方角。
+
+  守卫保证的是「不涨」，不是「降」：一份冻结预算本身不会自己变少。所以这 71 处
+  按下表分批迁移，每完成一批就从守卫的 `budget` 里删掉对应行，并把这张表的进度
+  一起改掉。顺序按「处数从多到少」排——一个文件里散落十几处，比十个文件里各一处
+  更值得先动，因为前者的测试要改一次而不是十次。真实优先级取决于产品想先改善哪些
+  页面，这张表只是建议。
+
+  | 批次 | 文件 | 处数 | 进度 |
+  | --- | --- | --- | --- |
+  | 1 | `messages/presentation/pages/message_participants_sheet.dart` | 9 | 未开始 |
+  | 2 | `blog/presentation/comments/comment_edit_dialog.dart` | 8 | 未开始 |
+  | 3 | `blog/presentation/editor/notion_import_sheet.dart` | 7 | 未开始 |
+  | 4 | `blog/presentation/pages/publish_queue_page.dart` | 4 | 未开始 |
+  | 5 | `blog/presentation/editor/editor_cover_field.dart` | 4 | 未开始 |
+  | 6 | `user/presentation/widgets/user_media_picker_sheet.dart` | 3 | 未开始 |
+  | 7 | `blog/presentation/pages/search_blog_page.dart` | 3 | 未开始 |
+  | 8 | `blog/presentation/editor/notion_import_report_view.dart` | 3 | 未开始 |
+  | 9 | `blog/presentation/editor/editor_format_toolbar.dart` | 3 | 未开始 |
+  | 10 | 其余 17 个文件 | 24 | 未开始 |
+
+  每批的验收是同一句：这一批的文件不再出现在守卫的 `budget` 表里，页面的 widget
+  测试按 `NoWaveButton` 查找按钮而不是按 Material 类型查找，读屏拿得到
+  `semanticLabel`，按下去时按钮高度不变。
+
 - **间距预算已归零**：`no_magic_numbers_test.dart` 的 `ceiling` 358 → 215 → 142 → 75
   → **0**，`budget` 表现在是空的。路径是：先改与 token 同值但没写 token 的（画面不
   变），再把 12 逐处判成 8 或 16（唯一会动像素的一步），最后把「尺寸」那批要么变成

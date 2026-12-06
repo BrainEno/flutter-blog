@@ -157,7 +157,7 @@ class _PeopleList extends StatelessWidget {
                 ),
               ),
             ),
-            const Divider(height: 1),
+            const Divider(height: NoWaveStroke.hairline),
           ],
         );
       },

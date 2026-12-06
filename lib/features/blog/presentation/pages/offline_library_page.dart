@@ -15,7 +15,7 @@ import 'package:belog/core/theme/no_wave_typography.dart';
 import 'package:belog/core/utils/format_date.dart';
 import 'package:belog/features/blog/domain/offline_library/offline_library.dart';
 import 'package:belog/features/blog/domain/offline_library/offline_library_query.dart';
-import 'package:belog/features/blog/presentation/blocs/offline_library/offline_library_cubit.dart';
+import 'package:belog/features/blog/presentation/bloc/offline_library/offline_library_cubit.dart';
 import 'package:belog/features/blog/presentation/offline_library/offline_library_article_tile.dart';
 import 'package:belog/core/utils/show_snackbar.dart';
 import 'package:flutter/material.dart';

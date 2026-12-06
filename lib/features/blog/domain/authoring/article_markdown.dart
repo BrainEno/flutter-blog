@@ -1,3 +1,4 @@
+import 'package:belog/core/config/app_limits.dart';
 import 'package:belog/core/utils/article_resource_url.dart';
 import 'package:belog/features/blog/domain/entities/article_document.dart';
 
@@ -33,9 +34,6 @@ class EditableArticleBody {
 
 /// The code language written when a fence names none - the web editor's.
 const String articleDefaultCodeLanguage = 'text';
-
-const int _maxListItems = 100;
-const int _maxCodeLanguageLength = 50;
 
 /// The body of [document] as editable Markdown, or null when it cannot be
 /// represented without loss.
@@ -106,8 +104,11 @@ List<ArticleBlock> parseArticleMarkdown(String source) {
       final marker = fence.group(1)!;
       var language = fence.group(2)!;
       if (language.isEmpty) language = articleDefaultCodeLanguage;
-      if (language.length > _maxCodeLanguageLength) {
-        language = language.substring(0, _maxCodeLanguageLength);
+      if (language.length > AppLimits.markdownCodeLanguageMaxLength) {
+        language = language.substring(
+          0,
+          AppLimits.markdownCodeLanguageMaxLength,
+        );
       }
       final code = <String>[];
       index++;
@@ -237,10 +238,11 @@ int _parseList(
     for (final item in items)
       if (item.trim().isNotEmpty) item.trim(),
   ];
-  for (var from = 0; from < kept.length; from += _maxListItems) {
+  const maxItems = AppLimits.markdownListMaxItems;
+  for (var from = 0; from < kept.length; from += maxItems) {
     final chunk = kept.sublist(
       from,
-      from + _maxListItems < kept.length ? from + _maxListItems : kept.length,
+      from + maxItems < kept.length ? from + maxItems : kept.length,
     );
     blocks.add(
       ArticleListBlock(

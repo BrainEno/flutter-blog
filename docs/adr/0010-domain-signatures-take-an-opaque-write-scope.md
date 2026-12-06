@@ -1,6 +1,6 @@
 # 0010 领域签名收不透明的 WriteScope，源的 session 类型留在源自己的数据层
 
-> 状态：active ｜ 最后核对：2026-12-05 @ fc20738
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-05 @ fc20738
 
 本决策：**完成**（四段落地：9 个仓储接口 + 6 个只透传的 usecase + Notion 那 4 个领域文件 + 最后
 那条 `comment.dart` 的接线）。`lib/features/**/domain/**` 对 `package:belog/core/nowave/` 的 import
@@ -100,7 +100,7 @@ Notion 四个文件整体留到「scope 的等价是什么」有答案为止。�
 
 **棘轮的第二条：不看 fence，看 `core/nowave/` 的一切。** 只盯一个文件名，规则就只是关于那个文件的。
 把扫描扩到整个 `core/nowave/`（fence 自己那条名单除外，避免同一文件被两条规则重复计数）之后，第一个
-被逮到的就是文档里没有的：`lib/features/blog/domain/usecase/comment.dart` 的 `CreateComment` 持有
+被逮到的就是文档里没有的：`lib/features/blog/domain/usecases/comment.dart` 的 `CreateComment` 持有
 `NowaveSessionIdentity`——`comment_bloc` 靠它订 `identityChanges`、在每个 await 之后比
 `activeUserId`/`sessionGeneration`。这是**读**，不是透传，处理方式与 plan 那条一样：不就地发明
 `SessionEpoch` 之类的跨源名字（ADR 0009 否决过给没有第二个源的概念取名），而是进第二条名单、写明

@@ -21,6 +21,7 @@ fi
 python3 - "$root" <<'PY'
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -174,21 +175,53 @@ root_docs = sorted(
 archived_docs = sorted(archived_root.glob("*.md"))
 all_docs = root_docs + archived_docs
 status_pattern = re.compile(r"^> 状态：(active|draft|archived)(?:\s|｜|$)", re.MULTILINE)
+# The category says what a document is *for*, which the status alone cannot:
+# `active` and `draft` are both "in the tree right now", but one of them
+# describes the behaviour the code has and the other describes a plan. The
+# reference scan reads that difference, so it has to be in the file.
+category_pattern = re.compile(r"^> 状态：\S+ ｜ 类别：(contract|snapshot|draft)(?:\s|｜|$)", re.MULTILINE)
 
 index_text = index.read_text(encoding="utf-8")
 for document in all_docs:
     relative = document.relative_to(docs).as_posix()
     text = document.read_text(encoding="utf-8")
-    status = status_pattern.search("\n".join(text.splitlines()[:8]))
+    header = "\n".join(text.splitlines()[:8])
+    status = status_pattern.search(header)
     if status is None:
         problems.append(
-            f"docs/{relative}: missing status header; use '> 状态：active|draft|archived ｜ …'"
+            f"docs/{relative}: missing status header; use '> 状态：active|draft|archived ｜ 类别：… ｜ 最后核对：…'"
         )
         continue
+    category = category_pattern.search(header)
+    if category is None:
+        problems.append(
+            f"docs/{relative}: missing category; use '> 状态：{status.group(1)} ｜ "
+            f"类别：contract|snapshot|draft ｜ …'. The status says whether the "
+            f"document is current; the category says what it is for."
+        )
+        continue
+    # An archived document is a snapshot by definition: it records what was
+    # true on a day, and its references are allowed to have rotted.
     if relative.startswith("archive/") and status.group(1) != "archived":
         problems.append(f"docs/{relative}: archived documents must use status 'archived'")
     if not relative.startswith("archive/") and status.group(1) == "archived":
         problems.append(f"docs/{relative}: archived documents must live under docs/archive")
+    if relative.startswith("archive/") and category.group(1) != "snapshot":
+        problems.append(f"docs/{relative}: archived documents must use category 'snapshot'")
+    # A snapshot is a record of a day, so it lives in the archive - with one
+    # exception. `code-audit.md` is the audit of a named baseline and has
+    # always sat with the living documents, because a reader follows it from
+    # the index rather than from the archive. The Dart side keeps the same
+    # list in `_historicalDocuments` and asserts the two agree.
+    if (
+        not relative.startswith("archive/")
+        and category.group(1) == "snapshot"
+        and relative != "code-audit.md"
+    ):
+        problems.append(
+            f"docs/{relative}: only archived documents (and code-audit.md) "
+            f"may use category 'snapshot'"
+        )
     if relative == "README.md":
         continue
     link = re.compile(r"\]\(" + re.escape(relative) + r"(?:#[^)]+)?\)")
@@ -252,11 +285,84 @@ if declared_pin is not None:
                 f"rewrite the prose in the same commit"
             )
 
+# The Flutter version the repository pins is a fact the documents repeat, and
+# a stale one is a broken instruction: `docs/local-development.md` tells a
+# developer which SDK to install, and `docs/troubleshooting.md` tells them
+# what to paste when `pub get` will not solve. Both are read by somebody
+# whose next step is to run the command, so a version that no longer matches
+# `tool/flutter_version.txt` is worse than no version at all.
+#
+# The rule is per line, and it only fires where a line mentions Flutter and
+# a version number: the pinned SDK is a three-part number, so the line has
+# to say which one it means. Archived snapshots are skipped - a snapshot
+# that says "we were on 3.29.0" is doing its job.
+#
+# The pin itself is the source of truth, and `scripts/tests/test_flutter_pin.py`
+# already checks that every workflow uses it. What is missing is the other
+# half: the prose.
+flutter_pin_file = root / "tool" / "flutter_version.txt"
+if flutter_pin_file.exists():
+    flutter_pin = flutter_pin_file.read_text(encoding="utf-8").strip()
+    flutter_mention = re.compile(
+        r"^.*flutter[^a-z0-9]*`?([0-9]+\.[0-9]+\.[0-9]+).*$",
+        re.IGNORECASE | re.MULTILINE,
+    )
+    for document in live_documents + [root / "AGENTS.md"]:
+        if not document.exists():
+            continue
+        relative = document.relative_to(root).as_posix()
+        source = document.read_text(encoding="utf-8")
+        for match in flutter_mention.finditer(source):
+            if match.group(1) != flutter_pin:
+                problems.append(
+                    f"{relative}: says Flutter {match.group(1)}, but "
+                    f"tool/flutter_version.txt pins {flutter_pin}"
+                )
+
 # Only backticked repository paths are checked. URLs and prose that happen to
 # contain a slash are deliberately outside this small contract. A glob or an
 # angle-bracket placeholder is documentation notation rather than one concrete
 # path and is therefore skipped.
-path_pattern = re.compile(r"`((?:lib|docs)/[^`\n]+)`")
+#
+# The set of prefixes is the whole point: it used to be `lib/` and `docs/`,
+# which meant a document could name a workflow, a CI script, a test fixture or
+# an asset that had never existed and nothing would say so. `docs/
+# troubleshooting.md` sent readers to `.github/workflows/flutter-test.yml`, a
+# file this repository has never had, and the check that exists to keep
+# documentation honest could not see it.
+PATH_PREFIXES = (
+    "lib",
+    "docs",
+    "tool",
+    "scripts",
+    "test",
+    "assets",
+    ".github",
+)
+
+# Paths a document names in order to say they are gone. The sentence is the
+# record, not a link, so the path has to stay missing - and if one of these
+# ever comes back, the document is what has to change, not this list.
+REMOVED_PATHS = {
+    "tool/legacy_isar_fixture/": (
+        "docs/sqlite-storage.md",
+        "the Isar fixture generator was removed with the Isar engine",
+    ),
+    "test/fixtures/legacy_isar_3_1_0/": (
+        "docs/sqlite-storage.md",
+        "the Isar import fixture was removed with the Isar engine",
+    ),
+    # A path inside the built APK, not a path in the repository: the audit
+    # script reads the artifact, so it can only be checked against a build.
+    "assets/flutter_assets/assets/": (
+        "docs/releasing.md",
+        "a path inside the built APK, which exists only after a build",
+    ),
+}
+
+path_pattern = re.compile(
+    r"`((?:" + "|".join(re.escape(prefix) for prefix in PATH_PREFIXES) + r")/[^`\n]+)`"
+)
 line_suffix = re.compile(r":\d+(?:-L?\d+)?$")
 for document in live_documents:
     for line_number, line in enumerate(document.read_text(encoding="utf-8").splitlines(), 1):
@@ -265,9 +371,252 @@ for document in live_documents:
             path = line_suffix.sub("", path)
             if any(marker in path for marker in ("*", "<", ">", "…")):
                 continue
+            relative = document.relative_to(root).as_posix()
+            if path in REMOVED_PATHS:
+                owner, reason = REMOVED_PATHS[path]
+                if (root / path).exists():
+                    problems.append(
+                        f"{relative}:{line_number}: {path} is listed as removed "
+                        f"({reason}) but it is in the tree again; update "
+                        f"{owner}"
+                    )
+                elif owner != relative:
+                    problems.append(
+                        f"{relative}:{line_number}: {path} is a removed path "
+                        f"that belongs to {owner}"
+                    )
+                continue
+            # A trailing slash means a directory; `Path.exists` would accept a
+            # file at that path too, which is not what the sentence claims.
+            if path.endswith("/"):
+                if not (root / path.rstrip("/")).is_dir():
+                    problems.append(
+                        f"{relative}:{line_number}: referenced directory does "
+                        f"not exist: {raw_path}"
+                    )
+                continue
             if not (root / path).exists():
-                relative = document.relative_to(root).as_posix()
-                problems.append(f"{relative}:{line_number}: referenced path does not exist: {raw_path}")
+                problems.append(
+                    f"{relative}:{line_number}: referenced path does not exist: {raw_path}"
+                )
+
+# The names of CI jobs are facts the documents repeat, and a wrong one sends
+# a reader to look for a job that has never existed. `docs/troubleshooting.md`
+# once named `flutter-test.yml` - a workflow file this repository has never
+# had - and three jobs that were all spelled differently from the real ones
+# (`flutter-test` for `test`, `flutter-analyze` for `analyze`,
+# `android-release-check` for `android-release`). The sentence was in a
+# document for people new enough to the project to need it, and the
+# conclusion it supported was right while every piece of evidence for it
+# pointed at nothing.
+#
+# The rule reads the job names out of the workflows and compares them with
+# the names the documents use in a job context. The context is what makes
+# this decidable: a document says "the `analyze` job" or lists job names in
+# parentheses after the word "job", and only names in that position are
+# claims about a job. A backticked word anywhere else - an environment
+# variable, a script path, a Flutter version - is not a job name and is not
+# checked here.
+#
+# The workflow file itself is checked by the path rule above, so a document
+# cannot name a workflow that does not exist either. What is added here is the
+# name inside the workflow.
+workflows_dir = root / ".github" / "workflows"
+if workflows_dir.is_dir():
+    job_names: set[str] = set()
+    for workflow in sorted(workflows_dir.glob("*.yml")):
+        source = workflow.read_text(encoding="utf-8")
+        in_jobs = False
+        for line in source.splitlines():
+            # `jobs:` opens the mapping; a key at two-space indentation under
+            # it is a job. The indentation check is what keeps `on:`,
+            # `permissions:` and `env:` out of the job list.
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            if re.match(r"^jobs:\s*$", stripped):
+                in_jobs = True
+                continue
+            if in_jobs:
+                match = re.match(r"^ {2}([A-Za-z0-9_-]+):\s*$", line)
+                if match:
+                    job_names.add(match.group(1))
+                elif line.startswith("  ") and not line.startswith("   "):
+                    # Back to two-space indentation but not a key: the end of
+                    # the `jobs:` mapping.
+                    in_jobs = False
+
+    if job_names:
+        # Three shapes cover how the documents actually write it: a name
+        # followed by the word ("the `analyze` job"), a name after the word
+        # ("作业 `analyze`"), and a parenthesised list of names after the word
+        # ("the 6 jobs (`a`, `b`)"). The list form is allowed to wrap across
+        # lines, which is how the troubleshooting document writes it.
+        name_then_word = re.compile(
+            r"`([A-Za-z0-9_-]+)`\s*(?:作业|jobs?)\b",
+            re.IGNORECASE,
+        )
+        word_then_name = re.compile(
+            r"(?:作业|jobs?)\s*`([A-Za-z0-9_-]+)`",
+            re.IGNORECASE,
+        )
+        job_list = re.compile(
+            r"(?:作业|jobs?)\s*[（(]\s*`([A-Za-z0-9_-]+)`"
+            r"(?:\s*[,、，]\s*`[A-Za-z0-9_-]+`)*\s*[)）]",
+            re.IGNORECASE | re.DOTALL,
+        )
+
+        def looks_like_a_job(name: str) -> bool:
+            # An environment variable is a backticked name too, and one that
+            # a sentence about a workflow might well carry ("the workflow uses
+            # `FLUTTER_VERSION`"). Those are not job claims, so they are not
+            # checked here.
+            return not (name.isupper() and "_" in name)
+
+        for document in live_documents + [root / "AGENTS.md"]:
+            if not document.exists():
+                continue
+            relative = document.relative_to(root).as_posix()
+            source = document.read_text(encoding="utf-8")
+            claimed: list[tuple[str, int]] = []
+            for pattern in (name_then_word, word_then_name):
+                for match in pattern.finditer(source):
+                    if looks_like_a_job(match.group(1)):
+                        claimed.append(
+                            (match.group(1), source[: match.start()].count("\n") + 1)
+                        )
+            for match in job_list.finditer(source):
+                for name in re.findall(r"`([A-Za-z0-9_-]+)`", match.group(0)):
+                    claimed.append(
+                        (name, source[: match.start()].count("\n") + 1)
+                    )
+            for name, line_number in claimed:
+                if name not in job_names:
+                    problems.append(
+                        f"{relative}:{line_number}: names the job `{name}`, but no "
+                        f"workflow in .github/workflows defines it. Known jobs: "
+                        f"{', '.join(sorted(job_names))}"
+                    )
+
+# The names of the files that sit next to a mobile artifact are facts the
+# documents repeat, because the document is what tells a person which file
+# inside the downloaded ZIP carries the checksums and which one says what the
+# build was. A renamed file leaves the document describing a ZIP that has
+# nothing in it.
+#
+# The names are read out of the script that writes them, so the script stays
+# the place that decides and the document stays the place that describes.
+#
+# The family is what makes the check decidable: the script names its output
+# in the shouting hyphenated style of a checksum or a build stamp
+# (`SHA256SUMS.txt`, `BUILD-INFO.txt`), and that style is the signal that a
+# backticked `.txt` name in a document is a claim about an artifact file. A
+# log or a fixture would be named in lower case, and is left alone.
+artifact_script = root / "tool" / "mobile" / "artifact_metadata.py"
+if artifact_script.exists():
+    script_source = artifact_script.read_text(encoding="utf-8")
+    produced = set(
+        re.findall(r"directory\s*/\s*'([^']+\.txt)'", script_source)
+    )
+    if produced:
+        artifact_name = re.compile(r"`([A-Z][A-Z0-9-]*\.txt)`")
+        for document in live_documents + [root / "AGENTS.md"]:
+            if not document.exists():
+                continue
+            relative = document.relative_to(root).as_posix()
+            source = document.read_text(encoding="utf-8")
+            for line_number, line in enumerate(source.splitlines(), 1):
+                for name in artifact_name.findall(line):
+                    if name in produced:
+                        continue
+                    problems.append(
+                        f"{relative}:{line_number}: names the artifact file "
+                        f"`{name}`, but tool/mobile/artifact_metadata.py writes "
+                        f"{', '.join(sorted(produced))}"
+                    )
+
+# The coverage floor is a number the documents repeat and a reviewer checks
+# against the file the gate reads. A threshold that moved and a document that
+# did not move with it tells a reader the floor is lower than it is, and the
+# person who trusts it stops caring about the gap.
+#
+# The threshold lives in JSON, so the JSON is the source of truth and the
+# documents are compared against it. The document has to say the number
+# somewhere; a document that only points at the file is not wrong, and is
+# not checked.
+coverage_file = root / "tool" / "ci" / "coverage_threshold.json"
+if coverage_file.exists():
+    try:
+        coverage_config = json.loads(coverage_file.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        coverage_config = {}
+    floor = coverage_config.get("minimum_line_coverage")
+    if isinstance(floor, int):
+        # A percentage written next to the words that name the floor. The
+        # number has to be there; "the floor in the JSON" is not a claim the
+        # gate can check, and the file is cited by path anyway. The gap
+        # between the words and the number may hold a line break - the
+        # Chinese sentence puts the number in the next clause - so it is
+        # matched across lines but never across another number.
+        floor_claim = re.compile(
+            r"(?:最低行覆盖率|coverage floor|line coverage floor|minimum line "
+            r"coverage|minimum_line_coverage)[^0-9%]{0,60}?(\d{1,3})\s*%",
+            re.IGNORECASE,
+        )
+        for document in live_documents:
+            if not document.exists():
+                continue
+            relative = document.relative_to(root).as_posix()
+            source = document.read_text(encoding="utf-8")
+            for match in floor_claim.finditer(source):
+                claimed = int(match.group(1))
+                if claimed != floor:
+                    line_number = source[: match.start()].count("\n") + 1
+                    problems.append(
+                        f"{relative}:{line_number}: says the coverage floor is "
+                        f"{claimed}%, but tool/ci/coverage_threshold.json "
+                        f"records minimum_line_coverage {floor}"
+                    )
+
+# The public-module index is a list of things that already exist, and the
+# whole reason it exists is that a reader could not find them. A row that
+# points at a symbol which was renamed or deleted is worse than no row: the
+# reader follows it, finds nothing, and concludes the capability does not
+# exist - which is exactly the belief the index was written to remove.
+#
+# The table row is the unit: a symbol, the file it lives in, and what it is
+# for. The path rule above already checks that the file exists; this checks
+# that the file still declares the symbol the row names.
+index_doc = docs / "architecture.md"
+if index_doc.exists():
+    index_source = index_doc.read_text(encoding="utf-8")
+    # `symbol` | `lib/...dart` | description
+    index_row = re.compile(
+        r"^\|\s*[^|]*\|\s*`([A-Za-z_][A-Za-z0-9_]*)`[^|]*\|\s*`([^`]+\.dart)`",
+        re.MULTILINE,
+    )
+    for match in index_row.finditer(index_source):
+        symbol, path = match.group(1), match.group(2)
+        source_file = root / path
+        if not source_file.exists():
+            # The path rule reports this one already.
+            continue
+        declaration = source_file.read_text(encoding="utf-8")
+        declares = re.search(
+            r"\b(?:class|mixin|enum|extension|typedef)\s+" + re.escape(symbol) + r"\b",
+            declaration,
+        ) or re.search(
+            r"^\s*(?:Future<[^>]*>|[\w<>?,\s]+)\s+" + re.escape(symbol) + r"\s*\(",
+            declaration,
+            re.MULTILINE,
+        )
+        if declares is None:
+            line_number = index_source[: match.start()].count("\n") + 1
+            problems.append(
+                f"docs/architecture.md:{line_number}: the public-module index "
+                f"names `{symbol}` in {path}, but that file does not declare it; "
+                f"update the row or the file in the same commit"
+            )
 
 if problems:
     print("\n".join(problems), file=sys.stderr)

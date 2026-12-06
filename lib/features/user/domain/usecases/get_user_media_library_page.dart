@@ -1,6 +1,6 @@
 import 'package:belog/core/content_source/write_scope.dart';
 import 'package:belog/core/error/failures.dart';
-import 'package:belog/core/usecase/usecase.dart';
+import 'package:belog/core/usecases/usecase.dart';
 import 'package:belog/features/user/domain/entities/user_media_page.dart';
 import 'package:belog/features/user/domain/repositories/user_repository.dart';
 import 'package:fpdart/fpdart.dart';

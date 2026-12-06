@@ -14,7 +14,7 @@ import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/nowave/nowave_session.dart';
 import 'package:belog/core/nowave/nowave_session_fence.dart';
 import 'package:belog/features/auth/domain/account_editorial_capacity.dart';
-import 'package:belog/features/auth/domain/repository/account_editorial_repository.dart';
+import 'package:belog/features/auth/domain/repositories/account_editorial_repository.dart';
 import 'package:belog/features/blog/domain/category_paging.dart';
 import 'package:belog/features/blog/domain/entities/category_ref.dart';
 import 'package:belog/features/blog/domain/entities/taxonomy_draft.dart';

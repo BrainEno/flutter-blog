@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
-import 'package:belog/features/blog/domain/usecase/search_blogs.dart';
-import 'package:belog/features/blog/presentation/blocs/blog_search/bloc/blog_search_bloc.dart';
+import 'package:belog/features/blog/domain/usecases/search_blogs.dart';
+import 'package:belog/features/blog/presentation/bloc/blog_search/blog_search_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 

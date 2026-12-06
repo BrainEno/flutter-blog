@@ -8,7 +8,7 @@ import 'package:belog/features/blog/data/publish/publish_queue_service.dart';
 import 'package:belog/features/blog/domain/repositories/blog_repository.dart';
 import 'package:belog/features/blog/domain/repositories/publish_queue_drainer.dart';
 import 'package:belog/features/blog/domain/repositories/publish_queue_store.dart';
-import 'package:belog/features/blog/presentation/blocs/publish_queue/publish_queue_cubit.dart';
+import 'package:belog/features/blog/presentation/bloc/publish_queue/publish_queue_cubit.dart';
 import 'package:get_it/get_it.dart';
 
 /// The publish queue (issue #23): what the server has not accepted yet.

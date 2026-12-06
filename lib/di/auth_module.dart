@@ -8,10 +8,10 @@ import 'package:belog/features/auth/data/repositories/account_security_repositor
 import 'package:belog/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:belog/features/auth/data/repositories/password_recovery_repository_impl.dart';
 import 'package:belog/features/auth/domain/auth_intent_gate.dart';
-import 'package:belog/features/auth/domain/repository/account_editorial_repository.dart';
-import 'package:belog/features/auth/domain/repository/account_security_repository.dart';
-import 'package:belog/features/auth/domain/repository/auth_repository.dart';
-import 'package:belog/features/auth/domain/repository/password_recovery_repository.dart';
+import 'package:belog/features/auth/domain/repositories/account_editorial_repository.dart';
+import 'package:belog/features/auth/domain/repositories/account_security_repository.dart';
+import 'package:belog/features/auth/domain/repositories/auth_repository.dart';
+import 'package:belog/features/auth/domain/repositories/password_recovery_repository.dart';
 import 'package:belog/features/auth/domain/usecases/current_user.dart';
 import 'package:belog/features/auth/domain/usecases/request_password_reset.dart';
 import 'package:belog/features/auth/domain/usecases/reset_password.dart';

@@ -42,8 +42,67 @@ jobs:
       # it still bites (docs/ci-observability.md).
       - name: Check CI tooling self-consistency
         run: python3 tool/ci/check_ci_tooling.py
+      - name: Check Dart import graph
+        # The import graph is the one thing `flutter analyze` does not tell
+        # you: it reports an unused import, but two files that import each
+        # other are perfectly legal Dart. The cycles that used to sit in the
+        # Notion import domain and between the router and two pages were
+        # invisible to every gate until this one existed (#439).
+        run: python3 tool/ci/check_dart_imports.py --root .
+      - name: Check directory layout
+        # One layer, one spelling. `usecase`/`usecases`, `bloc`/`blocs` and
+        # `repository`/`repositories` all coexisted, and `lib/features/user/`
+        # had two roots for the same layer. Dart does not care what a
+        # directory is called, so nothing caught it; the cost was paid by
+        # whoever had to answer "where does this go" (#420).
+        run: python3 tool/ci/check_dir_layout.py --root .
+      - name: Check Dart symbol scope
+        # Breaking a cycle means removing an import, and the name that
+        # import carried goes with it. `notion_csv.dart` read four helpers
+        # from `notion_values.dart` by way of `notion_markdown.dart`, and
+        # the one edge that connected them was the edge the cycle had to go.
+        # The analyzer reports that as a wall of undefined names; this
+        # reports the file and the name, which is a thing to act on.
+        run: python3 tool/ci/check_dart_symbols.py --root .
+      - name: Check package type visibility
+        # A type from a package is only visible if something reaches that
+        # package. The shared taxonomy browser named `Either` in three files
+        # and none of them imported `package:fpdart/fpdart.dart` (#428); the
+        # analyzer found it, but the analyzer only runs in CI, so the
+        # mistake cost three native build jobs before anybody saw it.
+        run: python3 tool/ci/check_dart_package_types.py --root . --scope all
       - name: Test release validation rules
         run: python3 -m unittest discover -s tool/release -p 'test_*.py' -v
+      - name: Report document anchors that disagree with their issue
+        # An issue number in a document stops saying what it points at once
+        # the issue is closed: `#377` reads the same whether it names a
+        # shipped fix or work still waiting. This asks GitHub which of the
+        # anchors are closed and reports the lines that say the opposite.
+        #
+        # It reports and does not fail. The meaning of a number depends on
+        # the state of an issue on another site, and a gate that goes red
+        # over that is a gate people learn to ignore. `--strict` is there
+        # for the day this repository wants the rule enforced.
+        #
+        # `GITHUB_TOKEN` is read-only and is enough for the public
+        # repository; the step is skipped when the token is unavailable
+        # rather than failing the run.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tool/ci/check_doc_anchors.py --root .
+      - name: Report documents whose code moved after they were checked
+        # The "last checked" date in a document header is maintained by
+        # hand, so it can lie: `docs/troubleshooting.md` said 2026-12-03
+        # while the workflow names inside it had been wrong since
+        # 2026-12-01. The commit in the header can be checked, so this asks
+        # git whether the code the document describes has changed since.
+        #
+        # It reports and does not fail. A document whose code changed may
+        # still be right - the change may not have touched the claim - and
+        # failing on every commit that touches a file any document mentions
+        # is a gate people turn off. `--strict` is there for the day this
+        # repository wants the rule enforced.
+        run: python3 tool/ci/check_doc_freshness.py --root .
       - name: Test 16 KiB ELF validation
         run: python3 -m unittest discover -s tool/ci -p 'test_check*.py' -v
       - name: Check whitespace errors
@@ -296,6 +355,12 @@ jobs:
           PR_NUMBER: ${{ github.event.number }}
         run: |
           {
+            echo "### failing test details (run ${GITHUB_RUN_ID})"
+            echo
+            echo '```'
+            grep -B 45 -E "\[E\]$" build/reports/flutter-test.log | head -c 18000 || true
+            echo '```'
+            echo
             echo "### flutter test log tail (run ${GITHUB_RUN_ID})"
             echo
             echo '```'

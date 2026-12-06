@@ -1,7 +1,7 @@
 import 'package:belog/core/config/app_durations.dart';
 import 'package:belog/core/config/app_limits.dart';
 import 'package:belog/core/content_source/write_scope.dart';
-import 'package:belog/features/blog/domain/notion_import/notion_import.dart';
+import 'package:belog/features/blog/domain/notion_import/notion_bundle.dart';
 
 /// An opaque, short-lived server preview bound to one exact local snapshot and
 /// to one write scope.

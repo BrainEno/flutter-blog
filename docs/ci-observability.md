@@ -1,6 +1,6 @@
 # CI Validation and Observability
 
-> 状态：active ｜ 最后核对：2026-12-01 @ a7b06d7
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-01 @ a7b06d7
 
 ## Validation layers
 
@@ -12,6 +12,10 @@
 | Flutter analyze | Pull request, push to `main`, manual | `flutter analyze --fatal-infos` | `flutter-analyze-log` artifact (14 days) |
 | Flutter tests | Pull request, push to `main`, manual | `flutter test --coverage` | `flutter-test-evidence` artifact containing test log and LCOV when produced |
 | Coverage floor | Pull request, push to `main`, manual | `tool/ci/check_coverage.py` compares LCOV line coverage (generated localizations excluded) with `tool/ci/coverage_threshold.json` | `Line coverage` notice or `Coverage below floor` error annotation, the least-covered files in the job summary, and the same LCOV artifact |
+| Dart import graph | Pull request, push to `main`, manual | `tool/ci/check_dart_imports.py` rejects an import cycle and an unused import in `lib/` and `test/` | Step log naming the files in the cycle, or the import no file reads |
+| Dart symbol scope | Pull request, push to `main`, manual | `tool/ci/check_dart_symbols.py` rejects a project symbol a file reads but cannot see, across `lib/` and `test/` | Step log naming the file and the symbol that is out of scope |
+| Document anchors | Pull request, push to `main`, manual | `tool/ci/check_doc_anchors.py` compares the issue numbers in the living documents with the state of those issues on GitHub, and reports the lines where the two disagree | Step log listing the lines; a report, not a failure, because the meaning of a number depends on the state of an issue on another site |
+| Document freshness | Pull request, push to `main`, manual | `tool/ci/check_doc_freshness.py` compares each `contract` document's checked-at commit with the git history of the files it names, and reports the documents whose code has moved since | Step log naming the document and the files that changed; a report, not a failure, because a document whose code changed may still be right |
 | Android release | Pull request, push to `main`, manual | Explicitly debug-signed QA release build, APK permission and alignment checks, isolated signing guard tests, debug build and debug/release cleartext policy | `android-release-evidence` includes build, signing, `apk-asset-audit.log`, `android-debug-check.log` and `gradle-worker-check.log` plus manifest dumps when available |
 | Read-aloud desktop compile | Pull request, push to `main`, manual | macOS and Windows debug native compiles for the read-aloud desktop runners | `read-aloud-<target>-compile-log` artifact (14 days), bounded annotation on failure, cancellation note in the job summary |
 | Local scripts and iOS build | Pull request, push to `main`, manual | Shell and PowerShell mock control flow, iOS simulator compile, ad-hoc IPA script run, debug/release network policy | Job log plus a bounded annotation from `tool/ci/annotate_failure.sh`; this workflow uploads no artifact, so build logs are not retained |
@@ -35,8 +39,12 @@ The repository's CI helpers do not run in the Flutter app and do not require Pyt
 - `tool/ci/annotate_failure.sh` selects bounded analyzer/Android failure excerpts for GitHub annotations; full logs remain in the existing artifacts.
 - `tool/ci/setup_android_gradle.sh` creates a private, fresh Gradle user home for the main Android CI job and limits it to one worker. This bounds concurrent transformations, does not change developer Gradle settings or other workflows, and can make CI slower.
 - `tool/ci/summarize_cancellation.sh` turns a cancelled job into a run-summary note that says the job was cancelled rather than failed, with the two follow-up paths (superseded by a newer commit, or re-run once and file an infrastructure report). It is called from the macOS and Windows jobs under `if: cancelled()`.
-- `tool/ci/check_coverage.py` (standard-library Python, tested by `tool/ci/test_check_coverage.py`) merges repeated LCOV records per file, applies the exclusion globs and fails below the configured floor. The floor is a ratchet against silent regressions: raise it in a reviewed PR when coverage grows, never lower it to pass an unrelated change.
+- `tool/ci/check_coverage.py` (standard-library Python, tested by `tool/ci/test_check_coverage.py`) merges repeated LCOV records per file, applies the exclusion globs and fails below the configured floor. The coverage floor is **85%** of lines, as `tool/ci/coverage_threshold.json` records it in `minimum_line_coverage`; the generated localizations are excluded from the count. The floor is a ratchet against silent regressions: raise it in a reviewed PR when coverage grows, never lower it to pass an unrelated change.
 - `tool/ci/check_android_debug.sh` verifies Gradle reports one worker, stops the previous Gradle daemon and compiles the debug APK with a fresh Gradle heap. It then checks that only debug opts into development cleartext traffic. CI captures output with the non-secret fixture; mocks cover configuration, worker/daemon failures, missing output, failed builds and both policy violations.
+- `tool/ci/check_dart_imports.py` (standard-library Python, tested by `tool/ci/test_check_dart_imports.py`) reads the `import` and `export` edges of `lib/` and `test/`, reports an import cycle with the files in it, and reports an import no file reads. `flutter analyze` catches an unused import but says nothing about two files importing each other, which is legal Dart and was the shape of three cycles in this repository (#439). The script is textual, so it reads the source the way a reviewer does rather than the way the analyzer does; it is a guard against the shape, not a replacement for the analyzer's type checks.
+- `tool/ci/check_dart_symbols.py` (standard-library Python, tested by `tool/ci/test_check_dart_symbols.py`) reports a name this repository declares that a file reads without being able to see it. Breaking an import cycle means removing an import, and the names that import carried go with it: `notion_csv.dart` read four helpers from `notion_values.dart` by way of `notion_markdown.dart`, and the one edge that connected them was the edge the cycle had to go. The analyzer says "undefined name"; this says which file cannot see it and which name it is looking for, and it reads the source with a scanner rather than a set of regular expressions, so a URL inside a string or an apostrophe inside a comment cannot shift the rest of the file. It only judges names this repository declares, so a Flutter or a package name is never its business, and it is a guard against the shape, not a replacement for the analyzer's type checks.
+- `tool/ci/check_doc_anchors.py` (standard-library Python, tested by `tool/ci/test_check_doc_anchors.py`) reads the issue numbers out of the living documents, asks GitHub which of them are closed, and reports the lines where the document and the issue disagree: an issue that is closed but reads as pending work, or an issue that is still open but reads as finished. It found two statements that had gone stale - a document saying a site-relative avatar was "still waiting" on an issue that had been closed for a month, and a roadmap entry calling a share feature pending when the issue behind it had shipped. The output is a report rather than a failure: the state of a number depends on an issue on another site, and a gate that goes red over that is a gate people learn to ignore. `--strict` turns it into a failure, and `--states FILE` reads the states from a file instead of asking GitHub, which is what the self-test does.
+- `tool/ci/check_doc_freshness.py` (standard-library Python, tested by `tool/ci/test_check_doc_freshness.py`) reads the commit each `contract` document was last checked at and asks git whether the files that document names have changed since. The date in the header is maintained by hand and can lie - `docs/troubleshooting.md` said 2026-12-03 while the workflow names inside it had been wrong since 2026-12-01 - but the commit can be checked. It reports two things: a header that names a commit this repository does not have (two documents do, so nobody can look at what they were checked against), and a document whose code has moved since it was checked. It is a report rather than a failure: the code may have changed without the claim changing, and failing on every commit that touches a file any document mentions is a gate people turn off. `--strict` turns it into a failure.
 
 CI runs `bash tool/ci/test_ci_scripts.sh` using temporary, non-secret fixtures to exercise both passing and failing cases. These helpers use Bash, Git, grep, sed, and awk on the Linux CI runner; no separate language runtime or third-party package is needed. Run the same command locally on a compatible environment when changing the helpers.
 
@@ -127,7 +135,7 @@ GitHub recommends least-privilege workflow permissions and pinning actions to fu
    已启用，请使用 `AppLogger`）。
 3. **test**：`flutter test --coverage --concurrency=1`，随后
    `python3 tool/ci/check_coverage.py` 按 `tool/ci/coverage_threshold.json` 的最低行覆盖率
-   门禁（排除生成的本地化类）；覆盖率增长后再有意上调，不得为通过 PR 而下调。
+   门禁（当前为 85%，排除生成的本地化类）；覆盖率增长后再有意上调，不得为通过 PR 而下调。
 4. **android-release**：使用显式 QA debug 签名和不可路由配置构建 Android release APK，
    另编译 debug APK 并检查两者网络策略；不发布、不代表正式签名已验证。
 
@@ -156,6 +164,31 @@ envelope/401 刷新重放、会话刷新单飞、contentBlocks 编解码、Markd
 - **每个 `tool/ci/check_*` 必须自带自测**（R2）：要么有 `tool/ci/test_<名>.py`（CI 用
   `python3 -m unittest discover -s tool/ci -p 'test_check*.py' -v` 跑），要么在
   `tool/ci/test_ci_scripts.sh` 里有 fixture。没人演过的门，和已经坏掉的门，从外部看一模一样。
+
+## 文档的类别：引用什么时候必须成立（2026-12-06）
+
+每份 `docs/` 下的文档现在都有一行机器可读的状态头：
+
+```
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ 274cdf74
+```
+
+**状态**回答「这份文档还算不算数」，**类别**回答「这份文档是干什么的」，而类别决定
+它引用的文件路径**必须不必须存在**：
+
+- `contract` —— 描述代码现在的行为，所以它点名的每个文件都得在。
+- `draft` —— 描述一个还没落地的方案，但它是照着今天的代码写的，所以路径同样得在。
+- `snapshot` —— 记录某一天的情况，路径失效是它的本职，不查。
+
+为什么要有这个区分：引用检查以前只扫 4 份文档，其余 50 多份没人管，于是
+`docs/troubleshooting.md` 把读者送去了一个这个仓库从来没有过的 workflow。现在
+`test/unit/core/docs_contract_test.dart` 扫所有 `contract` 和 `draft` 文档，
+`tool/ci/check_doc_claims.sh` 拒绝没有类别的文档，两边对「哪些是快照」的说法必须一致
+（有一条断言专门盯着这件事）。指向仓库之外的路径按文档逐条豁免，每条都写理由；豁免
+和文档对不上会失败，所以过期的豁免不会变成看不见的洞。
+
+`docs/README.md` 的索引现在给每份文档标出类别和最后核对日期，读者可以据此决定要不要
+读全文 —— 这也是把类别写成机器可读的主要动机。
 
 两条都由 `tool/ci/test_check_ci_tooling.py` 自测（11 例，含「快照目录豁免」这条也被钉住）。
 本仓库今天对 R1 是干净的——这条规则的存在是为了让它保持干净，不是为了修旧账。

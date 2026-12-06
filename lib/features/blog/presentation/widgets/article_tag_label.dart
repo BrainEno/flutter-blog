@@ -1,3 +1,4 @@
+import 'package:belog/core/design/components/no_wave_pressable.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/l10n/tag_l10n.dart';
@@ -73,22 +74,31 @@ class ArticleTagLabel extends StatelessWidget {
       // cannot be activated.
       onTap: handler,
       child: ExcludeSemantics(
-        child: TextButton(
-          onPressed: handler,
-          style: TextButton.styleFrom(
-            foregroundColor: foreground,
-            // The chip keeps its compact look; the button around it owns the
-            // accessible target so labels in a wrap stay visually unchanged.
-            minimumSize: const Size(48, 48),
-            // A short label is narrower than the target: keep it on the
-            // start edge, where the title under it starts, rather than
-            // centred a few points in from the gutter.
-            alignment: AlignmentDirectional.centerStart,
-            padding: EdgeInsets.zero,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            shape: const RoundedRectangleBorder(),
+        child: NoWavePressable(
+          onTap: handler,
+          // The chip keeps its compact look and does not sink when pressed:
+          // a word in a kicker that shrinks reads as a mistake. The wash
+          // still answers the touch, and the focus still answers the key.
+          sink: false,
+          child: ConstrainedBox(
+            // The target is a full target, wide and high: the chip sits on
+            // its start edge rather than in the middle of it, because a short
+            // label is narrower than the target and the title under it starts
+            // at the gutter. The pressable would otherwise centre the chip in
+            // the padded target it draws around it.
+            constraints: const BoxConstraints(
+              minWidth: NoWaveSizes.tapTarget,
+              minHeight: NoWaveSizes.tapTarget,
+            ),
+            child: Align(
+              // The width factor keeps the label from filling a row it is
+              // sharing: the target is as wide as it needs to be, and no
+              // wider.
+              widthFactor: 1,
+              alignment: AlignmentDirectional.centerStart,
+              child: chip,
+            ),
           ),
-          child: chip,
         ),
       ),
     );

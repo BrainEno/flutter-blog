@@ -1,6 +1,6 @@
 # 0004 本地优先启动与认证隔离
 
-> 状态：active ｜ 最后核对：2026-12-03 @ 5d2cfcb
+> 状态：active ｜ 类别：draft ｜ 最后核对：2026-12-03 @ 5d2cfcb
 
 本决策：proposed ｜ 日期：2026-11-29 ｜ 相关：[0002 本地存储按「来源」命名空间隔离](0002-source-namespaced-local-storage.md)、
 [多来源程序评估](../multi-source-program.md)

@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:belog/core/design/components/no_wave_loading_label.dart';
-import 'package:belog/features/blog/presentation/blocs/blog_upload/bloc/blog_upload_bloc.dart';
+import 'package:belog/features/blog/presentation/bloc/blog_upload/blog_upload_bloc.dart';
 import 'package:belog/features/blog/presentation/editor/auto_save_banner.dart';
 import 'package:belog/features/blog/presentation/editor/editor_app_bar.dart';
 import 'package:belog/features/blog/presentation/editor/editor_form.dart';

@@ -1,9 +1,10 @@
+import 'package:belog/core/config/app_limits.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 /// no-wave's limit on an article summary, in characters.
-const int articleSummaryMaxLength = 2000;
+const int articleSummaryMaxLength = AppLimits.articleSummaryMaxLength;
 
 /// The counter appears only this close to [articleSummaryMaxLength]: most
 /// summaries are a sentence or two, and a running "38 / 2000" is noise.
@@ -28,7 +29,7 @@ class EditorSummaryField extends StatelessWidget {
       controller: controller,
       minLines: 2,
       maxLines: 6,
-      maxLength: articleSummaryMaxLength,
+      maxLength: AppLimits.articleSummaryMaxLength,
       maxLengthEnforcement: MaxLengthEnforcement.enforced,
       keyboardType: TextInputType.multiline,
       textCapitalization: TextCapitalization.sentences,
@@ -41,7 +42,10 @@ class EditorSummaryField extends StatelessWidget {
           }) => currentLength < _counterVisibleFrom
           ? null
           : Text(
-              l10n.editorSummaryCounter(currentLength, articleSummaryMaxLength),
+              l10n.editorSummaryCounter(
+                currentLength,
+                AppLimits.articleSummaryMaxLength,
+              ),
             ),
       decoration: InputDecoration(
         labelText: l10n.editorSummaryLabel,

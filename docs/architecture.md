@@ -1,6 +1,6 @@
 # 架构与约定
 
-> 状态：active ｜ 最后核对：2026-11-19 @ eb363b3
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ 0d4cfa2c
 
 > 从根 README 移出（#298）。依赖注入按功能拆在 `lib/di/`（#304），组合根是
 > `lib/init_dependencies.dart`。
@@ -20,11 +20,11 @@ lib/
 │   ├── startup/           # 启动失败兜底界面（依赖初始化抛错时）
 │   ├── storage/           # Drift/SQLite：建表、迁移与原始行读写（Isar 已于 #107 移除）
 │   ├── theme/             # 主题与 ThemeBloc
-│   ├── usecase/           # UseCase 抽象
+│   ├── usecases/          # UseCase 抽象
 │   └── utils/             # AppLogger、重试、Snackbar、分享/深链解析等
 ├── features/
 │   ├── auth/              # 登录注册（no-wave /auth/*）
-│   ├── blog/              # 文章域：datasources / repository / usecases / blocs / pages
+│   ├── blog/              # 文章域：datasources / repositories / usecases / bloc / pages
 │   └── user/              # 个人资料
 ├── l10n/                  # ARB 目录（中文/英文）+ 生成物（git 忽略，pub get 生成）
 ├── router/                # go_router 路由（页面级 bloc 随页面创建销毁）；路径与跳转地址集中在 route_paths.dart（#295）
@@ -33,6 +33,13 @@ lib/
 
 关键约定：
 
+- **目录名只有一种拼法**（#420）：层目录用复数或单数各一个名字——`usecases`、
+  `repositories`、`bloc`——不再同时存在 `usecase`/`usecases`、
+  `repository`/`repositories`、`bloc`/`blocs`。每个 feature 的每层只有**一个根**：
+  `presentation/bloc/` 在 `presentation/` 之下，不会再有 `features/user/bloc/`
+  这样的第二个根。一个 feature 可以按业务域再分组（`domain/authoring/`、
+  `data/notion_import/`），那不归这条管。`tool/ci/check_dir_layout.py` 按白名单
+  检查这条规则。
 - **数据流向**：UI → Bloc → Usecase → Repository（`Either<Failure, T>`）→
   Datasource。Repository 是唯一把异常翻译成 `Failure` 的地方。
 - **文章后端与 Notion bundle**：文章列表、详情、互动与发布仍由 no-wave `apps/api`
@@ -91,6 +98,40 @@ lib/
   v4 数据库迁移仅添加对应索引，不删除文章、草稿或其他本地数据；索引会占用
   少量额外空间，首次升级的耗时随缓存大小增长。回退到旧版前应备份数据库，
   旧版不保证能打开新版 schema。
+
+## 公共模块索引
+
+按**能力**而不是按目录组织的清单：写代码前先在这里找一遍，找到了就用，找不到
+再自己写。这份清单存在的理由很具体——评审里出现过三次「已知有公共组件，却
+在页面里又手写了一遍」：标签与分类标签各写了一套 48×48 的点击区（`NoWavePressable`
+早就有了），二十处 `withAlpha` 写了字面量（`NoWaveOpacity` 早就有了），两个角标
+cubit 各写了一套账号切换守卫。这些都不是不知道约定，而是**找不到已经有什么**。
+
+所以这里每行给出：能力 → 入口符号 → 文件 → 一句话用法。
+
+| 能力 | 入口符号 | 文件 | 用法 |
+| --- | --- | --- | --- |
+| 可按压面 | `NoWavePressable` | `lib/core/design/components/no_wave_pressable.dart` | 包住可点内容；自带按下下沉、焦点/悬停洗色。`sink: false` 用于不该缩放的短标签 |
+| 按压时的箭头 | `NoWavePressArrow` | `lib/core/design/components/no_wave_pressable.dart` | 放在可按压行末尾；按下/悬停/聚焦时前移一格 |
+| 骨架屏 | `NoWaveSkeleton` | `lib/core/design/components/no_wave_skeleton.dart` | 加载中的占位块 |
+| 空态 / 错误态 | `NoWaveStatus` | `lib/core/common/widgets/no_wave_status.dart` | 一整页或一块区域的「没有内容 / 出错了」 |
+| 行动行 | `NoWaveActionRow` | `lib/core/common/widgets/no_wave_action_row.dart` | 设置类页面里的一行可点项 |
+| 菜单组 | `NoWaveMenuGroup` | `lib/core/common/widgets/no_wave_menu_group.dart` | 一组带标题的行动行 |
+| 提示条 | `showSnackBar` | `lib/core/utils/show_snackbar.dart` | 唯一的 SnackBar 出口 |
+| 日期格式 | `formatDate` | `lib/core/utils/format_date.dart` | 按 locale 输出日期；不要自己拼 |
+| 搜索防抖 | `SearchDebounce` | `lib/core/utils/search_debounce.dart` | 输入框的防抖；`dispose()` 里释放 |
+| 外部链接 | `ArticleResourceOpener` | `lib/core/utils/article_resource_opener.dart` | **唯一**调用 `launchUrl` 的地方；它做白名单判定，页面按返回值说不同的话 |
+| 失败契约 | `Failure` + `failure_l10n.dart` | `lib/core/error/failures.dart` | 按 `code` / `l10nKey` 本地化；原始异常文本不进 UI |
+| 时长 | `AppDurations` | `lib/core/config/app_durations.dart` | 超时、防抖、自动保存、保留窗口 |
+| 分页与上限 | `AppLimits` | `lib/core/config/app_limits.dart` | 页大小、行数上限、搜索/分页边界 |
+| 路由 | `RoutePaths` | `lib/router/route_paths.dart` | 路径与跳转地址；动态段统一 `Uri.encodeComponent` |
+| 编译期配置 | `AppSecrets` | `lib/core/secrets/` | `API_BASE_URL`、`WEB_BASE_URL` |
+| 账号级计数角标 | `AccountScopedCountCubit` | `lib/core/common/cubits/account_scoped_count_cubit.dart` | 账号维度的未读数徽标基类：身份订阅、账号围栏、单飞守卫、关闭清理只有一份；子类只提供 `readCount(fence)` 并在构造函数末尾调 `start()` |
+| 标签/分类浏览 | `TaxonomyArticlesFlow` | `lib/features/blog/presentation/bloc/taxonomy_articles/taxonomy_articles_flow.dart` | 标签与分类共用的分页、去重与状态流程；寻址、失败码和状态文案由各 bloc 自己覆写 |
+
+设计令牌（`NoWaveSpacing` / `NoWaveSizes` / `NoWaveRadius` / `NoWaveOpacity` /
+`NoWaveIconSize` / `NoWaveStroke` / `NoWaveMotion`）在
+`lib/core/design/design_tokens.dart`，用法见[界面设计系统](design-system.md)。
 
 ## 图片与媒体约定
 

@@ -7,7 +7,7 @@ import 'package:belog/core/nowave/nowave_api_client.dart';
 import 'package:belog/features/auth/domain/email_rules.dart';
 import 'package:belog/features/auth/domain/password_recovery.dart';
 import 'package:belog/features/auth/domain/password_rules.dart';
-import 'package:belog/features/auth/domain/repository/password_recovery_repository.dart';
+import 'package:belog/features/auth/domain/repositories/password_recovery_repository.dart';
 import 'package:fpdart/fpdart.dart';
 
 /// Implements the anonymous no-wave recovery endpoints without ever attaching

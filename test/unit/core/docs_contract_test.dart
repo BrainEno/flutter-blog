@@ -15,6 +15,13 @@ import 'package:flutter_test/flutter_test.dart';
 /// Historical documents (`code-audit`, `issue-errata`, the dated review
 /// snapshots) are deliberately out of scope - they record what was true on a
 /// day, and rewriting them would destroy the record.
+///
+/// The reference scan used to read those four documents and nothing else, so
+/// the other fifty-odd living documents could name a file that had never
+/// existed and nobody would hear about it. `docs/troubleshooting.md` sent
+/// readers to a workflow this repository has never had. Now every living
+/// document is scanned; the few references that are deliberately not
+/// repository paths are listed, per document, in [_externalReferences].
 
 /// The one shape in `docs/visual-acceptance.md` that counts as a claim: a test
 /// path, an arrow, then a `testWidgets` title in corner brackets. A bare path
@@ -22,6 +29,81 @@ import 'package:flutter_test/flutter_test.dart';
 /// covers whether it resolves.
 final RegExp _checklistCitations = RegExp(
   r'`(test/[^`]+\.dart)`\s*→\s*「([^」]+)」',
+);
+
+/// References that look like repository paths but are not.
+///
+/// Each one points outside this repository: into a dependency's source, at a
+/// build artifact, at a file in the agent-testers repository, at a file
+/// somebody writes by hand, or at a file this repository deleted and the
+/// document is recording as deleted. They are listed per document so that
+/// the list has to be edited when a document changes, which is the point: a
+/// new unresolvable reference has to be explained, not tolerated.
+const _externalReferences = <String, List<String>>{
+  // Paths inside the `drift` package's own source.
+  'docs/adr/0006-version-stamp-in-transaction-and-real-concurrent-openers.md': [
+    'drift/lib/src/runtime/executor/helpers/engines.dart',
+    'drift/lib/src/sqlite3/database.dart',
+  ],
+  // The agent-testers repository has its own brief, report and fixture
+  // layout, and its runner reads a local `env.json` for the backend address.
+  'docs/agent-testers.md': [
+    'AGENT_BRIEF.md',
+    'a11y.py',
+    'briefs/no-wave.md',
+    'env.json',
+    'findings.json',
+    'personas.json',
+    'report.md',
+  ],
+  // A file that was removed; the sentence says so.
+  'docs/architecture.md': ['presentation/utils/cover_url.dart'],
+  // A file in the `flutter_native_splash` package.
+  'docs/assets-source/README.md': ['flutter_native_splash.yaml'],
+  // Names of files the packaging step writes next to the artifacts.
+  'docs/mobile-packages.md': ['BUILD-INFO.txt', 'SHA256SUMS.txt'],
+  // A path the document is correcting; the real one is named next to it.
+  'docs/notion-content-source-assessment.md': [
+    'domain/entities/write_scope.dart',
+    // The local configuration file a developer creates before the app can
+    // start; CI writes its own copy into the checkout.
+    'env.json',
+  ],
+  // The removed Isar build config, and a file in the `sqlite3` package.
+  'docs/sqlite-storage.md': ['build.yaml', 'sqlite3.dart'],
+  // A table of files the Supabase migration deleted.
+  'docs/supabase-to-nowave-migration.md': ['core/utils/storage_objects.dart'],
+  // `assetlinks.json` is served by the web host, not by this repository: it
+  // is the file the OS fetches to verify an Android App Link, and the iOS
+  // sibling is Apple's, not ours.
+  'docs/deep-links.md': ['assetlinks.json', '/.well-known/assetlinks.json'],
+  'docs/roadmap.md': ['assetlinks.json'],
+  // `env.json` is the local configuration file a developer creates before
+  // the app can start (`docs/local-development.md` says where it goes); CI
+  // writes its own copy into the checkout.
+  'README.md': ['env.json'],
+  'docs/ci-observability.md': ['env.json'],
+  'docs/local-development.md': ['env.json'],
+  'docs/multi-source-program.md': ['env.json'],
+  'docs/troubleshooting.md': ['env.json'],
+};
+
+/// Documents the reference scan skips because they are records of a day.
+///
+/// The category in the status header says the same thing now, so this list
+/// is the fallback for a document whose header has not been updated yet.
+const _historicalDocuments = {'docs/code-audit.md'};
+
+/// The category a document declares in its status header.
+///
+/// `contract` describes the behaviour the code has, so every path it names
+/// has to exist. `draft` describes a plan, and its paths still have to
+/// exist because the plan is written against the tree as it is today.
+/// `snapshot` records what was true on a day, and its references are allowed
+/// to have rotted: that is the whole point of a snapshot.
+final _category = RegExp(
+  r'^> 状态：\S+ ｜ 类别：(contract|snapshot|draft)(?:\s|｜|\$)',
+  multiLine: true,
 );
 
 String _collapsed(String text) => text.replaceAll(RegExp(r'\s+'), ' ');
@@ -64,23 +146,123 @@ void main() {
   final names = <String>{for (final path in files) path.split('/').last};
 
   /// A reference resolves by full path, by path tail, or by bare filename -
-  /// documents say `no_wave_button.dart` as often as the whole path.
-  bool resolves(String ref) =>
-      files.contains(ref) ||
-      names.contains(ref) ||
-      files.any((path) => path.endsWith('/$ref'));
+  /// documents say `no_wave_button.dart` as often as the whole path. A
+  /// leading `./` is notation for "run it from here", not a different file.
+  bool resolves(String ref) {
+    final path = ref.startsWith('./') ? ref.substring(2) : ref;
+    return files.contains(path) ||
+        names.contains(path) ||
+        files.any((candidate) => candidate.endsWith('/$path'));
+  }
 
+  /// The category a document declares, or `null` when it declares none.
+  ///
+  /// The header is in the first eight lines, which is where the other
+  /// header fields live too.
+  String? categoryOf(String path) {
+    if (!File(path).existsSync()) return null;
+    final header = File(path).readAsStringSync().split('\n').take(8).join('\n');
+    return _category.firstMatch(header)?.group(1);
+  }
+
+  /// Every document whose references have to hold, plus the repository
+  /// README. This is the set the reference scan reads.
+  ///
+  /// The paths come from the same walk as [files], so they are relative to
+  /// the repository root and comparable with it. A document is in the scan
+  /// because of its category: `contract` and `draft` describe the tree as it
+  /// is, so the files they name have to exist. A `snapshot` records a day,
+  /// and a snapshot whose references have rotted is doing its job.
+  bool isLivingDocument(String path) {
+    if (!path.endsWith('.md')) return false;
+    if (!path.startsWith('docs/')) return false;
+    if (path.startsWith('docs/archive/')) return false;
+    if (_historicalDocuments.contains(path)) return false;
+    return categoryOf(path) != 'snapshot';
+  }
+
+  final scanned = <String>[...files.where(isLivingDocument), 'README.md']
+    ..sort();
+
+  /// The shapes a document uses to name a file.
+  ///
+  /// The list is deliberately wide: a reference to a workflow (`.yml`), a
+  /// package manifest (`pubspec.yaml`), an Android module (`build.gradle`)
+  /// or a script (`check_doc_claims.sh`) is exactly as breakable as a
+  /// reference to a Dart file, and the ghost that started this - a
+  /// `.github/workflows/flutter-test.yml` that never existed - is a `.yml`.
+  /// A narrow extension list would have missed the very case that mattered.
   final reference = RegExp(
     r'`([A-Za-z0-9_./-]+\.'
-    r'(?:dart|jpg|png|yaml|arb|xml|storyboard|md|sh|txt|plist))`',
+    r'(?:dart|jpg|jpeg|png|gif|svg|yaml|yml|json|arb|xml|storyboard|md'
+    r'|sh|bash|txt|plist|properties|gradle|kts|html|css|py|cmd|ps1'
+    r'|rs|swift|kt|java))`',
   );
+
+  test('every document declares what it is for', () {
+    // The category is what decides whether a document's references are
+    // checked, so a document without one would quietly fall out of the scan
+    // - or, worse, be treated as a contract because that is the default
+    // reading. Either way the category has to be written down.
+    final undeclared = <String>[];
+    final counts = <String, int>{};
+    for (final path in files.where((path) => path.startsWith('docs/'))) {
+      if (!path.endsWith('.md')) continue;
+      final category = categoryOf(path);
+      if (category == null) {
+        undeclared.add(path);
+        continue;
+      }
+      counts[category] = (counts[category] ?? 0) + 1;
+    }
+    expect(
+      undeclared,
+      isEmpty,
+      reason:
+          'These documents do not say whether they are a contract, a '
+          'snapshot or a draft, so nobody knows whether their references '
+          'have to hold:\n${undeclared.join('\n')}',
+    );
+    expect(
+      counts.keys,
+      containsAll(<String>['contract', 'snapshot']),
+      reason:
+          'the categories in use are ${counts.keys.toList()}; a category no '
+          'document uses is a category the gate does not know about',
+    );
+  });
+
+  test('the snapshot documents are the ones the shell script knows about', () {
+    // Two gates decide what a snapshot is: this file, which skips its
+    // references, and `tool/ci/check_doc_claims.sh`, which checks the
+    // category. If the two lists drift, a document could be a snapshot for
+    // one and a contract for the other, and the one that skips the scan
+    // would be the one nobody looks at.
+    final snapshots = <String>[
+      for (final path in files.where((path) => path.startsWith('docs/')))
+        if (path.endsWith('.md') && categoryOf(path) == 'snapshot') path,
+    ]..sort();
+    expect(
+      snapshots,
+      <String>[
+        ..._historicalDocuments,
+        for (final path in snapshots)
+          if (path.startsWith('docs/archive/')) path,
+      ]..sort(),
+      reason:
+          'The snapshot documents are ${snapshots.join(', ')}. The list has '
+          'to match the one `tool/ci/check_doc_claims.sh` enforces.',
+    );
+  });
 
   test('every file the documents name still exists', () {
     final broken = <String>[];
-    for (final doc in living) {
+    for (final doc in scanned) {
       final source = File(doc).readAsStringSync();
+      final allowed = _externalReferences[doc] ?? const <String>[];
       for (final match in reference.allMatches(source)) {
         final ref = match.group(1)!;
+        if (allowed.contains(ref)) continue;
         if (!resolves(ref)) broken.add('$doc: $ref');
       }
     }
@@ -90,6 +272,31 @@ void main() {
       reason:
           'These references point at nothing. Rename the mention with the '
           'file, or drop it:\n${broken.join('\n')}',
+    );
+  });
+
+  test('the exemption list has not gone stale', () {
+    // An exemption that no longer matches its document is a hole nobody is
+    // watching: it would let a broken reference through, and it would hide
+    // the fact that the document was rewritten.
+    final stale = <String>[];
+    for (final entry in _externalReferences.entries) {
+      final doc = entry.key;
+      if (!File(doc).existsSync()) {
+        stale.add('$doc: the document is gone');
+        continue;
+      }
+      final source = File(doc).readAsStringSync();
+      for (final ref in entry.value) {
+        if (!source.contains(ref)) stale.add('$doc: $ref is no longer there');
+      }
+    }
+    expect(
+      stale,
+      isEmpty,
+      reason:
+          'These exemptions no longer match their document. Delete the entry '
+          'if the document stopped needing it:\n${stale.join('\n')}',
     );
   });
 
@@ -109,6 +316,54 @@ void main() {
       reason:
           'a component in lib/core/design/components is not in the catalogue '
           'table of docs/design-system.md: ${missing.join(', ')}',
+    );
+  });
+
+  /// The shared widgets live in two directories, and the catalogue has to
+  /// cover both of them (#419).
+  ///
+  /// The scan used to look at `lib/core/design/components` only, so three
+  /// controls in `lib/core/common/widgets` were in the tree and in neither the
+  /// catalogue nor the gate. A directory that the gate does not read is a
+  /// directory where a new shared control can hide - and "where does a shared
+  /// widget go?" stops having an answer, which is what an agent needs most
+  /// when it is about to write one.
+  ///
+  /// The count assertion is the part that matters: it proves the scan still
+  /// reaches the second directory. Without it, emptying the list would make
+  /// this test pass forever while checking nothing.
+  test('every shared widget is catalogued, in both directories', () {
+    const directories = [
+      'lib/core/design/components',
+      'lib/core/common/widgets',
+    ];
+    final doc = File('docs/design-system.md').readAsStringSync();
+    final missing = <String>[];
+    var seen = 0;
+    for (final directory in directories) {
+      final widgets = Directory(directory).listSync().whereType<File>();
+      for (final file in widgets) {
+        if (!file.path.endsWith('.dart')) continue;
+        seen++;
+        final name = file.path.split(Platform.pathSeparator).last;
+        if (!doc.contains(name)) missing.add(file.path);
+      }
+    }
+    expect(
+      seen,
+      greaterThanOrEqualTo(30),
+      reason:
+          'the shared-widget scan only saw $seen files; it has to read both '
+          'directories, not just one',
+    );
+    expect(
+      missing,
+      isEmpty,
+      reason:
+          'a shared widget is not in the catalogue table of '
+          'docs/design-system.md: ${missing.join(', ')}. Put a new shared '
+          'widget in lib/core/design/components (or lib/core/common/widgets '
+          'for an editing-style control) and add its row to that table.',
     );
   });
 

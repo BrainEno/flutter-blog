@@ -13,9 +13,9 @@ import 'package:belog/core/theme/no_wave_typography.dart';
 import 'package:belog/core/utils/format_date.dart';
 import 'package:belog/core/utils/search_debounce.dart';
 import 'package:belog/core/utils/show_snackbar.dart';
-import 'package:belog/features/blog/domain/usecase/search_blogs.dart'
+import 'package:belog/features/blog/domain/usecases/search_blogs.dart'
     show kMaxSearchResults;
-import 'package:belog/features/blog/presentation/blocs/blog_search/bloc/blog_search_bloc.dart';
+import 'package:belog/features/blog/presentation/bloc/blog_search/blog_search_bloc.dart';
 import 'package:belog/features/blog/presentation/category_navigation.dart';
 import 'package:belog/features/blog/presentation/search/recent_search_list.dart';
 import 'package:belog/features/blog/presentation/search/recent_searches.dart';

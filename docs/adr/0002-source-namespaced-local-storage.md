@@ -1,6 +1,6 @@
 # 0002 本地存储按「来源」命名空间隔离
 
-> 状态：active ｜ 最后核对：2026-12-04 @ e654231
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-04 @ e654231
 
 本决策：accepted ｜ 日期：2026-11-29 ｜ 相关：[多来源程序评估](../multi-source-program.md)、
 [SQLite 存储](../sqlite-storage.md)

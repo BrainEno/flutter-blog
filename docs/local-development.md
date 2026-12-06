@@ -1,6 +1,6 @@
 # 本地开发
 
-> 状态：active ｜ 最后核对：2026-12-01 @ ba13882
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-01 @ ba13882
 
 > 从根 README 移出（#298）。根 README 只保留「快速开始」；常见启动阻塞见
 > [本地启动排障](troubleshooting.md)。

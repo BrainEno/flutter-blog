@@ -88,10 +88,12 @@ void main() {
   );
 
   test('message badge copy discloses its recent-conversation scope', () {
-    expect(zh.messagesUnreadRecentCount(5), '最近 50 个会话中有 5 条未读消息');
+    // The count is a lower bound, and the copy says so: the badge sums the
+    // newest conversations only, so "at least" is what it may claim (#429).
+    expect(zh.messagesUnreadRecentCount(5), '最近 50 个会话中至少有 5 条未读消息');
     expect(
       en.messagesUnreadRecentCount(5),
-      '5 unread messages across the 50 most recent conversations',
+      'At least 5 unread messages in the 50 most recent conversations',
     );
     expect(zh.messagesMenuHint, contains('最近 50 个会话'));
     expect(en.messagesMenuHint, contains('50 most recent conversations'));

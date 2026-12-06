@@ -57,6 +57,11 @@ class ThemeBloc extends Bloc<ThemeEvent, ThemeState> {
 
   Future<void> _onThemeEvent(ThemeEvent event, Emitter<ThemeState> emit) async {
     if (event is InitializeTheme) {
+      // The one place the storage vocabulary becomes the UI one. The
+      // extension above is the only definition of that mapping, so the bloc
+      // and the widget tree cannot disagree about what "system" means - and
+      // so the extension has a production caller that a future reader can
+      // see (the review behind #433 had believed it had none).
       emit(ThemeState((await _store.load()).themeMode));
       return;
     }

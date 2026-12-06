@@ -9,7 +9,7 @@ import 'package:belog/core/utils/app_logger.dart';
 import 'package:belog/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:belog/features/auth/data/datasources/profile_cache_store.dart';
 import 'package:belog/features/auth/data/models/user_model.dart';
-import 'package:belog/features/auth/domain/repository/auth_repository.dart';
+import 'package:belog/features/auth/domain/repositories/auth_repository.dart';
 import 'package:belog/features/blog/domain/repositories/reading_history_store.dart';
 import 'package:fpdart/fpdart.dart';
 

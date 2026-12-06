@@ -176,8 +176,8 @@ class _UserMediaPickerSheetState extends State<UserMediaPickerSheet> {
           children: [
             const SizedBox(height: NoWaveSpacing.small),
             Container(
-              width: 36,
-              height: 4,
+              width: NoWaveSizes.sheetHandleWidth,
+              height: NoWaveSizes.sheetHandleHeight,
               decoration: BoxDecoration(
                 color: theme.colorScheme.outlineVariant,
                 borderRadius: BorderRadius.circular(NoWaveRadius.badge),
@@ -220,7 +220,7 @@ class _UserMediaPickerSheetState extends State<UserMediaPickerSheet> {
                 ],
               ),
             ),
-            const Divider(height: 1),
+            const Divider(height: NoWaveStroke.hairline),
             Expanded(child: _content(context)),
           ],
         ),

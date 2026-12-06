@@ -7,7 +7,7 @@ import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/nowave/nowave_session.dart';
 import 'package:belog/core/utils/article_deep_link.dart';
-import 'package:belog/features/auth/domain/repository/account_security_repository.dart';
+import 'package:belog/features/auth/domain/repositories/account_security_repository.dart';
 import 'package:belog/features/auth/domain/usecases/request_password_reset.dart';
 import 'package:belog/features/auth/domain/usecases/reset_password.dart';
 import 'package:belog/features/auth/presentation/pages/change_email_page.dart';
@@ -19,20 +19,20 @@ import 'package:belog/features/auth/presentation/pages/password_reset_page.dart'
 import 'package:belog/features/auth/presentation/pages/signup_page.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/entities/publish_queue_entry.dart';
-import 'package:belog/features/blog/domain/usecase/comment.dart';
-import 'package:belog/features/blog/domain/usecase/get_blog_by_id.dart';
-import 'package:belog/features/blog/presentation/blocs/blog/blog_bloc.dart';
-import 'package:belog/features/blog/presentation/blocs/blog_by/bloc/blog_by_bloc.dart';
-import 'package:belog/features/blog/presentation/blocs/blog_liked/blog_liked_bloc.dart';
-import 'package:belog/features/blog/presentation/blocs/blog_search/bloc/blog_search_bloc.dart';
-import 'package:belog/features/blog/presentation/blocs/blog_upload/bloc/blog_upload_bloc.dart';
-import 'package:belog/features/blog/presentation/blocs/blog_viewer/blog_viewer_cubit.dart';
-import 'package:belog/features/blog/presentation/blocs/categories/categories_cubit.dart';
-import 'package:belog/features/blog/presentation/blocs/category_articles/bloc/category_articles_bloc.dart';
-import 'package:belog/features/blog/presentation/blocs/comment/comment_bloc.dart';
-import 'package:belog/features/blog/presentation/blocs/offline_library/offline_library_cubit.dart';
-import 'package:belog/features/blog/presentation/blocs/recycle_bin/recycle_bin_bloc.dart';
-import 'package:belog/features/blog/presentation/blocs/tag_articles/bloc/tag_articles_bloc.dart';
+import 'package:belog/features/blog/domain/usecases/comment.dart';
+import 'package:belog/features/blog/domain/usecases/get_blog_by_id.dart';
+import 'package:belog/features/blog/presentation/bloc/blog/blog_bloc.dart';
+import 'package:belog/features/blog/presentation/bloc/blog_by/blog_by_bloc.dart';
+import 'package:belog/features/blog/presentation/bloc/blog_liked/blog_liked_bloc.dart';
+import 'package:belog/features/blog/presentation/bloc/blog_search/blog_search_bloc.dart';
+import 'package:belog/features/blog/presentation/bloc/blog_upload/blog_upload_bloc.dart';
+import 'package:belog/features/blog/presentation/bloc/blog_viewer/blog_viewer_cubit.dart';
+import 'package:belog/features/blog/presentation/bloc/categories/categories_cubit.dart';
+import 'package:belog/features/blog/presentation/bloc/category_articles/category_articles_bloc.dart';
+import 'package:belog/features/blog/presentation/bloc/comment/comment_bloc.dart';
+import 'package:belog/features/blog/presentation/bloc/offline_library/offline_library_cubit.dart';
+import 'package:belog/features/blog/presentation/bloc/recycle_bin/recycle_bin_bloc.dart';
+import 'package:belog/features/blog/presentation/bloc/tag_articles/tag_articles_bloc.dart';
 import 'package:belog/features/blog/presentation/category_navigation.dart';
 import 'package:belog/features/blog/presentation/pages/blog_editor_page.dart';
 import 'package:belog/features/blog/presentation/pages/blog_page.dart';
@@ -52,7 +52,7 @@ import 'package:belog/features/blog/presentation/tag_navigation.dart';
 import 'package:belog/features/messages/presentation/pages/message_inbox_page.dart';
 import 'package:belog/features/messages/presentation/pages/message_thread_page.dart';
 import 'package:belog/features/notifications/presentation/pages/notification_inbox_page.dart';
-import 'package:belog/features/user/bloc/user_edit_bloc.dart';
+import 'package:belog/features/user/presentation/bloc/user_edit/user_edit_bloc.dart';
 import 'package:belog/features/user/domain/entities/author_relationship.dart';
 import 'package:belog/features/user/domain/usecases/author.dart';
 import 'package:belog/features/user/domain/usecases/browse_authors.dart';
@@ -78,6 +78,7 @@ import 'package:belog/init_dependencies.dart';
 import 'package:belog/router/home_shell.dart';
 import 'package:belog/router/local_library_routes.dart';
 import 'package:belog/router/read_aloud_route_observers.dart';
+import 'package:belog/router/route_observers.dart';
 import 'package:belog/router/route_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -100,19 +101,6 @@ final GlobalKey<NavigatorState> savedNavigatorKey = GlobalKey<NavigatorState>(
 final GlobalKey<NavigatorState> profileNavigatorKey = GlobalKey<NavigatorState>(
   debugLabel: 'profile',
 );
-
-/// One [RouteObserver] per branch navigator: a single observer instance must
-/// never be attached to more than one navigator at a time. They notify
-/// [RouteAware] pages when the route above them pops, for example so the
-/// saved list can refresh after returning from the viewer.
-final RouteObserver<ModalRoute<void>> feedRouteObserver =
-    RouteObserver<ModalRoute<void>>();
-final RouteObserver<ModalRoute<void>> searchRouteObserver =
-    RouteObserver<ModalRoute<void>>();
-final RouteObserver<ModalRoute<void>> savedRouteObserver =
-    RouteObserver<ModalRoute<void>>();
-final RouteObserver<ModalRoute<void>> profileRouteObserver =
-    RouteObserver<ModalRoute<void>>();
 
 /// Owns a router and the stream subscription that drives its redirects.
 ///

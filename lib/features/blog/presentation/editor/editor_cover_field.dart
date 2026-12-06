@@ -126,11 +126,11 @@ class EditorCoverField extends StatelessWidget {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     final muted = isDarkMode ? AppPalette.mutedOnInk : AppPalette.mutedOnPaper;
     final dashedColor = isDarkMode
-        ? AppPalette.mutedOnInk.withAlpha((0.6 * 255).toInt())
-        : AppPalette.mutedOnPaper.withAlpha((0.8 * 255).toInt());
+        ? AppPalette.mutedOnInk.withAlpha(NoWaveOpacity.outlineFaintAlpha)
+        : AppPalette.mutedOnPaper.withAlpha(NoWaveOpacity.outlineStrongAlpha);
     final surface = isDarkMode
-        ? AppPalette.surfaceOnInk.withAlpha((0.3 * 255).toInt())
-        : AppPalette.surfaceOnPaper.withAlpha((0.15 * 255).toInt());
+        ? AppPalette.surfaceOnInk.withAlpha(NoWaveOpacity.surfaceFaintAlpha)
+        : AppPalette.surfaceOnPaper.withAlpha(NoWaveOpacity.surfaceEmptyAlpha);
     return DottedBorder(
       // dotted_border 3 moves paint configuration into one typed options
       // object. Keep the former rounded, softly dashed visual treatment.
@@ -155,7 +155,11 @@ class EditorCoverField extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.image_outlined, size: 55, color: muted),
+              Icon(
+                Icons.image_outlined,
+                size: NoWaveIconSize.illustration,
+                color: muted,
+              ),
               const SizedBox(height: NoWaveSpacing.small),
               Text(
                 context.l10n.uploadCoverHint,

@@ -1,7 +1,8 @@
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/nowave/transport/api_error.dart';
 import 'package:belog/features/blog/domain/notion_import/notion_import.dart';
-import 'package:belog/features/blog/domain/notion_import/notion_import_source.dart';
+import 'package:belog/features/blog/domain/notion_import/notion_import_types.dart';
+
 import 'package:belog/features/blog/domain/notion_import/notion_markdown.dart';
 import 'package:belog/l10n/app_localizations.dart';
 

@@ -1,6 +1,6 @@
 # 人设巡检与 AI 真机测试员（mobile-agent-testers）
 
-> 状态：active ｜ 最后核对：2026-11-19 @ cf4f250
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-11-19 @ 91410a40
 
 [pierridotite/mobile-agent-testers](https://github.com/pierridotite/mobile-agent-testers)
 是一套用 GitHub Actions 起 Android 模拟器 / iOS 模拟器、每台手机交给一个带「人设」的

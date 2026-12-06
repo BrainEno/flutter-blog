@@ -2,7 +2,7 @@ import 'package:belog/core/design/cover/no_wave_cover_plate.dart';
 import 'package:belog/core/theme/app_palette.dart';
 import 'package:belog/core/theme/theme.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
-import 'package:belog/features/blog/domain/usecase/get_related_articles.dart';
+import 'package:belog/features/blog/domain/usecases/get_related_articles.dart';
 import 'package:belog/features/blog/presentation/widgets/article_cover.dart';
 import 'package:belog/features/blog/presentation/widgets/article_reader_header.dart';
 import 'package:belog/features/blog/presentation/widgets/blog_card.dart';
