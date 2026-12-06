@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:belog/core/config/app_durations.dart';
+import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/nowave/nowave_api_client.dart';
 import 'package:belog/core/nowave/session/auth_status.dart';
 import 'package:belog/core/nowave/session/serial_queue.dart';
@@ -11,7 +12,6 @@ import 'package:belog/core/nowave/session/session_generation.dart';
 import 'package:belog/core/nowave/session/session_identity.dart';
 import 'package:belog/core/nowave/session/session_store.dart';
 import 'package:belog/core/nowave/session/single_flight.dart';
-import 'package:belog/core/storage/backend_key.dart';
 import 'package:belog/core/utils/app_logger.dart';
 
 export 'package:belog/core/nowave/session/auth_status.dart';
@@ -20,7 +20,7 @@ export 'package:belog/core/nowave/session/session_identity.dart';
 export 'package:belog/core/nowave/session/session_store.dart';
 
 /// The backend identity a session is bound to: the value the storage
-/// namespace uses for the same base URL ([backendKeyOf]), so a session and the
+/// namespace uses for the same base URL ([nowaveNamespaceFor]), so a session and the
 /// rows it belongs with are scoped by one rule (ADR 0002, ADR 0012).
 ///
 /// A base URL that rule rejects falls back to its text. That cannot match a
@@ -29,7 +29,7 @@ export 'package:belog/core/nowave/session/session_store.dart';
 /// fallback is reached only by test fixtures.
 String sessionOriginOf(Uri baseUrl) {
   try {
-    return backendKeyOf(baseUrl);
+    return nowaveSessionOriginFor(baseUrl);
   } on ArgumentError {
     return baseUrl.toString();
   }

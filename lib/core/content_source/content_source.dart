@@ -121,6 +121,14 @@ const String localSourceNamespace = 'local';
 String nowaveNamespaceFor(Uri origin) =>
     contentSourceNamespaceFor(id: ContentSourceId.nowave, origin: origin);
 
+/// The backend identity a no-wave session is bound to (ADR 0012).
+///
+/// It is the namespace itself, not a second rule: a session saved under one
+/// origin must not be restored under another, and the origin a session carries
+/// is compared with the namespace its rows live under. Routed through the door
+/// so that the derivation has exactly one definition.
+String nowaveSessionOriginFor(Uri baseUrl) => nowaveNamespaceFor(baseUrl);
+
 /// The namespace a source's rows belong to, given its origin.
 ///
 /// A remote source has no namespace without a valid HTTP origin - that is
