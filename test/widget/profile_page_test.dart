@@ -271,6 +271,19 @@ User _user({String name = 'A reader'}) => User(
   updatedAt: DateTime.utc(2025),
 );
 
+/// The badge whose own screen-reader label is exactly [label].
+///
+/// The label is read from the widget rather than from the announcement a
+/// screen reader would read out: the badge's annotation is merged into the
+/// row's own node, so the announcement carries the row's title and the badge
+/// together, and a search for the label in it finds a sentence rather than
+/// the label. Matching the label whole is also what tells the two badges
+/// apart - "5 unread" is a prefix of "At least 5 unread messages in ...", so
+/// a partial match would find both.
+Finder _badgeWithLabel(String label) => find.byWidgetPredicate(
+  (widget) => widget is Semantics && widget.properties.label == label,
+);
+
 void main() {
   for (final locale in [const Locale('zh'), const Locale('en')]) {
     for (final mode in [AppThemeMode.light, AppThemeMode.dark]) {
@@ -480,9 +493,7 @@ void main() {
       expect(find.text('3'), findsOneWidget);
       // A screen reader hears the meaning, not just "3".
       expect(
-        find.bySemanticsLabel(
-          RegExp(RegExp.escape(l10n.notificationsUnreadCount(3))),
-        ),
+        _badgeWithLabel(l10n.notificationsUnreadCount(3)),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);
@@ -517,9 +528,7 @@ void main() {
       expect(find.text('5'), findsNothing);
       expect(find.text(l10n.messagesMenuHint), findsOneWidget);
       expect(
-        find.bySemanticsLabel(
-          RegExp(RegExp.escape(l10n.messagesUnreadRecentCount(5))),
-        ),
+        _badgeWithLabel(l10n.messagesUnreadRecentCount(5)),
         findsOneWidget,
       );
 
@@ -614,20 +623,15 @@ void main() {
       // number that would read as a total.
       expect(find.text('≥5'), findsOneWidget);
 
-      // The screen reader is told the difference too. The two labels are
-      // matched whole: "5 unread" is a prefix of the message one, which
+      // The screen reader is told the difference too. The badge's own label
+      // is matched whole: "5 unread" is a prefix of the message one, which
       // says "At least 5 unread messages in ...", so a partial match would
-      // find both and prove nothing.
+      // find both and prove nothing. The row's title and hint are announced
+      // with the badge, so the merged announcement is longer than the label
+      // - which is why the label the widget carries is what is checked.
+      expect(_badgeWithLabel(l10n.notificationsUnreadCount(5)), findsOneWidget);
       expect(
-        find.bySemanticsLabel(
-          RegExp('^${RegExp.escape(l10n.notificationsUnreadCount(5))}\$'),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.bySemanticsLabel(
-          RegExp('^${RegExp.escape(l10n.messagesUnreadRecentCount(5))}\$'),
-        ),
+        _badgeWithLabel(l10n.messagesUnreadRecentCount(5)),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);

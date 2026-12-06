@@ -235,9 +235,9 @@ void main() {
       reason: 'the alias pattern stopped matching',
     );
     expect(
-      RegExp(r'''['"]\$[A-Z][A-Za-z0-9_]*''').hasMatch(
-        "'limit': '\$AppLimits.articleListLimit'",
-      ),
+      RegExp(
+        r'''['"]\$[A-Z][A-Za-z0-9_]*''',
+      ).hasMatch("'limit': '\$AppLimits.articleListLimit'"),
       isTrue,
       reason: 'the type-interpolation pattern stopped matching',
     );
