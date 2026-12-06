@@ -76,6 +76,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tool/ci/check_doc_anchors.py --root .
+      - name: Report documents whose code moved after they were checked
+        # The "last checked" date in a document header is maintained by
+        # hand, so it can lie: `docs/troubleshooting.md` said 2026-12-03
+        # while the workflow names inside it had been wrong since
+        # 2026-12-01. The commit in the header can be checked, so this asks
+        # git whether the code the document describes has changed since.
+        #
+        # It reports and does not fail. A document whose code changed may
+        # still be right - the change may not have touched the claim - and
+        # failing on every commit that touches a file any document mentions
+        # is a gate people turn off. `--strict` is there for the day this
+        # repository wants the rule enforced.
+        run: python3 tool/ci/check_doc_freshness.py --root .
       - name: Test 16 KiB ELF validation
         run: python3 -m unittest discover -s tool/ci -p 'test_check*.py' -v
       - name: Check whitespace errors
