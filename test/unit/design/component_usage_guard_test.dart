@@ -20,10 +20,13 @@ import '../../support/source_files.dart';
 ///
 /// So this is a freeze, not a migration. The map below is the exact tree state
 /// when the gate landed: 75 call sites in 28 files, counted the same way this
-/// test counts them. Migrate one and you delete its line in the same commit;
-/// a new file, or one more `TextButton` in a listed file, fails `flutter test`
-/// with the replacement named. Lowering a number is always welcome - raising
-/// one is the thing this gate exists to make expensive.
+/// test counts them. It is 55 in 25 files now - the first batch of #418 took
+/// the participants sheet and the comment editor - and every migrated call
+/// site left the table in the same commit that moved it. Migrate one and you
+/// delete its line; a new file, or one more `TextButton` in a listed file,
+/// fails `flutter test` with the replacement named. Lowering a number is
+/// always welcome - raising one is the thing this gate exists to make
+/// expensive.
 ///
 /// The count in `docs/design-system.md` is checked against this scan, so the
 /// document cannot drift away from the tree. The plan for removing the rest
@@ -47,7 +50,7 @@ void main() {
   const budget = <String, int>{
     'features/auth/presentation/pages/email_verification_page.dart': 2,
     'features/auth/presentation/widgets/auth_frame.dart': 2,
-    'features/blog/presentation/comments/comment_edit_dialog.dart': 8,
+    'features/blog/presentation/comments/comment_edit_dialog.dart': 1,
     'features/blog/presentation/comments/comment_tile.dart': 2,
     'features/blog/presentation/editor/cover_crop_page.dart': 2,
     'features/blog/presentation/editor/editor_category_selector.dart': 1,
@@ -64,7 +67,6 @@ void main() {
     'features/blog/presentation/read_aloud/read_aloud_dock.dart': 2,
     'features/blog/presentation/search/recent_search_list.dart': 2,
     'features/blog/presentation/widgets/draft_recovery_dialog.dart': 1,
-    'features/messages/presentation/pages/message_participants_sheet.dart': 9,
     'features/messages/presentation/pages/message_thread_page.dart': 2,
     'features/user/presentation/pages/about_page.dart': 1,
     'features/user/presentation/pages/account_sessions_page.dart': 1,

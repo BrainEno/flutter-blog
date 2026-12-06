@@ -823,8 +823,8 @@ favicon 是同一个记号：
   级 widget 测试，而不是像素比对。
 - **编辑器的结构化页面与私信成员面板仍直接用 `FilledButton` / `OutlinedButton`**
   （另有 `editor_body_field.dart` 的 `SegmentedButton`）。`lib/features` 下当前由
-  `component_usage_guard_test.dart` 统计的确切数是 71 处、26 个文件
-  （`TextButton` 51、`AlertDialog` 7、`FilledButton` 8、`OutlinedButton` 5、
+  `component_usage_guard_test.dart` 统计的确切数是 55 处、25 个文件
+  （`TextButton` 42、`AlertDialog` 4、`FilledButton` 4、`OutlinedButton` 5、
   `ElevatedButton` 0），逐文件配额写在该测试的预算表里，所以这个数字不需要有人
   再去数一遍；`IconButton` 43 处属于上面的封闭清单，不计入。它们的 widget
   测试按 Material 类型查找按钮，所以没有一次性换成 `NoWaveButton`；主题把这几类按钮
@@ -834,7 +834,7 @@ favicon 是同一个记号：
   破坏性行动与重试/空态行动都走 `NoWaveButton`；纯文字动作（`TextButton`）与图标
   动作（`IconButton`）由主题保证 48pt 触控目标与方角。
 
-  守卫保证的是「不涨」，不是「降」：一份冻结预算本身不会自己变少。所以这 71 处
+  守卫保证的是「不涨」，不是「降」：一份冻结预算本身不会自己变少。所以这 55 处
   按下表分批迁移，每完成一批就从守卫的 `budget` 里删掉对应行，并把这张表的进度
   一起改掉。顺序按「处数从多到少」排——一个文件里散落十几处，比十个文件里各一处
   更值得先动，因为前者的测试要改一次而不是十次。真实优先级取决于产品想先改善哪些
@@ -842,8 +842,8 @@ favicon 是同一个记号：
 
   | 批次 | 文件 | 处数 | 进度 |
   | --- | --- | --- | --- |
-  | 1 | `messages/presentation/pages/message_participants_sheet.dart` | 9 | 未开始 |
-  | 2 | `blog/presentation/comments/comment_edit_dialog.dart` | 8 | 未开始 |
+  | 1 | `messages/presentation/pages/message_participants_sheet.dart` | 9 | 已完成 |
+  | 2 | `blog/presentation/comments/comment_edit_dialog.dart` | 8 | 已完成（留下 1 处 `AlertDialog`：编辑器主体是自定义对话框，不是通用确认框） |
   | 3 | `blog/presentation/editor/notion_import_sheet.dart` | 7 | 未开始 |
   | 4 | `blog/presentation/pages/publish_queue_page.dart` | 4 | 未开始 |
   | 5 | `blog/presentation/editor/editor_cover_field.dart` | 4 | 未开始 |
@@ -851,11 +851,18 @@ favicon 是同一个记号：
   | 7 | `blog/presentation/pages/search_blog_page.dart` | 3 | 未开始 |
   | 8 | `blog/presentation/editor/notion_import_report_view.dart` | 3 | 未开始 |
   | 9 | `blog/presentation/editor/editor_format_toolbar.dart` | 3 | 未开始 |
-  | 10 | 其余 17 个文件 | 24 | 未开始 |
+  | 10 | 其余 17 个文件 | 27 | 未开始 |
 
   每批的验收是同一句：这一批的文件不再出现在守卫的 `budget` 表里，页面的 widget
   测试按 `NoWaveButton` 查找按钮而不是按 Material 类型查找，读屏拿得到
   `semanticLabel`，按下去时按钮高度不变。
+
+  第 1、2 批是这么落的：私信成员面板的两个确认框换成共享的
+  `showNoWaveConfirmDialog`（加人是 `primary`，移除人是 `destructive`——取消永远
+  够得着，框被关掉等于「没选」），三个行动按钮换成 `NoWaveButton`，忙碌时用
+  `isLoading` 留住标签并把按钮报成不可用；评论编辑器只换**嵌套**的那个放弃确认框，
+  主体那个自定义 `AlertDialog` 留着（它是编辑器，不是通用确认框），保存按钮用
+  `isLoading` 让「保存中…」留在原位。
 
 - **间距预算已归零**：`no_magic_numbers_test.dart` 的 `ceiling` 358 → 215 → 142 → 75
   → **0**，`budget` 表现在是空的。路径是：先改与 token 同值但没写 token 的（画面不

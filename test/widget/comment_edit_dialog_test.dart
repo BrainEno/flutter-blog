@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/nowave/nowave_session_fence.dart';
 import 'package:belog/core/nowave/session/session_identity.dart';
@@ -158,7 +159,7 @@ void main() {
     expect(find.textContaining('result is unknown'), findsOneWidget);
     expect(
       tester
-          .widget<TextButton>(find.widgetWithText(TextButton, 'Save'))
+          .widget<NoWaveButton>(find.widgetWithText(NoWaveButton, 'Save'))
           .onPressed,
       isNull,
     );
@@ -240,7 +241,7 @@ void main() {
     expect(find.text('登录会话已改变，请关闭编辑器后重新开始。'), findsOneWidget);
     expect(
       tester
-          .widget<TextButton>(find.widgetWithText(TextButton, '保存'))
+          .widget<NoWaveButton>(find.widgetWithText(NoWaveButton, '保存'))
           .onPressed,
       isNull,
     );

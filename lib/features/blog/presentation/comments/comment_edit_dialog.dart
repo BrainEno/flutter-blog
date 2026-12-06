@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:belog/core/design/components/no_wave_button.dart';
+import 'package:belog/core/design/components/no_wave_confirm_dialog.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/l10n/failure_l10n.dart';
 import 'package:belog/core/l10n/l10n.dart';
@@ -86,26 +88,18 @@ class _CommentEditDialogState extends State<CommentEditDialog> {
     if (_saving || _confirmingDiscard) return;
     if (_dirty && !_invalidated) {
       _confirmingDiscard = true;
-      final discard = await showDialog<bool>(
-        context: context,
-        barrierDismissible: false,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(context.l10n.commentEditDiscardTitle),
-          content: Text(context.l10n.commentEditDiscardBody),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(context.l10n.commentEditKeep),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(context.l10n.commentEditDiscard),
-            ),
-          ],
-        ),
+      // The shared confirmation, not a private one: it answers false when
+      // the reader closes it without choosing, so closing the box can never
+      // be read as "discarded".
+      final discard = await showNoWaveConfirmDialog(
+        context,
+        title: context.l10n.commentEditDiscardTitle,
+        message: context.l10n.commentEditDiscardBody,
+        cancelLabel: context.l10n.commentEditKeep,
+        confirmLabel: context.l10n.commentEditDiscard,
       );
       _confirmingDiscard = false;
-      if (!mounted || discard != true) return;
+      if (!mounted || !discard) return;
     }
     if (!mounted) return;
     if (refresh && !widget.bloc.isClosed) {
@@ -223,10 +217,11 @@ class _CommentEditDialogState extends State<CommentEditDialog> {
               if (_uncertain && !_invalidated)
                 Row(
                   children: [
-                    TextButton.icon(
+                    NoWaveButton(
+                      label: context.l10n.commentEditCopyDraft,
+                      icon: Icons.copy,
+                      variant: NoWaveButtonVariant.quiet,
                       onPressed: _copyDraft,
-                      icon: const Icon(Icons.copy),
-                      label: Text(context.l10n.commentEditCopyDraft),
                     ),
                     if (_copied)
                       Expanded(child: Text(context.l10n.commentEditCopied)),
@@ -246,22 +241,23 @@ class _CommentEditDialogState extends State<CommentEditDialog> {
           ),
         ),
         actions: [
-          TextButton(
+          NoWaveButton(
+            label: context.l10n.actionCancel,
+            variant: NoWaveButtonVariant.quiet,
             onPressed: _saving ? null : _cancel,
-            child: Text(context.l10n.actionCancel),
           ),
           if (_uncertain && !_invalidated)
-            TextButton(
+            NoWaveButton(
+              label: context.l10n.commentEditRefresh,
+              variant: NoWaveButtonVariant.quiet,
               onPressed: _saving ? null : () => _cancel(refresh: true),
-              child: Text(context.l10n.commentEditRefresh),
             ),
-          TextButton(
+          NoWaveButton(
+            label: _saving
+                ? context.l10n.commentEditSaving
+                : context.l10n.commentEditSave,
+            isLoading: _saving,
             onPressed: _canSave ? _save : null,
-            child: Text(
-              _saving
-                  ? context.l10n.commentEditSaving
-                  : context.l10n.commentEditSave,
-            ),
           ),
         ],
       ),

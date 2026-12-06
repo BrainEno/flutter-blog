@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:belog/core/common/widgets/no_wave_avatar.dart';
 import 'package:belog/core/common/widgets/no_wave_status.dart';
+import 'package:belog/core/design/components/no_wave_button.dart';
+import 'package:belog/core/design/components/no_wave_confirm_dialog.dart';
 import 'package:belog/core/design/components/no_wave_loading_label.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/design/motion/no_wave_motion_policy.dart';
@@ -172,26 +174,19 @@ class _MessageParticipantsSheetState extends State<MessageParticipantsSheet> {
   Future<void> _confirmAdd() async {
     if (_selectedIds.isEmpty || _updating || _actionsBlocked) return;
     final l10n = context.l10n;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          l10n.messagesParticipantsAddConfirmTitle(_selectedIds.length),
-        ),
-        content: Text(l10n.messagesParticipantsHistoryWarning),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l10n.actionCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l10n.messagesParticipantsConfirmAdd),
-          ),
-        ],
-      ),
+    // The shared box, not a local copy: it answers false when the reader
+    // closes it without choosing, so "dismissed" can never be mistaken for
+    // "added". Adding is not destructive - it grants access, it does not
+    // take it away - so the confirm button is the primary one.
+    final confirmed = await showNoWaveConfirmDialog(
+      context,
+      title: l10n.messagesParticipantsAddConfirmTitle(_selectedIds.length),
+      message: l10n.messagesParticipantsHistoryWarning,
+      cancelLabel: l10n.actionCancel,
+      confirmLabel: l10n.messagesParticipantsConfirmAdd,
+      destructive: false,
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     await _apply(addUserIds: _selectedIds.toList(growable: false));
   }
 
@@ -202,24 +197,16 @@ class _MessageParticipantsSheetState extends State<MessageParticipantsSheet> {
     final name = member != null && member.displayName.trim().isNotEmpty
         ? member.displayName
         : l10n.messagesUnknownParticipant;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.messagesParticipantsRemoveTitle(name)),
-        content: Text(l10n.messagesParticipantsRemoveBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l10n.actionCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l10n.messagesParticipantsRemoveAction),
-          ),
-        ],
-      ),
+    // Removing takes the reader's access away, so the confirm button wears
+    // the destructive colour and says so in words as well.
+    final confirmed = await showNoWaveConfirmDialog(
+      context,
+      title: l10n.messagesParticipantsRemoveTitle(name),
+      message: l10n.messagesParticipantsRemoveBody,
+      cancelLabel: l10n.actionCancel,
+      confirmLabel: l10n.messagesParticipantsRemoveAction,
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     await _apply(removeUserIds: [userId]);
   }
 
@@ -411,13 +398,11 @@ class _MessageParticipantsSheetState extends State<MessageParticipantsSheet> {
         ),
         Padding(
           padding: const EdgeInsets.all(NoWaveSpacing.medium),
-          child: SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: _updating || _actionsBlocked ? null : _beginAdding,
-              icon: const Icon(Icons.person_add_alt_1_outlined),
-              label: Text(l10n.messagesParticipantsAddAction),
-            ),
+          child: NoWaveButton(
+            label: l10n.messagesParticipantsAddAction,
+            icon: Icons.person_add_alt_1_outlined,
+            expand: true,
+            onPressed: _updating || _actionsBlocked ? null : _beginAdding,
           ),
         ),
       ],
@@ -521,21 +506,14 @@ class _MessageParticipantsSheetState extends State<MessageParticipantsSheet> {
               NoWaveSpacing.medium,
               NoWaveSpacing.medium,
             ),
-            child: SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: _updating || _actionsBlocked ? null : _confirmAdd,
-                icon: _updating
-                    ? const Icon(Icons.hourglass_top_outlined)
-                    : const Icon(Icons.group_add_outlined),
-                label: Text(
-                  _updating
-                      ? l10n.messagesParticipantsUpdating
-                      : l10n.messagesParticipantsAddSelected(
-                          _selectedIds.length,
-                        ),
-                ),
-              ),
+            child: NoWaveButton(
+              label: _updating
+                  ? l10n.messagesParticipantsUpdating
+                  : l10n.messagesParticipantsAddSelected(_selectedIds.length),
+              icon: Icons.group_add_outlined,
+              isLoading: _updating,
+              expand: true,
+              onPressed: _updating || _actionsBlocked ? null : _confirmAdd,
             ),
           )
         else
@@ -546,14 +524,13 @@ class _MessageParticipantsSheetState extends State<MessageParticipantsSheet> {
               NoWaveSpacing.medium,
               NoWaveSpacing.medium,
             ),
-            child: SizedBox(
-              width: double.infinity,
-              child: TextButton(
-                onPressed: _updating || _actionsBlocked
-                    ? null
-                    : _returnToMembers,
-                child: Text(l10n.actionCancel),
-              ),
+            child: NoWaveButton(
+              label: l10n.actionCancel,
+              variant: NoWaveButtonVariant.quiet,
+              expand: true,
+              onPressed: _updating || _actionsBlocked
+                  ? null
+                  : _returnToMembers,
             ),
           ),
       ],
