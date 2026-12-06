@@ -291,14 +291,20 @@ class BlogRemoteDataSourceImpl extends _BlogRemoteOperationContext
           ? await retryOnConnectionClosed(
               () => client.getJson(
                 '/me/liked-articles',
-                query: {'limit': '$_kListLimit', 'locale': _locale},
+                query: {
+                  'limit': '$AppLimits.articleListLimit',
+                  'locale': _locale,
+                },
               ),
             )
           : await retryOnConnectionClosed(
               () => client.getJsonForViewer(
                 '/me/liked-articles',
                 expectedUserId: userId,
-                query: {'limit': '$_kListLimit', 'locale': _locale},
+                query: {
+                  'limit': '$AppLimits.articleListLimit',
+                  'locale': _locale,
+                },
               ),
             );
       return articlePayloadList(data);

@@ -147,10 +147,8 @@ void main() {
     return !_historicalDocuments.contains(path);
   }
 
-  final scanned = <String>[
-    ...files.where(isLivingDocument),
-    'README.md',
-  ]..sort();
+  final scanned = <String>[...files.where(isLivingDocument), 'README.md']
+    ..sort();
 
   /// The shapes a document uses to name a file.
   ///

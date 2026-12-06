@@ -73,10 +73,9 @@ void main() {
   /// The names `AppLimits` actually offers, read from the file itself so the
   /// scan cannot pass against a constant that was renamed.
   final appLimits = File('lib/core/config/app_limits.dart').readAsStringSync();
-  final declared = RegExp(r'static\s+const\s+(?:int|double)\s+(\w+)\s*=')
-      .allMatches(appLimits)
-      .map((match) => match.group(1)!)
-      .toSet();
+  final declared = RegExp(
+    r'static\s+const\s+(?:int|double)\s+(\w+)\s*=',
+  ).allMatches(appLimits).map((match) => match.group(1)!).toSet();
 
   test('the limits live in AppLimits, not in the feature files', () {
     final offenders = <String>[];
@@ -205,9 +204,7 @@ void main() {
     // because they are two different routes a reader may compare, so the
     // check that they still agree lives here.
     final values = <String, int>{};
-    final declaration = RegExp(
-      r'static\s+const\s+int\s+(\w+)\s*=\s*(\d+)\s*;',
-    );
+    final declaration = RegExp(r'static\s+const\s+int\s+(\w+)\s*=\s*(\d+)\s*;');
     for (final match in declaration.allMatches(appLimits)) {
       values[match.group(1)!] = int.parse(match.group(2)!);
     }

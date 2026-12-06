@@ -153,7 +153,8 @@ void main() {
     expect(
       samples.length,
       _rules.length,
-      reason: 'every rule needs exactly one sample; a leftover sample points '
+      reason:
+          'every rule needs exactly one sample; a leftover sample points '
           'at a rule that was renamed or removed',
     );
   });
@@ -243,10 +244,7 @@ final _rules = <_Rule>[
       r'\bSize\s*\(\s*([0-9]+(?:\.[0-9]+)?)\s*,\s*[0-9]+(?:\.[0-9]+)?\s*\)',
     ),
   ),
-  _Rule(
-    'withAlpha',
-    RegExp(r'\.withAlpha\s*\(\s*([0-9]+(?:\.[0-9]+)?)\s*\)'),
-  ),
+  _Rule('withAlpha', RegExp(r'\.withAlpha\s*\(\s*([0-9]+(?:\.[0-9]+)?)\s*\)')),
   _Rule(
     'withAlpha ratio',
     RegExp(

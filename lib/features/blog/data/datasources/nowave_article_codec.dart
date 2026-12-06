@@ -31,6 +31,7 @@ class ExtractedBlogContent {
 }
 
 const int _kMaxBlockTextLength = AppLimits.articleBlockMaxTextLength;
+
 /// Whether the current plain editor can rebuild the server's body without
 /// dropping structured block types, inline formatting or image metadata.
 /// Unknown versions and shapes fail closed. Block IDs are regenerated when
@@ -110,7 +111,9 @@ List<String> splitContentParagraphs(String content) {
     final result = <String>[];
     for (final block in bounded) {
       for (var start = 0; start < block.length; start += limit) {
-        final end = (start + limit) < block.length ? start + limit : block.length;
+        final end = (start + limit) < block.length
+            ? start + limit
+            : block.length;
         result.add(block.substring(start, end));
       }
     }
