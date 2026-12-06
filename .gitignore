@@ -39,12 +39,26 @@ app.*.symbols
 # Obfuscation related
 app.*.map.json
 
-# Android Studio will place build artifacts here
+# Android Studio will place build artifacts here. android/ is tracked (the
+# Gradle project), so only generated paths are ignored: a blanket `/android/`
+# silently hid every new file added under it from `git add`. Keystores,
+# key.properties and local.properties stay ignored by android/.gitignore.
 /android/app/debug
 /android/app/profile
 /android/app/release
-/android/
-/linux/
+/android/build/
+/android/app/build/
+/android/.kotlin/
+
+# Signing and provisioning material must never be committed, whatever the
+# directory (see docs/releasing.md). android/.gitignore covers the Android
+# keystore names; these cover the iOS/macOS/desktop equivalents.
+*.jks
+*.keystore
+*.p12
+*.p8
+*.pem
+*.mobileprovision
 
 .env
 
