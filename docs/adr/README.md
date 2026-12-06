@@ -32,3 +32,4 @@
 | [0009](0009-derive-content-sources-once-and-read-capabilities.md) | 「源」是一等对象：注册表给能力与命名空间，启动模式不再被比较 | proposed |
 | [0010](0010-domain-signatures-take-an-opaque-write-scope.md) | 领域签名收不透明的 `WriteScope`，源的 session 类型留在源自己的数据层 | accepted |
 | [0011](0011-new-draft-slot-a-buffer-without-a-row.md) | 新稿槽：一行还不存在时，未保存的文本放哪 | accepted |
+| [0012](0012-runtime-backend-switch-within-compiled-origin-allowlist.md) | 运行时切换后端：只在编译期白名单内切，切换必须显式、先清会话 | accepted |

@@ -88,6 +88,7 @@ Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
 **B. 需要先由 owner 决定形态，代码才有正确形状**
 
 8. 运行时三源切换 vs 构建期选一源发布（影响 env 契约、诊断、发布流程）。
+   **2026-12-05 已决定**（[ADR 0012](adr/0012-runtime-backend-switch-within-compiled-origin-allowlist.md)）：运行时切换，但只能在编译期 `API_ORIGINS` 白名单内切；切换前缓冲落盘、先登出；会话记录自带 origin。实施顺序见 ADR。
 9. 「不配置远端 origin 也能启动」以什么形式成立：放宽启动门禁，还是产出一个 `local` 构建
    （后者不削弱「release 包不能悄悄连错后端」这条既有安全性质）。
    **2026-12-03 更新**：第一半事实上已经成立并被测试钉住（`startupModeFor` 把缺失判成
