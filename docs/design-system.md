@@ -1,6 +1,6 @@
 # 界面设计系统（tokens 与组件）
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-11-19 @ 2a86bb2
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ e33c4d7e
 
 本页是客户端「长什么样」的唯一入口：色板、间距、圆角、线宽、动效、断点，以及
 共用组件的 API 和使用规则。目标是让新增页面**不需要**重新决定这些数字——需要时
@@ -804,8 +804,8 @@ favicon 是同一个记号：
   级 widget 测试，而不是像素比对。
 - **编辑器的结构化页面与私信成员面板仍直接用 `FilledButton` / `OutlinedButton`**
   （另有 `editor_body_field.dart` 的 `SegmentedButton`）。`lib/features` 下当前由
-  `component_usage_guard_test.dart` 统计的确切数是 75 处、28 个文件
-  （`TextButton` 55、`AlertDialog` 7、`FilledButton` 8、`OutlinedButton` 5、
+  `component_usage_guard_test.dart` 统计的确切数是 71 处、26 个文件
+  （`TextButton` 51、`AlertDialog` 7、`FilledButton` 8、`OutlinedButton` 5、
   `ElevatedButton` 0），逐文件配额写在该测试的预算表里，所以这个数字不需要有人
   再去数一遍；`IconButton` 43 处属于上面的封闭清单，不计入。它们的 widget
   测试按 Material 类型查找按钮，所以没有一次性换成 `NoWaveButton`；主题把这几类按钮
@@ -814,6 +814,30 @@ favicon 是同一个记号：
   各 `*Container` 不等于强调色且正文对比度 ≥ 4.5:1。其余页面的主行动、次要行动、
   破坏性行动与重试/空态行动都走 `NoWaveButton`；纯文字动作（`TextButton`）与图标
   动作（`IconButton`）由主题保证 48pt 触控目标与方角。
+
+  守卫保证的是「不涨」，不是「降」：一份冻结预算本身不会自己变少。所以这 71 处
+  按下表分批迁移，每完成一批就从守卫的 `budget` 里删掉对应行，并把这张表的进度
+  一起改掉。顺序按「处数从多到少」排——一个文件里散落十几处，比十个文件里各一处
+  更值得先动，因为前者的测试要改一次而不是十次。真实优先级取决于产品想先改善哪些
+  页面，这张表只是建议。
+
+  | 批次 | 文件 | 处数 | 进度 |
+  | --- | --- | --- | --- |
+  | 1 | `messages/presentation/pages/message_participants_sheet.dart` | 9 | 未开始 |
+  | 2 | `blog/presentation/comments/comment_edit_dialog.dart` | 8 | 未开始 |
+  | 3 | `blog/presentation/editor/notion_import_sheet.dart` | 7 | 未开始 |
+  | 4 | `blog/presentation/pages/publish_queue_page.dart` | 4 | 未开始 |
+  | 5 | `blog/presentation/editor/editor_cover_field.dart` | 4 | 未开始 |
+  | 6 | `user/presentation/widgets/user_media_picker_sheet.dart` | 3 | 未开始 |
+  | 7 | `blog/presentation/pages/search_blog_page.dart` | 3 | 未开始 |
+  | 8 | `blog/presentation/editor/notion_import_report_view.dart` | 3 | 未开始 |
+  | 9 | `blog/presentation/editor/editor_format_toolbar.dart` | 3 | 未开始 |
+  | 10 | 其余 17 个文件 | 24 | 未开始 |
+
+  每批的验收是同一句：这一批的文件不再出现在守卫的 `budget` 表里，页面的 widget
+  测试按 `NoWaveButton` 查找按钮而不是按 Material 类型查找，读屏拿得到
+  `semanticLabel`，按下去时按钮高度不变。
+
 - **间距预算已归零**：`no_magic_numbers_test.dart` 的 `ceiling` 358 → 215 → 142 → 75
   → **0**，`budget` 表现在是空的。路径是：先改与 token 同值但没写 token 的（画面不
   变），再把 12 逐处判成 8 或 16（唯一会动像素的一步），最后把「尺寸」那批要么变成

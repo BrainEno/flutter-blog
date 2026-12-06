@@ -25,6 +25,10 @@ import '../../support/source_files.dart';
 /// with the replacement named. Lowering a number is always welcome - raising
 /// one is the thing this gate exists to make expensive.
 ///
+/// The count in `docs/design-system.md` is checked against this scan, so the
+/// document cannot drift away from the tree. The plan for removing the rest
+/// is the batch table in that document.
+///
 /// Deliberately outside the scan:
 ///
 /// - `IconButton`, because there is no `NoWave` equivalent to reach for. The
@@ -116,6 +120,44 @@ void main() {
           'so either migrate the call site or explain the exception in the '
           'pull request - do not raise a number here.\n'
           '${grown.join('\n')}',
+    );
+  });
+
+  test('the document quotes the count the tree actually has', () {
+    // The design-system document tells a reader how much is left to migrate.
+    // A number that is out of date is worse than no number: it says the
+    // backlog is finished, or that it is larger than it is, and either way
+    // the reader plans against a fact nobody is keeping true.
+    final total = counted.values.fold<int>(
+      0,
+      (sum, found) => sum + found.values.fold<int>(0, (s, n) => s + n),
+    );
+    final document = File('docs/design-system.md').readAsStringSync();
+    final quoted = RegExp(
+      r'确切数是\s*(\d+)\s*处、(\d+)\s*个文件',
+    ).firstMatch(document);
+    expect(
+      quoted,
+      isNotNull,
+      reason:
+          'docs/design-system.md no longer says how many raw Material action '
+          'components are left; the sentence has to name the count and the '
+          'number of files',
+    );
+    expect(
+      int.parse(quoted!.group(1)!),
+      total,
+      reason:
+          'docs/design-system.md says ${quoted.group(1)} places, but the tree '
+          'has $total. Update the sentence in the same commit that changes '
+          'the count.',
+    );
+    expect(
+      int.parse(quoted.group(2)!),
+      counted.length,
+      reason:
+          'docs/design-system.md says ${quoted.group(2)} files, but the tree '
+          'has ${counted.length}.',
     );
   });
 

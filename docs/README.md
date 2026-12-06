@@ -77,7 +77,7 @@
 
 - [冷启动与墨色幕布](startup.md)（contract，最后核对 2026-12-03）：`main` 之后不再 await 的启动顺序、幕布时序与
   原生静态启动图的边界。
-- [界面设计系统](design-system.md)（contract，最后核对 2026-11-19）：色板与间距 token、共用组件目录、无障碍契约。
+- [界面设计系统](design-system.md)（contract，最后核对 2026-12-06）：色板与间距 token、共用组件目录、无障碍契约、Material 行动组件的分批迁移表。
 - [编辑器收敛路线图](editor-architecture-roadmap.md)（contract，最后核对 2026-11-19）：唯一的传统编辑器、Markdown 与
   no-wave blocks 的互转、条件并发，以及本地块编辑原型的移除。
 - [no-wave 传输层](nowave-transport.md)（contract，最后核对 2026-11-16）：URL 组合、响应信封映射与 401 重放决策。
