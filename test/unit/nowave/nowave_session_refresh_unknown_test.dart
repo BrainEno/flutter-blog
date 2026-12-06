@@ -39,6 +39,7 @@ NowaveSessionData _session({
   DateTime? accessExpiresAt,
   bool refreshTokenSpent = false,
 }) => NowaveSessionData(
+  origin: 'https://api.example.invalid',
   userId: 'u1',
   email: 'user@example.invalid',
   accessToken: 'access-1',

@@ -39,6 +39,7 @@ class _Online implements ConnectionChecker {
 }
 
 NowaveSessionData _session() => NowaveSessionData(
+  origin: 'https://api.example.invalid',
   userId: 'author',
   email: 'author@example.invalid',
   accessToken: 'access',

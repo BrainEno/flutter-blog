@@ -13,6 +13,7 @@ class NowaveSessionData {
     required this.accessExpiresAt,
     required this.refreshExpiresAt,
     this.refreshTokenSpent = false,
+    this.origin,
   });
 
   final String userId;
@@ -32,6 +33,15 @@ class NowaveSessionData {
   /// until the user signs in again (#101).
   final bool refreshTokenSpent;
 
+  /// The backend that issued this session, as the storage namespace names it
+  /// (`sessionOriginOf`). A session is only ever restored for the backend it
+  /// belongs to, so a rebuilt app pointed at another server cannot replay the
+  /// token there (ADR 0012).
+  ///
+  /// `null` only on records written before this field existed. Those are never
+  /// attributed to a backend: the session manager discards them (ADR 0012).
+  final String? origin;
+
   /// Copy with the fields that change over a session's lifetime.
   NowaveSessionData copyWith({
     String? userId,
@@ -41,6 +51,7 @@ class NowaveSessionData {
     DateTime? accessExpiresAt,
     DateTime? refreshExpiresAt,
     bool? refreshTokenSpent,
+    String? origin,
   }) {
     return NowaveSessionData(
       userId: userId ?? this.userId,
@@ -50,6 +61,7 @@ class NowaveSessionData {
       accessExpiresAt: accessExpiresAt ?? this.accessExpiresAt,
       refreshExpiresAt: refreshExpiresAt ?? this.refreshExpiresAt,
       refreshTokenSpent: refreshTokenSpent ?? this.refreshTokenSpent,
+      origin: origin ?? this.origin,
     );
   }
 
@@ -61,6 +73,7 @@ class NowaveSessionData {
     'accessExpiresAt': accessExpiresAt.toIso8601String(),
     'refreshExpiresAt': refreshExpiresAt.toIso8601String(),
     'refreshTokenSpent': refreshTokenSpent,
+    'origin': origin,
   };
 
   static NowaveSessionData fromJson(Map<String, dynamic> map) =>
@@ -76,6 +89,7 @@ class NowaveSessionData {
             DateTime.tryParse(map['refreshExpiresAt'] as String? ?? '') ??
             DateTime.fromMillisecondsSinceEpoch(0),
         refreshTokenSpent: map['refreshTokenSpent'] as bool? ?? false,
+        origin: map['origin'] as String?,
       );
 }
 

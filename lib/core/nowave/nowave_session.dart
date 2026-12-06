@@ -11,12 +11,29 @@ import 'package:belog/core/nowave/session/session_generation.dart';
 import 'package:belog/core/nowave/session/session_identity.dart';
 import 'package:belog/core/nowave/session/session_store.dart';
 import 'package:belog/core/nowave/session/single_flight.dart';
+import 'package:belog/core/storage/backend_key.dart';
 import 'package:belog/core/utils/app_logger.dart';
 
 export 'package:belog/core/nowave/session/auth_status.dart';
 export 'package:belog/core/nowave/session/session_data.dart';
 export 'package:belog/core/nowave/session/session_identity.dart';
 export 'package:belog/core/nowave/session/session_store.dart';
+
+/// The backend identity a session is bound to: the value the storage
+/// namespace uses for the same base URL ([backendKeyOf]), so a session and the
+/// rows it belongs with are scoped by one rule (ADR 0002, ADR 0012).
+///
+/// A base URL that rule rejects falls back to its text. That cannot match a
+/// stored origin, so the binding can only become stricter, never looser. The
+/// composition root parses its origin before any client exists, so the
+/// fallback is reached only by test fixtures.
+String sessionOriginOf(Uri baseUrl) {
+  try {
+    return backendKeyOf(baseUrl);
+  } on ArgumentError {
+    return baseUrl.toString();
+  }
+}
 
 /// Owns the no-wave session lifecycle: adopting token pairs from
 /// login/register, rotating the refresh token, and broadcasting
@@ -105,7 +122,8 @@ class NowaveSessionManager
     _identityChanges.add(null);
     try {
       final restored = await _storeQueue.run(_store.read);
-      if (_generation.isCurrent(generation)) _session = restored;
+      final bound = await _bindToThisBackend(restored);
+      if (_generation.isCurrent(generation)) _session = bound;
     } catch (e, stackTrace) {
       AppLogger.error(
         'restoring the persisted session failed',
@@ -114,6 +132,30 @@ class NowaveSessionManager
       );
       if (_generation.isCurrent(generation)) _session = null;
     }
+  }
+
+  /// Keeps a restored session only when this build's backend issued it.
+  ///
+  /// A record without an origin predates the binding, and nothing in it says
+  /// which backend issued it. Attributing it to the current build would be a
+  /// guess, and a wrong guess is exactly the replay this check exists to stop,
+  /// so it is discarded instead: the cost is one sign-in. A record for another
+  /// origin is discarded the same way. The local copy is cleared before this
+  /// returns; if the clear fails, the exception reaches [restore], which leaves
+  /// the session unloaded. Nothing is ever loaded on a mismatch (ADR 0012).
+  Future<NowaveSessionData?> _bindToThisBackend(
+    NowaveSessionData? restored,
+  ) async {
+    if (restored == null) return null;
+    if (restored.origin == sessionOriginOf(_client.baseUrl)) return restored;
+    AppLogger.error(
+      restored.origin == null
+          ? 'discarding a session saved before sessions named their backend; '
+              'sign in again'
+          : 'discarding a session that belongs to another backend',
+    );
+    await _storeQueue.run(_store.clear);
+    return null;
   }
 
   /// Stores a fresh token pair from `/auth/login` or `/auth/register`.
@@ -136,6 +178,7 @@ class NowaveSessionManager
       refreshToken: tokens.refreshToken,
       accessExpiresAt: tokens.accessExpiresAt,
       refreshExpiresAt: tokens.refreshExpiresAt,
+      origin: sessionOriginOf(_client.baseUrl),
     );
     _identityChanges.add(null);
     return _persist();
