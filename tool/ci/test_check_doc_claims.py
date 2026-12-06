@@ -515,5 +515,247 @@ class DocumentationClaimCheckTest(unittest.TestCase):
         )
 
 
+class WorkflowJobNameCheckTest(unittest.TestCase):
+    """A document that names a CI job has to name one that exists (#440).
+
+    `docs/troubleshooting.md` once sent a newcomer to
+    `.github/workflows/flutter-test.yml` and named three jobs that were all
+    spelled differently from the real ones. The sentence was in the document
+    for people new to the project, and every piece of evidence it offered
+    pointed at something that was not there.
+    """
+
+    def setUp(self) -> None:
+        self._tmp = TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        (self.root / "docs").mkdir()
+        (self.root / "lib").mkdir()
+        (self.root / ".github" / "workflows").mkdir(parents=True)
+        self.write("README.md", "# Project\n")
+        self.write("lib/example.dart", "void main() {}\n")
+        self.write("scripts/run_android.cmd", "@echo off\n")
+        self.write("docs/README.md", f"# Docs\n\n{STATUS}\n[Guide](guide.md)\n")
+        self.write(
+            "docs/guide.md",
+            f"# Guide\n\n{STATUS}\nThe implementation is `lib/example.dart`.\n",
+        )
+        self.write(
+            ".github/workflows/ci.yml",
+            "name: CI\non: [push]\njobs:\n"
+            "  agent-contract:\n    runs-on: ubuntu-latest\n"
+            "  analyze:\n    runs-on: ubuntu-latest\n"
+            "  test:\n    runs-on: ubuntu-latest\n",
+        )
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def write(self, relative: str, content: str) -> None:
+        path = self.root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+
+    def run_check(self) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["bash", str(SCRIPT), "--root", str(self.root)],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+
+    def test_a_job_name_that_no_workflow_defines_is_reported(self) -> None:
+        # The exact error F-017 was: `flutter-analyze` for a job called
+        # `analyze`.
+        self.write(
+            "docs/guide.md",
+            f"# Guide\n\n{STATUS}\n"
+            "The `flutter-analyze` job runs on every pull request.\n",
+        )
+
+        result = self.run_check()
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("names the job `flutter-analyze`", result.stderr)
+        self.assertIn("no workflow in .github/workflows defines it", result.stderr)
+
+    def test_a_job_list_naming_a_missing_job_is_reported(self) -> None:
+        # The other shape: a parenthesised list of job names, which is how the
+        # troubleshooting document writes it.
+        self.write(
+            "docs/guide.md",
+            f"# Guide\n\n{STATUS}\n"
+            "The workflow has three jobs (`agent-contract`, `analyze`,\n"
+            "  `flutter-test`).\n",
+        )
+
+        result = self.run_check()
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("names the job `flutter-test`", result.stderr)
+
+    def test_the_real_job_names_are_accepted(self) -> None:
+        self.write(
+            "docs/guide.md",
+            f"# Guide\n\n{STATUS}\n"
+            "The workflow has three jobs (`agent-contract`, `analyze`,\n"
+            "  `test`).\n",
+        )
+
+        result = self.run_check()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_a_backticked_word_that_is_not_a_job_is_untouched(self) -> None:
+        # The context is what makes the rule decidable. An environment
+        # variable, a script path and a Flutter version are backticked words
+        # that are not job names, and the rule must not chase them.
+        self.write(
+            "docs/guide.md",
+            f"# Guide\n\n{STATUS}\n"
+            "Set `PUB_HOSTED_URL` before running `scripts/run_android.cmd`; the "
+            "workflow uses `FLUTTER_VERSION`.\n",
+        )
+
+        result = self.run_check()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_a_tree_without_workflows_is_untouched(self) -> None:
+        # A minimal fixture tree has no workflows, so there is no job list to
+        # compare against and the rule keeps out of the way.
+        (self.root / ".github" / "workflows" / "ci.yml").unlink()
+        self.write(
+            "docs/guide.md",
+            f"# Guide\n\n{STATUS}\n"
+            "The `flutter-analyze` job runs on every pull request.\n",
+        )
+
+        result = self.run_check()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+
+class ArtifactAndThresholdCheckTest(unittest.TestCase):
+    """The numbers a document quotes about a build have to be the ones the
+    build uses (#440)."""
+
+    def setUp(self) -> None:
+        self._tmp = TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        (self.root / "docs").mkdir()
+        (self.root / "lib").mkdir()
+        (self.root / "tool" / "ci").mkdir(parents=True)
+        (self.root / "tool" / "mobile").mkdir(parents=True)
+        self.write("README.md", "# Project\n")
+        self.write("lib/example.dart", "void main() {}\n")
+        self.write("docs/README.md", f"# Docs\n\n{STATUS}\n[Guide](guide.md)\n")
+        self.write(
+            "docs/guide.md",
+            f"# Guide\n\n{STATUS}\nThe implementation is `lib/example.dart`.\n",
+        )
+        self.write(
+            "tool/mobile/artifact_metadata.py",
+            "with (directory / 'SHA256SUMS.txt').open('x') as stream:\n"
+            "    pass\n"
+            "with (directory / 'BUILD-INFO.txt').open('x') as stream:\n"
+            "    pass\n",
+        )
+        self.write(
+            "tool/ci/coverage_threshold.json",
+            '{\n  "minimum_line_coverage": 85,\n'
+            '  "exclude": ["lib/l10n/app_localizations*.dart"]\n}\n',
+        )
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def write(self, relative: str, content: str) -> None:
+        path = self.root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+
+    def run_check(self) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["bash", str(SCRIPT), "--root", str(self.root)],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+
+    def test_an_artifact_file_name_the_script_does_not_write_is_reported(
+        self,
+    ) -> None:
+        # The document tells a person which file inside the downloaded ZIP
+        # carries the checksums. A renamed file leaves them looking at a ZIP
+        # with nothing in it.
+        self.write(
+            "docs/guide.md",
+            f"# Guide\n\n{STATUS}\n"
+            "`SHA256SUMS.txt` checks the download; `BUILD-METADATA.txt` says "
+            "what the build was.\n",
+        )
+
+        result = self.run_check()
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("names the artifact file `BUILD-METADATA.txt`", result.stderr)
+        self.assertIn(
+            "tool/mobile/artifact_metadata.py writes BUILD-INFO.txt, SHA256SUMS.txt",
+            result.stderr,
+        )
+
+    def test_the_artifact_file_names_the_script_writes_are_accepted(self) -> None:
+        self.write(
+            "docs/guide.md",
+            f"# Guide\n\n{STATUS}\n"
+            "`SHA256SUMS.txt` checks the download; `BUILD-INFO.txt` says what "
+            "the build was.\n",
+        )
+
+        result = self.run_check()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_a_coverage_floor_that_does_not_match_the_json_is_reported(self) -> None:
+        self.write(
+            "docs/guide.md",
+            f"# Guide\n\n{STATUS}\n"
+            "The coverage floor is **60%** of lines.\n",
+        )
+
+        result = self.run_check()
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("says the coverage floor is 60%", result.stderr)
+        self.assertIn(
+            "tool/ci/coverage_threshold.json records minimum_line_coverage 85",
+            result.stderr,
+        )
+
+    def test_the_coverage_floor_that_matches_the_json_is_accepted(self) -> None:
+        self.write(
+            "docs/guide.md",
+            f"# Guide\n\n{STATUS}\n"
+            "The coverage floor is **85%** of lines.\n",
+        )
+
+        result = self.run_check()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_a_percentage_that_is_not_a_coverage_floor_is_untouched(self) -> None:
+        # The rule is about the floor, not about every percentage in the
+        # documentation.
+        self.write(
+            "docs/guide.md",
+            f"# Guide\n\n{STATUS}\n"
+            "The battery lasts 90% longer than the previous release.\n",
+        )
+
+        result = self.run_check()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

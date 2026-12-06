@@ -81,12 +81,15 @@ class ArticleTagLabel extends StatelessWidget {
           // still answers the touch, and the focus still answers the key.
           sink: false,
           child: ConstrainedBox(
-            // The target is at least a target wide, and the chip sits on its
-            // start edge rather than in the middle of it: a short label is
-            // narrower than the target, and the title under it starts at the
-            // gutter. The pressable would otherwise centre the chip in the
-            // padded target it draws around it.
-            constraints: const BoxConstraints(minWidth: NoWaveSizes.tapTarget),
+            // The target is a full target, wide and high: the chip sits on
+            // its start edge rather than in the middle of it, because a short
+            // label is narrower than the target and the title under it starts
+            // at the gutter. The pressable would otherwise centre the chip in
+            // the padded target it draws around it.
+            constraints: const BoxConstraints(
+              minWidth: NoWaveSizes.tapTarget,
+              minHeight: NoWaveSizes.tapTarget,
+            ),
             child: Align(
               // The width factor keeps the label from filling a row it is
               // sharing: the target is as wide as it needs to be, and no

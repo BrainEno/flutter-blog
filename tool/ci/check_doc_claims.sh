@@ -21,6 +21,7 @@ fi
 python3 - "$root" <<'PY'
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -398,6 +399,184 @@ for document in live_documents:
                 problems.append(
                     f"{relative}:{line_number}: referenced path does not exist: {raw_path}"
                 )
+
+# The names of CI jobs are facts the documents repeat, and a wrong one sends
+# a reader to look for a job that has never existed. `docs/troubleshooting.md`
+# once named `flutter-test.yml` - a workflow file this repository has never
+# had - and three jobs that were all spelled differently from the real ones
+# (`flutter-test` for `test`, `flutter-analyze` for `analyze`,
+# `android-release-check` for `android-release`). The sentence was in a
+# document for people new enough to the project to need it, and the
+# conclusion it supported was right while every piece of evidence for it
+# pointed at nothing.
+#
+# The rule reads the job names out of the workflows and compares them with
+# the names the documents use in a job context. The context is what makes
+# this decidable: a document says "the `analyze` job" or lists job names in
+# parentheses after the word "job", and only names in that position are
+# claims about a job. A backticked word anywhere else - an environment
+# variable, a script path, a Flutter version - is not a job name and is not
+# checked here.
+#
+# The workflow file itself is checked by the path rule above, so a document
+# cannot name a workflow that does not exist either. What is added here is the
+# name inside the workflow.
+workflows_dir = root / ".github" / "workflows"
+if workflows_dir.is_dir():
+    job_names: set[str] = set()
+    for workflow in sorted(workflows_dir.glob("*.yml")):
+        source = workflow.read_text(encoding="utf-8")
+        in_jobs = False
+        for line in source.splitlines():
+            # `jobs:` opens the mapping; a key at two-space indentation under
+            # it is a job. The indentation check is what keeps `on:`,
+            # `permissions:` and `env:` out of the job list.
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            if re.match(r"^jobs:\s*$", stripped):
+                in_jobs = True
+                continue
+            if in_jobs:
+                match = re.match(r"^ {2}([A-Za-z0-9_-]+):\s*$", line)
+                if match:
+                    job_names.add(match.group(1))
+                elif line.startswith("  ") and not line.startswith("   "):
+                    # Back to two-space indentation but not a key: the end of
+                    # the `jobs:` mapping.
+                    in_jobs = False
+
+    if job_names:
+        # Three shapes cover how the documents actually write it: a name
+        # followed by the word ("the `analyze` job"), a name after the word
+        # ("作业 `analyze`"), and a parenthesised list of names after the word
+        # ("the 6 jobs (`a`, `b`)"). The list form is allowed to wrap across
+        # lines, which is how the troubleshooting document writes it.
+        name_then_word = re.compile(
+            r"`([A-Za-z0-9_-]+)`\s*(?:作业|jobs?)\b",
+            re.IGNORECASE,
+        )
+        word_then_name = re.compile(
+            r"(?:作业|jobs?)\s*`([A-Za-z0-9_-]+)`",
+            re.IGNORECASE,
+        )
+        job_list = re.compile(
+            r"(?:作业|jobs?)\s*[（(]\s*`([A-Za-z0-9_-]+)`"
+            r"(?:\s*[,、，]\s*`[A-Za-z0-9_-]+`)*\s*[)）]",
+            re.IGNORECASE | re.DOTALL,
+        )
+
+        def looks_like_a_job(name: str) -> bool:
+            # An environment variable is a backticked name too, and one that
+            # a sentence about a workflow might well carry ("the workflow uses
+            # `FLUTTER_VERSION`"). Those are not job claims, so they are not
+            # checked here.
+            return not (name.isupper() and "_" in name)
+
+        for document in live_documents + [root / "AGENTS.md"]:
+            if not document.exists():
+                continue
+            relative = document.relative_to(root).as_posix()
+            source = document.read_text(encoding="utf-8")
+            claimed: list[tuple[str, int]] = []
+            for pattern in (name_then_word, word_then_name):
+                for match in pattern.finditer(source):
+                    if looks_like_a_job(match.group(1)):
+                        claimed.append(
+                            (match.group(1), source[: match.start()].count("\n") + 1)
+                        )
+            for match in job_list.finditer(source):
+                for name in re.findall(r"`([A-Za-z0-9_-]+)`", match.group(0)):
+                    claimed.append(
+                        (name, source[: match.start()].count("\n") + 1)
+                    )
+            for name, line_number in claimed:
+                if name not in job_names:
+                    problems.append(
+                        f"{relative}:{line_number}: names the job `{name}`, but no "
+                        f"workflow in .github/workflows defines it. Known jobs: "
+                        f"{', '.join(sorted(job_names))}"
+                    )
+
+# The names of the files that sit next to a mobile artifact are facts the
+# documents repeat, because the document is what tells a person which file
+# inside the downloaded ZIP carries the checksums and which one says what the
+# build was. A renamed file leaves the document describing a ZIP that has
+# nothing in it.
+#
+# The names are read out of the script that writes them, so the script stays
+# the place that decides and the document stays the place that describes.
+#
+# The family is what makes the check decidable: the script names its output
+# in the shouting hyphenated style of a checksum or a build stamp
+# (`SHA256SUMS.txt`, `BUILD-INFO.txt`), and that style is the signal that a
+# backticked `.txt` name in a document is a claim about an artifact file. A
+# log or a fixture would be named in lower case, and is left alone.
+artifact_script = root / "tool" / "mobile" / "artifact_metadata.py"
+if artifact_script.exists():
+    script_source = artifact_script.read_text(encoding="utf-8")
+    produced = set(
+        re.findall(r"directory\s*/\s*'([^']+\.txt)'", script_source)
+    )
+    if produced:
+        artifact_name = re.compile(r"`([A-Z][A-Z0-9-]*\.txt)`")
+        for document in live_documents + [root / "AGENTS.md"]:
+            if not document.exists():
+                continue
+            relative = document.relative_to(root).as_posix()
+            source = document.read_text(encoding="utf-8")
+            for line_number, line in enumerate(source.splitlines(), 1):
+                for name in artifact_name.findall(line):
+                    if name in produced:
+                        continue
+                    problems.append(
+                        f"{relative}:{line_number}: names the artifact file "
+                        f"`{name}`, but tool/mobile/artifact_metadata.py writes "
+                        f"{', '.join(sorted(produced))}"
+                    )
+
+# The coverage floor is a number the documents repeat and a reviewer checks
+# against the file the gate reads. A threshold that moved and a document that
+# did not move with it tells a reader the floor is lower than it is, and the
+# person who trusts it stops caring about the gap.
+#
+# The threshold lives in JSON, so the JSON is the source of truth and the
+# documents are compared against it. The document has to say the number
+# somewhere; a document that only points at the file is not wrong, and is
+# not checked.
+coverage_file = root / "tool" / "ci" / "coverage_threshold.json"
+if coverage_file.exists():
+    try:
+        coverage_config = json.loads(coverage_file.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        coverage_config = {}
+    floor = coverage_config.get("minimum_line_coverage")
+    if isinstance(floor, int):
+        # A percentage written next to the words that name the floor. The
+        # number has to be there; "the floor in the JSON" is not a claim the
+        # gate can check, and the file is cited by path anyway. The gap
+        # between the words and the number may hold a line break - the
+        # Chinese sentence puts the number in the next clause - so it is
+        # matched across lines but never across another number.
+        floor_claim = re.compile(
+            r"(?:最低行覆盖率|coverage floor|line coverage floor|minimum line "
+            r"coverage|minimum_line_coverage)[^0-9%]{0,60}?(\d{1,3})\s*%",
+            re.IGNORECASE,
+        )
+        for document in live_documents:
+            if not document.exists():
+                continue
+            relative = document.relative_to(root).as_posix()
+            source = document.read_text(encoding="utf-8")
+            for match in floor_claim.finditer(source):
+                claimed = int(match.group(1))
+                if claimed != floor:
+                    line_number = source[: match.start()].count("\n") + 1
+                    problems.append(
+                        f"{relative}:{line_number}: says the coverage floor is "
+                        f"{claimed}%, but tool/ci/coverage_threshold.json "
+                        f"records minimum_line_coverage {floor}"
+                    )
 
 if problems:
     print("\n".join(problems), file=sys.stderr)

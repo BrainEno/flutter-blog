@@ -88,9 +88,12 @@ class ArticleCategoryLabel extends StatelessWidget {
           // pressed, but it answers the touch with the same wash.
           sink: false,
           child: ConstrainedBox(
-            // The target is at least a target wide, and the plate sits on
-            // its start edge rather than in the middle of it.
-            constraints: const BoxConstraints(minWidth: NoWaveSizes.tapTarget),
+            // The target is a full target, wide and high, and the plate sits
+            // on its start edge rather than in the middle of it.
+            constraints: const BoxConstraints(
+              minWidth: NoWaveSizes.tapTarget,
+              minHeight: NoWaveSizes.tapTarget,
+            ),
             child: Align(
               // The width factor keeps the label from filling a row it is
               // sharing: the target is as wide as it needs to be, and no

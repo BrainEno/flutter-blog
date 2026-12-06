@@ -133,9 +133,7 @@ void main() {
       (sum, found) => sum + found.values.fold<int>(0, (s, n) => s + n),
     );
     final document = File('docs/design-system.md').readAsStringSync();
-    final quoted = RegExp(
-      r'确切数是\s*(\d+)\s*处、(\d+)\s*个文件',
-    ).firstMatch(document);
+    final quoted = RegExp(r'确切数是\s*(\d+)\s*处、(\d+)\s*个文件').firstMatch(document);
     expect(
       quoted,
       isNotNull,
