@@ -151,7 +151,7 @@ class NowaveSessionManager
     AppLogger.error(
       restored.origin == null
           ? 'discarding a session saved before sessions named their backend; '
-              'sign in again'
+                'sign in again'
           : 'discarding a session that belongs to another backend',
     );
     await _storeQueue.run(_store.clear);

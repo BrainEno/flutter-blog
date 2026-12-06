@@ -147,10 +147,7 @@ void main() {
   });
 
   test('sessionOriginOf follows the storage namespace and never throws', () {
-    expect(
-      sessionOriginOf(Uri.parse('https://api.example.invalid/')),
-      _origin,
-    );
+    expect(sessionOriginOf(Uri.parse('https://api.example.invalid/')), _origin);
     expect(sessionOriginOf(Uri.parse('https://api.example.invalid')), _origin);
     // No scheme or authority: the namespace rule rejects it, the fallback
     // returns its text, and that text cannot equal a stored origin.
