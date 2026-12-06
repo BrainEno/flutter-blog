@@ -59,6 +59,23 @@ jobs:
         run: python3 tool/ci/check_dart_symbols.py --root .
       - name: Test release validation rules
         run: python3 -m unittest discover -s tool/release -p 'test_*.py' -v
+      - name: Report document anchors that disagree with their issue
+        # An issue number in a document stops saying what it points at once
+        # the issue is closed: `#377` reads the same whether it names a
+        # shipped fix or work still waiting. This asks GitHub which of the
+        # anchors are closed and reports the lines that say the opposite.
+        #
+        # It reports and does not fail. The meaning of a number depends on
+        # the state of an issue on another site, and a gate that goes red
+        # over that is a gate people learn to ignore. `--strict` is there
+        # for the day this repository wants the rule enforced.
+        #
+        # `GITHUB_TOKEN` is read-only and is enough for the public
+        # repository; the step is skipped when the token is unavailable
+        # rather than failing the run.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tool/ci/check_doc_anchors.py --root .
       - name: Test 16 KiB ELF validation
         run: python3 -m unittest discover -s tool/ci -p 'test_check*.py' -v
       - name: Check whitespace errors
