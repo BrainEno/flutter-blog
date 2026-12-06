@@ -105,8 +105,13 @@ mixin TaxonomyArticlesFlow<TState> {
   ) async {
     emit(taxonomyLoadingState());
 
-    var taxonomy = resolved;
-    if (taxonomy == null) {
+    // The taxonomy is a `final` local rather than a `var` that is assigned
+    // in a branch: a variable that may hold null is not narrowed by the
+    // code that assigns it, so the two would have to be read apart.
+    final TaxonomyRef taxonomy;
+    if (resolved != null) {
+      taxonomy = resolved;
+    } else {
       final answer = await resolveTaxonomyAddress(address);
       Failure? resolveFailure;
       TaxonomyRef? found;

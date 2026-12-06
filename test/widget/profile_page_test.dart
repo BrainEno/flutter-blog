@@ -587,11 +587,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     // Both badges show 5. The exact one may say "5"; the approximate one
     // may not.
-    final harness = _Harness(
-      _user(),
-      unread: 5,
-      messageUnreadCounts: [5],
-    );
+    final harness = _Harness(_user(), unread: 5, messageUnreadCounts: [5]);
     addTearDown(harness.dispose);
     try {
       await harness.pump(tester);

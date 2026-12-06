@@ -37,10 +37,7 @@ class _Identity implements NowaveSessionIdentity {
 /// A badge over a number the test decides, standing in for the two real
 /// ones: the exact server count and the approximate conversation sum.
 class _CountCubit extends AccountScopedCountCubit {
-  _CountCubit({
-    required super.identity,
-    required this.counts,
-  }) : super();
+  _CountCubit({required super.identity, required this.counts}) : super();
 
   /// What the count is, per account.
   final Map<String, int> counts;

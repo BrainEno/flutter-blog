@@ -25,10 +25,8 @@ import 'package:fpdart/fpdart.dart';
 /// The reading, the account fence and the refresh rules are shared with the
 /// message badge - see [AccountScopedCountCubit].
 class NotificationBadgeCubit extends AccountScopedCountCubit {
-  NotificationBadgeCubit({
-    required this.repository,
-    required super.identity,
-  }) : super() {
+  NotificationBadgeCubit({required this.repository, required super.identity})
+    : super() {
     // The repository is assigned by now, so the badge can read the count.
     start();
   }

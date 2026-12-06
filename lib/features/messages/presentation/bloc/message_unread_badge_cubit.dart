@@ -25,10 +25,8 @@ import 'package:fpdart/fpdart.dart';
 /// session fence and request generation prevent stale responses from leaking
 /// across accounts or overwriting a newer refresh.
 class MessageUnreadBadgeCubit extends AccountScopedCountCubit {
-  MessageUnreadBadgeCubit({
-    required this.repository,
-    required super.identity,
-  }) : super() {
+  MessageUnreadBadgeCubit({required this.repository, required super.identity})
+    : super() {
     // The repository is assigned by now, so the badge can read the count.
     start();
   }
@@ -41,19 +39,16 @@ class MessageUnreadBadgeCubit extends AccountScopedCountCubit {
       fence: fence,
       limit: MessageInboxCubit.pageLimit,
     );
-    return result.fold(
-      (failure) => Left(failure),
-      (conversations) {
-        final unreadCount = conversations
-            .take(MessageInboxCubit.pageLimit)
-            .fold<int>(
-              0,
-              (total, conversation) =>
-                  total +
-                  (conversation.unreadCount < 0 ? 0 : conversation.unreadCount),
-            );
-        return Right(unreadCount);
-      },
-    );
+    return result.fold((failure) => Left(failure), (conversations) {
+      final unreadCount = conversations
+          .take(MessageInboxCubit.pageLimit)
+          .fold<int>(
+            0,
+            (total, conversation) =>
+                total +
+                (conversation.unreadCount < 0 ? 0 : conversation.unreadCount),
+          );
+      return Right(unreadCount);
+    });
   }
 }
