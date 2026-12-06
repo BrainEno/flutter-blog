@@ -245,6 +245,16 @@ def find_unused_imports(libraries: dict[str, Library], root: Path) -> list[str]:
         seen.add(rel)
         library = libraries[rel]
         names = set(library.declared)
+        # A `part` shares its owner's namespace, so the names a part declares
+        # are part of what the owner exposes. Leaving them out here makes a
+        # correct import look unused: `blog_upload_bloc.dart` declares no
+        # event of its own, and every event lives in its part file.
+        for part_uri in library.parts:
+            target = (library.path.parent / part_uri).resolve()
+            for other_rel, other in libraries.items():
+                if other.path == target:
+                    names |= other.declared
+                    break
         for uri, _clause in library.exports:
             target = resolve(uri, root)
             if target is None:

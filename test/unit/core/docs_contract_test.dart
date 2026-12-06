@@ -65,6 +65,9 @@ const _externalReferences = <String, List<String>>{
   // A path the document is correcting; the real one is named next to it.
   'docs/notion-content-source-assessment.md': [
     'domain/entities/write_scope.dart',
+    // The local configuration file a developer creates before the app can
+    // start; CI writes its own copy into the checkout.
+    'env.json',
   ],
   // The removed Isar build config, and a file in the `sqlite3` package.
   'docs/sqlite-storage.md': ['build.yaml', 'sqlite3.dart'],

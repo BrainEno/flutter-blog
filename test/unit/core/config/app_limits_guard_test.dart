@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/source_files.dart';
+import '../../../support/source_files.dart';
 
 /// Keeps every page size and row cap in one place (#425).
 ///
@@ -121,12 +121,15 @@ void main() {
           'These aliases point at nothing: ${broken.join(', ')}. Add the entry '
           'to AppLimits or fix the name.',
     );
-    // A scan that stopped seeing aliases would pass forever, so the count is
-    // asserted too: it is the number of names that are still in use.
+    // There is deliberately no floor on how many aliases exist. The number
+    // only ever goes down - an alias is a name kept while its call sites
+    // move, and a call site that has moved needs no alias - so a floor would
+    // fail the tree for doing the right thing. The scan's ability to see an
+    // alias is asserted by the fixture in the test below instead.
     expect(
-      aliases.length,
-      greaterThanOrEqualTo(20),
-      reason: 'the alias scan only found ${aliases.length} aliases',
+      aliases.keys.every((name) => name.isNotEmpty),
+      isTrue,
+      reason: 'an alias was found with no name',
     );
   });
 

@@ -49,6 +49,14 @@ jobs:
         # Notion import domain and between the router and two pages were
         # invisible to every gate until this one existed (#439).
         run: python3 tool/ci/check_dart_imports.py --root .
+      - name: Check Dart symbol scope
+        # Breaking a cycle means removing an import, and the name that
+        # import carried goes with it. `notion_csv.dart` read four helpers
+        # from `notion_values.dart` by way of `notion_markdown.dart`, and
+        # the one edge that connected them was the edge the cycle had to go.
+        # The analyzer reports that as a wall of undefined names; this
+        # reports the file and the name, which is a thing to act on.
+        run: python3 tool/ci/check_dart_symbols.py --root .
       - name: Test release validation rules
         run: python3 -m unittest discover -s tool/release -p 'test_*.py' -v
       - name: Test 16 KiB ELF validation

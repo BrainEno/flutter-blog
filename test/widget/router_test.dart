@@ -104,6 +104,7 @@ import 'package:belog/features/user/presentation/pages/author_relationships_page
 import 'package:belog/features/user/presentation/pages/profile_page.dart';
 import 'package:belog/router/app_router.dart';
 import 'package:belog/router/read_aloud_route_observers.dart';
+import 'package:belog/router/route_observers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';

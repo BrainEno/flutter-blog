@@ -112,12 +112,13 @@ abstract final class AppLimits {
 
   // --- Feed paging --------------------------------------------------------
   //
-  // The three list routes the API paginates. They are separate constants
-  // because the API defaults them separately, and a reader who compares a
-  // category page with a tag page should not see a different number of
-  // articles on each without a reason. The API caps `limit` at 100 and offers
-  // no total, so "a full page" is the only end-of-list signal these routes
-  // have.
+  // The four list routes the API paginates: the home feed, an author's
+  // articles, a category's articles and a tag's articles. They are separate
+  // constants because the API defaults them separately, and a reader who
+  // compares a category page with a tag page should not see a different
+  // number of articles on each without a reason. The API caps `limit` at 100
+  // and offers no total, so "a full page" is the only end-of-list signal
+  // these routes have.
 
   /// One page of the home feed.
   static const int blogPageSize = 10;
