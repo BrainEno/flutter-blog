@@ -20,11 +20,11 @@ lib/
 │   ├── startup/           # 启动失败兜底界面（依赖初始化抛错时）
 │   ├── storage/           # Drift/SQLite：建表、迁移与原始行读写（Isar 已于 #107 移除）
 │   ├── theme/             # 主题与 ThemeBloc
-│   ├── usecase/           # UseCase 抽象
+│   ├── usecases/          # UseCase 抽象
 │   └── utils/             # AppLogger、重试、Snackbar、分享/深链解析等
 ├── features/
 │   ├── auth/              # 登录注册（no-wave /auth/*）
-│   ├── blog/              # 文章域：datasources / repository / usecases / blocs / pages
+│   ├── blog/              # 文章域：datasources / repositories / usecases / bloc / pages
 │   └── user/              # 个人资料
 ├── l10n/                  # ARB 目录（中文/英文）+ 生成物（git 忽略，pub get 生成）
 ├── router/                # go_router 路由（页面级 bloc 随页面创建销毁）；路径与跳转地址集中在 route_paths.dart（#295）
@@ -33,6 +33,13 @@ lib/
 
 关键约定：
 
+- **目录名只有一种拼法**（#420）：层目录用复数或单数各一个名字——`usecases`、
+  `repositories`、`bloc`——不再同时存在 `usecase`/`usecases`、
+  `repository`/`repositories`、`bloc`/`blocs`。每个 feature 的每层只有**一个根**：
+  `presentation/bloc/` 在 `presentation/` 之下，不会再有 `features/user/bloc/`
+  这样的第二个根。一个 feature 可以按业务域再分组（`domain/authoring/`、
+  `data/notion_import/`），那不归这条管。`tool/ci/check_dir_layout.py` 按白名单
+  检查这条规则。
 - **数据流向**：UI → Bloc → Usecase → Repository（`Either<Failure, T>`）→
   Datasource。Repository 是唯一把异常翻译成 `Failure` 的地方。
 - **文章后端与 Notion bundle**：文章列表、详情、互动与发布仍由 no-wave `apps/api`

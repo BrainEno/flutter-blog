@@ -10,7 +10,7 @@ import 'package:belog/core/l10n/failure_l10n.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/utils/show_snackbar.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
-import 'package:belog/features/blog/presentation/blocs/blog_liked/blog_liked_bloc.dart';
+import 'package:belog/features/blog/presentation/bloc/blog_liked/blog_liked_bloc.dart';
 import 'package:belog/features/blog/presentation/widgets/blog_grid_item.dart';
 import 'package:belog/features/blog/presentation/widgets/blog_grid_skeleton.dart';
 import 'package:belog/router/route_observers.dart';

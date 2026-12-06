@@ -6,10 +6,10 @@ import 'package:belog/features/blog/data/datasources/blog_local_data_source.dart
 import 'package:belog/features/blog/data/datasources/blog_remote_data_source.dart';
 import 'package:belog/features/blog/data/models/blog_model.dart';
 import 'package:belog/features/blog/data/repositories/blog_repository_impl.dart';
-import 'package:belog/features/blog/domain/usecase/get_user_liked_blogs.dart';
-import 'package:belog/features/blog/domain/usecase/is_blog_liked.dart';
-import 'package:belog/features/blog/domain/usecase/toggle_like_blog.dart';
-import 'package:belog/features/blog/presentation/blocs/blog_liked/blog_liked_bloc.dart';
+import 'package:belog/features/blog/domain/usecases/get_user_liked_blogs.dart';
+import 'package:belog/features/blog/domain/usecases/is_blog_liked.dart';
+import 'package:belog/features/blog/domain/usecases/toggle_like_blog.dart';
+import 'package:belog/features/blog/presentation/bloc/blog_liked/blog_liked_bloc.dart';
 import 'package:belog/features/blog/presentation/pages/saved_blogs_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';

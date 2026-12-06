@@ -8,9 +8,9 @@ import 'package:belog/features/blog/domain/notion_import/notion_import.dart';
 import 'package:belog/features/blog/domain/repositories/blog_draft_store.dart';
 import 'package:belog/features/blog/domain/repositories/publish_queue_drainer.dart';
 import 'package:belog/features/blog/domain/repositories/publish_queue_store.dart';
-import 'package:belog/features/blog/domain/usecase/get_blog_by_id.dart';
-import 'package:belog/features/blog/domain/usecase/get_categories.dart';
-import 'package:belog/features/blog/domain/usecase/upload_article_image.dart';
+import 'package:belog/features/blog/domain/usecases/get_blog_by_id.dart';
+import 'package:belog/features/blog/domain/usecases/get_categories.dart';
+import 'package:belog/features/blog/domain/usecases/upload_article_image.dart';
 import 'package:belog/features/user/domain/usecases/get_user_media_library_page.dart';
 
 /// Route inputs and optional test dependencies for one editor session. These

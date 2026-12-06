@@ -31,7 +31,7 @@ Both requests are sent without a bearer token, redirects, or automatic 401 repla
 
 ## Implementation and verification boundary
 
-- Domain contract, token extraction, and UI-facing use cases: `lib/features/auth/domain/password_recovery.dart`, `domain/repository/password_recovery_repository.dart`, and `domain/usecases/{request_password_reset,reset_password}.dart`.
+- Domain contract, token extraction, and UI-facing use cases: `lib/features/auth/domain/password_recovery.dart`, `domain/repositories/password_recovery_repository.dart`, and `domain/usecases/{request_password_reset,reset_password}.dart`.
 - API and error mapping: `lib/features/auth/data/repositories/password_recovery_repository_impl.dart`.
 - Screens and entry point: `presentation/pages/password_recovery_page.dart`, `password_reset_page.dart`, and the login page.
 - Contract tests: `test/unit/auth/password_recovery_repository_test.dart`; UI and routing tests: `test/widget/password_recovery_pages_test.dart` and `router_test.dart`.

@@ -1,6 +1,6 @@
 import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/core/error/failures.dart';
-import 'package:belog/features/auth/domain/repository/password_recovery_repository.dart';
+import 'package:belog/features/auth/domain/repositories/password_recovery_repository.dart';
 import 'package:belog/features/auth/domain/usecases/request_password_reset.dart';
 import 'package:belog/features/auth/domain/usecases/reset_password.dart';
 import 'package:belog/features/auth/presentation/pages/password_recovery_page.dart';

@@ -3,7 +3,7 @@ import 'package:belog/core/design/components/no_wave_loading_label.dart';
 import 'package:belog/core/l10n/failure_l10n.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/features/blog/domain/entities/publish_queue_entry.dart';
-import 'package:belog/features/blog/presentation/blocs/publish_queue/publish_queue_cubit.dart';
+import 'package:belog/features/blog/presentation/bloc/publish_queue/publish_queue_cubit.dart';
 import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/utils/show_snackbar.dart';

@@ -19,7 +19,7 @@ import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:belog/features/user/bloc/user_edit_bloc.dart';
+import 'package:belog/features/user/presentation/bloc/user_edit/user_edit_bloc.dart';
 
 class EditUserInfoPage extends StatefulWidget {
   const EditUserInfoPage({

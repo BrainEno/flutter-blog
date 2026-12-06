@@ -1,8 +1,8 @@
 import 'package:belog/core/error/failures.dart';
-import 'package:belog/core/usecase/usecase.dart';
+import 'package:belog/core/usecases/usecase.dart';
 import 'package:belog/features/blog/domain/entities/category_ref.dart';
-import 'package:belog/features/blog/domain/usecase/get_categories.dart';
-import 'package:belog/features/blog/presentation/blocs/categories/categories_cubit.dart';
+import 'package:belog/features/blog/domain/usecases/get_categories.dart';
+import 'package:belog/features/blog/presentation/bloc/categories/categories_cubit.dart';
 import 'package:belog/features/blog/presentation/pages/categories_page.dart';
 import 'package:belog/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';

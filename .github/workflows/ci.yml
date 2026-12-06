@@ -49,6 +49,13 @@ jobs:
         # Notion import domain and between the router and two pages were
         # invisible to every gate until this one existed (#439).
         run: python3 tool/ci/check_dart_imports.py --root .
+      - name: Check directory layout
+        # One layer, one spelling. `usecase`/`usecases`, `bloc`/`blocs` and
+        # `repository`/`repositories` all coexisted, and `lib/features/user/`
+        # had two roots for the same layer. Dart does not care what a
+        # directory is called, so nothing caught it; the cost was paid by
+        # whoever had to answer "where does this go" (#420).
+        run: python3 tool/ci/check_dir_layout.py --root .
       - name: Check Dart symbol scope
         # Breaking a cycle means removing an import, and the name that
         # import carried goes with it. `notion_csv.dart` read four helpers

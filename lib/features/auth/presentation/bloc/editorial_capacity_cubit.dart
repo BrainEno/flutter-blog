@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:belog/core/nowave/nowave_session_fence.dart';
 import 'package:belog/core/nowave/session/session_identity.dart';
 import 'package:belog/features/auth/domain/account_editorial_capacity.dart';
-import 'package:belog/features/auth/domain/repository/account_editorial_repository.dart';
+import 'package:belog/features/auth/domain/repositories/account_editorial_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 /// Whether this account should be offered the editorial screens, for the

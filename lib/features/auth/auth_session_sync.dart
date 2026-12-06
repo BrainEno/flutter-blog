@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/nowave/nowave_session.dart';
-import 'package:belog/core/usecase/usecase.dart';
+import 'package:belog/core/usecases/usecase.dart';
 import 'package:belog/core/utils/app_logger.dart';
 import 'package:belog/features/auth/domain/usecases/current_user.dart';
 

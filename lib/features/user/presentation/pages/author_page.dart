@@ -16,7 +16,7 @@ import 'package:belog/core/utils/format_date.dart';
 import 'package:belog/core/utils/show_snackbar.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/entities/blog_feed_page.dart';
-import 'package:belog/features/blog/presentation/blocs/blog_by/bloc/blog_by_bloc.dart';
+import 'package:belog/features/blog/presentation/bloc/blog_by/blog_by_bloc.dart';
 import 'package:belog/features/blog/presentation/tag_navigation.dart';
 import 'package:belog/features/blog/presentation/widgets/blog_card.dart';
 import 'package:belog/features/blog/presentation/widgets/blog_feed_skeleton.dart';

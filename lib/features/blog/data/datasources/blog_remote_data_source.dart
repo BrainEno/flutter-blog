@@ -21,9 +21,9 @@ import 'package:belog/features/blog/domain/author_articles_paging.dart';
 import 'package:belog/features/blog/domain/entities/deleted_blog.dart';
 import 'package:belog/features/blog/domain/entities/tag_ref.dart';
 import 'package:belog/features/blog/domain/tag_paging.dart';
-import 'package:belog/features/blog/domain/usecase/get_all_blogs.dart'
+import 'package:belog/features/blog/domain/usecases/get_all_blogs.dart'
     show kBlogPageSize;
-import 'package:belog/features/blog/domain/usecase/search_blogs.dart'
+import 'package:belog/features/blog/domain/usecases/search_blogs.dart'
     show kMaxSearchResults;
 import 'package:belog/core/common/entities/image_upload.dart';
 

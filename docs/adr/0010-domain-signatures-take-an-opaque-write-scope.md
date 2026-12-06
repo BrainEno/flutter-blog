@@ -100,7 +100,7 @@ Notion 四个文件整体留到「scope 的等价是什么」有答案为止。�
 
 **棘轮的第二条：不看 fence，看 `core/nowave/` 的一切。** 只盯一个文件名，规则就只是关于那个文件的。
 把扫描扩到整个 `core/nowave/`（fence 自己那条名单除外，避免同一文件被两条规则重复计数）之后，第一个
-被逮到的就是文档里没有的：`lib/features/blog/domain/usecase/comment.dart` 的 `CreateComment` 持有
+被逮到的就是文档里没有的：`lib/features/blog/domain/usecases/comment.dart` 的 `CreateComment` 持有
 `NowaveSessionIdentity`——`comment_bloc` 靠它订 `identityChanges`、在每个 await 之后比
 `activeUserId`/`sessionGeneration`。这是**读**，不是透传，处理方式与 plan 那条一样：不就地发明
 `SessionEpoch` 之类的跨源名字（ADR 0009 否决过给没有第二个源的概念取名），而是进第二条名单、写明

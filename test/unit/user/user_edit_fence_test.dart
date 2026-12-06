@@ -10,7 +10,7 @@ import 'package:belog/core/nowave/nowave_api_client.dart';
 import 'package:belog/core/nowave/nowave_session.dart';
 import 'package:belog/core/nowave/nowave_session_fence.dart';
 import 'package:belog/features/auth/data/models/user_model.dart';
-import 'package:belog/features/user/bloc/user_edit_bloc.dart';
+import 'package:belog/features/user/presentation/bloc/user_edit/user_edit_bloc.dart';
 import 'package:belog/features/user/data/datasources/user_remote_data_source.dart';
 import 'package:belog/features/user/data/repositories/user_repository_impl.dart';
 import 'package:belog/features/user/domain/usecases/edit_user_usecase.dart';

@@ -1,8 +1,8 @@
 import 'package:belog/core/l10n/display_name_l10n.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/features/blog/domain/entities/comment.dart';
-import 'package:belog/features/blog/presentation/blocs/comment/comment_bloc.dart';
-import 'package:belog/features/blog/presentation/blocs/comment/comment_state.dart';
+import 'package:belog/features/blog/presentation/bloc/comment/comment_bloc.dart';
+import 'package:belog/features/blog/presentation/bloc/comment/comment_state.dart';
 import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/theme/app_palette.dart';

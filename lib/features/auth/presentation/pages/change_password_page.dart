@@ -4,7 +4,7 @@ import 'package:belog/core/l10n/failure_l10n.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/nowave/nowave_api_client.dart';
 import 'package:belog/features/auth/domain/password_rules.dart';
-import 'package:belog/features/auth/domain/repository/account_security_repository.dart';
+import 'package:belog/features/auth/domain/repositories/account_security_repository.dart';
 import 'package:belog/features/auth/presentation/password_validation_l10n.dart';
 import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/core/design/design_tokens.dart';
