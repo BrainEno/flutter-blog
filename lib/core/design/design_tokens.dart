@@ -218,6 +218,13 @@ abstract final class NoWaveStroke {
 
   /// Focus rings and the selected border of a focused input.
   static const focus = 2.0;
+
+  /// The rule down the left of a quotation.
+  ///
+  /// Thicker than a hairline on purpose: a blockquote is the one place in
+  /// running text where a line has to say "this was said differently", and
+  /// a one-pixel rule next to body copy reads as a printing mistake.
+  static const quote = 3.0;
 }
 
 /// Icon sizes, aligned with the type scale they sit next to.
@@ -261,6 +268,19 @@ abstract final class NoWaveSizes {
 
   /// The default square portrait: the reader's byline and profile lists.
   static const avatar = 80.0;
+
+  /// The height of a compact rule.
+  ///
+  /// A `Divider` reserves 16pt of height around its line by default, which
+  /// opens a gap between two blocks that the design does not want. The
+  /// pages that want a hairline instead of a band ask for this: the rule
+  /// takes exactly the height of the line it draws.
+  ///
+  /// This is the *slot*, not the weight - the line itself is
+  /// [NoWaveStroke.hairline]. The two are separate numbers because they
+  /// answer different questions: how thick is the line, and how much room
+  /// does it stand in.
+  static const divider = 1.0;
 
   /// The edit-profile portrait is a circle of this radius.
   static const avatarLargeRadius = 60.0;

@@ -42,13 +42,13 @@
 
 | token | 值 | 用在哪 |
 | --- | --- | --- |
-| `xs` | 4 | 标题与它的元信息、标签与值之间 |
-| `small` | 8 | 同一组内（角标与标题、两行元信息） |
-| `medium` | 16 | 两组之间的距离 |
-| `large` | 24 | 标题块与它引入的内容之间 |
-| `section` | 32 | 一页之中两个 section 之间 |
-| `kickerWord` | 24（= `large`） | 刊头一行（分类、标签）每个词自带的尾随空白：可点的词有 48pt 点击区，两个字的标签比点击区窄，原来「点击区之间固定 8」会让短标签后面空一大块、长标签后面几乎贴着；现在空白属于词本身，宽到能填满两字标签的点击区，所以无论可不可点、两个字还是一长串，词与词之间看到的距离都一样，行本身不再设间距（`ArticleReaderHeader` 的 kicker、`BlogCard` 的元信息行；行首序号后面用 `medium`）。唯一的例外是单字标签：13pt 一个字加 24 仍不足 48pt 点击区，后面会略宽一些 |
-| `page` | 28 | 页面左右边距：比 `large` 再宽一格，手机上一栏两侧要留够空气，文字才不贴着屏幕边；应用栏标题（`titleSpacing`）也从这里起排，与下面的栏对齐 |
+| `NoWaveSpacing.xs` | 4 | 标题与它的元信息、标签与值之间 |
+| `NoWaveSpacing.small` | 8 | 同一组内（角标与标题、两行元信息） |
+| `NoWaveSpacing.medium` | 16 | 两组之间的距离 |
+| `NoWaveSpacing.large` | 24 | 标题块与它引入的内容之间 |
+| `NoWaveSpacing.section` | 32 | 一页之中两个 section 之间 |
+| `NoWaveSpacing.kickerWord` | 24（= `NoWaveSpacing.large`） | 刊头一行（分类、标签）每个词自带的尾随空白：可点的词有 48pt 点击区，两个字的标签比点击区窄，原来「点击区之间固定 8」会让短标签后面空一大块、长标签后面几乎贴着；现在空白属于词本身，宽到能填满两字标签的点击区，所以无论可不可点、两个字还是一长串，词与词之间看到的距离都一样，行本身不再设间距（`ArticleReaderHeader` 的 kicker、`BlogCard` 的元信息行；行首序号后面用 `NoWaveSpacing.medium`）。唯一的例外是单字标签：13pt 一个字加 24 仍不足 48pt 点击区，后面会略宽一些 |
+| `NoWaveSpacing.page` | 28 | 页面左右边距：比 `NoWaveSpacing.large` 再宽一格，手机上一栏两侧要留够空气，文字才不贴着屏幕边；应用栏标题（`titleSpacing`）也从这里起排，与下面的栏对齐 |
 
 这张表只有五档，是故意的：档位少，页面才不会每一处都自己决定。**12 不在表里**，
 因为它在代码里同时扮演两种角色，逐处判断后分给了相邻两档：
@@ -72,12 +72,14 @@
 | `NoWaveRadius.pill` | 999 | 胶囊：未读计数角标、面板拖拽条；无论位数和系统字号，两端都保持圆形 |
 | `NoWaveStroke.hairline` | 1 | 分隔线、输入框边框、角标描边 |
 | `NoWaveStroke.focus` | 2 | 焦点环、聚焦输入框边框 |
+| `NoWaveStroke.quote` | 3 | 引用块左边那道竖线：比发丝线粗，正文里的引文才立得住 |
 | `NoWaveIconSize.tiny` | 16 | 压在正文下方的小字形（链接旁的邮件标记） |
 | `NoWaveIconSize.inline` | 18 | 与元信息文字同行 |
 | `NoWaveIconSize.row` | 20 | 行尾箭头、更多 |
 | `NoWaveIconSize.action` | 22 | 行动行前导图标、独立图标按钮 |
 | `NoWaveIconSize.display` | 48 | 空态/对话框里的装饰字形 |
 | `NoWaveIconSize.illustration` | 55 | 封面空槽里的字形：比行内图标大，比空态插画小，又要安静到能待在提示文字后面 |
+| `NoWaveIconSize.avatar` | 60 | 编辑资料页头像圆里那个字形：与圆圈同大 |
 | `NoWaveSizes.tapTarget` | 48 | 最小点击区域 |
 | `NoWaveSizes.primaryAction` | 52 | 整宽主按钮高度 |
 | `NoWaveSizes.row` | 64 | 可点列表行最小高度 |
@@ -96,10 +98,12 @@
 | `NoWaveSizes.sheetHandleWidth` | 36 | 面板顶部那道可拖拽短横的宽度 |
 | `NoWaveSizes.sheetHandleHeight` | 4 | 那道短横的厚度 |
 | `NoWaveSizes.avatarLargeRadius` | 60 | 编辑资料页头像圆的半径（与里面的字形同大） |
+| `NoWaveSizes.avatar` | 80 | 默认方形头像的边长：署名与资料列表里的头像 |
+| `NoWaveSizes.divider` | 1 | 分隔线自己占的高度：一条规则只占一条线的厚度，不在上下留出 Material 默认的 16pt 空档（线的粗细是 `NoWaveStroke.hairline`，两件事分开记） |
 | `NoWaveSizes.listThumbnailSmall` | 48 | 行内还要放操作时的小缩略图（回收站、评论头像框） |
 | `NoWaveSizes.bylineAvatar` | 40 | 阅读页署名行的方形头像：配两行字，不是独立的缩略图 |
 | `NoWaveSizes.splashColumns` | 6 | 冷启动幕布切成的竖列数 |
-| `NoWaveSizes.splashCounterMax` | 220 | 幕布计数器字号上限；实际取 `30vw` 与它的较小值（`splashCounterViewport`） |
+| `NoWaveSizes.splashCounterMax` | 220 | 幕布计数器字号上限；实际取 `30vw` 与它的较小值（`NoWaveSizes.splashCounterViewport`） |
 | `NoWaveSizes.splashWordmark` | 40 | 幕布与启动失败页的字标 |
 | `NoWaveSizes.masthead` | 22 | 应用栏里的紧凑字标 |
 | `NoWaveSizes.splashProgress` | 3 | 幕布右下装饰段的厚度（装饰，不是进度条） |
@@ -132,73 +136,78 @@
 
 | token | 值 | 用在哪 |
 | --- | --- | --- |
-| `eyebrow` | 11 | 章节标题上方的小标题：小、字距拉开，也是全应用唯一的全大写文字 |
-| `codeBlock` | 13 | 等宽块：代码块、诊断报告 |
-| `codeInline` | 14 | 正文里的行内代码 |
-| `tabLabel` | 12 | 底栏图标下的词 |
-| `caption` | 12 | 评论名字下面那行日期与「已编辑」：一条评论里最小的一档 |
-| `label` | 15 | 标签/分类 chip、页内切换词 |
-| `actionRow` | 16 | 行动行（个人中心菜单）的文字：无衬线、w500——一列十来个入口读作菜单，而不是一排和账户名抢位置的标题 |
-| `comment` | 16 | 评论正文（回复用 `label` 15），比正文小一号 |
-| `hint` | 17 | 封面上传框里的提示 |
-| `runningHead` | 17 | 阅读页书眉：标题滚走后，应用栏里重复的那行小标题 |
-| `sectionTitle` | 18 | 文章下方的分节标题（评论、相关阅读） |
-| `dialogTitle` | 24 | 对话框标题（衬线）：问读者的一句话是编辑文字，不是系统警告；文末分节头（相关阅读、评论）也用这一档 |
-| `articleTitle` | 40 | 阅读页的文章标题（衬线）：读者在一篇文章里遇到的最大的字 |
-| `heading` | 36 | 页面大标题（`NoWaveSectionHeading`）：列表页上最大的字 |
-| `figure` | 40 | 摘要里数出来的数字（阅读历史的三个总数）；展示字体、等宽数字 |
-| `pageTitle` | 32 | 个人页 / 作者页顶部的名字、「关于」页的大标题：一页只讲一件事，比 `heading` 小一档 |
-| `leadTitle` | 30 | 首页头条的标题（在编号行之上） |
-| `rowTitle` | 24 | 列表里文章行的标题（首页各行、离线书库）：其它列表标题都以它为基准 |
-| `searchQuery` | 24 | 搜索框里输入的字（文章、作者、离线书库），和要找的行标题一样大 |
-| `entryTitle` | 20 | 次一级的列表条目：分类、关注/搜索列表里的人、阅读历史；比 `rowTitle` 小一档——是目录或记录，不是头版 |
-| `gridTitle` | 19 | 两栏文章网格（收藏、我的文章）里的标题，一栏约半行宽 |
-| `bodyHeading1` / `bodyHeading2` / `bodyHeading3` / `bodyHeading4` | 26 / 22 / 19 / 17 | Markdown 正文里一到四级（及更深）小标题，按标准阅读字号给出，随阅读字号同比缩放 |
-| `articleBody` | 18 | 正文的「标准」字号（衬线，行高 1.9） |
-| `readerBodySizes` | 16 / 18 / 20 / 22 / 24 | 阅读字号的五档正文字号；正文里的小标题、代码、图注按同一比例（相对 `articleBody`）缩放，叠加在系统字号之上 |
+| `NoWaveTypeScale.eyebrow` | 11 | 章节标题上方的小标题：小、字距拉开，也是全应用唯一的全大写文字 |
+| `NoWaveTypeScale.codeBlock` | 13 | 等宽块：代码块、诊断报告 |
+| `NoWaveTypeScale.codeInline` | 14 | 正文里的行内代码 |
+| `NoWaveTypeScale.tabLabel` | 12 | 底栏图标下的词 |
+| `NoWaveTypeScale.caption` | 12 | 评论名字下面那行日期与「已编辑」：一条评论里最小的一档 |
+| `NoWaveTypeScale.label` | 15 | 标签/分类 chip、页内切换词 |
+| `NoWaveTypeScale.actionRow` | 16 | 行动行（个人中心菜单）的文字：无衬线、w500——一列十来个入口读作菜单，而不是一排和账户名抢位置的标题 |
+| `NoWaveTypeScale.comment` | 16 | 评论正文（回复用 `NoWaveTypeScale.label` 15），比正文小一号 |
+| `NoWaveTypeScale.hint` | 17 | 封面上传框里的提示 |
+| `NoWaveTypeScale.runningHead` | 17 | 阅读页书眉：标题滚走后，应用栏里重复的那行小标题 |
+| `NoWaveTypeScale.sectionTitle` | 18 | 文章下方的分节标题（评论、相关阅读） |
+| `NoWaveTypeScale.dialogTitle` | 24 | 对话框标题（衬线）：问读者的一句话是编辑文字，不是系统警告；文末分节头（相关阅读、评论）也用这一档 |
+| `NoWaveTypeScale.articleTitle` | 40 | 阅读页的文章标题（衬线）：读者在一篇文章里遇到的最大的字 |
+| `NoWaveTypeScale.heading` | 36 | 页面大标题（`NoWaveSectionHeading`）：列表页上最大的字 |
+| `NoWaveTypeScale.figure` | 40 | 摘要里数出来的数字（阅读历史的三个总数）；展示字体、等宽数字 |
+| `NoWaveTypeScale.pageTitle` | 32 | 个人页 / 作者页顶部的名字、「关于」页的大标题：一页只讲一件事，比 `NoWaveTypeScale.heading` 小一档 |
+| `NoWaveTypeScale.leadTitle` | 30 | 首页头条的标题（在编号行之上） |
+| `NoWaveTypeScale.rowTitle` | 24 | 列表里文章行的标题（首页各行、离线书库）：其它列表标题都以它为基准 |
+| `NoWaveTypeScale.searchQuery` | 24 | 搜索框里输入的字（文章、作者、离线书库），和要找的行标题一样大 |
+| `NoWaveTypeScale.entryTitle` | 20 | 次一级的列表条目：分类、关注/搜索列表里的人、阅读历史；比 `NoWaveTypeScale.rowTitle` 小一档——是目录或记录，不是头版 |
+| `NoWaveTypeScale.gridTitle` | 19 | 两栏文章网格（收藏、我的文章）里的标题，一栏约半行宽 |
+| `NoWaveTypeScale.bodyHeading1` / `NoWaveTypeScale.bodyHeading2` / `NoWaveTypeScale.bodyHeading3` / `NoWaveTypeScale.bodyHeading4` | 26 / 22 / 19 / 17 | Markdown 正文里一到四级（及更深）小标题，按标准阅读字号给出，随阅读字号同比缩放 |
+| `NoWaveTypeScale.articleBody` | 18 | 正文的「标准」字号（衬线，行高 1.9） |
+| `NoWaveTypeScale.readerBodySizes` | 16 / 18 / 20 / 22 / 24 | 阅读字号的五档正文字号；正文里的小标题、代码、图注按同一比例（相对 `NoWaveTypeScale.articleBody`）缩放，叠加在系统字号之上 |
 
 ### 线与遮罩的不透明度 `NoWaveOpacity`
 
 | token | alpha | 说明 |
 | --- | --- | --- |
-| `dividerAlpha` | 100（≈39%） | 分隔线、细线 |
-| `focusAlpha` | 55（≈22%） | 焦点的强调色洗色 |
-| `hoverAlpha` | 25（≈10%） | 指针悬停的强调色洗色：比焦点浅，悬停是浏览，焦点是键盘用户必须找得到的决定 |
-| `disabledAlpha` | 97（≈38%） | 禁用控件的前景色 |
-| `skeletonAlpha` | 28（≈11%） | 骨架屏填充：纸色和墨色两侧都用前景色的 11% |
-| `borderAlpha` | 130（≈51%） | 卡片或方块的描边：粗到能画出边，弱到能待在内容后面 |
-| `chipAlpha` | 38（≈15%） | 小标签被按下时的那层洗色 |
-| `outlineAlpha` | 178（≈70%） | 选择型标签的描边 |
-| `outlineFaintAlpha` | 153（≈60%） | 深色底上那个空槽的虚线：深底需要更实才看得见 |
-| `outlineStrongAlpha` | 204（≈80%） | 浅色底上同一个空槽的虚线：浅底会把弱虚线洗没 |
-| `surfaceSelectedAlpha` | 153（≈60%） | 选中标签的底色 |
-| `surfaceIdleAlpha` | 102（≈40%） | 未选中标签的底色 |
-| `surfaceFaintAlpha` | 76（≈30%） | 占位块的底色 |
-| `surfaceEmptyAlpha` | 38（≈15%） | 只剩一圈虚线的空槽的底色 |
-| `scrimAlpha` | 89（≈35%） | 裁剪时压暗四周的遮罩：够让页面退后，又不至于把画面全吃掉 |
-| `guideAlpha` | 216（≈85%） | 裁剪框自己的参考线：被裁到的那个边是画面上最亮的东西 |
+| `NoWaveOpacity.dividerAlpha` | 100（≈39%） | 分隔线、细线 |
+| `NoWaveOpacity.focusAlpha` | 55（≈22%） | 焦点的强调色洗色 |
+| `NoWaveOpacity.hoverAlpha` | 25（≈10%） | 指针悬停的强调色洗色：比焦点浅，悬停是浏览，焦点是键盘用户必须找得到的决定 |
+| `NoWaveOpacity.disabledAlpha` | 97（≈38%） | 禁用控件的前景色 |
+| `NoWaveOpacity.skeletonAlpha` | 28（≈11%） | 骨架屏填充：纸色和墨色两侧都用前景色的 11% |
+| `NoWaveOpacity.borderAlpha` | 130（≈51%） | 卡片或方块的描边：粗到能画出边，弱到能待在内容后面 |
+| `NoWaveOpacity.chipAlpha` | 38（≈15%） | 小标签被按下时的那层洗色 |
+| `NoWaveOpacity.outlineAlpha` | 178（≈70%） | 选择型标签的描边 |
+| `NoWaveOpacity.outlineFaintAlpha` | 153（≈60%） | 深色底上那个空槽的虚线：深底需要更实才看得见 |
+| `NoWaveOpacity.outlineStrongAlpha` | 204（≈80%） | 浅色底上同一个空槽的虚线：浅底会把弱虚线洗没 |
+| `NoWaveOpacity.surfaceSelectedAlpha` | 153（≈60%） | 选中标签的底色 |
+| `NoWaveOpacity.surfaceIdleAlpha` | 102（≈40%） | 未选中标签的底色 |
+| `NoWaveOpacity.surfaceFaintAlpha` | 76（≈30%） | 占位块的底色 |
+| `NoWaveOpacity.surfaceEmptyAlpha` | 38（≈15%） | 只剩一圈虚线的空槽的底色 |
+| `NoWaveOpacity.scrimAlpha` | 89（≈35%） | 裁剪时压暗四周的遮罩：够让页面退后，又不至于把画面全吃掉 |
+| `NoWaveOpacity.guideAlpha` | 216（≈85%） | 裁剪框自己的参考线：被裁到的那个边是画面上最亮的东西 |
 
 用 alpha 而不是写死的灰，是因为同一条线要画在纸色和墨色两种底色上。
+
+透明度只有两种写法：`NoWaveOpacity.*`（表里这一档），或者 `withAlpha(0)`——完全透明
+的复位，不是档位，表里因此没有它。`(0.35 * 255).toInt()` 这种比例写法同样不写：
+它比令牌难读，而且同一条视觉规则在两个文件里各写一遍时，谁也不会发现它们该是
+同一档。守卫两条都扫。
 
 ### 动效 `NoWaveMotion`
 
 | token | 值 | 说明 |
 | --- | --- | --- |
-| `fast` | 120ms | 按下、开关等直接反馈 |
-| `normal` | 200ms | 内容进出（提示条、列表刷新） |
-| `slow` | 320ms | 页面与面板切换 |
-| `enter` | 1000ms | 内容进入（揭示、遮罩打开） |
-| `page` | 900ms | 路由转场 |
-| `resume` | 700ms | 「从上次停下的地方继续」：沿同一篇文章滑到上次的位置——看得出是在同一页里走，又比转场短 |
-| `counter` / `counterFinish` | 1800ms / 350ms | 幕布计数爬到 `088` 与最后一跳 `088 → 100` |
-| `curtain` / `stagger` | 900ms / 80ms | 单列上撕与相邻列的错开 |
-| `minimumSplash` / `splashBail` | 1400ms / 4500ms | 最短幕布时长与兜底揭幕 |
-| `pressScale` | 0.98 | 文章被按下时下沉到的比例（像纸被指尖压下，不像玩具按钮） |
-| `stampScale` | 1.3 | 切换态图标落下时的初始放大比例（盖章，而不是换图） |
-| `entranceCount` | 6 | 新列表里逐个上浮进场的条目数（约一屏），间隔 `stagger` |
-| `runningHeadRise` | 0.5 | 书眉出现时从自身高度一半处升到位（读作「升进栏里」，而不是从别处滑来） |
-| `returnLeap` | 1.0 | 再点当前标签回顶部时，从多远开始「走」（屏数）：更远的先跳到这里，只走最后一屏 |
-| `strokeLag` | 0.25 | 选中线移动时后沿比前沿晚走、晚到的比例（占 `slow`）：先伸长再收拢，像一笔，而不像橡皮筋；空态里按钮也晚句子这么多出现 |
+| `NoWaveMotion.fast` | 120ms | 按下、开关等直接反馈 |
+| `NoWaveMotion.normal` | 200ms | 内容进出（提示条、列表刷新） |
+| `NoWaveMotion.slow` | 320ms | 页面与面板切换 |
+| `NoWaveMotion.enter` | 1000ms | 内容进入（揭示、遮罩打开） |
+| `NoWaveMotion.page` | 900ms | 路由转场 |
+| `NoWaveMotion.resume` | 700ms | 「从上次停下的地方继续」：沿同一篇文章滑到上次的位置——看得出是在同一页里走，又比转场短 |
+| `NoWaveMotion.counter` / `NoWaveMotion.counterFinish` | 1800ms / 350ms | 幕布计数爬到 `088` 与最后一跳 `088 → 100` |
+| `NoWaveMotion.curtain` / `NoWaveMotion.stagger` | 900ms / 80ms | 单列上撕与相邻列的错开 |
+| `NoWaveMotion.minimumSplash` / `NoWaveMotion.splashBail` | 1400ms / 4500ms | 最短幕布时长与兜底揭幕 |
+| `NoWaveMotion.pressScale` | 0.98 | 文章被按下时下沉到的比例（像纸被指尖压下，不像玩具按钮） |
+| `NoWaveMotion.stampScale` | 1.3 | 切换态图标落下时的初始放大比例（盖章，而不是换图） |
+| `NoWaveMotion.entranceCount` | 6 | 新列表里逐个上浮进场的条目数（约一屏），间隔 `NoWaveMotion.stagger` |
+| `NoWaveMotion.runningHeadRise` | 0.5 | 书眉出现时从自身高度一半处升到位（读作「升进栏里」，而不是从别处滑来） |
+| `NoWaveMotion.returnLeap` | 1.0 | 再点当前标签回顶部时，从多远开始「走」（屏数）：更远的先跳到这里，只走最后一屏 |
+| `NoWaveMotion.strokeLag` | 0.25 | 选中线移动时后沿比前沿晚走、晚到的比例（占 `NoWaveMotion.slow`）：先伸长再收拢，像一笔，而不像橡皮筋；空态里按钮也晚句子这么多出现 |
 
 幕布那几行只在冷启动用，语义与时序见 [冷启动与墨色幕布](startup.md)。
 
@@ -228,8 +237,8 @@
 
 | token | 值 | 说明 |
 | --- | --- | --- |
-| `medium` | 600 | 两列的上限；从这里起三列 |
-| `expanded` | 900 | 从这里起四列 |
+| `NoWaveBreakpoints.medium` | 600 | 两列的上限；从这里起三列 |
+| `NoWaveBreakpoints.expanded` | 900 | 从这里起四列 |
 
 `columnsFor(width)`：< `medium` → 2 列，`medium`–`expanded` → 3 列，≥ `expanded` → 4 列。
 列表、骨架屏和未来的平板侧栏都读这一个函数与它的 token，避免各算一套。
@@ -804,17 +813,46 @@ favicon 是同一个记号：
 
 ## 六、守卫：`test/unit/design/no_magic_numbers_test.dart`
 
-口径变成门禁：`lib/` 里 `SizedBox(width|height: N)`、`EdgeInsets.*`、
-`Wrap/Flex` 的 `spacing`、写死的 `BorderSide(width:)` 都算「间距字面量」，`0` 不
-算。三条断言：
+口径变成门禁：`lib/` 里写死的尺寸都不算「间距字面量」，`0` 不算。三条断言：
 
 1. `lib/core/design/`、`lib/core/common/widgets/`、`lib/core/theme/` 必须为 0；
 2. 其他文件不得**超过**登记在测试里的预算（新增文件默认 0）；
 3. 总量只会减少，测试里有一个只许下调的 `ceiling`。
 
+现在扫的形状有 16 条，每条都带一个「反向样本」证明它还看得见自己的形状：
+
+| 形状 | 例子 |
+| --- | --- |
+| `SizedBox` 的宽高 | `SizedBox(height: 8)`、`SizedBox(child: …, height: 8)` |
+| `SizedBox.square` 的边长 | `SizedBox.square(dimension: 8)`（参数叫 `dimension`，不叫 `size`） |
+| `EdgeInsets` | `EdgeInsets.all(8)`、`EdgeInsets.only(left: 8, right: 16)` |
+| 具名间距 | `Wrap(spacing: 12)` |
+| `BorderSide` 的线宽 | `BorderSide(width: 1)`、`BorderSide(color: Theme.of(context)…, width: 3)` |
+| `Icon` 的尺寸 | `Icon(Icons.close, size: 18)` |
+| `Container` 的宽高 | `Container(width: 36)` |
+| `Size` | `Size(48, 48)`、`Size.square(48)` |
+| 点击区下限 | `minimumSize: const Size(48, 48)`、`minimumSize: Size(math.max(48.0, w), …)` |
+| 不透明度 | `withAlpha(100)`、`withAlpha((0.35 * 255).toInt())` |
+| `Divider` 的高度与粗细 | `Divider(height: 1)`、`Divider(thickness: 1)` |
+| 布局上限 | `BoxConstraints(maxWidth: 560)` |
+
+两条规则读起来比别的宽，是有原因的：
+
+- **点击区下限（`minimumSize`）**单独一条，因为 48 是无障碍底线，别处写死一个
+  副本，改 token 时它不会跟着变。`Size(48, 48)` 与 `math.max(48.0, …)` 两种写法
+  都在这一条里。
+- **扫描会跨过一层嵌套调用**：`BorderSide(color: Theme.of(context).dividerColor,
+  width: 3)` 的参数表里自己带一个右括号，老的正则在那个括号处就停了，于是
+  `width:` 根本没被看见——`lib/` 里最后一个裸数字就藏在这个形状里。现在规则能
+  跨过一层嵌套调用，但只跨**整个**嵌套调用：属于参数里另一个组件的 `width:`
+  仍然不算这条规则的。
+
 真的需要一个非 token 数值时，在那一行加 `// design-token-ok: <理由>`，它会被跳过
 并留下解释。迁移完成、计数下降后把预算调低（或删掉那一行）——**不要**只把数字
 往上调。
+
+**`0` 是复位，不是尺寸**：`withAlpha(0)`（完全透明）、`Size(0, …)`（没有宽度）
+都不进表。守卫把这条写成一条断言，免得有人以为「0 也算档位」而去改它。
 
 ## 七、已知缺口
 

@@ -378,21 +378,32 @@ void main() {
     final missing = <String>[];
     var seen = 0;
     for (final block in classBlock.allMatches(source)) {
+      final owner = block.group(1)!;
       for (final token in declaration.allMatches(block.group(2)!)) {
         seen++;
         final name = token.group(1)!;
-        if (!doc.contains(name)) missing.add('${block.group(1)}.$name');
+        // The *qualified* name, not the bare one.
+        //
+        // The bare name was enough while every token had a name of its own.
+        // It stopped being enough the moment two classes shared one:
+        // `avatar` is the glyph inside the edit-profile portrait in one class
+        // and the edge of the default portrait in another, and a document
+        // that mentioned only `avatar` had described neither of them. It
+        // also passed by accident - the word "avatar" appears in prose
+        // about a portrait, so the check was satisfied by a sentence that
+        // said nothing about the token.
+        if (!doc.contains('$owner.$name')) missing.add('$owner.$name');
       }
     }
 
     // A scan that stopped seeing tokens would pass forever.
-    expect(seen, greaterThan(40), reason: 'the token scan found only $seen');
+    expect(seen, greaterThan(100), reason: 'the token scan found only $seen');
     expect(
       missing,
       isEmpty,
       reason:
-          'a token exists in design_tokens.dart but not in '
-          'docs/design-system.md: ${missing.join(', ')}',
+          'a token exists in design_tokens.dart but docs/design-system.md '
+          'does not name it as `Class.member`: ${missing.join(', ')}',
     );
   });
 

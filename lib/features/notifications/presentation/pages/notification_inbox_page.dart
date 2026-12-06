@@ -201,7 +201,7 @@ class _NotificationInboxView extends StatelessWidget {
                     ),
                     itemCount: loaded.items.length + extra,
                     separatorBuilder: (_, _) => const Divider(
-                      height: NoWaveStroke.hairline,
+                      height: NoWaveSizes.divider,
                       indent: NoWaveSpacing.page,
                       endIndent: NoWaveSpacing.page,
                     ),

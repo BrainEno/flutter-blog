@@ -220,7 +220,7 @@ class _UserMediaPickerSheetState extends State<UserMediaPickerSheet> {
                 ],
               ),
             ),
-            const Divider(height: NoWaveStroke.hairline),
+            const Divider(height: NoWaveSizes.divider),
             Expanded(child: _content(context)),
           ],
         ),

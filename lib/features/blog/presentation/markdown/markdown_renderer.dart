@@ -96,7 +96,7 @@ class MarkdownRenderer {
               border: Border(
                 left: BorderSide(
                   color: Theme.of(context).dividerColor,
-                  width: 3,
+                  width: NoWaveStroke.quote,
                 ),
               ),
             ),

@@ -187,7 +187,7 @@ class _NotionExportSheetState extends State<NotionExportSheet> {
                 ],
               ),
             ),
-            const Divider(height: NoWaveStroke.hairline),
+            const Divider(height: NoWaveSizes.divider),
             Expanded(
               child: !_current
                   ? Center(child: Text(l10n.editorSessionChanged))
