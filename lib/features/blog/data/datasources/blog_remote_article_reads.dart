@@ -113,7 +113,10 @@ mixin _BlogRemoteReadOperations on _BlogRemoteOperationContext {
     return _guard(() async {
       final data = await client.getJson(
         '/articles/$slug/related',
-        query: {'limit': '$AppLimits.relatedArticlesLimit', 'locale': _locale},
+        query: {
+          'limit': '${AppLimits.relatedArticlesLimit}',
+          'locale': _locale,
+        },
       );
       return articlePayloadList(data);
     });
@@ -146,7 +149,7 @@ mixin _BlogRemoteReadOperations on _BlogRemoteOperationContext {
     return _guard(() async {
       final data = await client.getJson(
         '/authors/${Uri.encodeComponent(posterId)}/articles',
-        query: {'limit': '$AppLimits.articleListLimit', 'locale': _locale},
+        query: {'limit': '${AppLimits.articleListLimit}', 'locale': _locale},
       );
       return articlePayloadList(data);
     });
@@ -157,7 +160,7 @@ mixin _BlogRemoteReadOperations on _BlogRemoteOperationContext {
       final data = await client.getJsonForViewer(
         '/me/articles',
         expectedUserId: userId,
-        query: {'limit': '$AppLimits.articleListLimit', 'locale': _locale},
+        query: {'limit': '${AppLimits.articleListLimit}', 'locale': _locale},
       );
       return articlePayloadList(data);
     } on NowaveApiException catch (error) {
@@ -179,7 +182,7 @@ mixin _BlogRemoteReadOperations on _BlogRemoteOperationContext {
         '/me/articles',
         expectedUserId: userId,
         query: {
-          'limit': '$AppLimits.articleEditionsPerLocaleLimit',
+          'limit': '${AppLimits.articleEditionsPerLocaleLimit}',
           'allLocales': 'true',
         },
       );
@@ -246,7 +249,7 @@ mixin _BlogRemoteReadOperations on _BlogRemoteOperationContext {
           '/tags',
           query: {
             'query': wanted,
-            'limit': '$AppLimits.articleListLimit',
+            'limit': '${AppLimits.articleListLimit}',
             'offset': '$offset',
             'locale': _locale,
           },

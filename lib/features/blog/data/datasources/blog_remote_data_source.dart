@@ -292,7 +292,7 @@ class BlogRemoteDataSourceImpl extends _BlogRemoteOperationContext
               () => client.getJson(
                 '/me/liked-articles',
                 query: {
-                  'limit': '$AppLimits.articleListLimit',
+                  'limit': '${AppLimits.articleListLimit}',
                   'locale': _locale,
                 },
               ),
@@ -302,7 +302,7 @@ class BlogRemoteDataSourceImpl extends _BlogRemoteOperationContext
                 '/me/liked-articles',
                 expectedUserId: userId,
                 query: {
-                  'limit': '$AppLimits.articleListLimit',
+                  'limit': '${AppLimits.articleListLimit}',
                   'locale': _locale,
                 },
               ),

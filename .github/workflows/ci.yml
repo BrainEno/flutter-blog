@@ -358,10 +358,7 @@ jobs:
             echo "### failing test details (run ${GITHUB_RUN_ID})"
             echo
             echo '```'
-            for name in blog_editions_test blog_remote_data_source_test; do
-              echo "===== $name ====="
-              grep -B 60 -F "$name.dart" build/reports/flutter-test.log || echo "(no match)"
-            done
+            grep -B 45 -E "\[E\]$" build/reports/flutter-test.log | head -c 18000 || true
             echo '```'
             echo
             echo "### flutter test log tail (run ${GITHUB_RUN_ID})"

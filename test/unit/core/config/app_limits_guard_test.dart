@@ -71,6 +71,14 @@ void main() {
           .toList()
         ..sort();
 
+  /// Every file the library is made of, for the checks that are about the
+  /// shape of the code rather than about one feature.
+  final libraryFiles =
+      dartFilesUnder('lib')
+          .map((file) => file.path.replaceAll(Platform.pathSeparator, '/'))
+          .toList()
+        ..sort();
+
   /// The names `AppLimits` actually offers, read from the file itself so the
   /// scan cannot pass against a constant that was renamed.
   final appLimits = File('lib/core/config/app_limits.dart').readAsStringSync();
@@ -177,6 +185,37 @@ void main() {
     );
   });
 
+  test('a limit is interpolated whole, not as a type name', () {
+    // Dart's short interpolation form takes a plain identifier: `'$name'`.
+    // It does not chain a member, so `'$AppLimits.articleListLimit'` inserts
+    // the type's own name and then the text `.articleListLimit`: the request
+    // asks the server for a limit of "AppLimits.articleListLimit" and the
+    // server answers with something else. Nothing complains - a class name
+    // is a valid expression, so the compiler is happy and the analyzer says
+    // nothing - which is why the mistake survived review and reached the
+    // wire.
+    //
+    // The fix is the braced form, `'${AppLimits.articleListLimit}'`, and the
+    // scan is what keeps it fixed.
+    final typeInterpolation = RegExp(r'''['"]\$[A-Z][A-Za-z0-9_]*''');
+    final offenders = <String>[];
+    for (final path in libraryFiles) {
+      final source = File(path).readAsStringSync();
+      for (final match in typeInterpolation.allMatches(source)) {
+        offenders.add('$path: ${match.group(0)}');
+      }
+    }
+    expect(
+      offenders,
+      isEmpty,
+      reason:
+          'These strings interpolate a type name instead of a value. '
+          "'\$name' takes a plain identifier only; write the member inside "
+          "braces - '\${AppLimits.articleListLimit}' - or call .toString() "
+          'on the constant: ${offenders.join(', ')}',
+    );
+  });
+
   test('the scan can still see both shapes', () {
     // A gate that matches nothing is worse than no gate: it says the rule
     // holds about a tree it never looked at.
@@ -194,6 +233,18 @@ void main() {
       alias.hasMatch('const int kWhatever = AppLimits.whatever;'),
       isTrue,
       reason: 'the alias pattern stopped matching',
+    );
+    expect(
+      RegExp(r'''['"]\$[A-Z][A-Za-z0-9_]*''').hasMatch(
+        "'limit': '\$AppLimits.articleListLimit'",
+      ),
+      isTrue,
+      reason: 'the type-interpolation pattern stopped matching',
+    );
+    expect(
+      RegExp(r'''['"]\$[A-Z][A-Za-z0-9_]*''').hasMatch("'\$kBlogPageSize'"),
+      isFalse,
+      reason: 'a plain identifier must not be counted as a type',
     );
     expect(
       declared.length,

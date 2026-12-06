@@ -169,7 +169,7 @@ mixin _BlogRemoteWriteOperations on _BlogRemoteOperationContext {
             ? client.getJson(
                 '/me/articles/deleted',
                 query: {
-                  'limit': '$AppLimits.articleListLimit',
+                  'limit': '${AppLimits.articleListLimit}',
                   'locale': _locale,
                 },
               )
@@ -177,7 +177,7 @@ mixin _BlogRemoteWriteOperations on _BlogRemoteOperationContext {
                 '/me/articles/deleted',
                 expectedUserId: fence.userId,
                 query: {
-                  'limit': '$AppLimits.articleListLimit',
+                  'limit': '${AppLimits.articleListLimit}',
                   'locale': _locale,
                 },
               ),
