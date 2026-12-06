@@ -16,6 +16,7 @@ NowaveTokenPair _tokens(String id) => NowaveTokenPair(
 );
 
 NowaveSessionData _session(String id) => NowaveSessionData(
+  origin: 'https://api.example.invalid',
   userId: 'user-$id',
   email: '$id@example.invalid',
   accessToken: 'access-$id',

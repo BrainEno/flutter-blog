@@ -83,6 +83,9 @@ across account changes), `nowave_session_refresh_unknown_test` (#101),
 - **会话持久化**：token 对存平台安全存储（iOS Keychain / Android Keystore，
   issue #46；SQLite 作为迁移源与降级兜底，`core/nowave/nowave_session.dart`）。
   启动时恢复，`GET /me` + `GET /me/profile` 解析身份。
+  **会话属于签发它的后端**（ADR 0012）：记录里带 `origin`（与存储命名空间同一规则，
+  `sessionOriginOf`）。恢复时 origin 不一致或缺失（升级前的旧记录）的记录一律清除、不加载，
+  用户需要重新登录；登录时写入当前构建的 origin。
   **哪一份副本有效由一个不含令牌的标记决定**（SQLite `metadata`，`#102`）：
   安全存储启动时先做写/读/删探针，不可用就直接写 SQLite，会话照常登录；迁移
   先把旧行复制到安全存储并**读回校验**才删除旧行，写坏或读不回就保留 SQLite

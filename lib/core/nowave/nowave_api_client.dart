@@ -103,6 +103,11 @@ class NowaveApiClient {
   /// build `/api/v1/api/v1/...`.
   final ApiBaseUrl _base;
 
+  /// The origin and path prefix this client was built for. Read by the
+  /// session manager to bind a session to the backend that issued it
+  /// (ADR 0012); it is the same value the requests are composed from.
+  Uri get baseUrl => _base.base;
+
   final NowaveAuthenticator? _authenticator;
   final http.Client _httpClient;
   final ConnectivityEvidence? connectivityEvidence;

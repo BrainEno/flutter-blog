@@ -46,6 +46,7 @@ NowaveSessionData _session({
   String refreshToken = 'refresh-1',
   String userId = 'u1',
 }) => NowaveSessionData(
+  origin: 'https://api.example.invalid',
   userId: userId,
   email: 'user@example.invalid',
   accessToken: 'access-1',
@@ -60,6 +61,7 @@ NowaveSessionData _sessionExpiring({
   required DateTime accessExpiresAt,
   required DateTime refreshExpiresAt,
 }) => NowaveSessionData(
+  origin: 'https://api.example.invalid',
   userId: 'u1',
   email: 'user@example.invalid',
   accessToken: 'access-1',
