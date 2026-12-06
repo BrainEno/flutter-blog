@@ -57,6 +57,7 @@ The only generated code left is the ARB localization class, produced by `flutter
 
 ## Data, architecture and generated files
 
+- Look for what already exists before writing it. `docs/architecture.md` has a **公共模块索引** - a list of capabilities with the symbol that provides each one, the file it lives in and a line on how to use it (pressable surfaces, empty and error states, action rows, snackbars, date formatting, search debounce, the one external-link door, the failure contract, and where the configured values live). Reading it is the first step of any change, because the cost of a parallel implementation is not the writing: it is that the two copies then drift, and a reader has to work out which one is real. The design tokens and the component catalogue are in `docs/design-system.md`.
 - Keep domain logic independent of persistence and UI frameworks where the current architecture permits. Do not put database annotations, SDK response types, or widget state in domain entities without a documented reason.
 - Any schema or persistence change must consider existing user data, migration/rollback behavior and tests. Never clear local drafts or preferences as a shortcut.
 - Preserve generated files that belong to committed generators; regenerate them using the repository's configured toolchain instead of hand-editing generated output.

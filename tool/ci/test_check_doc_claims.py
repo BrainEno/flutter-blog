@@ -757,5 +757,75 @@ class ArtifactAndThresholdCheckTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
 
+class PublicModuleIndexCheckTest(unittest.TestCase):
+    """The public-module index has to point at things that exist (#444).
+
+    The index exists because a reader could not find the capabilities that
+    were already built. A row pointing at a renamed symbol sends them
+    looking for something that is not there, and they conclude the
+    capability does not exist - the belief the index was written to remove.
+    """
+
+    def setUp(self) -> None:
+        self._tmp = TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        (self.root / "docs").mkdir()
+        (self.root / "lib" / "core" / "design" / "components").mkdir(parents=True)
+        self.write("README.md", "# Project\n")
+        self.write("docs/README.md", f"# Docs\n\n{STATUS}\n[Architecture](architecture.md)\n")
+        self.write(
+            "lib/core/design/components/no_wave_skeleton.dart",
+            "class NoWaveSkeleton extends StatelessWidget {\n"
+            "  const NoWaveSkeleton({super.key});\n}\n",
+        )
+        self.write(
+            "docs/architecture.md",
+            f"# Architecture\n\n{STATUS}\n"
+            "## 公共模块索引\n\n"
+            "| 能力 | 入口符号 | 文件 | 用法 |\n"
+            "| --- | --- | --- | --- |\n"
+            "| 骨架屏 | `NoWaveSkeleton` | "
+            "`lib/core/design/components/no_wave_skeleton.dart` | 加载中的占位块 |\n",
+        )
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def write(self, relative: str, content: str) -> None:
+        path = self.root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+
+    def run_check(self) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["bash", str(SCRIPT), "--root", str(self.root)],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+
+    def test_a_symbol_the_file_does_not_declare_is_reported(self) -> None:
+        self.write(
+            "docs/architecture.md",
+            f"# Architecture\n\n{STATUS}\n"
+            "## 公共模块索引\n\n"
+            "| 能力 | 入口符号 | 文件 | 用法 |\n"
+            "| --- | --- | --- | --- |\n"
+            "| 骨架屏 | `NoWaveSkeletonXX` | "
+            "`lib/core/design/components/no_wave_skeleton.dart` | 加载中的占位块 |\n",
+        )
+
+        result = self.run_check()
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("names `NoWaveSkeletonXX`", result.stderr)
+        self.assertIn("does not declare it", result.stderr)
+
+    def test_the_symbol_the_file_declares_is_accepted(self) -> None:
+        result = self.run_check()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -578,6 +578,46 @@ if coverage_file.exists():
                         f"records minimum_line_coverage {floor}"
                     )
 
+# The public-module index is a list of things that already exist, and the
+# whole reason it exists is that a reader could not find them. A row that
+# points at a symbol which was renamed or deleted is worse than no row: the
+# reader follows it, finds nothing, and concludes the capability does not
+# exist - which is exactly the belief the index was written to remove.
+#
+# The table row is the unit: a symbol, the file it lives in, and what it is
+# for. The path rule above already checks that the file exists; this checks
+# that the file still declares the symbol the row names.
+index_doc = docs / "architecture.md"
+if index_doc.exists():
+    index_source = index_doc.read_text(encoding="utf-8")
+    # `symbol` | `lib/...dart` | description
+    index_row = re.compile(
+        r"^\|\s*[^|]*\|\s*`([A-Za-z_][A-Za-z0-9_]*)`[^|]*\|\s*`([^`]+\.dart)`",
+        re.MULTILINE,
+    )
+    for match in index_row.finditer(index_source):
+        symbol, path = match.group(1), match.group(2)
+        source_file = root / path
+        if not source_file.exists():
+            # The path rule reports this one already.
+            continue
+        declaration = source_file.read_text(encoding="utf-8")
+        declares = re.search(
+            r"\b(?:class|mixin|enum|extension|typedef)\s+" + re.escape(symbol) + r"\b",
+            declaration,
+        ) or re.search(
+            r"^\s*(?:Future<[^>]*>|[\w<>?,\s]+)\s+" + re.escape(symbol) + r"\s*\(",
+            declaration,
+            re.MULTILINE,
+        )
+        if declares is None:
+            line_number = index_source[: match.start()].count("\n") + 1
+            problems.append(
+                f"docs/architecture.md:{line_number}: the public-module index "
+                f"names `{symbol}` in {path}, but that file does not declare it; "
+                f"update the row or the file in the same commit"
+            )
+
 if problems:
     print("\n".join(problems), file=sys.stderr)
     print(f"{len(problems)} documentation claim violation(s).", file=sys.stderr)
