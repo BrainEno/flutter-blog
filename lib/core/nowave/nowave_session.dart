@@ -20,8 +20,8 @@ export 'package:belog/core/nowave/session/session_identity.dart';
 export 'package:belog/core/nowave/session/session_store.dart';
 
 /// The backend identity a session is bound to: the value the storage
-/// namespace uses for the same base URL ([nowaveNamespaceFor]), so a session and the
-/// rows it belongs with are scoped by one rule (ADR 0002, ADR 0012).
+/// namespace uses for the same base URL ([nowaveNamespaceFor]), so a session
+/// and the rows it belongs with are scoped by one rule (ADR 0002, ADR 0012).
 ///
 /// A base URL that rule rejects falls back to its text. That cannot match a
 /// stored origin, so the binding can only become stricter, never looser. The
