@@ -492,10 +492,7 @@ void main() {
       expect(harness.notifications.calls, 1);
       expect(find.text('3'), findsOneWidget);
       // A screen reader hears the meaning, not just "3".
-      expect(
-        _badgeWithLabel(l10n.notificationsUnreadCount(3)),
-        findsOneWidget,
-      );
+      expect(_badgeWithLabel(l10n.notificationsUnreadCount(3)), findsOneWidget);
       expect(tester.takeException(), isNull);
     } finally {
       // A handle left open fails the test even when every expectation passed.
