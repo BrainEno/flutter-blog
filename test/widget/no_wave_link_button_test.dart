@@ -337,12 +337,14 @@ void main() {
 
     // A link that cannot be pressed says so in the theme's muted ink, not
     // in the colour its caller asked for: the caller colours an action
-    // that works, and the theme colours one that does not. 38% of the
-    // page's own ink is what Material's own buttons wear when they are
-    // disabled - 0.38 of 255 is 97.
+    // that works, and the theme colours one that does not - with the same
+    // 97 parts of 255 the app's own disabled controls wear.
     final scheme = Theme.of(tester.element(find.text('Muted'))).colorScheme;
     final word = DefaultTextStyle.of(tester.element(find.text('Muted')));
-    expect(word.style.color, scheme.onSurface.withAlpha(97));
+    expect(
+      word.style.color,
+      scheme.onSurface.withAlpha(NoWaveOpacity.disabledAlpha),
+    );
   });
 
   testWidgets('a link takes the theme\'s ink in the dark theme', (
