@@ -447,9 +447,7 @@ void main() {
     expect(repository.tokenCalls, isEmpty);
   });
 
-  testWidgets('the refresh action is the shared quiet button', (
-    tester,
-  ) async {
+  testWidgets('the refresh action is the shared quiet button', (tester) async {
     final user = AppUserCubit()..updateUser(_user());
     addTearDown(user.close);
     final repository = _Repository();
@@ -475,9 +473,7 @@ void main() {
     expect(repository.statusCalls.length, 2);
   });
 
-  testWidgets('a failed read offers the refresh action again', (
-    tester,
-  ) async {
+  testWidgets('a failed read offers the refresh action again', (tester) async {
     final user = AppUserCubit()..updateUser(_user());
     addTearDown(user.close);
     final repository = _Repository()

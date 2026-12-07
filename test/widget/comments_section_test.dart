@@ -1310,9 +1310,7 @@ void main() {
       await _pumpSection(tester, appUserCubit: appUserCubit, commentBloc: bloc);
       await tester.pumpAndSettle();
       final old = tester
-          .widget<NoWaveLinkButton>(
-            find.widgetWithText(NoWaveLinkButton, '删除'),
-          )
+          .widget<NoWaveLinkButton>(find.widgetWithText(NoWaveLinkButton, '删除'))
           .onPressed!;
       appUserCubit.updateUser(_user());
       old();

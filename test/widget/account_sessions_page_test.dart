@@ -439,9 +439,7 @@ void main() {
     expect(find.text('End'), findsNothing);
   });
 
-  testWidgets('ending a session wears the destructive colour', (
-    tester,
-  ) async {
+  testWidgets('ending a session wears the destructive colour', (tester) async {
     final harness = _Harness();
     addTearDown(harness.dispose);
     await harness.pump(tester);

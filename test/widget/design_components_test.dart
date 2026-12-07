@@ -209,11 +209,7 @@ void main() {
     ) async {
       await tester.pumpWidget(
         testApp(
-          const NoWaveButton(
-            label: '发送',
-            icon: Icons.send,
-            onPressed: null,
-          ),
+          const NoWaveButton(label: '发送', icon: Icons.send, onPressed: null),
         ),
       );
 
