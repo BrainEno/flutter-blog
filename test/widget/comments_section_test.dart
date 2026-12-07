@@ -62,6 +62,7 @@ Comment _comment(
   String content = '写得真好',
   String? parentId,
   DateTime? editedAt,
+  bool isPlainText = false,
   List<Comment> replies = const [],
 }) => Comment(
   id: id,
@@ -71,6 +72,7 @@ Comment _comment(
   content: content,
   createdAt: DateTime.utc(2025, 6, 1),
   editedAt: editedAt,
+  isPlainText: isPlainText,
   replies: replies,
 );
 
@@ -1145,7 +1147,16 @@ void main() {
     appUserCubit.updateUser(_user());
     when(() => getComments('my-slug')).thenAnswer(
       (_) async => right<Failure, CommentPage>(
-        _page([_comment('own', authorId: 'viewer-1', content: 'own comment')]),
+        _page([
+          _comment(
+            'own',
+            authorId: 'viewer-1',
+            content: 'own comment',
+            // A body the server marked as plain text is the only kind the
+            // editor will open, so the edit action is there to be laid out.
+            isPlainText: true,
+          ),
+        ]),
       ),
     );
     final bloc = buildBloc();

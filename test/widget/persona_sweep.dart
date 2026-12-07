@@ -221,7 +221,24 @@ Future<void> _scrollToCommentActions(
   WidgetTester tester,
   AppLocalizations l10n,
 ) async {
-  await tester.ensureVisible(find.byKey(const ValueKey('comment-actions-c3')));
+  final actions = find.byKey(const ValueKey('comment-actions-c3'));
+  // The conversation sits at the end of the article, in a sliver the
+  // scroll view has not built yet - and the section asks for the comments
+  // only once it is built. The page is swiped down to the comments, and
+  // the walk ends when the row is there, not when the page runs out.
+  final page = _longestVerticalList(tester);
+  for (var step = 0; step < 80 && actions.evaluate().isEmpty; step++) {
+    if (page != null && page.pixels < page.maxScrollExtent) {
+      page.jumpTo(page.pixels + 120);
+    }
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+  expect(
+    actions,
+    findsOneWidget,
+    reason: 'the reader\'s own comment never reached the page',
+  );
+  await tester.ensureVisible(actions);
   await tester.pumpAndSettle();
 }
 
@@ -450,9 +467,8 @@ Set<String> _tapTargetLabels() => {
     if (node.label.isNotEmpty) node.label,
 };
 
-/// Scrolls the page's longest vertical list to its end, the way an agent
-/// swipes down a screen before leaving it. False when nothing scrolls.
-Future<bool> _scrollToEnd(WidgetTester tester) async {
+/// The page's longest vertical list: the one an agent's swipe moves.
+ScrollPosition? _longestVerticalList(WidgetTester tester) {
   ScrollPosition? longest;
   for (final state in tester.stateList<ScrollableState>(
     find.byType(Scrollable),
@@ -465,6 +481,13 @@ Future<bool> _scrollToEnd(WidgetTester tester) async {
       longest = position;
     }
   }
+  return longest;
+}
+
+/// Scrolls the page's longest vertical list to its end, the way an agent
+/// swipes down a screen before leaving it. False when nothing scrolls.
+Future<bool> _scrollToEnd(WidgetTester tester) async {
+  final longest = _longestVerticalList(tester);
   if (longest == null || longest.maxScrollExtent <= 0) return false;
   longest.jumpTo(longest.maxScrollExtent);
   await tester.pumpAndSettle();

@@ -303,9 +303,11 @@ void main() {
   ) async {
     await pump(
       tester,
-      const NoWaveLinkButton(
+      // A link that can be pressed: a disabled one wears the theme's
+      // disabled ink instead of the colour its caller asked for.
+      NoWaveLinkButton(
         label: 'Muted',
-        onPressed: null,
+        onPressed: () {},
         icon: Icons.reply,
         foregroundColor: Colors.orange,
       ),
@@ -318,6 +320,27 @@ void main() {
     // A word with no style of its own takes the link's colour.
     final word = DefaultTextStyle.of(tester.element(find.text('Muted')));
     expect(word.style.color, Colors.orange);
+  });
+
+  testWidgets('a disabled link wears the theme\'s disabled ink', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      const NoWaveLinkButton(
+        label: 'Muted',
+        onPressed: null,
+        icon: Icons.reply,
+        foregroundColor: Colors.orange,
+      ),
+    );
+
+    // A link that cannot be pressed says so in the theme's muted ink, not
+    // in the colour its caller asked for: the caller colours an action
+    // that works, and the theme colours one that does not.
+    final scheme = Theme.of(tester.element(find.text('Muted'))).colorScheme;
+    final word = DefaultTextStyle.of(tester.element(find.text('Muted')));
+    expect(word.style.color, scheme.onSurface.withValues(alpha: 0.38));
   });
 
   testWidgets('a link takes the theme\'s ink in the dark theme', (
