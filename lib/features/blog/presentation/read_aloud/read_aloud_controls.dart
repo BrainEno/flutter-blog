@@ -1,3 +1,4 @@
+import 'package:belog/core/design/components/no_wave_link_button.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/design/motion/no_wave_motion_policy.dart';
 import 'package:belog/core/l10n/l10n.dart';
@@ -65,11 +66,6 @@ class _ReadAloudControlsState extends State<ReadAloudControls> {
         final hairline = scheme.onSurface.withAlpha(NoWaveOpacity.dividerAlpha);
         // Buttons carry their own inset; starting them at zero puts the
         // glyph, not the hit area, on the column edge the text starts on.
-        final flush = TextButton.styleFrom(
-          foregroundColor: scheme.onSurface,
-          padding: const EdgeInsetsDirectional.only(end: NoWaveSpacing.medium),
-          minimumSize: const Size(0, NoWaveSizes.tapTarget),
-        );
         // A sheet of the darker paper rather than a band between two rules:
         // the player is a separate object laid on the page, and the article
         // around it keeps its quiet.
@@ -333,21 +329,18 @@ class _ReadAloudControlsState extends State<ReadAloudControls> {
                           ),
                         ),
                         if (controller.voiceChoices.isNotEmpty)
-                          TextButton.icon(
+                          NoWaveLinkButton(
                             key: const ValueKey('read-aloud-voice'),
-                            style: flush,
+                            icon: Icons.record_voice_over_outlined,
+                            label: l10n.readAloudVoice,
+                            padding: const EdgeInsetsDirectional.only(
+                              end: NoWaveSpacing.medium,
+                            ),
+                            labelStyle: NoWaveTypography.meta(
+                              context,
+                            ).copyWith(color: scheme.onSurface),
                             onPressed: () =>
                                 ReadAloudVoicePicker.show(context, controller),
-                            icon: const Icon(
-                              Icons.record_voice_over_outlined,
-                              size: NoWaveIconSize.inline,
-                            ),
-                            label: Text(
-                              l10n.readAloudVoice,
-                              style: NoWaveTypography.meta(
-                                context,
-                              ).copyWith(color: scheme.onSurface),
-                            ),
                           ),
                         Tooltip(
                           message: l10n.readAloudSleepTimerHint,

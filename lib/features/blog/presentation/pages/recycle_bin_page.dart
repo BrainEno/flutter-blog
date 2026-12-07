@@ -144,14 +144,15 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
                           size: NoWaveIconSize.row,
                           semanticsLabel: context.l10n.loading,
                         )
-                      : TextButton(
+                      : NoWaveButton(
+                          label: context.l10n.actionRestore,
+                          variant: NoWaveButtonVariant.quiet,
                           onPressed: () => context.read<RecycleBinBloc>().add(
                             RecycleBinRestoreRequested(
                               articleId: blog.articleId,
                               locale: blog.locale,
                             ),
                           ),
-                          child: Text(context.l10n.actionRestore),
                         ),
                 );
               },

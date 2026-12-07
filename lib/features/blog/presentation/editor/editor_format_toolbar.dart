@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:belog/core/design/components/no_wave_busy_mark.dart';
+import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/utils/article_resource_url.dart';
@@ -343,14 +344,15 @@ class _LinkDialogState extends State<_LinkDialog> {
         ],
       ),
       actions: [
-        TextButton(
+        NoWaveButton(
+          label: l10n.actionCancel,
+          variant: NoWaveButtonVariant.quiet,
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.actionCancel),
         ),
-        TextButton(
+        NoWaveButton(
           key: const Key('editor-link-insert'),
+          label: l10n.editorLinkInsert,
           onPressed: _submit,
-          child: Text(l10n.editorLinkInsert),
         ),
       ],
     );

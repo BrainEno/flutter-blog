@@ -463,13 +463,14 @@ class _SessionCard extends StatelessWidget {
               const SizedBox(height: NoWaveSpacing.small),
               Align(
                 alignment: AlignmentDirectional.centerEnd,
-                child: TextButton(
+                child: NoWaveButton(
+                  label: busy
+                      ? l10n.accountSessionsEnding
+                      : l10n.accountSessionsEndThis,
+                  // Ending a session takes access away, so it wears the
+                  // error colour the way every other destructive action does.
+                  variant: NoWaveButtonVariant.destructive,
                   onPressed: onEnd,
-                  child: Text(
-                    busy
-                        ? l10n.accountSessionsEnding
-                        : l10n.accountSessionsEndThis,
-                  ),
                 ),
               ),
             ],

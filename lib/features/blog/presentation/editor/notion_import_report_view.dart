@@ -1,3 +1,4 @@
+import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/features/blog/domain/notion_import/notion_import.dart';
@@ -59,17 +60,19 @@ class NotionImportPageList extends StatelessWidget {
           Wrap(
             spacing: NoWaveSpacing.small,
             children: [
-              TextButton(
+              NoWaveButton(
+                label: l10n.notionImportSelectAll,
+                variant: NoWaveButtonVariant.quiet,
                 onPressed: !enabled || selected.length == pageCount
                     ? null
                     : () => onChanged(selection.all),
-                child: Text(l10n.notionImportSelectAll),
               ),
-              TextButton(
+              NoWaveButton(
+                label: l10n.notionImportClearSelection,
+                variant: NoWaveButtonVariant.quiet,
                 onPressed: !enabled || selected.isEmpty
                     ? null
                     : () => onChanged({}),
-                child: Text(l10n.notionImportClearSelection),
               ),
             ],
           ),
@@ -99,9 +102,9 @@ class NotionImportPageList extends StatelessWidget {
               style: theme.textTheme.bodySmall,
             ),
           ),
-        FilledButton(
+        NoWaveButton(
+          label: l10n.notionImportPreviewSelected,
           onPressed: !enabled || selected.isEmpty ? null : onPreview,
-          child: Text(l10n.notionImportPreviewSelected),
         ),
       ],
     );

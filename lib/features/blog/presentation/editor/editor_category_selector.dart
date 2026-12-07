@@ -1,3 +1,4 @@
+import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/theme/app_palette.dart';
@@ -105,9 +106,10 @@ class EditorCategorySelector extends StatelessWidget {
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
-              TextButton(
+              NoWaveButton(
+                label: context.l10n.editorCategoryRetry,
+                variant: NoWaveButtonVariant.quiet,
                 onPressed: onRetry,
-                child: Text(context.l10n.editorCategoryRetry),
               ),
             ],
           )

@@ -183,6 +183,39 @@ void main() {
       expect(tester.getSemantics(find.byType(NoWaveButton)).label, '删除《城与季节》');
       semantics.dispose();
     });
+
+    testWidgets('the glyph keeps the size the call site asks for', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        testApp(
+          const NoWaveButton(
+            label: '私信',
+            icon: Icons.mail_outline,
+            iconSize: NoWaveIconSize.tiny,
+            onPressed: null,
+          ),
+        ),
+      );
+
+      // A glyph that was 16pt before the migration must not quietly grow
+      // to the platform's 24pt when it moves into the shared button.
+      final icon = tester.widget<Icon>(find.byType(Icon));
+      expect(icon.size, NoWaveIconSize.tiny);
+    });
+
+    testWidgets('a glyph with no size of its own keeps the platform one', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        testApp(
+          const NoWaveButton(label: '发送', icon: Icons.send, onPressed: null),
+        ),
+      );
+
+      final icon = tester.widget<Icon>(find.byType(Icon));
+      expect(icon.size, isNull);
+    });
   });
 
   group('NoWaveBadge', () {

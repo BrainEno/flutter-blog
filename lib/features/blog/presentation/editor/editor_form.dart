@@ -1,3 +1,4 @@
+import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/core/design/components/no_wave_notice.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/l10n/l10n.dart';
@@ -169,10 +170,11 @@ class EditorForm extends StatelessWidget {
                         const SizedBox(height: NoWaveSpacing.small),
                         Align(
                           alignment: Alignment.centerRight,
-                          child: TextButton.icon(
+                          child: NoWaveButton(
+                            label: context.l10n.articleConflictReview,
+                            variant: NoWaveButtonVariant.quiet,
+                            icon: Icons.compare_arrows_outlined,
                             onPressed: onReviewVersionConflict,
-                            icon: const Icon(Icons.compare_arrows_outlined),
-                            label: Text(context.l10n.articleConflictReview),
                           ),
                         ),
                       ],

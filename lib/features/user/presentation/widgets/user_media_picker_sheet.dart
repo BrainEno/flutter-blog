@@ -7,6 +7,7 @@ import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/nowave/nowave_session_fence.dart';
 import 'package:belog/core/nowave/session/session_identity.dart';
 import 'package:belog/core/design/design_tokens.dart';
+import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/core/design/components/no_wave_loading_label.dart';
 import 'package:belog/core/design/components/no_wave_skeleton.dart';
 import 'package:belog/features/user/domain/entities/user_media_asset.dart';
@@ -292,9 +293,10 @@ class _UserMediaPickerSheetState extends State<UserMediaPickerSheet> {
           children: [
             Text(message, textAlign: TextAlign.center),
             const SizedBox(height: NoWaveSpacing.medium),
-            OutlinedButton(
+            NoWaveButton(
+              label: context.l10n.userMediaPickerRetry,
+              variant: NoWaveButtonVariant.secondary,
               onPressed: onRetry,
-              child: Text(context.l10n.userMediaPickerRetry),
             ),
           ],
         ),
@@ -319,9 +321,10 @@ class _UserMediaPickerSheetState extends State<UserMediaPickerSheet> {
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: NoWaveSpacing.small),
-          TextButton(
+          NoWaveButton(
+            label: context.l10n.userMediaPickerRetry,
+            variant: NoWaveButtonVariant.quiet,
             onPressed: () => unawaited(_loadPage()),
-            child: Text(context.l10n.userMediaPickerRetry),
           ),
         ],
       );
@@ -334,10 +337,11 @@ class _UserMediaPickerSheetState extends State<UserMediaPickerSheet> {
     }
     if (_nextCursor != null) {
       return Center(
-        child: TextButton.icon(
+        child: NoWaveButton(
+          label: context.l10n.userMediaPickerLoadMore,
+          variant: NoWaveButtonVariant.quiet,
+          icon: Icons.expand_more,
           onPressed: () => unawaited(_loadPage()),
-          icon: const Icon(Icons.expand_more),
-          label: Text(context.l10n.userMediaPickerLoadMore),
         ),
       );
     }

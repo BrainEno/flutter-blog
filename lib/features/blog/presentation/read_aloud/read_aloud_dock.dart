@@ -1,3 +1,4 @@
+import 'package:belog/core/design/components/no_wave_link_button.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/theme/no_wave_typography.dart';
@@ -103,28 +104,23 @@ class ReadAloudDock extends StatelessWidget {
                             child: away != null && onReturn != null
                                 ? Align(
                                     alignment: AlignmentDirectional.centerStart,
-                                    child: TextButton.icon(
+                                    child: NoWaveLinkButton(
                                       key: const ValueKey('read-aloud-return'),
-                                      style: TextButton.styleFrom(
-                                        foregroundColor: scheme.onSurface,
+                                      icon: away == VerticalDirection.up
+                                          ? Icons.arrow_upward
+                                          : Icons.arrow_downward,
+                                      label: l10n.readAloudReturn,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: NoWaveSpacing.medium,
                                       ),
+                                      labelStyle: NoWaveTypography.meta(context)
+                                          .copyWith(
+                                            color: scheme.onSurface,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                       onPressed: onReturn,
-                                      icon: Icon(
-                                        away == VerticalDirection.up
-                                            ? Icons.arrow_upward
-                                            : Icons.arrow_downward,
-                                        size: NoWaveIconSize.inline,
-                                      ),
-                                      label: Text(
-                                        l10n.readAloudReturn,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: NoWaveTypography.meta(context)
-                                            .copyWith(
-                                              color: scheme.onSurface,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                      ),
                                     ),
                                   )
                                 : Text(

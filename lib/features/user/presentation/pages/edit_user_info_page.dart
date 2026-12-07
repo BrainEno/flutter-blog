@@ -356,10 +356,11 @@ class _EditUserInfoPageState extends State<EditUserInfoPage> {
                     ),
                   ),
                 ),
-                TextButton.icon(
+                NoWaveButton(
+                  label: context.l10n.editProfileChooseAvatarFromLibrary,
+                  variant: NoWaveButtonVariant.quiet,
+                  icon: Icons.photo_library_outlined,
                   onPressed: () => unawaited(_selectAvatarFromLibrary()),
-                  icon: const Icon(Icons.photo_library_outlined),
-                  label: Text(context.l10n.editProfileChooseAvatarFromLibrary),
                 ),
                 const SizedBox(height: NoWaveSpacing.section),
                 // Name Field

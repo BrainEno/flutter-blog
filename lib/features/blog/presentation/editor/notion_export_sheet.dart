@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
+import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/core/design/components/no_wave_loading_label.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/l10n/failure_l10n.dart';
@@ -198,9 +199,10 @@ class _NotionExportSheetState extends State<NotionExportSheet> {
                         children: [
                           Text(l10n.notionExportDescription),
                           const SizedBox(height: NoWaveSpacing.medium),
-                          OutlinedButton(
+                          NoWaveButton(
+                            label: l10n.notionExportLoad,
+                            variant: NoWaveButtonVariant.secondary,
                             onPressed: _busy ? null : _load,
-                            child: Text(l10n.notionExportLoad),
                           ),
                           if (_busy) ...[
                             const SizedBox(height: NoWaveSpacing.small),
@@ -250,9 +252,9 @@ class _NotionExportSheetState extends State<NotionExportSheet> {
                             ],
                             const SizedBox(height: NoWaveSpacing.medium),
                             Text(l10n.notionExportClipboardWarning),
-                            FilledButton(
+                            NoWaveButton(
+                              label: l10n.notionExportCopy,
                               onPressed: _busy ? null : _copy,
-                              child: Text(l10n.notionExportCopy),
                             ),
                             if (_copied) Text(l10n.notionExportCopied),
                           ],

@@ -1,5 +1,6 @@
 import 'package:belog/core/design/components/no_wave_busy_mark.dart';
 import 'package:belog/core/common/widgets/no_wave_status.dart';
+import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/core/design/components/no_wave_loading_label.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/error/failures.dart';
@@ -389,9 +390,10 @@ class _MarkReadBanner extends StatelessWidget {
           Expanded(
             child: Text(hint, style: Theme.of(context).textTheme.bodySmall),
           ),
-          TextButton(
+          NoWaveButton(
+            label: context.l10n.messagesMarkRead,
+            variant: NoWaveButtonVariant.quiet,
             onPressed: marking ? null : onMarkRead,
-            child: Text(context.l10n.messagesMarkRead),
           ),
         ],
       ),
@@ -417,9 +419,10 @@ class _LoadOlder extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: NoWaveSpacing.small),
       child: Column(
         children: [
-          TextButton(
+          NoWaveButton(
+            label: l10n.messagesLoadOlder,
+            variant: NoWaveButtonVariant.quiet,
             onPressed: loading ? null : () => onLoadOlder(),
-            child: Text(l10n.messagesLoadOlder),
           ),
           if (failure != null)
             Text(
