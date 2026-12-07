@@ -1,6 +1,6 @@
 # 核心屏的视觉验收策略（#366）
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-07 @ d3e12804
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-07 @ 5817ae40
 
 这一页回答一个具体问题：**「这一屏看起来对」要怎么被可复现地判定**。可复现的意思是
 ——同一条命令、同一台机器与换一台机器，得出的结论一样；结论变了，原因只有「画面真的
@@ -179,6 +179,10 @@ issue #443 的建议方案列的是 Feed、Reader、Comments、Editor、Profile�
 1. **只在固定 runner 上生成与比对**。CI 现在跑 ubuntu/macos/windows 三家，三家字体的
    栅格化结果必然不同；golden 只能由其中一个（建议 ubuntu-latest）判定，另两家跑结构级
    断言。
+   「固定」不只是指「同一家 OS」：2026-12-07 macOS 那一档的 runner 从 Apple Silicon 换成了
+   Intel（`macos-26-intel`，见 [CI 可观测性](ci-observability.md)），同一家 OS 的字形栅格化
+   结果照样会变。所以这一条真正要求的是**锁死一个具体的 runner 标签**，而不是「macOS 就
+   够了」；真正做判定的 `goldens / structural` 作业跑在 `ubuntu-latest` 上，这一档不受影响。
 2. **字体固定**。要么加载仓库自带的 Inter Tight / Instrument Serif 并断言加载成功，要么
    在 Ahem 下生成——后者失去「真实观感」的价值，所以第 1 条与这一条必须一起动。
 3. **有重生成流程**。golden 一旦入库就是二进制资产，改 UI 的人必须能在本地

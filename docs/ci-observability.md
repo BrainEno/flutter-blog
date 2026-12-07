@@ -1,6 +1,6 @@
 # CI Validation and Observability
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-07 @ d3e12804
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-07 @ 5817ae40
 
 ## Validation layers
 
