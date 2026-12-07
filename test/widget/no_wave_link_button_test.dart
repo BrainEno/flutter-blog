@@ -28,7 +28,7 @@ void main() {
   /// than the padding the component asked for.
   EdgeInsets contentPadding(WidgetTester tester, TextDirection direction) {
     final style = tester.widget<TextButton>(find.byType(TextButton)).style!;
-    final padding = style.padding!.resolve(const <MaterialState>{});
+    final padding = style.padding!.resolve(const <WidgetState>{})!;
     return padding.resolve(direction);
   }
 
@@ -56,7 +56,7 @@ void main() {
 
     final style = tester.widget<TextButton>(find.byType(TextButton)).style!;
     expect(
-      style.minimumSize!.resolve(const <MaterialState>{}).height,
+      style.minimumSize!.resolve(const <WidgetState>{})!.height,
       moreOrLessEquals(NoWaveSizes.tapTarget),
     );
   });
@@ -176,7 +176,7 @@ void main() {
     // A link that lives in a sentence is as wide as the word in it; the
     // 48pt the platform asks for is a height, not a width.
     final style = tester.widget<TextButton>(find.byType(TextButton)).style!;
-    expect(style.minimumSize!.resolve(const <MaterialState>{}).width, 0);
+    expect(style.minimumSize!.resolve(const <WidgetState>{})!.width, 0);
   });
 
   testWidgets('a link that asks for a full target keeps the whole width', (
@@ -195,7 +195,7 @@ void main() {
     // a finger needs 48pt of it whatever the language calls the action.
     final style = tester.widget<TextButton>(find.byType(TextButton)).style!;
     expect(
-      style.minimumSize!.resolve(const <MaterialState>{}).width,
+      style.minimumSize!.resolve(const <WidgetState>{})!.width,
       moreOrLessEquals(NoWaveSizes.tapTarget),
     );
   });
@@ -291,9 +291,9 @@ void main() {
 
     // A muted link must not carry a bright mark beside its muted words.
     final style = tester.widget<TextButton>(find.byType(TextButton)).style!;
-    final ink = style.foregroundColor!.resolve(const <MaterialState>{});
+    final ink = style.foregroundColor!.resolve(const <WidgetState>{});
     expect(ink, Colors.teal);
-    expect(style.iconColor!.resolve(const <MaterialState>{}), Colors.teal);
+    expect(style.iconColor!.resolve(const <WidgetState>{}), Colors.teal);
     final word = tester.widget<Text>(find.text('Muted'));
     expect(word.style?.color, Colors.teal);
   });
@@ -312,9 +312,9 @@ void main() {
     );
 
     final style = tester.widget<TextButton>(find.byType(TextButton)).style!;
-    final ink = style.foregroundColor!.resolve(const <MaterialState>{});
+    final ink = style.foregroundColor!.resolve(const <WidgetState>{});
     expect(ink, Colors.orange);
-    expect(style.iconColor!.resolve(const <MaterialState>{}), Colors.orange);
+    expect(style.iconColor!.resolve(const <WidgetState>{}), Colors.orange);
     // A word with no style of its own takes the link's colour.
     final word = DefaultTextStyle.of(tester.element(find.text('Muted')));
     expect(word.style.color, Colors.orange);
@@ -338,10 +338,10 @@ void main() {
     final scheme = Theme.of(tester.element(find.text('Browse'))).colorScheme;
     final style = tester.widget<TextButton>(find.byType(TextButton)).style!;
     expect(
-      style.foregroundColor!.resolve(const <MaterialState>{}),
+      style.foregroundColor!.resolve(const <WidgetState>{}),
       scheme.onSurface,
     );
-    expect(style.iconColor!.resolve(const <MaterialState>{}), scheme.onSurface);
+    expect(style.iconColor!.resolve(const <WidgetState>{}), scheme.onSurface);
   });
 
   testWidgets('a disabled link keeps the whole target', (tester) async {
@@ -358,7 +358,7 @@ void main() {
     // state must not shrink the target under the reader's finger.
     final button = tester.widget<TextButton>(find.byType(TextButton));
     expect(button.onPressed, isNull);
-    final size = button.style!.minimumSize!.resolve(const <MaterialState>{});
+    final size = button.style!.minimumSize!.resolve(const <WidgetState>{})!;
     expect(size.width, moreOrLessEquals(NoWaveSizes.tapTarget));
     expect(size.height, moreOrLessEquals(NoWaveSizes.tapTarget));
   });

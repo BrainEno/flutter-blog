@@ -1113,7 +1113,7 @@ void main() {
         )
         .style!;
     expect(
-      style.minimumSize!.resolve(const <MaterialState>{}).width,
+      style.minimumSize!.resolve(const <WidgetState>{})!.width,
       moreOrLessEquals(NoWaveSizes.tapTarget),
     );
     // The words of a row of actions share one edge.
