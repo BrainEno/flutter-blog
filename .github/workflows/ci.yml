@@ -56,6 +56,12 @@ jobs:
         # directory is called, so nothing caught it; the cost was paid by
         # whoever had to answer "where does this go" (#420).
         run: python3 tool/ci/check_dir_layout.py --root .
+      - name: Check macOS runner labels
+        # The runner label is a deliberate choice, not an alias. On
+        # 2026-12-07 the hosted Apple Silicon macOS pool ran out of
+        # capacity and cancelled queued jobs before their first step ran,
+        # which renders as a build failure and is not one (#450).
+        run: python3 tool/ci/check_macos_runners.py --root .
       - name: Check Dart symbol scope
         # Breaking a cycle means removing an import, and the name that
         # import carried goes with it. `notion_csv.dart` read four helpers

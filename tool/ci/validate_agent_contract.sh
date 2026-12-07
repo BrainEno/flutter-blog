@@ -106,7 +106,19 @@ for workflow in "$root"/.github/workflows/*.yml; do
     jobs && /^    timeout-minutes:/ { bounded = 1 }
     END { if (job != "" && !bounded) print job }
   ' "$workflow")
-  if grep -Eq 'macos-latest|windows-latest' "$workflow" &&
+  # Any macOS or Windows runner, not just the two labels this repository
+  # happens to use today. The runner label is the part that changes: the
+  # macOS jobs moved to the Intel image (`macos-26-intel`) because the
+  # hosted Apple Silicon pool cancelled queued jobs before their first
+  # step ran on 2026-12-07. A rule that only matched `macos-latest` would
+  # have stopped matching the day the label changed, and the guarantee it
+  # exists for would have lapsed silently.
+  #
+  # The pattern reads the runner slot, not the word: a job *named*
+  # `macos-control-flow` is not a macOS runner, and a workflow that merely
+  # mentions macOS in a comment must not be pushed to carry a cancellation
+  # step it has no use for.
+  if grep -Eq 'runs-on:.*macos|(^|[[:space:]-])os:.*macos|windows-latest' "$workflow" &&
     ! grep -Fq 'tool/ci/summarize_cancellation.sh' "$workflow"; then
     echo "::error::$name builds on a macOS/Windows runner without a cancellation step; a cancelled job must be distinguishable from a failed one."
     failed=1

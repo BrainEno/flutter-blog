@@ -7,6 +7,7 @@
 | Workflow/check | Trigger | What it verifies | Failure evidence |
 |---|---|---|---|
 | Agent contract | Pull request, push to `main`, manual | Required agent docs/templates exist and CI/release workflows retain safety guardrails | Step log and GitHub annotations |
+| macOS runner contract | Pull request, push to `main`, manual | `tool/ci/check_macos_runners.py` keeps every macOS job on the approved runner image, bounded by `timeout-minutes`, and able to say that a cancelled job was not a failed one | Step log naming the workflow, the job and the label that broke the contract |
 | Environment contract | Pull request, push to `main`, manual | The Flutter asset list does not bundle `.env`; no tracked `.env` is accepted | Explicit diagnostic pointing to Issue #2 |
 | Dart format | Pull request, push to `main`, manual | Blocks formatting issues in changed Dart files; separately audits repository-wide formatting drift | `format-audit` artifact and formatter logs |
 | Flutter analyze | Pull request, push to `main`, manual | `flutter analyze --fatal-infos` | `flutter-analyze-log` artifact (14 days) |
@@ -39,6 +40,7 @@ The repository's CI helpers do not run in the Flutter app and do not require Pyt
 - `tool/ci/annotate_failure.sh` selects bounded analyzer/Android failure excerpts for GitHub annotations; full logs remain in the existing artifacts.
 - `tool/ci/setup_android_gradle.sh` creates a private, fresh Gradle user home for the main Android CI job and limits it to one worker. This bounds concurrent transformations, does not change developer Gradle settings or other workflows, and can make CI slower.
 - `tool/ci/summarize_cancellation.sh` turns a cancelled job into a run-summary note that says the job was cancelled rather than failed, with the two follow-up paths (superseded by a newer commit, or re-run once and file an infrastructure report). It is called from the macOS and Windows jobs under `if: cancelled()`.
+- `tool/ci/check_macos_runners.py` (standard-library Python, tested by `tool/ci/test_check_macos_runners.py`) keeps the macOS jobs on a runner that can be scheduled. It refuses `macos-latest` — the alias for the hosted Apple Silicon image, whose pool cancelled queued jobs before their first step ran on 2026-12-07 — and any macOS label that is not on the approved list, and it requires every macOS job to carry both a `timeout-minutes` ceiling and a cancellation summary. The release publish path is the one recorded exception to the timeout, for the reason given above.
 - `tool/ci/check_coverage.py` (standard-library Python, tested by `tool/ci/test_check_coverage.py`) merges repeated LCOV records per file, applies the exclusion globs and fails below the configured floor. The coverage floor is **85%** of lines, as `tool/ci/coverage_threshold.json` records it in `minimum_line_coverage`; the generated localizations are excluded from the count. The floor is a ratchet against silent regressions: raise it in a reviewed PR when coverage grows, never lower it to pass an unrelated change.
 - `tool/ci/check_android_debug.sh` verifies Gradle reports one worker, stops the previous Gradle daemon and compiles the debug APK with a fresh Gradle heap. It then checks that only debug opts into development cleartext traffic. CI captures output with the non-secret fixture; mocks cover configuration, worker/daemon failures, missing output, failed builds and both policy violations.
 - `tool/ci/check_dart_imports.py` (standard-library Python, tested by `tool/ci/test_check_dart_imports.py`) reads the `import` and `export` edges of `lib/` and `test/`, reports an import cycle with the files in it, and reports an import no file reads. `flutter analyze` catches an unused import but says nothing about two files importing each other, which is legal Dart and was the shape of three cycles in this repository (#439). The script is textual, so it reads the source the way a reviewer does rather than the way the analyzer does; it is a guard against the shape, not a replacement for the analyzer's type checks.
@@ -87,6 +89,55 @@ does supersede an older one:
 jobs on purpose for now: aborting a release that overruns a guessed ceiling is a
 worse failure than a slow manual job, and picking that number needs the owner's
 data on real release durations. It is a recorded exception, not an oversight.
+
+## The macOS runner pool, and why the label is pinned
+
+On 2026-12-07 two pull-request workflows failed for a reason that had nothing
+to do with the diff. `macos-latest` resolves to the hosted **Apple Silicon**
+macOS image, and that pool was out of capacity. The jobs were cancelled before
+their first step ran: no log, no annotation, no build output. GitHub rendered
+them as failures, and the honest reading of a red cross is "the change broke
+something".
+
+Two facts made that failure misreadable, and both are now enforced:
+
+**The runner label is a choice, not an alias.** `macos-latest` and
+`macos-26-intel` look interchangeable in a diff and are not: the first is the
+Apple Silicon image, the second is the Intel one. They also carry the *same*
+toolchain — macOS 26.6, Xcode 26.6, the iOS 26 SDK — so moving between them
+costs nothing in compiler version. A "latest" label is also a promise about a
+moving target: an alias can change hardware under you, and a build that
+silently changes hardware is not reproducible. Every macOS job in this
+repository now names `macos-26-intel` explicitly, and
+`tool/ci/check_macos_runners.py` refuses any other label.
+
+**Host architecture and artifact architecture are different things.** The
+runner is where the build happens; the product is what the build produces. The
+iOS jobs here produce arm64 *device* binaries, and an Intel host builds those
+exactly as well — the target architecture is a property of the build, not of
+the machine running it. The same split applies to the desktop job: a debug
+compile of the read-aloud runner does not care whether it is compiled on
+Intel or on Apple Silicon. What the Apple Silicon pool gave us instead was a
+queue that failed to deliver a runner at all.
+
+**A cancellation is not a failure, and the label no longer hides that.** The
+macOS jobs now carry `tool/ci/summarize_cancellation.sh` under
+`if: cancelled()`, which writes the distinction into the run summary. The
+`dart.yml` iOS check, the `mobile-packages.yml` IPA build and the `release.yml`
+AltStore publish had no such step and now have one. The one thing a summary
+cannot cover is a runner that was never acquired at all — that bypasses every
+step, including the summary — which is why the timeout is the backstop.
+
+This was a capacity problem in one runner pool, not a repository-wide failure
+of the macOS images: a lightweight macOS job in the same runs succeeded, the
+Windows job in the same run succeeded, and the same two workflows later
+succeeded on `main`. The migration reduces the chance of a peak-time
+cancellation; it is not a claim that the Apple Silicon images are broken.
+
+`tool/ci/check_macos_runners.py` enforces the three rules this section
+describes — the approved label, a `timeout-minutes` ceiling, and a
+cancellation summary — for every macOS job in `.github/workflows/`, with the
+release publish path as the one recorded exception to the timeout.
 
 ## Interpreting failures
 

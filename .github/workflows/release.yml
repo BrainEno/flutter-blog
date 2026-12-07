@@ -91,7 +91,11 @@ jobs:
     # Developer Program registration is needed to run it.
     name: AltStore sideload IPA
     needs: publish-android
-    runs-on: macos-latest
+    # `macos-26-intel`, not `macos-latest`: the hosted Apple Silicon macOS
+    # pool ran out of capacity on 2026-12-07 and cancelled queued jobs
+    # before their first step ran. The IPA is an iOS *device* binary
+    # (arm64), and the target architecture is not the host architecture.
+    runs-on: macos-26-intel
     environment: production
     permissions:
       contents: write
@@ -133,6 +137,10 @@ jobs:
           IPA="belog-ios-${GITHUB_REF_NAME}-altstore.ipa"
           test ! -e "$IPA"
           cp build/mobile/ios/BottomThink-ios-altstore-resign-required.ipa "$IPA"
+      - name: Explain a cancelled job instead of leaving it red
+        if: cancelled()
+        shell: bash
+        run: bash tool/ci/summarize_cancellation.sh "AltStore sideload IPA"
       - name: Attach the AltStore IPA to the existing release
         env:
           GH_TOKEN: ${{ github.token }}
