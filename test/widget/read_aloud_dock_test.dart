@@ -1,3 +1,4 @@
+import 'package:belog/core/design/components/no_wave_link_button.dart';
 import 'package:belog/core/theme/theme.dart';
 import 'package:belog/features/blog/domain/read_aloud/speech_engine.dart';
 import 'package:belog/features/blog/presentation/read_aloud/read_aloud_controller.dart';
@@ -125,6 +126,23 @@ void main() {
     expect(find.byIcon(Icons.arrow_downward), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('read-aloud-return')));
     expect(returns, 1);
+  });
+
+  testWidgets('the way back is the shared link', (tester) async {
+    final (_, reader) = await playing(tester);
+    await tester.pumpWidget(
+      _dock(reader, away: VerticalDirection.up, onReturn: () {}),
+    );
+
+    // The way back is a line of text with an arrow, so it is the shared
+    // link. It has to stay on one line even when the label does not fit,
+    // which is why the link carries a line limit and an ellipsis.
+    final back = tester.widget<NoWaveLinkButton>(
+      find.byKey(const ValueKey('read-aloud-return')),
+    );
+    expect(back.maxLines, 1);
+    expect(back.overflow, TextOverflow.ellipsis);
+    expect(back.icon, Icons.arrow_upward);
   });
 
   testWidgets('fits a narrow phone at large text', (tester) async {

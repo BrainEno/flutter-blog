@@ -45,6 +45,7 @@ class NoWaveButton extends StatelessWidget {
     required this.onPressed,
     this.variant = NoWaveButtonVariant.primary,
     this.icon,
+    this.iconSize,
     this.isLoading = false,
     this.expand = false,
     this.semanticLabel,
@@ -61,6 +62,11 @@ class NoWaveButton extends StatelessWidget {
 
   /// Leading glyph, excluded from semantics so the label is read once.
   final IconData? icon;
+
+  /// The glyph's size. Defaults to the platform's icon size; a call site
+  /// that carried a smaller glyph over from a `TextButton.icon` passes the
+  /// size it had, so the migration does not quietly grow the mark.
+  final double? iconSize;
 
   /// Shows a spinner in place of the icon and blocks presses.
   final bool isLoading;
@@ -142,7 +148,8 @@ class NoWaveButton extends StatelessWidget {
     // The button's own state is announced above; a second live region on
     // every button would be noise, so the mark has no label.
     final spinner = isLoading ? const NoWaveBusyMark() : null;
-    final leading = spinner ?? (icon == null ? null : Icon(icon));
+    final glyphIcon = icon == null ? null : Icon(icon, size: iconSize);
+    final leading = spinner ?? glyphIcon;
     final text = Text(label, textAlign: TextAlign.center);
     if (leading == null) return text;
     return Row(

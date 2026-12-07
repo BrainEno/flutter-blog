@@ -20,14 +20,19 @@ import '../../support/source_files.dart';
 ///
 /// So this is a freeze, not a migration. The map below is the exact tree state
 /// when the gate landed: 75 call sites in 28 files, counted the same way this
-/// test counts them. It is 40 in 22 files now - the first three batches of
-/// #418 took the participants sheet, the comment editor, the Notion import
-/// sheet, the publish queue and the editor's cover field - and every migrated
-/// call site left the table in the same commit that moved it. Migrate one and
-/// you delete its line; a new file, or one more `TextButton` in a listed
-/// file, fails `flutter test` with the replacement named. Lowering a number is
-/// always welcome - raising one is the thing this gate exists to make
-/// expensive.
+/// test counts them. It is 6 in 5 files now - six batches of #418 took the
+/// participants sheet, the comment editor, the Notion import sheet, the
+/// publish queue, the editor's cover field, the auth and editor screens, the
+/// read-aloud player, the search page and the user's own pages - and every
+/// migrated call site left the table in the same commit that moved it.
+/// Migrate one and you delete its line; a new file, or one more `TextButton`
+/// in a listed file, fails `flutter test` with the replacement named. Lowering
+/// a number is always welcome - raising one is the thing this gate exists to
+/// make expensive.
+///
+/// What is left is not a backlog of "we will get to it". Each remaining row
+/// says why the shared component cannot do that job, and a row without a
+/// reason fails: an exception has to be written down to survive.
 ///
 /// The count in `docs/design-system.md` is checked against this scan, so the
 /// document cannot drift away from the tree. The plan for removing the rest
@@ -48,34 +53,54 @@ import '../../support/source_files.dart';
 void main() {
   // Paths are relative to `lib/`, which keeps the table readable and matches
   // `no_magic_numbers_test.dart`.
-  const budget = <String, int>{
-    'features/auth/presentation/pages/email_verification_page.dart': 2,
-    'features/auth/presentation/widgets/auth_frame.dart': 2,
-    'features/blog/presentation/comments/comment_edit_dialog.dart': 1,
-    'features/blog/presentation/comments/comment_tile.dart': 2,
-    'features/blog/presentation/editor/cover_crop_page.dart': 2,
-    'features/blog/presentation/editor/editor_category_selector.dart': 1,
-    'features/blog/presentation/editor/editor_form.dart': 1,
-    'features/blog/presentation/editor/editor_format_toolbar.dart': 3,
-    'features/blog/presentation/editor/notion_export_sheet.dart': 2,
-    'features/blog/presentation/editor/notion_import_report_view.dart': 3,
-    'features/blog/presentation/pages/recycle_bin_page.dart': 1,
-    'features/blog/presentation/pages/search_blog_page.dart': 3,
-    'features/blog/presentation/read_aloud/read_aloud_controls.dart': 2,
-    'features/blog/presentation/read_aloud/read_aloud_dock.dart': 2,
-    'features/blog/presentation/search/recent_search_list.dart': 2,
-    'features/blog/presentation/widgets/draft_recovery_dialog.dart': 1,
-    'features/messages/presentation/pages/message_thread_page.dart': 2,
-    'features/user/presentation/pages/about_page.dart': 1,
-    'features/user/presentation/pages/account_sessions_page.dart': 1,
-    'features/user/presentation/pages/author_page.dart': 2,
-    'features/user/presentation/pages/edit_user_info_page.dart': 1,
-    'features/user/presentation/widgets/user_media_picker_sheet.dart': 3,
+  const budget = <String, ({int count, String reason})>{
+    // A link whose label is a whole sentence: a muted prompt and the word
+    // that acts, in one button, so a screen reader hears "No account yet?
+    // Sign up" as the thing it can press. `NoWaveLinkButton` takes one
+    // label; moving the prompt out of the button would shrink the tap
+    // target to the single word and change what is announced.
+    'features/auth/presentation/widgets/auth_frame.dart': (
+      count: 2,
+      reason: 'a link whose label is a sentence, not a word',
+    ),
+    // The comment editor itself: a dialog with a field to type in. The
+    // shared confirm dialog offers two answers and no editor. The nested
+    // discard confirmation inside this one already uses it.
+    'features/blog/presentation/comments/comment_edit_dialog.dart': (
+      count: 1,
+      reason: 'an editor, not a yes-or-no question',
+    ),
+    // The link editor: a dialog with a URL field and a words field. Its two
+    // actions are `NoWaveButton` already.
+    'features/blog/presentation/editor/editor_format_toolbar.dart': (
+      count: 1,
+      reason: 'an editor, not a yes-or-no question',
+    ),
+    // A three-way question - keep the current text, discard the draft,
+    // restore the draft - and the shared confirm dialog has two answers.
+    // Its three actions are `NoWaveButton` already.
+    'features/blog/presentation/widgets/draft_recovery_dialog.dart': (
+      count: 1,
+      reason: 'a three-way question, and the shared dialog has two answers',
+    ),
+    // The diagnostics report: a dialog the reader scrolls through and
+    // copies. It asks nothing, so the shared confirm dialog does not fit.
+    // Its two actions are `NoWaveButton` already.
+    'features/user/presentation/pages/about_page.dart': (
+      count: 1,
+      reason: 'a report to read and copy, not a question',
+    ),
   };
 
   /// Components with a `NoWave` counterpart, so zero is the only accepted
   /// count for them in `lib/features`.
-  const neverAllowed = ['ElevatedButton'];
+  ///
+  /// `FilledButton` and `OutlinedButton` joined `ElevatedButton` when the
+  /// last of them left `lib/features`: a filled action is
+  /// `NoWaveButtonVariant.primary` and an outlined one is
+  /// `NoWaveButtonVariant.secondary`, so there is nothing left for the
+  /// Material spelling to say that the shared component does not.
+  const neverAllowed = ['ElevatedButton', 'FilledButton', 'OutlinedButton'];
 
   /// Everything the scan counts, `neverAllowed` included.
   const scanned = [
@@ -103,7 +128,7 @@ void main() {
   test('no feature file gained a raw Material action component', () {
     final grown = <String>[];
     for (final entry in counted.entries) {
-      final allowed = budget[entry.key] ?? 0;
+      final allowed = budget[entry.key]?.count ?? 0;
       final total = entry.value.values.fold<int>(0, (sum, n) => sum + n);
       if (total > allowed) {
         grown.add('${entry.key}: $total (budget $allowed)');
@@ -166,8 +191,8 @@ void main() {
       final total = actual == null
           ? 0
           : actual.values.fold<int>(0, (s, n) => s + n);
-      if (total != entry.value) {
-        stale.add('${entry.key}: budget ${entry.value}, now $total');
+      if (total != entry.value.count) {
+        stale.add('${entry.key}: budget ${entry.value.count}, now $total');
       }
     }
     for (final path in counted.keys) {
@@ -184,7 +209,27 @@ void main() {
     );
   });
 
-  test('ElevatedButton stays unused in features', () {
+  test('every remaining row says why the shared button cannot do it', () {
+    // #418's acceptance criterion: the budget table either has no
+    // `lib/features` rows left, or every row that is left says why the
+    // shared component cannot do that job. A row without a reason is a
+    // backlog item wearing a freeze's clothes.
+    final unexplained = budget.entries
+        .where((entry) => entry.value.reason.trim().isEmpty)
+        .map((entry) => entry.key)
+        .toList();
+    expect(
+      unexplained,
+      isEmpty,
+      reason:
+          'every row left in the budget has to say why it is still there. '
+          'Write the reason in the row; if the shared component grew to do '
+          'the job, migrate the call site and delete the row instead.\n'
+          '${unexplained.join('\n')}',
+    );
+  });
+
+  test('the components with a NoWave counterpart stay unused in features', () {
     final hits = <String>[];
     for (final name in neverAllowed) {
       if (totals[name] == 0) continue;
@@ -197,9 +242,11 @@ void main() {
       hits,
       isEmpty,
       reason:
-          'ElevatedButton is theme fallback only (docs/design-system.md); a '
-          'filled business action is NoWaveButton with the default primary '
-          'variant. Found:\n${hits.join('\n')}',
+          'These have a NoWave counterpart, so there is nothing for them to '
+          'add: a filled business action is NoWaveButton with the default '
+          'primary variant, an outlined one is the secondary variant, and '
+          'ElevatedButton is theme fallback only (docs/design-system.md). '
+          'Found:\n${hits.join('\n')}',
     );
   });
 

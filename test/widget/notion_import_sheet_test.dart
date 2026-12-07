@@ -443,8 +443,8 @@ void main() {
     );
     await tap(tester, l10n.notionImportReadBundle);
     await tap(tester, l10n.notionImportClearSelection);
-    final button = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, l10n.notionImportPreviewSelected),
+    final button = tester.widget<NoWaveButton>(
+      find.widgetWithText(NoWaveButton, l10n.notionImportPreviewSelected),
     );
     expect(button.onPressed, isNull);
     await tester.enterText(find.byType(TextField), '{"version":1,"pages":[]}');

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:belog/core/common/media/cover_crop.dart';
 import 'package:belog/core/common/media/no_wave_image_decode_size.dart';
 import 'package:belog/core/design/components/no_wave_busy_mark.dart';
+import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/theme/app_palette.dart';
@@ -208,18 +209,20 @@ class _CoverCropPageState extends State<CoverCropPage> {
                 spacing: NoWaveSpacing.small,
                 overflowSpacing: NoWaveSpacing.small,
                 children: [
-                  TextButton(
+                  NoWaveButton(
                     key: const Key('cover-crop-cancel'),
+                    label: l10n.actionCancel,
+                    variant: NoWaveButtonVariant.quiet,
                     onPressed: _cropping ? null : () => _close(null),
-                    child: Text(l10n.actionCancel),
                   ),
-                  FilledButton.icon(
+                  NoWaveButton(
                     key: const Key('cover-crop-use'),
+                    label: l10n.coverCropUse,
+                    // The crop runs in the editor's own thread; while it does,
+                    // the button says so instead of going quiet.
+                    isLoading: _cropping,
+                    icon: Icons.crop,
                     onPressed: ready ? () => _use() : null,
-                    icon: _cropping
-                        ? const NoWaveBusyMark()
-                        : const Icon(Icons.crop),
-                    label: Text(l10n.coverCropUse),
                   ),
                 ],
               ),

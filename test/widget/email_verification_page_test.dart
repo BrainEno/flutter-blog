@@ -8,6 +8,7 @@ import 'package:belog/features/auth/domain/repositories/account_security_reposit
 import 'package:belog/features/auth/presentation/pages/email_verification_page.dart';
 import 'package:belog/l10n/app_localizations.dart';
 import 'package:belog/core/design/components/no_wave_button.dart';
+import 'package:belog/core/design/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -444,5 +445,68 @@ void main() {
     expect(field.controller?.text, isEmpty);
     expect(repository.sendCalls, isEmpty);
     expect(repository.tokenCalls, isEmpty);
+  });
+
+  testWidgets('the refresh action is the shared quiet button', (
+    tester,
+  ) async {
+    final user = AppUserCubit()..updateUser(_user());
+    addTearDown(user.close);
+    final repository = _Repository();
+    final l10n = lookupAppLocalizations(const Locale('en'));
+
+    await _pump(
+      tester,
+      repository: repository,
+      session: _Session(),
+      user: user,
+    );
+
+    // The row under the address is a plain text action, so it is the quiet
+    // variant of the shared button: text only, but still a 48pt target.
+    final refresh = tester.widget<NoWaveButton>(
+      find.widgetWithText(NoWaveButton, l10n.emailVerifyRefresh),
+    );
+    expect(refresh.variant, NoWaveButtonVariant.quiet);
+    expect(refresh.onPressed, isNotNull);
+
+    await _tap(tester, find.text(l10n.emailVerifyRefresh));
+    // One more read, not a second page.
+    expect(repository.statusCalls.length, 2);
+  });
+
+  testWidgets('a failed read offers the refresh action again', (
+    tester,
+  ) async {
+    final user = AppUserCubit()..updateUser(_user());
+    addTearDown(user.close);
+    final repository = _Repository()
+      ..status = left(
+        const Failure('the server would not say', code: 'auth.emailStatus'),
+      );
+    final l10n = lookupAppLocalizations(const Locale('en'));
+
+    await _pump(
+      tester,
+      repository: repository,
+      session: _Session(),
+      user: user,
+    );
+
+    // The address could not be read, so the page says so and offers the one
+    // way out of it. That way out is the shared quiet button, and it is
+    // still pressable - a failed read is not a locked page.
+    final refresh = tester.widget<NoWaveButton>(
+      find.widgetWithText(NoWaveButton, l10n.emailVerifyRefresh),
+    );
+    expect(refresh.variant, NoWaveButtonVariant.quiet);
+    expect(refresh.onPressed, isNotNull);
+    expect(
+      tester.getSize(find.byType(NoWaveButton).last).height,
+      greaterThanOrEqualTo(NoWaveSizes.tapTarget),
+    );
+
+    await _tap(tester, find.text(l10n.emailVerifyRefresh));
+    expect(repository.statusCalls.length, 2);
   });
 }

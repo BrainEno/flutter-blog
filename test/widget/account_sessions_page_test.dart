@@ -439,6 +439,26 @@ void main() {
     expect(find.text('End'), findsNothing);
   });
 
+  testWidgets('ending a session wears the destructive colour', (
+    tester,
+  ) async {
+    final harness = _Harness();
+    addTearDown(harness.dispose);
+    await harness.pump(tester);
+    harness.repository.pending.single.complete(
+      right([_session(), _session(id: 'session-other', current: false)]),
+    );
+    await tester.pumpAndSettle();
+
+    // Taking a device's access away is not the same as a quiet text action:
+    // the button wears the error colour so the reader sees what it does
+    // before they press it.
+    final end = tester.widget<NoWaveButton>(
+      find.widgetWithText(NoWaveButton, 'End'),
+    );
+    expect(end.variant, NoWaveButtonVariant.destructive);
+  });
+
   testWidgets('a session that is already gone is not reported as an error', (
     tester,
   ) async {

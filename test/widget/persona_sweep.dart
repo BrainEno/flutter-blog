@@ -185,6 +185,12 @@ final screens = <Screen>[
     RoutePaths.view(_slug),
     act: _startReadAloud,
   ),
+  Screen(
+    'article (comment actions)',
+    RoutePaths.view(_slug),
+    signedIn: true,
+    act: _scrollToCommentActions,
+  ),
   const Screen('login (rejected)', RoutePaths.login, act: _rejectedLogin),
 ];
 
@@ -206,6 +212,18 @@ Future<void> _openTextSize(WidgetTester tester, AppLocalizations l10n) async {
 
 Future<void> _startReadAloud(WidgetTester tester, AppLocalizations l10n) =>
     startPlayback(tester);
+
+/// Brings the reader's own comment into view: its actions are the
+/// smallest targets on the page, and they only appear on a comment of
+/// their own - a screen that scrolls past them audits them at the very
+/// edge of the page, where a half-hidden control is the scroll's fault.
+Future<void> _scrollToCommentActions(
+  WidgetTester tester,
+  AppLocalizations l10n,
+) async {
+  await tester.ensureVisible(find.byKey(const ValueKey('comment-actions-c3')));
+  await tester.pumpAndSettle();
+}
 
 Future<void> _rejectedLogin(WidgetTester tester, AppLocalizations l10n) async {
   await tester.enterText(

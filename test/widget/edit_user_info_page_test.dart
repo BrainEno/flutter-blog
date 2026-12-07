@@ -159,7 +159,7 @@ void main() {
     await tester.pumpAndSettle();
     final avatar = tester.widget<CircleAvatar>(find.byType(CircleAvatar));
     expect(avatar.backgroundImage, isNotNull);
-    await tester.tap(find.byType(NoWaveButton));
+    await tester.tap(find.widgetWithText(NoWaveButton, l10n.actionSaveChanges));
     await tester.pumpAndSettle();
     final params =
         verify(() => useCase(captureAny())).captured.single as EditUserParams;
@@ -220,7 +220,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(NoWaveButton));
+    await tester.tap(find.widgetWithText(NoWaveButton, l10n.actionSaveChanges));
     await tester.pumpAndSettle();
     final params =
         verify(() => useCase(captureAny())).captured.single as EditUserParams;
@@ -292,8 +292,9 @@ void main() {
     });
 
     await pumpPage(tester);
+    final l10n = lookupAppLocalizations(const Locale('en'));
     await tester.enterText(find.byType(TextFormField).at(0), '新名字');
-    await tester.tap(find.byType(NoWaveButton));
+    await tester.tap(find.widgetWithText(NoWaveButton, l10n.actionSaveChanges));
     await tester.pumpAndSettle();
 
     final params =
@@ -309,8 +310,9 @@ void main() {
     tester,
   ) async {
     await pumpPage(tester);
+    final l10n = lookupAppLocalizations(const Locale('en'));
     await tester.enterText(find.byType(TextFormField).at(2), 'example.invalid');
-    await tester.tap(find.byType(NoWaveButton));
+    await tester.tap(find.widgetWithText(NoWaveButton, l10n.actionSaveChanges));
     await tester.pumpAndSettle();
 
     verifyNever(() => useCase(any()));

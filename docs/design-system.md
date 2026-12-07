@@ -1,6 +1,6 @@
 # 界面设计系统（tokens 与组件）
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ e33c4d7e
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-07 @ 87bf5144
 
 本页是客户端「长什么样」的唯一入口：色板、间距、圆角、线宽、动效、断点，以及
 共用组件的 API 和使用规则。目标是让新增页面**不需要**重新决定这些数字——需要时
@@ -279,7 +279,7 @@
 | `showNoWaveConfirmDialog` | `design/components/no_wave_confirm_dialog.dart` | 破坏性动作的二次确认 |
 | `NoWaveStatus` | `common/widgets/no_wave_status.dart` | 空态/错误态：一句衬线排的话（无事可做是浅色，有行动是墨色）、可选一行小号说明（`detail`）、至多一个描边按钮；没有装饰记号；出现时淡入上浮，按钮稍晚 |
 | `NoWaveSectionHeading` / `NoWaveEyebrow` | `common/widgets/no_wave_section_heading.dart` | 编辑式大标题（可换行）；可选的小标题 `NoWaveEyebrow`：只有一行小号、拉开字距的浅色字，拉丁字母全大写，前面不加线 |
-| `NoWaveLinkButton` | `design/components/no_wave_link_button.dart` | 从栏边起排的文字链接：只留尾部内边距和 48pt 点按高度，链接与它所属的名字、标题对齐，而不是缩进一格；`forward` 在字后加箭头 |
+| `NoWaveLinkButton` | `design/components/no_wave_link_button.dart` | 从栏边起排的文字链接：只留尾部内边距和 48pt 点按高度，链接与它所属的名字、标题对齐，而不是缩进一格；`forward` 在字后加箭头。窄口子留给「链接是一句话的一半」的地方：`padding`（链接要让开前面的字）、`labelStyle`（颜色和字重属于句子，不属于按钮）、`maxLines`/`overflow`（一行放不下时省略）、`minimumWidth`（这个链接要占满一整个点按区，而不只是它的字那么宽）、`alignment`（字站在点按区的哪一头）、`foregroundColor`（链接不是墨色时用；字和字形一起换色）、`iconGap`（字形离字多近） |
 | `NoWaveMenuGroup` | `common/widgets/no_wave_menu_group.dart` | 一组行动行：上面一行灰色小字名（不是眉题，只为长菜单能扫读），下面一道细线收尾；个人中心与「关于」共用 |
 | `NoWaveActionRow` | `common/widgets/no_wave_action_row.dart` | 个人中心式的可点行动行；与文章卡片同样的回应（水波、橙色焦点/悬停洗色、行尾箭头前移），但不下沉 |
 | `NoWaveMasthead` | `common/widgets/no_wave_masthead.dart` | 双字体字标 |
@@ -386,6 +386,9 @@
   在页面上再弹一个「处理中」。
 - `onPressed: null` 是禁用态，高度不变，避免整行按钮跳动。
 - 标签在上下文里有歧义时（列表里一排「删除」）传 `semanticLabel`。
+- 图标默认 24pt（平台图标尺寸）。从 `TextButton.icon` 迁过来的旧调用若本来用的是
+  16pt（`NoWaveIconSize.tiny`，比如作者页的「私信」），传 `iconSize` 把原来的尺寸
+  带过来——迁移不该顺手把一个字形放大。
 - 业务行动按钮只有一个入口：`NoWaveButton`。允许直接写 Material 按钮的场合是**封闭
   清单**，只有这三类，除此之外 `lib/features` 下不得新增：
   1. 纯图标动作：`IconButton` + tooltip（`NoWaveButton` 必须有可见标签）。
@@ -743,7 +746,9 @@ favicon 是同一个记号：
   16 + 48）。头像对着「名字 / 日期」两行的整体居中。
 - **四档字**，先靠字号和字重、再靠颜色：名字 15 粗体墨色 → 正文 `comment` 16 常规
   （回复 `label` 15）→ 动作 13 半粗 → 日期 12 常规次要色。动作里只有「回复」是墨色并
-  带回复图标——读者来到一条评论最常做的就是回复；「编辑 / 删除」保持次要色。
+  带回复图标——读者来到一条评论最常做的就是回复；「编辑 / 删除」保持次要色。三个动作
+  各占一个 48 × 48 的点按区，字站在点按区的左边，字形离字 `xs`：中文的动作只有两个
+  字，点按区不能跟着字缩。
 - **加载更多**：列表最后一张纸下面是一枚整宽的次要（描边）按钮，而不是又一行灰字——
   不会被误读成某条评论的动作。空态和「无法翻页」说明仍是贴左的一行字。
 
@@ -859,37 +864,47 @@ favicon 是同一个记号：
 - **暗色模式没有独立插画或位图**，只有色板翻转。
 - **没有 golden 测试。** 一致性的回归靠 `design_tokens_test.dart` 的约束断言与页面
   级 widget 测试，而不是像素比对。
-- **22 个文件仍直接写 Material 的行动按钮**（编辑器、评论、朗读、消息、用户与
-  登录页；另有 `editor_body_field.dart` 的 `SegmentedButton`）。`lib/features` 下当前由
-  `component_usage_guard_test.dart` 统计的确切数是 40 处、22 个文件
-  （`TextButton` 31、`AlertDialog` 4、`FilledButton` 3、`OutlinedButton` 2、
-  `ElevatedButton` 0），逐文件配额写在该测试的预算表里，所以这个数字不需要有人
-  再去数一遍；`IconButton` 43 处属于上面的封闭清单，不计入。它们的 widget
-  测试按 Material 类型查找按钮，所以没有一次性换成 `NoWaveButton`；主题把这几类按钮
-  钉成与 `NoWaveButton` 相同的方角、48pt 触控目标和同一对主色/描边色，
-  `design_tokens_test.dart` 逐主题断言填充按钮、浮动按钮与 `primary` 同色，
-  各 `*Container` 不等于强调色且正文对比度 ≥ 4.5:1。其余页面的主行动、次要行动、
-  破坏性行动与重试/空态行动都走 `NoWaveButton`；纯文字动作（`TextButton`）与图标
-  动作（`IconButton`）由主题保证 48pt 触控目标与方角。
+- **`lib/features` 下只剩 5 个文件、6 处原生 Material 行动组件**（另有
+  `editor_body_field.dart` 的 `SegmentedButton`）。`component_usage_guard_test.dart`
+  统计的确切数是 6 处、5 个文件（`TextButton` 2、`AlertDialog` 4、`FilledButton` 0、
+  `OutlinedButton` 0、`ElevatedButton` 0），逐文件配额写在该测试的预算表里，所以这个
+  数字不需要有人再去数一遍；`IconButton` 43 处属于上面的封闭清单，不计入。
 
-  守卫保证的是「不涨」，不是「降」：一份冻结预算本身不会自己变少。所以这 40 处
+  这 6 处不是「还没排期」：每一处在守卫的预算表里都带一条**书面理由**，说明共享
+  组件为什么做不了这份工作。四个是**编辑器或报告**，不是「是或否」的问题——评论
+  编辑器、链接编辑器、草稿找回的三选一、关于页的诊断报告；两个是**一句话的链接**
+  （`auth_frame.dart` 的 `AuthLink`：一句提示加一个动词在同一个按钮里，读屏要听到
+  「还没有账号？去注册」）。守卫里有一条断言专门守着这件事：预算表里每一行都必须
+  写得出理由，否则测试失败——例外要留下来，就得把理由写下来。
+
+  `FilledButton` 与 `OutlinedButton` 现在在 `lib/features` 下是 0，和 `ElevatedButton`
+  一起被守卫钉在 0——填充的主行动是 `NoWaveButton` 的 `primary`，描边的次要行动是
+  `secondary`，Material 那两种写法已经没有话可说。
+
+  主题把 `FilledButton`/`OutlinedButton` 钉成与 `primary`/`secondary` 同一对方位与
+  配色（方角、48pt、1pt 墨色描边），所以上面这些存量在视觉上不会跑偏；跑偏的是
+  `isLoading`、`onPressed: null` 的高度不变与 `semanticLabel` 这三条语义，那是
+  手搭按钮给不了的。
+
+  守卫保证的是「不涨」，不是「降」：一份冻结预算本身不会自己变少。所以这 75 处
   按下表分批迁移，每完成一批就从守卫的 `budget` 里删掉对应行，并把这张表的进度
-  一起改掉。顺序按「处数从多到少」排——一个文件里散落十几处，比十个文件里各一处
-  更值得先动，因为前者的测试要改一次而不是十次。真实优先级取决于产品想先改善哪些
-  页面，这张表只是建议。
+  一起改掉。
 
   | 批次 | 文件 | 处数 | 进度 |
   | --- | --- | --- | --- |
+  | — | `blog/presentation/widgets/article_category_label.dart`、`article_tag_label.dart` | 4 | 已完成（#421 顺带迁走，改用共享的 `NoWavePressable`） |
   | 1 | `messages/presentation/pages/message_participants_sheet.dart` | 9 | 已完成 |
   | 2 | `blog/presentation/comments/comment_edit_dialog.dart` | 8 | 已完成（留下 1 处 `AlertDialog`：编辑器主体是自定义对话框，不是通用确认框） |
   | 3 | `blog/presentation/editor/notion_import_sheet.dart` | 7 | 已完成 |
   | 4 | `blog/presentation/pages/publish_queue_page.dart` | 4 | 已完成 |
   | 5 | `blog/presentation/editor/editor_cover_field.dart` | 4 | 已完成 |
-  | 6 | `user/presentation/widgets/user_media_picker_sheet.dart` | 3 | 未开始 |
-  | 7 | `blog/presentation/pages/search_blog_page.dart` | 3 | 未开始 |
-  | 8 | `blog/presentation/editor/notion_import_report_view.dart` | 3 | 未开始 |
-  | 9 | `blog/presentation/editor/editor_format_toolbar.dart` | 3 | 未开始 |
-  | 10 | 其余 17 个文件 | 27 | 未开始 |
+  | 6 | `user/presentation/widgets/user_media_picker_sheet.dart` | 3 | 已完成 |
+  | 7 | `blog/presentation/pages/search_blog_page.dart` | 3 | 已完成 |
+  | 8 | `blog/presentation/editor/notion_import_report_view.dart` | 3 | 已完成 |
+  | 9 | `blog/presentation/editor/editor_format_toolbar.dart` | 3 | 已完成（留下 1 处 `AlertDialog`：链接编辑器不是通用确认框） |
+  | 10 | 其余 14 个文件 | 23 | 已完成 |
+  | 11 | 剩下的 5 个文件 | 6 | 已完成（每处都带书面理由） |
+  | 12 | 复核第 11 批迁走的评论行动与作者页 | 0 | 已完成（补回评论行动的 48pt 点按区、左对齐、字形间距与静音色；作者页「私信」的邮件字形回到 16pt） |
 
   每批的验收是同一句：这一批的文件不再出现在守卫的 `budget` 表里，页面的 widget
   测试按 `NoWaveButton` 查找按钮而不是按 Material 类型查找，读屏拿得到
@@ -912,6 +927,42 @@ favicon 是同一个记号：
   从媒体库选择、调整裁剪、移除封面／恢复原封面）是行内行动，走 `quiet`。
   按钮图标回到组件自带的 24pt：行内的 18pt 是 `NoWaveIconSize.inline` 的用法，
   那是跟正文同行的字形，不是按钮里的字形。
+
+  第 6～11 批是这么落的：账号验证页的两个「刷新状态」是纯文字行动，禁用时高度
+  不变；裁剪页的「取消」是 `quiet`、「用这张」是 `primary`，它本来就在图标位画着
+  `NoWaveBusyMark`，换成 `isLoading` 之后那根线由组件自己画，位置不变；编辑器的
+  分类栏读失败时给一个「重试」，是 `quiet`；正文冲突提示里的「查看两个版本」是行内
+  行动；链接编辑器的「取消」是 `quiet`、「插入」是这个对话框唯一的主行动；Notion
+  导出面板的「载入」是描边的次要行动、「复制到剪贴板」是主行动；导入面板的
+  「全选」「清空选择」是纯文字，「预览所选」是主行动；回收站行内的「恢复」是行内
+  行动；私信页的「标为已读」「加载更早的」是纯文字；会话页的「结束这个会话」是
+  `destructive`——它拿走的是访问权，与成员面板的「移除」是同一件事；作者页的
+  「加载更多」是纯文字，「私信」是带图标的行内行动；资料页的「从媒体库选头像」是
+  行内行动；媒体库面板空态的「重试」是描边的次要行动、失败时的「重试」是纯文字、
+  「加载更多」是带图标的行内行动。
+
+  最后五个文件带样式迁移，它们走的不是 `NoWaveButton` 而是共享的
+  `NoWaveLinkButton`——那个组件本来就是为「贴在栏边上的一行文字」写的：搜索页的
+  「浏览分类」「找作者」、朗读面板的「换声音」、朗读浮层的「回到文章」、最近搜索的
+  「清空」、评论区底部的「回复／编辑／删除」都是它。为了接住这几处，
+  `NoWaveLinkButton` 多了几个窄口子：自己的内边距（有的链接要把前面的字让开）、
+  标签自己的样式（有的链接是句子的一半，不是一个按钮）、最多几行（朗读浮层里
+  的「回到文章」在一行放不下时要省略号）、点按区的最小宽度与对齐（评论区的动作
+  要占满一整个点按区，字站在它左边）、字形与字的间距，以及链接自己的颜色。
+
+  第 12 批不是迁移，是复核：把第 11 批迁走的几处按迁移前的写法逐条对了一遍，发现
+  两处语义在迁移里掉了，给共享组件补了口子补回去。
+  - **评论行动**（回复／编辑／删除）原来是一个 48 × 48 的点按区：字站在点按区的
+    左边，字形离字 `xs`（4）而不是默认的 `small`（8），「回复」是墨色、「编辑／删除」
+    是次要色，字形跟字同色。共享链接默认「只有字那么宽、字居中、字形离字 8」，
+    迁过去以后点按区窄了、字居中了、字形还留在墨色里——这三样都补回去了：
+    `minimumWidth`（48）、`alignment`（`AlignmentDirectional.centerStart`）、
+    `iconGap`（`xs`）。字与字形同色是组件自己的规矩：字样给了颜色，字形就跟着那个
+    颜色（`foregroundColor` 走同一条路），所以「编辑」这种次要色的动作不会带着一枚
+    墨色字形。
+  - **作者页的「私信」**：原来是 `TextButton.icon` 带一枚 16pt（`NoWaveIconSize.tiny`）
+    的邮件字形，迁到 `NoWaveButton` 后字形用了平台默认的 24pt，于是给组件加了
+    `iconSize`，把它带回 16pt。
 
 - **间距预算已归零**：`no_magic_numbers_test.dart` 的 `ceiling` 358 → 215 → 142 → 75
   → **0**，`budget` 表现在是空的。路径是：先改与 token 同值但没写 token 的（画面不

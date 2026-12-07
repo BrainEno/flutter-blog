@@ -1,3 +1,5 @@
+import 'package:belog/core/design/components/no_wave_link_button.dart';
+import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/common/entities/user.dart';
 import 'package:belog/core/error/failures.dart';
@@ -182,6 +184,20 @@ void main() {
     expect(find.text(l10n.recentSearchesTitle), findsNothing);
     expect(find.text(l10n.searchInitial), findsOneWidget);
     expect(search.queries, isEmpty);
+  });
+
+  testWidgets('the clear action is the shared link', (tester) async {
+    await pumpPage(tester);
+
+    // The link sits at the end of the row, so it needs its own gap on the
+    // side that faces the title. That is the shared link's padding knob,
+    // not a hand-rolled TextButton with a style.
+    final clear = tester.widget<NoWaveLinkButton>(
+      find.widgetWithText(NoWaveLinkButton, l10n.actionClear),
+    );
+    final padding = clear.padding! as EdgeInsetsDirectional;
+    expect(padding.start, moreOrLessEquals(NoWaveSpacing.small));
+    expect(padding.end, 0);
   });
 
   testWidgets('clear empties the list, and undo brings it back', (

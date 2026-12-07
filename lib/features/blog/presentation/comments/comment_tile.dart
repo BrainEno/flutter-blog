@@ -1,6 +1,7 @@
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/common/widgets/no_wave_avatar.dart';
 import 'package:belog/core/design/components/no_wave_badge.dart';
+import 'package:belog/core/design/components/no_wave_link_button.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/theme/no_wave_typography.dart';
 import 'package:belog/core/l10n/display_name_l10n.dart';
@@ -316,6 +317,7 @@ class CommentTile extends StatelessWidget {
                 ),
               ),
               Wrap(
+                key: ValueKey('comment-actions-${comment.id}'),
                 spacing: NoWaveSpacing.small,
                 children: [
                   _ActionText(
@@ -436,29 +438,20 @@ class _ActionText extends StatelessWidget {
     // full-height target.
     final scheme = Theme.of(context).colorScheme;
     final icon = this.icon;
-    return TextButton(
-      onPressed: onPressed,
-      style: TextButton.styleFrom(
-        foregroundColor: emphasized
-            ? scheme.onSurface
-            : scheme.onSurfaceVariant,
-        padding: const EdgeInsetsDirectional.only(end: NoWaveSpacing.small),
-        minimumSize: const Size(NoWaveSizes.tapTarget, NoWaveSizes.tapTarget),
-        alignment: AlignmentDirectional.centerStart,
-        textStyle: NoWaveTypography.meta(
-          context,
-        ).copyWith(fontWeight: FontWeight.w600),
+    return NoWaveLinkButton(
+      label: label,
+      icon: icon,
+      labelStyle: NoWaveTypography.meta(context).copyWith(
+        color: emphasized ? scheme.onSurface : scheme.onSurfaceVariant,
+        fontWeight: FontWeight.w600,
       ),
-      child: icon == null
-          ? Text(label)
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: NoWaveIconSize.inline),
-                const SizedBox(width: NoWaveSpacing.xs),
-                Flexible(child: Text(label)),
-              ],
-            ),
+      // A comment's actions are targets first: each keeps a full 48pt box
+      // even when its word is short, and the words stand at the start of
+      // it, so a row of them reads as one line of verbs.
+      minimumWidth: NoWaveSizes.tapTarget,
+      alignment: AlignmentDirectional.centerStart,
+      iconGap: NoWaveSpacing.xs,
+      onPressed: onPressed,
     );
   }
 }

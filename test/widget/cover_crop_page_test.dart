@@ -196,8 +196,11 @@ void main() {
 
     expect(find.byType(NoWaveBusyMark), findsOneWidget);
     expect(find.byType(InteractiveViewer), findsNothing);
-    final use = tester.widget<ButtonStyleButton>(
-      find.byKey(const Key('cover-crop-use')),
+    final use = tester.widget<TextButton>(
+      find.descendant(
+        of: find.byKey(const Key('cover-crop-use')),
+        matching: find.byType(TextButton),
+      ),
     );
     expect(use.onPressed, isNull);
 

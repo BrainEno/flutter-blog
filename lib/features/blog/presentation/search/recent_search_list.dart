@@ -1,3 +1,4 @@
+import 'package:belog/core/design/components/no_wave_link_button.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/theme/no_wave_typography.dart';
@@ -39,16 +40,14 @@ class RecentSearchList extends StatelessWidget {
                 ),
               ),
             ),
-            TextButton(
-              style: TextButton.styleFrom(
-                foregroundColor: Theme.of(context).colorScheme.onSurface,
-                padding: const EdgeInsetsDirectional.only(
-                  start: NoWaveSpacing.small,
-                ),
-                minimumSize: const Size(0, NoWaveSizes.tapTarget),
+            NoWaveLinkButton(
+              // The gap sits before the word, so the link does not touch the
+              // title it belongs to.
+              padding: const EdgeInsetsDirectional.only(
+                start: NoWaveSpacing.small,
               ),
+              label: l10n.actionClear,
               onPressed: onClear,
-              child: Text(l10n.actionClear),
             ),
           ],
         ),

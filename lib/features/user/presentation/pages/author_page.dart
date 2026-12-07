@@ -119,9 +119,10 @@ class _AuthorPageState extends State<AuthorPage> {
     if (!state.hasMore) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.all(NoWaveSpacing.medium),
-      child: TextButton(
+      child: NoWaveButton(
+        label: l10n.authorArticlesLoadMore,
+        variant: NoWaveButtonVariant.quiet,
         onPressed: () => context.read<BlogByBloc>().add(BlogByMoreRequested()),
-        child: Text(l10n.authorArticlesLoadMore),
       ),
     );
   }
@@ -271,13 +272,12 @@ class _AuthorPageState extends State<AuthorPage> {
                             onTap: _onFollowTap,
                           ),
                           if (!isSelf)
-                            TextButton.icon(
+                            NoWaveButton(
+                              label: context.l10n.messagesStart,
+                              variant: NoWaveButtonVariant.quiet,
+                              icon: Icons.mail_outline,
+                              iconSize: NoWaveIconSize.tiny,
                               onPressed: _messageAuthor,
-                              icon: const Icon(
-                                Icons.mail_outline,
-                                size: NoWaveIconSize.tiny,
-                              ),
-                              label: Text(context.l10n.messagesStart),
                             ),
                         ],
                       ),

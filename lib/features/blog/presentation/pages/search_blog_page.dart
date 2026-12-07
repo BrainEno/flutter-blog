@@ -4,6 +4,7 @@ import 'package:belog/core/common/widgets/no_wave_section_heading.dart';
 import 'package:belog/core/common/widgets/no_wave_status.dart';
 import 'package:belog/core/design/components/no_wave_end_mark.dart';
 import 'package:belog/core/design/components/no_wave_entrance.dart';
+import 'package:belog/core/design/components/no_wave_link_button.dart';
 import 'package:belog/core/design/components/no_wave_loading_label.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/l10n/failure_l10n.dart';
@@ -164,12 +165,6 @@ class _SearchBlogPageState extends State<SearchBlogPage> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final foreground = Theme.of(context).colorScheme.onSurface;
-    // Glyph on the column edge: the button's own inset sits after the word.
-    final browse = TextButton.styleFrom(
-      foregroundColor: foreground,
-      padding: const EdgeInsetsDirectional.only(end: NoWaveSpacing.small),
-      minimumSize: const Size(0, NoWaveSizes.tapTarget),
-    );
     return Scaffold(
       appBar: AppBar(
         titleSpacing: NoWaveColumn.inset(MediaQuery.sizeOf(context).width),
@@ -212,24 +207,16 @@ class _SearchBlogPageState extends State<SearchBlogPage> {
                     Wrap(
                       spacing: NoWaveSpacing.large,
                       children: [
-                        TextButton.icon(
-                          style: browse,
+                        NoWaveLinkButton(
+                          icon: Icons.category_outlined,
+                          label: l10n.categoriesBrowse,
                           onPressed: () => openCategories(context),
-                          icon: const Icon(
-                            Icons.category_outlined,
-                            size: NoWaveIconSize.inline,
-                          ),
-                          label: Text(l10n.categoriesBrowse),
                         ),
-                        TextButton.icon(
-                          style: browse,
+                        NoWaveLinkButton(
+                          icon: Icons.person_search_outlined,
+                          label: l10n.authorSearchTitle,
                           onPressed: () =>
                               context.push(RoutePaths.searchAuthors),
-                          icon: const Icon(
-                            Icons.person_search_outlined,
-                            size: NoWaveIconSize.inline,
-                          ),
-                          label: Text(l10n.authorSearchTitle),
                         ),
                       ],
                     ),

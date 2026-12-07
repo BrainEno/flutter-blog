@@ -362,9 +362,10 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
         const SizedBox(height: NoWaveSpacing.small),
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: TextButton(
+          child: NoWaveButton(
+            label: l10n.emailVerifyRefresh,
+            variant: NoWaveButtonVariant.quiet,
             onPressed: _accountChanged ? null : _readStatus,
-            child: Text(l10n.emailVerifyRefresh),
           ),
         ),
       ];
@@ -389,9 +390,10 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
       const SizedBox(height: NoWaveSpacing.small),
       Align(
         alignment: AlignmentDirectional.centerStart,
-        child: TextButton(
+        child: NoWaveButton(
+          label: l10n.emailVerifyRefresh,
+          variant: NoWaveButtonVariant.quiet,
           onPressed: _accountChanged || _loadingStatus ? null : _readStatus,
-          child: Text(l10n.emailVerifyRefresh),
         ),
       ),
     ];

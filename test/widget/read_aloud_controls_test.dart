@@ -1,3 +1,4 @@
+import 'package:belog/core/design/components/no_wave_link_button.dart';
 import 'package:belog/core/theme/theme.dart';
 import 'package:belog/features/blog/domain/read_aloud/speech_engine.dart';
 import 'package:belog/features/blog/presentation/read_aloud/read_aloud_controller.dart';
@@ -324,6 +325,31 @@ void main() {
     // Widget-test fake time verifies no asynchronous countdown is left behind;
     // production disposal also clears this session-only timer.
     reader.setSleepTimer(ReadAloudSleepTimerOption.off);
+  });
+
+  testWidgets('the voice action is the shared link', (tester) async {
+    final engine = FakeSpeechEngine();
+    final prefs = FakeReadAloudPreferences();
+    final reader = readerFor(engine, prefs);
+    await reader.initialize();
+    addTearDown(() async {
+      reader.dispose();
+      await flushSpeech();
+      await engine.close();
+    });
+    await tester.pumpWidget(app(ReadAloudControls(controller: reader)));
+    await tester.tap(find.byKey(const ValueKey('read-aloud-play')));
+    await tester.pumpAndSettle();
+
+    // The voice action is a link, not a button: it sits in the deck beside
+    // the other controls and reads as one of them. It is the shared link,
+    // with the label style it needs to look like the row it belongs to.
+    final voice = tester.widget<NoWaveLinkButton>(
+      find.byKey(const ValueKey('read-aloud-voice')),
+    );
+    expect(voice.label, 'Voice');
+    expect(voice.labelStyle, isNotNull);
+    expect(voice.icon, Icons.record_voice_over_outlined);
   });
 
   testWidgets(

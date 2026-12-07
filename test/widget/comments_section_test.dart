@@ -8,6 +8,8 @@ import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/common/entities/user.dart';
 import 'package:belog/core/common/widgets/no_wave_avatar.dart';
 import 'package:belog/core/design/components/no_wave_loading_label.dart';
+import 'package:belog/core/design/components/no_wave_button.dart';
+import 'package:belog/core/design/components/no_wave_link_button.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/utils/format_date.dart';
@@ -231,7 +233,7 @@ void main() {
     final rootName = inTile('c1', find.text(name));
     final rootDate = inTile('c1', find.text(date));
     final rootBody = inTile('c1', find.text('写得真好'));
-    final rootReply = inTile('c1', find.widgetWithText(TextButton, '回复'));
+    final rootReply = inTile('c1', find.widgetWithText(NoWaveLinkButton, '回复'));
     final replyName = inTile('c2', find.text(name));
     final replyBody = inTile('c2', find.text('同感'));
 
@@ -716,7 +718,7 @@ void main() {
           );
           final button = find.descendant(
             of: leaf,
-            matching: find.widgetWithText(TextButton, l10n.signInToReply),
+            matching: find.widgetWithText(NoWaveLinkButton, l10n.signInToReply),
           );
           expect(find.text(l10n.signInToReply), findsNWidgets(2));
           expect(find.text(l10n.actionReply), findsNothing);
@@ -763,7 +765,7 @@ void main() {
           );
           final loggedInReply = find.descendant(
             of: leaf,
-            matching: find.widgetWithText(TextButton, l10n.actionReply),
+            matching: find.widgetWithText(NoWaveLinkButton, l10n.actionReply),
           );
           await tester.ensureVisible(loggedInReply);
           await tester.pumpAndSettle();
@@ -799,8 +801,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       final l10n = lookupAppLocalizations(locale);
-      final reply = find.widgetWithText(TextButton, l10n.signInToReply);
-      expect(tester.widget<TextButton>(reply).onPressed, isNull);
+      final reply = find.widgetWithText(NoWaveLinkButton, l10n.signInToReply);
+      expect(tester.widget<NoWaveLinkButton>(reply).onPressed, isNull);
       expect(find.byType(CommentComposer), findsNothing);
       verifyNever(() => createComment(any(that: isA<CreateCommentParams>())));
     });
@@ -825,7 +827,9 @@ void main() {
       await tester.pumpAndSettle();
       final l10n = lookupAppLocalizations(const Locale('zh'));
       final oldCallback = tester
-          .widget<TextButton>(find.widgetWithText(TextButton, l10n.actionReply))
+          .widget<NoWaveLinkButton>(
+            find.widgetWithText(NoWaveLinkButton, l10n.actionReply),
+          )
           .onPressed!;
       appUserCubit.updateUser(null);
       oldCallback();
@@ -1004,7 +1008,7 @@ void main() {
         );
         final deepReply = find.descendant(
           of: deep,
-          matching: find.widgetWithText(TextButton, l10n.actionReply),
+          matching: find.widgetWithText(NoWaveLinkButton, l10n.actionReply),
         );
         await tester.ensureVisible(deepReply);
         await tester.pumpAndSettle();
@@ -1043,7 +1047,7 @@ void main() {
           'my preserved draft',
         );
         final rootReply = find
-            .widgetWithText(TextButton, l10n.actionReply)
+            .widgetWithText(NoWaveLinkButton, l10n.actionReply)
             .first;
         await tester.ensureVisible(rootReply);
         await tester.pumpAndSettle();
@@ -1084,6 +1088,84 @@ void main() {
     );
   }
 
+  testWidgets('a comment\'s actions keep a full target and one colour', (
+    tester,
+  ) async {
+    appUserCubit.updateUser(_user());
+    when(() => getComments('my-slug')).thenAnswer(
+      (_) async => right<Failure, CommentPage>(
+        _page([_comment('own', authorId: 'viewer-1', content: 'own comment')]),
+      ),
+    );
+    final bloc = buildBloc();
+    addTearDown(bloc.close);
+    await _pumpSection(tester, appUserCubit: appUserCubit, commentBloc: bloc);
+    await tester.pumpAndSettle();
+
+    final reply = find.widgetWithText(NoWaveLinkButton, '回复');
+    expect(reply, findsOneWidget);
+
+    // A comment's action is a target first: the word is two glyphs in
+    // Chinese, and the finger needs 48pt of it.
+    final style = tester
+        .widget<TextButton>(
+          find.descendant(of: reply, matching: find.byType(TextButton)),
+        )
+        .style!;
+    expect(
+      style.minimumSize!.resolve(const <MaterialState>{}).width,
+      moreOrLessEquals(NoWaveSizes.tapTarget),
+    );
+    // The words of a row of actions share one edge.
+    expect(style.alignment, AlignmentDirectional.centerStart);
+
+    // The glyph sits next to its word and wears its colour: a muted
+    // action must not carry a bright mark.
+    final glyph = find.descendant(
+      of: reply,
+      matching: find.byIcon(Icons.reply),
+    );
+    final word = tester.getRect(find.text('回复'));
+    expect(
+      tester.getRect(glyph).right,
+      moreOrLessEquals(word.left - NoWaveSpacing.xs, epsilon: 0.5),
+    );
+    final scheme = Theme.of(tester.element(find.text('回复'))).colorScheme;
+    final iconTheme = IconTheme.of(tester.element(glyph));
+    expect(iconTheme.color, scheme.onSurface);
+  });
+
+  testWidgets('a comment\'s actions fit 320dp at twice the text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    appUserCubit.updateUser(_user());
+    when(() => getComments('my-slug')).thenAnswer(
+      (_) async => right<Failure, CommentPage>(
+        _page([_comment('own', authorId: 'viewer-1', content: 'own comment')]),
+      ),
+    );
+    final bloc = buildBloc();
+    addTearDown(bloc.close);
+    await _pumpSection(
+      tester,
+      appUserCubit: appUserCubit,
+      commentBloc: bloc,
+      textScale: 2,
+    );
+    await tester.pumpAndSettle();
+
+    // Three 48pt targets on the narrowest phone, with the words at twice
+    // their size: the row wraps instead of running off the page.
+    expect(find.text('回复'), findsOneWidget);
+    expect(find.text('编辑'), findsOneWidget);
+    expect(find.text('删除'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('deleting an own comment asks for confirmation first', (
     tester,
   ) async {
@@ -1113,7 +1195,9 @@ void main() {
       () => deleteComment(any(), sessionFence: any(named: 'sessionFence')),
     );
 
-    await tester.tap(find.widgetWithText(TextButton, '删除').last);
+    // The confirmation's own button, not the tile's link: the dialog asks
+    // the question and its confirm wears the shared button.
+    await tester.tap(find.widgetWithText(NoWaveButton, '删除').last);
     await tester.pumpAndSettle();
 
     verify(
@@ -1189,7 +1273,7 @@ void main() {
           appUserCubit.updateUser(_user());
       }
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextButton, '删除').last);
+      await tester.tap(find.widgetWithText(NoWaveButton, '删除').last);
       await tester.pumpAndSettle();
       verifyNever(
         () => deleteComment(any(), sessionFence: any(named: 'sessionFence')),
@@ -1202,7 +1286,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('删除'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextButton, '删除').last);
+      await tester.tap(find.widgetWithText(NoWaveButton, '删除').last);
       await tester.pumpAndSettle();
       verify(
         () => deleteComment('own', sessionFence: any(named: 'sessionFence')),
@@ -1226,7 +1310,9 @@ void main() {
       await _pumpSection(tester, appUserCubit: appUserCubit, commentBloc: bloc);
       await tester.pumpAndSettle();
       final old = tester
-          .widget<TextButton>(find.widgetWithText(TextButton, '删除'))
+          .widget<NoWaveLinkButton>(
+            find.widgetWithText(NoWaveLinkButton, '删除'),
+          )
           .onPressed!;
       appUserCubit.updateUser(_user());
       old();
@@ -1474,7 +1560,7 @@ void main() {
         final l10n = lookupAppLocalizations(locale);
         final reply = find.descendant(
           of: leaf,
-          matching: find.widgetWithText(TextButton, l10n.actionReply),
+          matching: find.widgetWithText(NoWaveLinkButton, l10n.actionReply),
         );
         await tester.ensureVisible(reply);
         await tester.pumpAndSettle();
@@ -1492,7 +1578,7 @@ void main() {
 
         final delete = find.descendant(
           of: leaf,
-          matching: find.widgetWithText(TextButton, l10n.actionDelete),
+          matching: find.widgetWithText(NoWaveLinkButton, l10n.actionDelete),
         );
         await tester.ensureVisible(delete);
         await tester.pumpAndSettle();
@@ -1504,7 +1590,7 @@ void main() {
         );
         expect(find.text(l10n.commentDeleteTitle), findsOneWidget);
         await tester.tap(
-          find.widgetWithText(TextButton, l10n.actionDelete).last,
+          find.widgetWithText(NoWaveButton, l10n.actionDelete).last,
         );
         await tester.pumpAndSettle();
         verify(
