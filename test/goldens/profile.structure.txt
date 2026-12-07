@@ -1,0 +1,93 @@
+# structural golden: profile
+# surface=412.0x915.0 textScale=1.0 locale=en brightness=light platform=android
+control depth=2 role=none flags=scopesRoute actions=none label="" rect=0.0,0.0,412.0,915.0
+control depth=5 role=none flags=scopesRoute actions=none label="" rect=0.0,0.0,412.0,851.0
+control depth=7 role=none flags=none actions=scrollUp+scrollToOffset label="" rect=0.0,56.0,412.0,795.0
+control depth=8 role=button flags=isButton+hasEnabledState actions=none label="" rect=28.0,80.0,356.0,771.0
+control depth=9 role=image flags=isImage actions=none label="Avatar of Lin Yu" rect=28.0,80.0,80.0,80.0
+control depth=9 role=header flags=isHeader actions=none label="Lin Yu" rect=132.0,99.0,192.0,42.0
+control depth=9 role=button flags=isButton+isFocusable+hasEnabledState actions=tap+focus label="View my author page" rect=28.0,168.0,296.0,48.0
+control depth=9 role=button flags=isButton+isFocusable+hasEnabledState actions=tap+focus label="Write a new article" rect=28.0,232.0,356.0,52.0
+control depth=9 role=header flags=isHeader actions=none label="Inbox" rect=28.0,316.0,66.3,20.0
+control depth=9 role=none flags=isFocusable actions=tap+focus label="Notifications Comments, replies, likes, follows and messages" rect=28.0,344.0,356.0,107.0
+control depth=9 role=none flags=isFocusable actions=tap+focus label="Messages Private messages from readers. The unread badge covers only the 50 most recent conversations." rect=28.0,451.0,356.0,139.0
+control depth=9 role=header flags=isHeader actions=none label="Writing and reading" rect=28.0,623.0,251.9,20.0
+control depth=9 role=none flags=isFocusable actions=tap+focus label="My articles" rect=28.0,651.0,356.0,55.0
+control depth=9 role=none flags=isFocusable actions=tap+focus label="Publish queue Publishes and edits made offline wait here" rect=28.0,706.0,356.0,91.0
+control depth=9 role=none flags=isFocusable actions=tap+focus label="Reading history" rect=28.0,797.0,356.0,54.0
+control depth=9 role=header flags=isHeader actions=none label="Account and security" rect=28.0,885.0,265.2,20.0
+control depth=9 role=none flags=isFocusable actions=tap+focus label="Edit profile" rect=28.0,913.0,356.0,55.0
+control depth=9 role=none flags=isFocusable actions=tap+focus label="Change e-mail reader@example.invalid" rect=28.0,968.0,356.0,75.0
+control depth=9 role=none flags=isFocusable actions=tap+focus label="Verify e-mail" rect=28.0,1043.0,356.0,55.0
+control depth=9 role=none flags=isFocusable actions=tap+focus label="Change password" rect=28.0,1098.0,356.0,3.0
+control depth=7 role=header flags=isHeader+namesRoute actions=none label="Profile" rect=28.0,18.0,140.0,20.0
+control depth=7 role=none flags=hasToggledState actions=none label="" rect=300.0,4.0,48.0,48.0
+control depth=8 role=button flags=isButton+isFocusable+hasEnabledState actions=tap+focus label="" rect=300.0,4.0,48.0,48.0
+control depth=7 role=button flags=isButton+isFocusable+hasEnabledState+hasExpandedState actions=tap+focus label="" rect=348.0,4.0,48.0,48.0
+control depth=4 role=button flags=isButton+isFocusable+hasSelectedState actions=tap+focus label="Home" rect=0.0,851.0,103.0,64.0
+control depth=4 role=button flags=isButton+isFocusable+hasSelectedState actions=tap+focus label="Search" rect=103.0,851.0,103.0,64.0
+control depth=4 role=button flags=isButton+isFocusable+hasSelectedState actions=tap+focus label="Saved" rect=206.0,851.0,103.0,64.0
+control depth=4 role=button flags=isButton+isFocusable+hasSelectedState actions=tap+focus label="Profile" rect=309.0,851.0,103.0,64.0
+text size=36.0 weight=0 height=1.0 family=MaterialIcons color=#ff5e5850 lines=0 rect=50.0,102.0,36.0,36.0 ""
+text size=32.0 weight=600 height=1.3 family=InstrumentSerif color=#ff0f0d0c lines=0 rect=132.0,99.0,192.0,42.0 "Lin Yu"
+text size=none weight=700 height=none family=InterTight color=#ff0f0d0c lines=0 rect=28.0,185.0,266.0,14.0 "View my author page"
+text size=18.0 weight=0 height=1.0 family=MaterialIcons color=#ff0f0d0c lines=0 rect=298.0,183.0,18.0,18.0 ""
+text size=18.0 weight=0 height=1.0 family=MaterialIcons color=#fff2eee6 lines=0 rect=60.0,249.0,18.0,18.0 ""
+text size=none weight=700 height=none family=InterTight color=#fff2eee6 lines=0 rect=86.0,251.0,266.0,14.0 "Write a new article"
+text size=13.0 weight=600 height=1.5 family=InterTight color=#ff5e5850 lines=0 rect=28.0,316.0,66.3,20.0 "Inbox"
+text size=22.0 weight=0 height=1.0 family=MaterialIcons color=#ff5e5850 lines=0 rect=28.0,361.0,22.0,22.0 ""
+text size=16.0 weight=500 height=1.4 family=InterTight color=#ff0f0d0c lines=0 rect=66.0,361.0,214.5,22.0 "Notifications"
+text size=12.0 weight=400 height=1.3 family=InterTight color=#ff5e5850 lines=0 rect=66.0,387.0,290.0,48.0 "Comments, replies, likes, follows and messages"
+text size=20.0 weight=0 height=1.0 family=MaterialIcons color=#dd000000 lines=0 rect=364.0,361.0,20.0,20.0 ""
+text size=22.0 weight=0 height=1.0 family=MaterialIcons color=#ff5e5850 lines=0 rect=28.0,468.0,22.0,22.0 ""
+text size=16.0 weight=500 height=1.4 family=InterTight color=#ff0f0d0c lines=0 rect=66.0,468.0,132.0,22.0 "Messages"
+text size=12.0 weight=400 height=1.3 family=InterTight color=#ff5e5850 lines=0 rect=66.0,494.0,290.0,80.0 "Private messages from readers. The unread badge covers only the 50 most recent conversations."
+text size=20.0 weight=0 height=1.0 family=MaterialIcons color=#dd000000 lines=0 rect=364.0,468.0,20.0,20.0 ""
+text size=13.0 weight=600 height=1.5 family=InterTight color=#ff5e5850 lines=0 rect=28.0,623.0,251.9,20.0 "Writing and reading"
+text size=22.0 weight=0 height=1.0 family=MaterialIcons color=#ff5e5850 lines=0 rect=28.0,668.0,22.0,22.0 ""
+text size=16.0 weight=500 height=1.4 family=InterTight color=#ff0f0d0c lines=0 rect=66.0,668.0,181.5,22.0 "My articles"
+text size=20.0 weight=0 height=1.0 family=MaterialIcons color=#dd000000 lines=0 rect=364.0,669.0,20.0,20.0 ""
+text size=22.0 weight=0 height=1.0 family=MaterialIcons color=#ff5e5850 lines=0 rect=28.0,723.0,22.0,22.0 ""
+text size=16.0 weight=500 height=1.4 family=InterTight color=#ff0f0d0c lines=0 rect=66.0,723.0,214.5,22.0 "Publish queue"
+text size=12.0 weight=400 height=1.3 family=InterTight color=#ff5e5850 lines=0 rect=66.0,749.0,290.0,32.0 "Publishes and edits made offline wait here"
+text size=20.0 weight=0 height=1.0 family=MaterialIcons color=#dd000000 lines=0 rect=364.0,723.0,20.0,20.0 ""
+text size=22.0 weight=0 height=1.0 family=MaterialIcons color=#ff5e5850 lines=0 rect=28.0,814.0,22.0,22.0 ""
+text size=16.0 weight=500 height=1.4 family=InterTight color=#ff0f0d0c lines=0 rect=66.0,814.0,247.5,22.0 "Reading history"
+text size=20.0 weight=0 height=1.0 family=MaterialIcons color=#dd000000 lines=0 rect=364.0,815.0,20.0,20.0 ""
+text size=13.0 weight=600 height=1.5 family=InterTight color=#ff5e5850 lines=0 rect=28.0,885.0,265.2,20.0 "Account and security"
+text size=22.0 weight=0 height=1.0 family=MaterialIcons color=#ff5e5850 lines=0 rect=28.0,930.0,22.0,22.0 ""
+text size=16.0 weight=500 height=1.4 family=InterTight color=#ff0f0d0c lines=0 rect=66.0,930.0,198.0,22.0 "Edit profile"
+text size=20.0 weight=0 height=1.0 family=MaterialIcons color=#dd000000 lines=0 rect=364.0,931.0,20.0,20.0 ""
+text size=22.0 weight=0 height=1.0 family=MaterialIcons color=#ff5e5850 lines=0 rect=28.0,985.0,22.0,22.0 ""
+text size=16.0 weight=500 height=1.4 family=InterTight color=#ff0f0d0c lines=0 rect=66.0,985.0,214.5,22.0 "Change e-mail"
+text size=12.0 weight=400 height=1.3 family=InterTight color=#ff5e5850 lines=0 rect=66.0,1011.0,272.8,16.0 "reader@example.invalid"
+text size=20.0 weight=0 height=1.0 family=MaterialIcons color=#dd000000 lines=0 rect=364.0,985.0,20.0,20.0 ""
+text size=22.0 weight=0 height=1.0 family=MaterialIcons color=#ff5e5850 lines=0 rect=28.0,1060.0,22.0,22.0 ""
+text size=16.0 weight=500 height=1.4 family=InterTight color=#ff0f0d0c lines=0 rect=66.0,1060.0,214.5,22.0 "Verify e-mail"
+text size=20.0 weight=0 height=1.0 family=MaterialIcons color=#dd000000 lines=0 rect=364.0,1061.0,20.0,20.0 ""
+text size=22.0 weight=0 height=1.0 family=MaterialIcons color=#ff5e5850 lines=0 rect=28.0,1115.0,22.0,22.0 ""
+text size=16.0 weight=500 height=1.4 family=InterTight color=#ff0f0d0c lines=0 rect=66.0,1115.0,247.5,22.0 "Change password"
+text size=20.0 weight=0 height=1.0 family=MaterialIcons color=#dd000000 lines=0 rect=364.0,1116.0,20.0,20.0 ""
+text size=22.0 weight=0 height=1.0 family=MaterialIcons color=#ff5e5850 lines=0 rect=28.0,1170.0,22.0,22.0 ""
+text size=16.0 weight=500 height=1.4 family=InterTight color=#ff0f0d0c lines=0 rect=66.0,1170.0,264.0,22.0 "Sign-in sessions"
+text size=20.0 weight=0 height=1.0 family=MaterialIcons color=#dd000000 lines=0 rect=364.0,1171.0,20.0,20.0 ""
+text size=22.0 weight=0 height=1.0 family=MaterialIcons color=#ff5e5850 lines=0 rect=28.0,1225.0,22.0,22.0 ""
+text size=16.0 weight=500 height=1.4 family=InterTight color=#ff0f0d0c lines=0 rect=66.0,1225.0,231.0,22.0 "Export my data"
+text size=12.0 weight=400 height=1.3 family=InterTight color=#ff5e5850 lines=0 rect=66.0,1251.0,290.0,144.0 "Exports your profile and text from up to 100 published Simplified Chinese articles. Drafts, other languages and full formatting or images are not included. This is not a complete backup."
+text size=20.0 weight=0 height=1.0 family=MaterialIcons color=#dd000000 lines=0 rect=364.0,1225.0,20.0,20.0 ""
+text size=22.0 weight=0 height=1.0 family=MaterialIcons color=#ff5e5850 lines=0 rect=28.0,1461.0,22.0,22.0 ""
+text size=16.0 weight=500 height=1.4 family=InterTight color=#ff0f0d0c lines=0 rect=66.0,1461.0,82.5,22.0 "About"
+text size=20.0 weight=0 height=1.0 family=MaterialIcons color=#dd000000 lines=0 rect=364.0,1462.0,20.0,20.0 ""
+text size=22.0 weight=0 height=1.0 family=MaterialIcons color=#ff5e5850 lines=0 rect=28.0,1516.0,22.0,22.0 ""
+text size=16.0 weight=500 height=1.4 family=InterTight color=#ff0f0d0c lines=0 rect=66.0,1516.0,132.0,22.0 "Sign out"
+text size=20.0 weight=700 height=none family=InterTight color=#ff0f0d0c lines=0 rect=28.0,18.0,140.0,20.0 "Profile"
+text size=24.0 weight=0 height=1.0 family=MaterialIcons color=#ff0f0d0c lines=0 rect=312.0,16.0,24.0,24.0 ""
+text size=24.0 weight=0 height=1.0 family=MaterialIcons color=#ff0f0d0c lines=0 rect=360.0,16.0,24.0,24.0 ""
+text size=22.0 weight=0 height=1.0 family=MaterialIcons color=#ff5e5850 lines=0 rect=40.5,864.0,22.0,22.0 ""
+text size=12.0 weight=500 height=1.0 family=InterTight color=#ff5e5850 lines=1 rect=27.5,890.0,48.0,12.0 "Home"
+text size=22.0 weight=0 height=1.0 family=MaterialIcons color=#ff5e5850 lines=0 rect=143.5,864.0,22.0,22.0 ""
+text size=12.0 weight=500 height=1.0 family=InterTight color=#ff5e5850 lines=1 rect=118.5,890.0,72.0,12.0 "Search"
+text size=22.0 weight=0 height=1.0 family=MaterialIcons color=#ff5e5850 lines=0 rect=246.5,864.0,22.0,22.0 ""
+text size=12.0 weight=500 height=1.0 family=InterTight color=#ff5e5850 lines=1 rect=227.5,890.0,60.0,12.0 "Saved"
+text size=22.0 weight=0 height=1.0 family=MaterialIcons color=#ff0f0d0c lines=0 rect=349.5,864.0,22.0,22.0 ""
+text size=12.0 weight=600 height=1.0 family=InterTight color=#ff0f0d0c lines=1 rect=318.5,890.0,84.0,12.0 "Profile"

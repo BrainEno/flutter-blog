@@ -1,0 +1,28 @@
+# structural golden: login
+# surface=412.0x915.0 textScale=1.0 locale=en brightness=light platform=android
+control depth=2 role=none flags=scopesRoute actions=none label="" rect=0.0,0.0,412.0,915.0
+control depth=4 role=header flags=isHeader actions=none label="Sign in Welcome back" rect=28.0,80.0,356.0,123.0
+control depth=4 role=form flags=none actions=none label="" rect=28.0,235.0,356.0,476.0
+control depth=5 role=field flags=isTextField+isFocusable+hasEnabledState actions=tap+focus label="E-mail" rect=28.0,235.0,356.0,72.0
+control depth=5 role=field flags=isTextField+isFocusable+isObscured+hasEnabledState actions=tap+focus label="Password" rect=28.0,323.0,356.0,72.0
+control depth=5 role=button flags=isButton+isFocusable+hasEnabledState actions=tap+focus label="Forgot password" rect=92.0,395.0,228.0,48.0
+control depth=5 role=button flags=isButton+hasEnabledState actions=none label="" rect=28.0,467.0,356.0,52.0
+control depth=6 role=button flags=isButton+isFocusable+hasEnabledState actions=tap+focus label="Sign in" rect=28.0,467.0,356.0,52.0
+control depth=5 role=button flags=isButton+isFocusable+hasEnabledState actions=tap+focus label="No account yet? Sign up" rect=31.2,535.0,349.6,48.0
+control depth=5 role=button flags=isButton+isFocusable+hasEnabledState actions=tap+focus label="Browse without signing in" rect=28.0,615.0,356.0,48.0
+control depth=5 role=button flags=isButton+isFocusable+hasEnabledState actions=tap+focus label="View diagnostics" rect=84.4,663.0,243.2,48.0
+control depth=4 role=header flags=isHeader+namesRoute actions=none label="" rect=28.0,17.0,154.0,22.0
+control depth=5 role=header flags=isHeader actions=none label="No Wave" rect=28.0,17.0,154.0,22.0
+control depth=4 role=button flags=isButton+isFocusable+hasEnabledState+hasExpandedState actions=tap+focus label="" rect=308.0,4.0,48.0,48.0
+control depth=4 role=button flags=isButton+isFocusable+hasEnabledState actions=tap+focus label="" rect=356.0,4.0,48.0,48.0
+text size=36.0 weight=600 height=1.1 family=InstrumentSerif color=#ff0f0d0c lines=0 rect=28.0,80.0,356.0,123.0 "Sign in Welcome back"
+text size=16.0 weight=400 height=1.0 family=InterTight color=#ff5e5850 lines=0 rect=28.0,263.0,99.0,16.0 "E-mail"
+text size=16.0 weight=400 height=1.0 family=InterTight color=#ff5e5850 lines=0 rect=28.0,351.0,132.0,16.0 "Password"
+text size=none weight=700 height=none family=InterTight color=#ff0f0d0c lines=0 rect=92.0,408.0,228.0,22.0 "Forgot password"
+text size=none weight=700 height=none family=InterTight color=#fff2eee6 lines=0 rect=157.0,486.0,98.0,14.0 "Sign in"
+text size=none weight=700 height=none family=InterTight color=#ff0f0d0c lines=0 rect=31.2,548.0,349.6,22.0 "No account yet? Sign up"
+text size=none weight=700 height=none family=InterTight color=#ff0f0d0c lines=0 rect=28.0,617.0,356.0,44.0 "Browse without signing in"
+text size=none weight=700 height=none family=InterTight color=#ff0f0d0c lines=0 rect=84.4,676.0,243.2,22.0 "View diagnostics"
+text size=20.0 weight=700 height=none family=InterTight color=#ff0f0d0c lines=1 rect=28.0,17.0,154.0,22.0 "No Wave"
+text size=24.0 weight=0 height=1.0 family=MaterialIcons color=#ff0f0d0c lines=0 rect=320.0,16.0,24.0,24.0 ""
+text size=24.0 weight=0 height=1.0 family=MaterialIcons color=#ff0f0d0c lines=0 rect=368.0,16.0,24.0,24.0 ""
