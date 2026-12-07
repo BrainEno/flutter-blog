@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/core/nowave/session/session_identity.dart';
 import 'package:belog/features/blog/domain/entities/publish_queue_entry.dart';
 import 'package:belog/features/blog/presentation/bloc/publish_queue/publish_queue_cubit.dart';
@@ -97,6 +98,30 @@ void main() {
     expect(find.text('Continue editing'), findsOneWidget);
     expect(find.text('Retry'), findsNWidgets(2));
     expect(find.text('Remove'), findsNWidgets(2));
+  });
+
+  testWidgets('the queue actions are the shared button', (tester) async {
+    await pump(
+      tester,
+      rows: [queueEntry(id: 'stopped', title: 'Draft post')],
+    );
+
+    // Three actions per card, all the design system's button. The two that
+    // repeat across cards say which entry they are about: a screen reader
+    // hears one bare "Remove" per card otherwise.
+    final resume = tester.widget<NoWaveButton>(
+      find.widgetWithText(NoWaveButton, 'Continue editing'),
+    );
+    expect(resume.variant, NoWaveButtonVariant.quiet);
+    expect(resume.semanticLabel, 'Continue editing Draft post');
+
+    final remove = tester.widget<NoWaveButton>(
+      find.widgetWithText(NoWaveButton, 'Remove'),
+    );
+    // Removing the entry is the one action here that takes the unsent text
+    // away for good, so it wears the error colour.
+    expect(remove.variant, NoWaveButtonVariant.destructive);
+    expect(remove.semanticLabel, 'Remove Draft post');
   });
 
   testWidgets('continue editing opens the editor with that entry', (

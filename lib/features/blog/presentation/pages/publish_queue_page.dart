@@ -57,11 +57,12 @@ class _PublishQueueView extends StatelessWidget {
                   state.isEmpty) {
                 return const SizedBox.shrink();
               }
-              return TextButton(
+              return NoWaveButton(
+                label: context.l10n.publishQueueSendNow,
+                variant: NoWaveButtonVariant.quiet,
                 onPressed: state.sending
                     ? null
                     : () => context.read<PublishQueueCubit>().sendNow(),
-                child: Text(context.l10n.publishQueueSendNow),
               );
             },
           ),
@@ -277,17 +278,27 @@ class _QueueEntryCard extends StatelessWidget {
               spacing: NoWaveSpacing.small,
               children: [
                 if (canResume)
-                  TextButton(
+                  NoWaveButton(
+                    label: context.l10n.publishQueueResumeEditing,
+                    variant: NoWaveButtonVariant.quiet,
+                    semanticLabel: context.l10n.publishQueueResumeEditingOf(
+                      title,
+                    ),
                     onPressed: () => _resumeEditing(context),
-                    child: Text(context.l10n.publishQueueResumeEditing),
                   ),
-                TextButton(
+                NoWaveButton(
+                  label: context.l10n.publishQueueRetry,
+                  variant: NoWaveButtonVariant.quiet,
+                  semanticLabel: context.l10n.publishQueueRetryOf(title),
                   onPressed: canRetry ? () => _retry(context) : null,
-                  child: Text(context.l10n.publishQueueRetry),
                 ),
-                TextButton(
+                NoWaveButton(
+                  label: context.l10n.publishQueueRemove,
+                  // Removing the entry is the one action here that takes
+                  // something away for good, so it wears the error colour.
+                  variant: NoWaveButtonVariant.destructive,
+                  semanticLabel: context.l10n.publishQueueRemoveOf(title),
                   onPressed: () => _remove(context),
-                  child: Text(context.l10n.publishQueueRemove),
                 ),
               ],
             ),

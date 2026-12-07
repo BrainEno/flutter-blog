@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:belog/core/common/media/no_wave_image_decode_size.dart';
+import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/theme/app_palette.dart';
@@ -218,37 +219,37 @@ class EditorCoverActions extends StatelessWidget {
         alignment: WrapAlignment.end,
         spacing: NoWaveSpacing.xs,
         children: [
-          TextButton.icon(
+          NoWaveButton(
             key: const Key('editor-cover-pick'),
+            label: hasCover ? l10n.editorCoverReplace : l10n.editorCoverPick,
+            variant: NoWaveButtonVariant.quiet,
+            icon: Icons.add_photo_alternate_outlined,
             onPressed: onPick,
-            icon: const Icon(Icons.add_photo_alternate_outlined),
-            label: Text(
-              hasCover ? l10n.editorCoverReplace : l10n.editorCoverPick,
-            ),
           ),
-          TextButton.icon(
+          NoWaveButton(
             key: const Key('editor-cover-library'),
+            label: l10n.editorCoverChooseFromLibrary,
+            variant: NoWaveButtonVariant.quiet,
+            icon: Icons.photo_library_outlined,
             onPressed: onChooseFromLibrary,
-            icon: const Icon(Icons.photo_library_outlined),
-            label: Text(l10n.editorCoverChooseFromLibrary),
           ),
           if (recrop != null)
-            TextButton.icon(
+            NoWaveButton(
               key: const Key('editor-cover-recrop'),
+              label: l10n.editorCoverRecrop,
+              variant: NoWaveButtonVariant.quiet,
+              icon: Icons.crop,
               onPressed: recrop,
-              icon: const Icon(Icons.crop),
-              label: Text(l10n.editorCoverRecrop),
             ),
           if (clear != null)
-            TextButton.icon(
+            NoWaveButton(
               key: const Key('editor-cover-clear'),
+              label: hasPublishedCover
+                  ? l10n.editorCoverRestore
+                  : l10n.editorCoverRemove,
+              variant: NoWaveButtonVariant.quiet,
+              icon: Icons.undo,
               onPressed: clear,
-              icon: const Icon(Icons.undo),
-              label: Text(
-                hasPublishedCover
-                    ? l10n.editorCoverRestore
-                    : l10n.editorCoverRemove,
-              ),
             ),
         ],
       ),

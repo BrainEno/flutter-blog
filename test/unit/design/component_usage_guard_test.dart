@@ -20,11 +20,12 @@ import '../../support/source_files.dart';
 ///
 /// So this is a freeze, not a migration. The map below is the exact tree state
 /// when the gate landed: 75 call sites in 28 files, counted the same way this
-/// test counts them. It is 55 in 25 files now - the first batch of #418 took
-/// the participants sheet and the comment editor - and every migrated call
-/// site left the table in the same commit that moved it. Migrate one and you
-/// delete its line; a new file, or one more `TextButton` in a listed file,
-/// fails `flutter test` with the replacement named. Lowering a number is
+/// test counts them. It is 40 in 22 files now - the first three batches of
+/// #418 took the participants sheet, the comment editor, the Notion import
+/// sheet, the publish queue and the editor's cover field - and every migrated
+/// call site left the table in the same commit that moved it. Migrate one and
+/// you delete its line; a new file, or one more `TextButton` in a listed
+/// file, fails `flutter test` with the replacement named. Lowering a number is
 /// always welcome - raising one is the thing this gate exists to make
 /// expensive.
 ///
@@ -54,13 +55,10 @@ void main() {
     'features/blog/presentation/comments/comment_tile.dart': 2,
     'features/blog/presentation/editor/cover_crop_page.dart': 2,
     'features/blog/presentation/editor/editor_category_selector.dart': 1,
-    'features/blog/presentation/editor/editor_cover_field.dart': 4,
     'features/blog/presentation/editor/editor_form.dart': 1,
     'features/blog/presentation/editor/editor_format_toolbar.dart': 3,
     'features/blog/presentation/editor/notion_export_sheet.dart': 2,
     'features/blog/presentation/editor/notion_import_report_view.dart': 3,
-    'features/blog/presentation/editor/notion_import_sheet.dart': 7,
-    'features/blog/presentation/pages/publish_queue_page.dart': 4,
     'features/blog/presentation/pages/recycle_bin_page.dart': 1,
     'features/blog/presentation/pages/search_blog_page.dart': 3,
     'features/blog/presentation/read_aloud/read_aloud_controls.dart': 2,
