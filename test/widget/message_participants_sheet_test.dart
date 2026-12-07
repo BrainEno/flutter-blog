@@ -1,3 +1,4 @@
+import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/features/messages/domain/entities/message_participant.dart';
 import 'package:belog/features/messages/presentation/pages/message_participants_sheet.dart';
@@ -176,9 +177,9 @@ void main() {
         find.text(l10n.messagesParticipantsOutcomeUnknown),
         findsOneWidget,
       );
-      final retry = tester.widget<FilledButton>(
+      final retry = tester.widget<NoWaveButton>(
         find.widgetWithText(
-          FilledButton,
+          NoWaveButton,
           l10n.messagesParticipantsAddSelected(1),
         ),
       );

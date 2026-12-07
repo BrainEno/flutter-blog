@@ -282,7 +282,7 @@ class _AuthorPageState extends State<AuthorPage> {
                         ],
                       ),
                       const SizedBox(height: NoWaveSpacing.section),
-                      const Divider(height: NoWaveStroke.hairline),
+                      const Divider(height: NoWaveSizes.divider),
                       const SizedBox(height: NoWaveSpacing.medium),
                       NoWaveSectionHeading(
                         title: context.l10n.authorArticlesTitle,

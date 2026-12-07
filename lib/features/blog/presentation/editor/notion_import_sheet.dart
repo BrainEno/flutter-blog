@@ -513,7 +513,7 @@ class _NotionImportSheetState extends State<NotionImportSheet> {
                   ],
                 ),
               ),
-              const Divider(height: NoWaveStroke.hairline),
+              const Divider(height: NoWaveSizes.divider),
               Expanded(
                 child: !_current
                     ? Center(child: Text(l10n.editorSessionChanged))

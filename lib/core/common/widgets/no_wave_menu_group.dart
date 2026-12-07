@@ -39,7 +39,7 @@ class NoWaveMenuGroup extends StatelessWidget {
             ),
           ...children,
           Divider(
-            height: NoWaveStroke.hairline,
+            height: NoWaveSizes.divider,
             thickness: NoWaveStroke.hairline,
             color: scheme.onSurface.withAlpha(NoWaveOpacity.dividerAlpha),
           ),
