@@ -136,12 +136,28 @@ GitHub recommends least-privilege workflow permissions and pinning actions to fu
 3. **test**：`flutter test --coverage --concurrency=1`，随后
    `python3 tool/ci/check_coverage.py` 按 `tool/ci/coverage_threshold.json` 的最低行覆盖率
    门禁（当前为 85%，排除生成的本地化类）；覆盖率增长后再有意上调，不得为通过 PR 而下调。
-4. **structural-goldens**：结构级 golden 的门禁与录制（#443）。先拿仓库里已有的基线
-   严格比对（一份都没有时跳过，因为那是还没录过的状态），再录一遍，把基线与捕获
-   作为产物上传，并把有变化的基线写回 PR 的分支。基线是录出来的：只有带 Flutter
-   SDK 的机器能录，而本仓库的沙箱没有 SDK，所以这一步在 CI 里。
+4. **structural-goldens**：结构级 golden 的门禁（#443）。它**只读**：拿仓库里已有的
+   基线严格比对（`--dart-define=GOLDEN_STRICT=true`，缺一份就是失败而不是沉默），并把
+   捕获作为产物上传。这个作业只有 `contents: read`——判定基线的东西不该同时有权改写
+   基线。录制与写回在另一个工作流里，见下。
 5. **android-release**：使用显式 QA debug 签名和不可路由配置构建 Android release APK，
    另编译 debug APK 并检查两者网络策略；不发布、不代表正式签名已验证。
+
+`.github/workflows/update-goldens.yml` 是结构级 golden 的**写回**工作流，手动触发
+（`workflow_dispatch`），分三个作业：
+
+- `goldens / record`：录一遍基线，再用严格模式复跑一次确认这次录得可复现，然后把基线
+  与捕获作为产物上传。它只有 `contents: read`。
+- `goldens / update`：**本仓库唯一持有 `contents: write` 的阶段**。它先确认分支没有在
+  录制期间移动过（移动了就硬失败，因为把基线写到没人看过的提交上，比不写更糟），再把
+  录到的基线复制到位、提交、推送。推送被拒是错误，不是警告。
+- `goldens / verify`：用 `actions: write` 触发一次 `ci.yml`，然后按**新提交**的 SHA
+  等那次运行的结果（`tool/ci/check_ci_success.py`）。等的是新提交的那次运行，不是上一
+  次——上一次是绿的，说明不了写回去的那次提交是绿的。
+
+这一层为什么分开：往别人的分支上提交是副作用。自动写回意味着贡献者会在自己的分支上
+看到一个自己没写、也解释不了的提交；而一次有意的结构改动，本来就该由改动的人在 PR 里
+说清楚，而不是让机器替他改证据。
 
 `.github/workflows/local-scripts.yml` 在 Linux/macOS/Windows 上运行本地脚本的
 mock 控制流测试，并在 macOS 上编译 iOS debug 模拟器版本、运行默认 ad-hoc IPA

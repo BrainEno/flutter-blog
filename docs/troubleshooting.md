@@ -119,3 +119,24 @@
   模拟器可访问的 origin（宿主机本地服务用 `http://10.0.2.2:端口`），或在后端启动后
   重试即可；模拟器里也可用 `adb shell "toybox wget -O - http://10.0.2.2:4000/api/v1/health"`
   直接验证连通性。
+
+## 结构级 golden 红了
+
+`structural-goldens` 作业红了，先分清是「基线跟屏幕不一致」还是「基线不见了」。
+
+- **基线跟屏幕不一致**：这次改动确实动了屏幕的结构（多了一个控件、改了一处措辞、
+  换了个字号）。报错里给出了逐行的差异，捕获的文件在 `structural-goldens` 产物里
+  （`build/reports/structural-goldens/<name>.structure.txt`），可以与仓库里的基线
+  并排看。
+  - 改动是**有意的**：录一份新的基线并提交，或手动触发
+    `.github/workflows/update-goldens.yml`（见下）。
+  - 改动**不是**有意的：那是回归，改代码，别改基线。
+- **基线不见了**（`there is no structural golden for "…"`）：严格模式把缺一份当成失败，
+  而不是当成「还没录过」。用同一个更新工作流重录。
+- **在本地重录**：`flutter test --dart-define=GOLDEN_UPDATE=true test/widget/structural_golden_test.dart`，
+  然后把 `test/goldens/` 下的变化一起提交。本地没有 Flutter SDK 时，用
+  `.github/workflows/update-goldens.yml`：`goldens / record` 录并上传，
+  `goldens / update` 写回分支（仓库里唯一持有 `contents: write` 的阶段），
+  `goldens / verify` 再按新提交跑一次 `ci.yml` 并等它的结果。
+  **不要**去给 `ci.yml` 的 `structural-goldens` 作业加写权限——判定基线的那个东西
+  不该有权改写基线。

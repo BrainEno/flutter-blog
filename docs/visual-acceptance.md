@@ -147,9 +147,19 @@ issue #443 的建议方案列的是 Feed、Reader、Comments、Editor、Profile�
   捕获的代码在 `test/support/structural_golden.dart`，清单在
   `test/support/structural_golden_screens.dart`。
 - 本仓库的沙箱没有 Flutter/Dart SDK，所以唯一能录基线的机器是 CI。
-  `.github/workflows/ci.yml` 的 `structural-goldens` 作业做四件事：先拿仓库里已有的
-  基线严格比对（一份都没有时跳过这一步，因为那是还没录过的状态，不是丢了），再录一遍，
-  把录到的基线与捕获作为产物上传，最后把有变化的基线写回分支。
+- **比对与写回是两个工作流，分开是有意的。**
+  - `.github/workflows/ci.yml` 的 `structural-goldens` 作业**只读**：它拿仓库里已有的
+    基线做严格比对（`--dart-define=GOLDEN_STRICT=true`），并把捕获作为产物上传。
+    这个作业只有 `contents: read`，它不录、不写、不提交——判定基线的那个东西，
+    不该同时有权改写基线。
+  - `.github/workflows/update-goldens.yml` 是**唯一**能写回分支的地方，只有手动触发
+    （`workflow_dispatch`）。它分三步：`goldens / record` 录并上传基线，
+    `goldens / update` 是唯一持有 `contents: write` 的阶段，校验分支没有移动之后
+    复制、提交、推送，`goldens / verify` 再按新提交触发一次 `ci.yml` 并等那次
+    运行的结果。每一步失败都硬失败，推送失败不会降级成警告。
+  - 为什么写回要手动：往别人的分支上提交是副作用。自动写回意味着贡献者会在自己的
+    分支上看到一个自己没写、也解释不了的提交；而一次有意的结构改动，本来就该由改动
+    的人在 PR 里说清楚，而不是让机器替他改证据。
 - 本地重录：`flutter test --dart-define=GOLDEN_UPDATE=true test/widget/structural_golden_test.dart`，
   然后把 `test/goldens/` 下的变化一起提交。改了 UI 的人不必先跑这一步——CI 会把差异
   摊在 PR 上，评审看那份 diff 就行。

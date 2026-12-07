@@ -1,0 +1,260 @@
+name: Update structural goldens
+
+# The structural baselines are committed to the repository, and the pull
+# request job that compares them only reads. This workflow is the other
+# half: it is the one place that records a baseline and writes it back, and
+# it is manual on purpose.
+#
+# Why manual:
+#
+# * Writing to a branch is a side effect on somebody else's work. The
+#   verification job used to do it on every pull request, which meant a
+#   contributor could find a commit on their branch that they never wrote
+#   and cannot explain.
+# * A recorded baseline is a claim about the screen. A contributor who
+#   changed a screen on purpose should say so in the pull request, not
+#   have the machine rewrite the evidence for them.
+#
+# The three stages are three jobs because the permissions are per job:
+# recording writes files, not the repository, so it needs read; committing
+# and pushing is the only stage that needs `contents: write`; and the last
+# stage only reads the result.
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'Branch that receives the recorded baselines'
+        required: true
+        type: string
+      reason:
+        description: 'Why the baselines are being re-recorded'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-goldens-${{ inputs.branch }}
+  # A run that is rewriting the baselines must not be cancelled halfway:
+  # a half-written baseline is worse than a stale one.
+  cancel-in-progress: false
+
+env:
+  FLUTTER_VERSION: "3.47.8"
+
+jobs:
+  record-baselines:
+    name: goldens / record
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      # Recording writes the baselines into the checkout and hands them
+      # over as an artifact. It does not touch the repository, so it does
+      # not need a token that can.
+      contents: read
+    outputs:
+      sha: ${{ steps.head.outputs.sha }}
+    steps:
+      - name: Check out the branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.branch }}
+      - name: Read the branch head
+        # After the checkout, because a runner that has not checked anything
+        # out has no HEAD to read: `git rev-parse HEAD` in an empty
+        # repository fails, and this step names the commit that the next
+        # job trusts.
+        id: head
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Set up pinned Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+          pub-cache: true
+      - name: Resolve dependencies
+        run: flutter pub get
+      - name: Record the baselines
+        # A recording that does not match the screens is a failed
+        # recording. The step is allowed to fail the job: a baseline that
+        # was captured from a broken screen is not evidence.
+        run: flutter test --dart-define=GOLDEN_UPDATE=true test/widget/structural_golden_test.dart
+      - name: Check that the recording reproduces itself
+        # The recording is run once more, in strict mode, against the
+        # baselines it has just written. A capture that comes out
+        # differently the second time is a flaky capture, and a flaky
+        # baseline is a gate that goes red for a reason nobody can act on -
+        # so it is caught here, before it is written to the branch, rather
+        # than later by whoever pulls.
+        run: flutter test --dart-define=GOLDEN_STRICT=true test/widget/structural_golden_test.dart
+      - name: Upload the recorded baselines
+        # The baselines on their own: the update job copies them over the
+        # committed ones, and a capture is not a baseline.
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: structural-goldens-recorded
+          path: test/goldens/*.structure.txt
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload the captures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: structural-goldens-captures
+          path: build/reports/structural-goldens
+          if-no-files-found: warn
+          retention-days: 14
+
+  update-baselines:
+    name: goldens / update
+    needs: record-baselines
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      # The only stage in this repository that may write to a branch.
+      contents: write
+    outputs:
+      changed: ${{ steps.push.outputs.changed }}
+      sha: ${{ steps.push.outputs.sha }}
+    steps:
+      - name: Check out the branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.branch }}
+      - name: Check the branch has not moved
+        # The baselines were recorded from one commit. Writing them onto a
+        # different commit would claim that a screen looks a certain way
+        # when nobody ever looked at that commit.
+        env:
+          RECORDED_SHA: ${{ needs.record-baselines.outputs.sha }}
+        run: |
+          set -euo pipefail
+          head="$(git rev-parse HEAD)"
+          if [[ "$head" != "$RECORDED_SHA" ]]; then
+            echo "::error::The branch moved while the baselines were being recorded (recorded at $RECORDED_SHA, now at $head). Nothing was written; run the workflow again."
+            exit 1
+          fi
+      - name: Download the recorded baselines
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: structural-goldens-recorded
+          path: recorded
+      - name: Put the recorded baselines in place
+        # The archive layout is not something this workflow should guess
+        # at: `download-artifact` puts the files under the directory it is
+        # given, and where exactly they land inside it depends on how the
+        # upload matched them. So the files are found by name and copied by
+        # name, which works for every layout, and a baseline that was not
+        # recorded is an error rather than a file that is quietly left as it
+        # was.
+        run: |
+          set -euo pipefail
+          mkdir -p test/goldens
+          found=0
+          while IFS= read -r file; do
+            cp "$file" "test/goldens/$(basename "$file")"
+            found=$((found + 1))
+          done < <(find recorded -name '*.structure.txt' -type f | sort)
+          echo "Copied $found recorded baseline(s)."
+          if [[ "$found" -eq 0 ]]; then
+            echo "::error::The recorded artifact holds no baseline. Nothing was written."
+            exit 1
+          fi
+      - name: Check that the baselines and the screens are the same set
+        # A baseline for a screen that does not exist is evidence of
+        # nothing, and committing it would leave a file that no run of the
+        # golden test can ever check. A screen with no baseline is the
+        # other half of the same problem: the gate would fail on a screen
+        # nobody ever recorded.
+        #
+        # The manifest is the list of screens, so the two sets are compared
+        # against it rather than against each other - a baseline and a
+        # missing baseline would otherwise agree with each other.
+        run: |
+          set -euo pipefail
+          manifest="test/support/structural_golden_screens.dart"
+          expected="$(grep -o "name: '[a-z0-9-]*'" "$manifest" | sed "s/name: '//; s/'//" | sort)"
+          actual="$(cd test/goldens && ls -1 ./*.structure.txt 2>/dev/null | sed 's|^\./||; s|\.structure\.txt$||' | sort)"
+          if [[ "$expected" != "$actual" ]]; then
+            echo "::error::The recorded baselines and the screens in $manifest are not the same set."
+            echo "::error::Screens: $(echo "$expected" | tr '\n' ' ')"
+            echo "::error::Baselines: $(echo "$actual" | tr '\n' ' ')"
+            echo "::error::Nothing was written."
+            exit 1
+          fi
+          echo "The recorded baselines cover exactly the screens: $(echo "$actual" | tr '\n' ' ')"
+      - name: Commit and push the baselines
+        id: push
+        env:
+          BRANCH: ${{ inputs.branch }}
+          REASON: ${{ inputs.reason }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$(git status --porcelain -- test/goldens)" ]]; then
+            echo "The recorded baselines are the committed ones; there is nothing to write."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add test/goldens
+          if [[ -n "$REASON" ]]; then
+            git commit -m "test: record the structural goldens (#443)" \
+              -m "Recorded by the manual update workflow: $REASON"
+          else
+            git commit -m "test: record the structural goldens (#443)"
+          fi
+          if ! git push origin "HEAD:refs/heads/$BRANCH"; then
+            echo "::error::The recorded baselines could not be pushed to $BRANCH. The branch moved, or the push was rejected; nothing was written back."
+            exit 1
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "Pushed the recorded baselines to $BRANCH as $(git rev-parse HEAD)."
+
+  verify-baselines:
+    name: goldens / verify
+    needs: update-baselines
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      # Read the repository to get the helper, and ask the API to run the
+      # CI workflow on the new commit and to read the result.
+      contents: read
+      actions: write
+    steps:
+      - name: Check out the new commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The commit that was written, not the branch: the branch can
+          # move while this job waits, and the run being waited for is the
+          # one that judged this commit.
+          ref: ${{ needs.update-baselines.outputs.sha }}
+      - name: Run the CI workflow on the new commit
+        if: needs.update-baselines.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ inputs.branch }}
+        # A push made with the default token does not start a workflow run,
+        # so the new commit would never be checked by anything. The run is
+        # started explicitly, and the next step waits for that run - the
+        # one that tested the new commit - rather than for the run that
+        # tested the commit before it.
+        run: |
+          set -euo pipefail
+          gh workflow run ci.yml --ref "$BRANCH"
+      - name: Wait for the CI run of the new commit
+        if: needs.update-baselines.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEW_SHA: ${{ needs.update-baselines.outputs.sha }}
+        run: |
+          set -euo pipefail
+          python3 tool/ci/check_ci_success.py \
+            --sha "$NEW_SHA" \
+            --event workflow_dispatch \
+            --workflow ci.yml \
+            --timeout 5400

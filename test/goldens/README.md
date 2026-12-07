@@ -17,10 +17,22 @@ compared against the file with the same name in this directory.
 ## Where they come from
 
 This repository's sandbox has no Flutter SDK, so the only machine that can
-record a baseline is one that has a Flutter SDK: the CI job
-`structural-goldens` in `.github/workflows/ci.yml`. It compares the
-baselines that are committed here, records a fresh set, uploads both as an
-artifact, and writes a changed baseline back to the branch.
+record a baseline is one that has a Flutter SDK. There are two workflows,
+and they are deliberately separate:
+
+- **`.github/workflows/ci.yml`** - the `structural-goldens` job *compares*.
+  It reads the baselines committed here and checks them against the
+  screens, with `--dart-define=GOLDEN_STRICT=true` so a missing baseline
+  is a failure rather than a silence. It holds `contents: read` and
+  writes nothing: the thing that judges a baseline should not also be
+  able to rewrite it.
+- **`.github/workflows/update-goldens.yml`** - the *writer*. It is manual
+  (`workflow_dispatch`) and has three stages: `goldens / record` records
+  the baselines and uploads them, `goldens / update` is the only stage
+  that holds `contents: write` and is the only stage that pushes, and
+  `goldens / verify` runs `ci.yml` on the commit the write produced and
+  waits for that run. Every step fails hard - a rejected push is an
+  error, not a warning.
 
 To record them locally:
 

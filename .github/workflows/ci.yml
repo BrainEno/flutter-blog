@@ -386,21 +386,25 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
-      # The recorded baselines are written back to the pull request's branch,
-      # so that the repository ends up holding the baselines the gate then
-      # compares against. Nothing else in this workflow writes to the
-      # repository.
-      contents: write
-      pull-requests: read
+      # This job compares and nothing else. It reads the baselines that are
+      # committed to the branch and checks that they still describe the
+      # screens they stand for.
+      #
+      # It used to also record the baselines and write them back to the
+      # pull request's branch, which meant the gate that judges the
+      # baselines was holding a token that could rewrite them, and that a
+      # contributor could find a commit on their branch that they never
+      # wrote. Recording and writing back now live in the manual
+      # `.github/workflows/update-goldens.yml`, which is the only workflow
+      # in this repository that holds a write token.
+      contents: read
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           # The pull request's own head, not the merge commit the checkout
           # would otherwise give: the baselines are committed to the branch,
-          # so they have to be recorded from the branch's code and pushed
-          # back on top of it.
+          # so they are about the branch's screens.
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Set up pinned Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
@@ -413,24 +417,19 @@ jobs:
         run: flutter pub get
       - name: Compare the committed baselines with the screens they stand for
         # The gate. A baseline that is missing, or that no longer matches the
-        # screen it stands for, is a failure and not a silence. A checkout
-        # that has never seen a recording is the one exception: the baselines
-        # are recorded by this job, so a repository without them is a
-        # repository that has not been recorded yet - not one that lost them.
+        # screen it stands for, is a failure and not a silence.
+        #
+        # The strict run is unconditional now. There is no "this repository
+        # has never been recorded" case any more: the baselines are committed
+        # to the repository, and the workflow that records them is manual and
+        # separate, so a baseline that is not there is a baseline that was
+        # lost rather than one that was never written.
         run: |
           set -euo pipefail
-          if [[ -n "$(git ls-files 'test/goldens/*.structure.txt')" ]]; then
-            flutter test --dart-define=GOLDEN_STRICT=true test/widget/structural_golden_test.dart
-          else
-            echo "No structural golden has been recorded yet; this run records them."
-          fi
-      - name: Record the baselines
-        run: flutter test --dart-define=GOLDEN_UPDATE=true test/widget/structural_golden_test.dart
-      - name: Show what the recording changed
-        run: |
-          git --no-pager diff --stat -- test/goldens || true
-          git status --porcelain -- test/goldens || true
-      - name: Upload the recorded baselines and the captures
+          flutter test --dart-define=GOLDEN_STRICT=true test/widget/structural_golden_test.dart
+      - name: Upload the captures and the committed baselines
+        # What the reviewer needs when the gate is red: the capture that was
+        # actually taken next to the baseline it was compared against.
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -440,31 +439,6 @@ jobs:
             build/reports/structural-goldens
           if-no-files-found: warn
           retention-days: 14
-      - name: Write the recorded baselines back to the branch
-        # The baselines are recorded artifacts, and the only machine with a
-        # Flutter SDK is this one - so this is where they are produced. The
-        # write-back is skipped when the last commit already recorded them,
-        # so a capture that is not reproducible cannot ask for a new commit
-        # on every run.
-        if: github.event_name == 'pull_request'
-        run: |
-          set -euo pipefail
-          subject="$(git log -1 --format=%s)"
-          if [[ "$subject" == "test: record the structural goldens"* ]]; then
-            echo "The last commit already recorded the baselines; not writing again."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add test/goldens
-          if git diff --cached --quiet; then
-            echo "The recorded baselines are the committed ones."
-            exit 0
-          fi
-          git commit -m "test: record the structural goldens (#443)"
-          if ! git push origin "HEAD:${{ github.head_ref }}"; then
-            echo "::warning::The recorded baselines could not be written back to the branch. They are in the structural-goldens artifact."
-          fi
 
   android-release:
     name: android-release / build-and-permission-check
