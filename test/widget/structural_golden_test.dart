@@ -77,8 +77,11 @@ Future<void> _capture(
   addTearDown(tester.view.reset);
 
   // The controls are read from the semantics tree, so it has to be on.
+  //
+  // The handle is disposed at the end of the body rather than in a
+  // tear-down: the framework checks that no semantics handle is still open
+  // when the body returns, and the tear-downs run after that check.
   final semantics = tester.ensureSemantics();
-  addTearDown(semantics.dispose);
 
   final harness = Harness();
   // What production registers around the reader: read-aloud and the
@@ -109,6 +112,7 @@ Future<void> _capture(
   await tester.pumpAndSettle();
 
   await expectStructuralGolden(tester, screen.name);
+  semantics.dispose();
 }
 
 /// The day the feed's dateline reads.
