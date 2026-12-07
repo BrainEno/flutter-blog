@@ -135,6 +135,10 @@ AppRouterHandle createAppRouter({
   // Allows the lifecycle contract to be observed with a controlled broadcast
   // stream. Production never passes this and always follows AppUserCubit.
   Stream<dynamic>? refreshStreamForTesting,
+  // The clock the feed's dateline reads. Production never passes this and
+  // always reads the wall clock; a structural golden pins the day so the
+  // baseline does not change every midnight (#443).
+  DateTime Function()? clock,
 }) {
   final refresh = _StreamListenable(
     refreshStreamForTesting ?? appUserCubit.stream,
@@ -268,7 +272,7 @@ AppRouterHandle createAppRouter({
                 path: RoutePaths.feed,
                 builder: (context, state) => BlocProvider(
                   create: (_) => serviceLocator<BlogBloc>(),
-                  child: const BlogPage(),
+                  child: BlogPage(clock: clock ?? DateTime.now),
                 ),
                 routes: [
                   viewerRoute(),

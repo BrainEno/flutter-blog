@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/structural_golden_screens.dart';
+
 /// Keeps the living documents honest about the code they describe.
 ///
 /// `docs/design-system.md`, `docs/accessibility.md` and `docs/startup.md` are
@@ -521,6 +523,88 @@ void main() {
         reason:
             'the doc stopped saying goldens are unenabled, so say what '
             'replaced them and where they are generated',
+      );
+    }
+  });
+
+  /// The structural golden is a second kind of evidence, and it is only
+  /// evidence while the document and the tree say the same thing: a golden
+  /// nobody knows about is a golden nobody regenerates, and a document that
+  /// promises five screens the tree does not hold is a promise.
+  test('the structural-golden statement matches the goldens in the tree', () {
+    final doc = File('docs/visual-acceptance.md').readAsStringSync();
+    final claim = RegExp(r'结构级 golden：已启用，(\d+) 屏（([^）]+)）');
+    final match = claim.firstMatch(doc);
+    final screens = structuralGoldenScreens;
+    final names = [for (final screen in screens) screen.name];
+
+    if (match == null) {
+      expect(
+        names,
+        isEmpty,
+        reason:
+            'the tree holds structural goldens, but '
+            'docs/visual-acceptance.md does not say how many',
+      );
+      return;
+    }
+
+    expect(
+      int.parse(match.group(1)!),
+      names.length,
+      reason:
+          'docs/visual-acceptance.md says ${match.group(1)} structural '
+          'goldens; the tree holds ${names.length}',
+    );
+    final claimed = [
+      for (final name in RegExp(r'`([^`]+)`').allMatches(match.group(2)!))
+        name.group(1)!,
+    ];
+    expect(
+      claimed,
+      names,
+      reason:
+          'the screens the document names and the screens the tree holds '
+          'have to be the same screens',
+    );
+
+    // Every screen the tree holds has a case that captures it.
+    final cases = File(
+      'test/widget/structural_golden_test.dart',
+    ).readAsStringSync();
+    for (final name in names) {
+      expect(
+        cases.contains("'$name'"),
+        isTrue,
+        reason: 'no structural golden is taken on the "$name" screen',
+      );
+    }
+
+    // The baselines that are committed: either none yet - this repository
+    // has never been recorded - or one for every screen. A half-recorded
+    // set is a gate that has been quietly turned off.
+    final directory = Directory('test/goldens');
+    final committed = <String>[
+      if (directory.existsSync())
+        for (final entity in directory.listSync())
+          if (entity is File && entity.path.endsWith('.structure.txt'))
+            entity.path
+                .split(Platform.pathSeparator)
+                .last
+                .replaceAll('.structure.txt', ''),
+    ];
+    expect(
+      committed.length == 0 || committed.length == names.length,
+      reason:
+          'the committed baselines are ${committed.join(', ')}; there are '
+          '${names.length} screens with a golden, so there are either none '
+          'or one for each',
+    );
+    for (final name in committed) {
+      expect(
+        names,
+        contains(name),
+        reason: '"$name" has a baseline but no screen to take it on',
       );
     }
   });

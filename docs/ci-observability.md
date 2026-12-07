@@ -117,7 +117,7 @@ The repository's `main` branch was reported as unprotected when this foundation 
 After the checks have produced stable results, the repository owner should create a branch ruleset for `main` that:
 
 - Requires changes to arrive through a pull request rather than direct pushes.
-- Requires these checks: `agent-contract / guardrails`, `config-contract / no bundled secrets`, `format / changed-Dart-format`, `analyze / flutter-analyze`, `test / flutter-test`, and `android-release / build-and-permission-check`.
+- Requires these checks: `agent-contract / guardrails`, `config-contract / no bundled secrets`, `format / changed-Dart-format`, `analyze / flutter-analyze`, `test / flutter-test`, `goldens / structural`, and `android-release / build-and-permission-check`.
 - Blocks force pushes and branch deletion.
 - Does not permit an administrator/agent shortcut to bypass the selected checks for ordinary changes.
 
@@ -136,7 +136,11 @@ GitHub recommends least-privilege workflow permissions and pinning actions to fu
 3. **test**：`flutter test --coverage --concurrency=1`，随后
    `python3 tool/ci/check_coverage.py` 按 `tool/ci/coverage_threshold.json` 的最低行覆盖率
    门禁（当前为 85%，排除生成的本地化类）；覆盖率增长后再有意上调，不得为通过 PR 而下调。
-4. **android-release**：使用显式 QA debug 签名和不可路由配置构建 Android release APK，
+4. **structural-goldens**：结构级 golden 的门禁与录制（#443）。先拿仓库里已有的基线
+   严格比对（一份都没有时跳过，因为那是还没录过的状态），再录一遍，把基线与捕获
+   作为产物上传，并把有变化的基线写回 PR 的分支。基线是录出来的：只有带 Flutter
+   SDK 的机器能录，而本仓库的沙箱没有 SDK，所以这一步在 CI 里。
+5. **android-release**：使用显式 QA debug 签名和不可路由配置构建 Android release APK，
    另编译 debug APK 并检查两者网络策略；不发布、不代表正式签名已验证。
 
 `.github/workflows/local-scripts.yml` 在 Linux/macOS/Windows 上运行本地脚本的

@@ -27,9 +27,9 @@
   锁定原始归档的可信镜像：`PUB_HOSTED_URL`（包下载镜像）与 `FLUTTER_STORAGE_BASE_URL`
   （Flutter SDK/引擎下载源）都只是开发机上的环境变量，仓库不给它们设默认值。别把
   「CI 也是这样配的」当成前提：仓库里没有任何一个 workflow 设置 `PUB_HOSTED_URL`
-  或 `FLUTTER_STORAGE_BASE_URL`，`.github/workflows/ci.yml` 的 6 个作业
+  或 `FLUTTER_STORAGE_BASE_URL`，`.github/workflows/ci.yml` 的 7 个作业
   （`agent-contract`、`environment-contract`、`format`、`analyze`、`test`、
-  `android-release`）全部直连官方源。也就是说 PR 的红/绿与你本地用哪个镜像无关，
+  `structural-goldens`、`android-release`）全部直连官方源。也就是说 PR 的红/绿与你本地用哪个镜像无关，
   反过来也一样——不要把自己机器上的 `PUB_HOSTED_URL` 顺手写进 PR 的 workflow，
   那会让「CI 绿」不再等价于「官方源可用」。真正会替你校验「镜像覆盖是否生效」的
   是 `scripts/run_android.cmd`：它在哈希不符时向官方源重试一次。

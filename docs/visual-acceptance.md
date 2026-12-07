@@ -18,6 +18,7 @@
 | 平台自带字体 | 同一句文案在 macOS / Windows / Ubuntu 上字宽不同，行尾换行点随之移动 | 自动化遍加载 **Ahem**（每个字固定 1em 的实心方块），宽度取「一个词能有多宽」的最宽情况；真实字宽的那一遍只判截断，见下 |
 | 应用自带字体（Inter Tight / Instrument Serif） | 抗锯齿的字形边缘让对比度检查拿字形自身的两种灰去比背景 | 那一遍**不查对比度**，只查布局与单行截断（`test/widget/persona_sweep_fonts_test.dart`） |
 | 像素级比对（截图 diff） | 字体渲染、emoji 字形、Flutter 版本升级都会改像素 | **未启用**，见「像素 golden 的启用条件」 |
+| 结构级比对（语义树 + 排版） | 不经过字体栅格化，同一份代码在任何机器上写出同一个文件 | **已启用**，见「结构级 golden」 |
 | 真机读屏与系统字号 | TalkBack/VoiceOver 的焦点顺序、Rotor、Dynamic Type 上限，测试环境里根本没有 | 不在本仓库能证成的范围，归 [#365] 与 `docs/accessibility.md` 的「四、只能靠真机/模拟器确认的部分」 |
 
 所以这里的「视觉验收」目前是**结构级 golden**：语义树里的名字、控件的矩形是否 ≥
@@ -101,6 +102,64 @@ OVERFLOWED BY`、英文界面里有没有夹进中文——这些都是从 widge
 
 被应用栏挡住一半的控件如果顶部那一遍已通过点击区检查，不再重复报——那是滚动遮挡，
 不是控件太小。
+
+## 结构级 golden
+
+> 结构级 golden：已启用，5 屏（`feed`、`article`、`login`、`profile`、`author`）
+
+这一层回答的是「这一屏**有什么**」，不是「这一屏**像不像**」。
+
+像素 golden 问的是「昨天这张图长什么样」，而答案由机器给：另一台 runner 把同一个字形
+栅格化出半个像素的差别，比对就红了，而红的原因没人能动手改。结构级 golden 问的是
+「这一屏上有什么」——读屏能到达的控件、它念出来的字、这些字用什么字号排版、每个东西
+占住哪个框。每一个数字都从 widget 树里读出来，不经过字体栅格化，所以同一份代码在
+任何机器上写出同一个文件，文件变了就是屏幕变了。
+
+这一层补的是既有规则补不上的那一格。仓库里已经有「点按目标 ≥ 48pt」「对比度下限」
+「不溢出」「英文界面不夹中文」这些门禁，它们说的是**必须成立**；golden 说的是**现在
+是这样**，所以一次有意的改动（新加一个动作、改一个按钮的措辞）会以一份评审能读的
+diff 出现，一次没打算做的改动会以一份没人能解释的 diff 出现。
+
+### 五屏
+
+| golden | 屏 | 上面「五屏清单」里的那一屏 |
+| --- | --- | --- |
+| `feed` | 首页（列表） | `feed` |
+| `article` | 阅读页 | `article (guest)` |
+| `login` | 认证表单 | `login` |
+| `profile` | 个人中心 | `profile` |
+| `author` | 作者主页 | `author page` |
+
+issue #443 的建议方案列的是 Feed、Reader、Comments、Editor、Profile。这一页的五屏是
+准的：验收标准指向的是这一页，而这一页的五屏正是 `test/widget/persona_sweep.dart`
+已经打开的那五屏，于是 golden 与人设扫描可以并排读。Comments 与 Editor 没有进这一
+版：评论动作与编辑器各自另有钉住它们的用例（见「五屏清单」里各屏的「已钉住」）。
+
+- 已钉住：`test/widget/structural_golden_test.dart` → 「the feed keeps the recorded structure」；
+  同文件 → 「the reader keeps the recorded structure」；同文件 →
+  「the sign-in form keeps the recorded structure」；同文件 →
+  「the profile keeps the recorded structure」；同文件 →
+  「the author page keeps the recorded structure」。
+
+### 基线从哪来，怎么重录
+
+- 基线在 `test/goldens/<name>.structure.txt`。每一份都是**录**出来的，不是手写的：
+  捕获的代码在 `test/support/structural_golden.dart`，清单在
+  `test/support/structural_golden_screens.dart`。
+- 本仓库的沙箱没有 Flutter/Dart SDK，所以唯一能录基线的机器是 CI。
+  `.github/workflows/ci.yml` 的 `structural-goldens` 作业做四件事：先拿仓库里已有的
+  基线严格比对（一份都没有时跳过这一步，因为那是还没录过的状态，不是丢了），再录一遍，
+  把录到的基线与捕获作为产物上传，最后把有变化的基线写回分支。
+- 本地重录：`flutter test --dart-define=GOLDEN_UPDATE=true test/widget/structural_golden_test.dart`，
+  然后把 `test/goldens/` 下的变化一起提交。改了 UI 的人不必先跑这一步——CI 会把差异
+  摊在 PR 上，评审看那份 diff 就行。
+- 改了 UI 而没打算改结构时，那份 diff 就是「没打算做」的证据。
+
+### 这一层不替代什么
+
+它不比像素，所以它看不见渐变、阴影、圆角的具体弧度和字形的形状；那些由
+`test/widget/persona_sweep.dart` 那一遍的对比度与溢出检查负责。像素 golden 仍然是
+「未启用」，原因见下一节。
 
 ## 像素 golden 的启用条件
 
