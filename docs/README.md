@@ -22,7 +22,7 @@
   （`0.2.0+1`）、许可证、签名和发布门禁。
 - [隐私政策草案](privacy-policy-draft.md)（draft，最后核对 2026-11-16）：未发布；正式政策仍需运营主体审阅。
 - [无障碍](accessibility.md)（contract，最后核对 2026-11-27）：语义、键盘、字体缩放和仍需真机验收的边界。
-- [核心屏的视觉验收策略](visual-acceptance.md)（contract，最后核对 2026-11-27）：结构级 golden 与像素 golden 的界线、
+- [核心屏的视觉验收策略](visual-acceptance.md)（contract，最后核对 2026-12-07）：结构级 golden 与像素 golden 的界线、
   五屏清单各自的「已钉住」与「测不到」，以及引用被测试逐条核对这件事。
 
 ## 架构决策与多来源
