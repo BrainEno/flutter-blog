@@ -859,10 +859,10 @@ favicon 是同一个记号：
 - **暗色模式没有独立插画或位图**，只有色板翻转。
 - **没有 golden 测试。** 一致性的回归靠 `design_tokens_test.dart` 的约束断言与页面
   级 widget 测试，而不是像素比对。
-- **编辑器的结构化页面与私信成员面板仍直接用 `FilledButton` / `OutlinedButton`**
-  （另有 `editor_body_field.dart` 的 `SegmentedButton`）。`lib/features` 下当前由
-  `component_usage_guard_test.dart` 统计的确切数是 55 处、25 个文件
-  （`TextButton` 42、`AlertDialog` 4、`FilledButton` 4、`OutlinedButton` 5、
+- **22 个文件仍直接写 Material 的行动按钮**（编辑器、评论、朗读、消息、用户与
+  登录页；另有 `editor_body_field.dart` 的 `SegmentedButton`）。`lib/features` 下当前由
+  `component_usage_guard_test.dart` 统计的确切数是 40 处、22 个文件
+  （`TextButton` 31、`AlertDialog` 4、`FilledButton` 3、`OutlinedButton` 2、
   `ElevatedButton` 0），逐文件配额写在该测试的预算表里，所以这个数字不需要有人
   再去数一遍；`IconButton` 43 处属于上面的封闭清单，不计入。它们的 widget
   测试按 Material 类型查找按钮，所以没有一次性换成 `NoWaveButton`；主题把这几类按钮
@@ -872,7 +872,7 @@ favicon 是同一个记号：
   破坏性行动与重试/空态行动都走 `NoWaveButton`；纯文字动作（`TextButton`）与图标
   动作（`IconButton`）由主题保证 48pt 触控目标与方角。
 
-  守卫保证的是「不涨」，不是「降」：一份冻结预算本身不会自己变少。所以这 55 处
+  守卫保证的是「不涨」，不是「降」：一份冻结预算本身不会自己变少。所以这 40 处
   按下表分批迁移，每完成一批就从守卫的 `budget` 里删掉对应行，并把这张表的进度
   一起改掉。顺序按「处数从多到少」排——一个文件里散落十几处，比十个文件里各一处
   更值得先动，因为前者的测试要改一次而不是十次。真实优先级取决于产品想先改善哪些
@@ -882,9 +882,9 @@ favicon 是同一个记号：
   | --- | --- | --- | --- |
   | 1 | `messages/presentation/pages/message_participants_sheet.dart` | 9 | 已完成 |
   | 2 | `blog/presentation/comments/comment_edit_dialog.dart` | 8 | 已完成（留下 1 处 `AlertDialog`：编辑器主体是自定义对话框，不是通用确认框） |
-  | 3 | `blog/presentation/editor/notion_import_sheet.dart` | 7 | 未开始 |
-  | 4 | `blog/presentation/pages/publish_queue_page.dart` | 4 | 未开始 |
-  | 5 | `blog/presentation/editor/editor_cover_field.dart` | 4 | 未开始 |
+  | 3 | `blog/presentation/editor/notion_import_sheet.dart` | 7 | 已完成 |
+  | 4 | `blog/presentation/pages/publish_queue_page.dart` | 4 | 已完成 |
+  | 5 | `blog/presentation/editor/editor_cover_field.dart` | 4 | 已完成 |
   | 6 | `user/presentation/widgets/user_media_picker_sheet.dart` | 3 | 未开始 |
   | 7 | `blog/presentation/pages/search_blog_page.dart` | 3 | 未开始 |
   | 8 | `blog/presentation/editor/notion_import_report_view.dart` | 3 | 未开始 |
@@ -901,6 +901,17 @@ favicon 是同一个记号：
   `isLoading` 留住标签并把按钮报成不可用；评论编辑器只换**嵌套**的那个放弃确认框，
   主体那个自定义 `AlertDialog` 留着（它是编辑器，不是通用确认框），保存按钮用
   `isLoading` 让「保存中…」留在原位。
+
+  第 3、4、5 批是这么落的：Notion 导入面板的「选文件」「读文本」「去确认」是描边的
+  次要行动，「确认导入」是这一屏唯一的主行动，「刷新预览」与「取消」是纯文字；
+  面板给每个导入页面一条「打开文章」，读屏得听得出是哪一页，所以它带
+  `semanticLabel`。发布队列的「立即发送」在发送途中用 `isLoading` 留住标签，
+  不再整块变灰；每张队列卡片上的「继续编辑」「重试」「移除」是三个同名按钮，
+  三条都带 `semanticLabel` 说清是哪一篇文章，「移除」用 `destructive`——队列里
+  存着那篇还没发出去的正文，移除就拿不回来了。编辑器封面栏的四个动作（选择图片、
+  从媒体库选择、调整裁剪、移除封面／恢复原封面）是行内行动，走 `quiet`。
+  按钮图标回到组件自带的 24pt：行内的 18pt 是 `NoWaveIconSize.inline` 的用法，
+  那是跟正文同行的字形，不是按钮里的字形。
 
 - **间距预算已归零**：`no_magic_numbers_test.dart` 的 `ceiling` 358 → 215 → 142 → 75
   → **0**，`budget` 表现在是空的。路径是：先改与 token 同值但没写 token 的（画面不

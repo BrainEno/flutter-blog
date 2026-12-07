@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/config/app_limits.dart';
 import 'package:belog/core/design/design_tokens.dart';
+import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/core/design/components/no_wave_loading_label.dart';
 import 'package:belog/core/l10n/failure_l10n.dart';
 import 'package:belog/core/l10n/l10n.dart';
@@ -472,10 +473,16 @@ class _NotionImportSheetState extends State<NotionImportSheet> {
     return [
       Align(
         alignment: AlignmentDirectional.centerStart,
-        child: TextButton.icon(
+        child: NoWaveButton(
+          label: l10n.notionImportOpenArticle,
+          variant: NoWaveButtonVariant.quiet,
+          icon: Icons.open_in_new,
+          // One "Open article" per imported page: without the page's name a
+          // screen reader hears the same button over and over.
+          semanticLabel: page.title.isEmpty
+              ? l10n.notionImportOpenArticle
+              : l10n.notionImportOpenArticleOf(page.title),
           onPressed: _busy ? null : () => open(page.slug),
-          icon: const Icon(Icons.open_in_new, size: NoWaveIconSize.inline),
-          label: Text(l10n.notionImportOpenArticle),
         ),
       ),
     ];
@@ -552,11 +559,12 @@ class _NotionImportSheetState extends State<NotionImportSheet> {
       style: Theme.of(context).textTheme.bodySmall,
     ),
     const SizedBox(height: NoWaveSpacing.medium),
-    OutlinedButton.icon(
+    NoWaveButton(
       key: const ValueKey('notion-import-choose'),
+      label: l10n.notionImportChooseFiles,
+      variant: NoWaveButtonVariant.secondary,
+      icon: Icons.upload_file_outlined,
       onPressed: _busy ? null : _chooseFiles,
-      icon: const Icon(Icons.upload_file_outlined),
-      label: Text(l10n.notionImportChooseFiles),
     ),
     const SizedBox(height: NoWaveSpacing.large),
     TextField(
@@ -568,9 +576,10 @@ class _NotionImportSheetState extends State<NotionImportSheet> {
       decoration: InputDecoration(labelText: l10n.notionImportInput),
     ),
     const SizedBox(height: NoWaveSpacing.medium),
-    OutlinedButton(
+    NoWaveButton(
+      label: l10n.notionImportReadBundle,
+      variant: NoWaveButtonVariant.secondary,
       onPressed: _busy ? null : _readBundle,
-      child: Text(l10n.notionImportReadBundle),
     ),
   ];
 
@@ -655,24 +664,27 @@ class _NotionImportSheetState extends State<NotionImportSheet> {
           liveRegion: true,
           child: Text(l10n.notionImportVersionWarning),
         ),
-        TextButton(
+        NoWaveButton(
+          label: l10n.notionImportRefreshPreview,
+          variant: NoWaveButtonVariant.quiet,
           onPressed: _busy ? null : _preview,
-          child: Text(l10n.notionImportRefreshPreview),
         ),
         if (!_confirming)
-          OutlinedButton(
+          NoWaveButton(
+            label: l10n.notionImportReviewConfirm,
+            variant: NoWaveButtonVariant.secondary,
             onPressed: _busy ? null : () => setState(() => _confirming = true),
-            child: Text(l10n.notionImportReviewConfirm),
           )
         else ...[
           Text(l10n.notionImportConfirmPrompt),
-          FilledButton(
+          NoWaveButton(
+            label: l10n.notionImportConfirm,
             onPressed: _busy ? null : () => _submit(snapshot, apply: true),
-            child: Text(l10n.notionImportConfirm),
           ),
-          TextButton(
+          NoWaveButton(
+            label: l10n.actionCancel,
+            variant: NoWaveButtonVariant.quiet,
             onPressed: _busy ? null : () => setState(() => _confirming = false),
-            child: Text(l10n.actionCancel),
           ),
         ],
       ],

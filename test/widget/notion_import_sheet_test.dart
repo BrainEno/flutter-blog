@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/common/entities/user.dart';
 import 'package:belog/core/content_source/write_scope.dart';
+import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/l10n/failure_l10n.dart';
 import 'package:belog/core/nowave/nowave_session_fence.dart';
@@ -197,6 +198,43 @@ void main() {
     await tap(tester, l10n.notionImportReadBundle);
     await tap(tester, l10n.notionImportSelectAll);
   }
+
+  testWidgets('the sheet actions are the shared button', (tester) async {
+    await pumpSheet(tester);
+
+    // Every action on this sheet is the design system's own button, and the
+    // variant says what the action is: reading and choosing are secondary,
+    // and only the one that applies the import is the primary action.
+    final choose = tester.widget<NoWaveButton>(
+      find.byKey(const ValueKey('notion-import-choose')),
+    );
+    expect(choose.variant, NoWaveButtonVariant.secondary);
+
+    final read = tester.widget<NoWaveButton>(
+      find.widgetWithText(NoWaveButton, l10n.notionImportReadBundle),
+    );
+    expect(read.variant, NoWaveButtonVariant.secondary);
+
+    await tester.enterText(find.byType(TextField), _input);
+    await selectAll(tester);
+    await tap(tester, l10n.notionImportPreviewSelected);
+
+    final refresh = tester.widget<NoWaveButton>(
+      find.widgetWithText(NoWaveButton, l10n.notionImportRefreshPreview),
+    );
+    expect(refresh.variant, NoWaveButtonVariant.quiet);
+
+    final review = tester.widget<NoWaveButton>(
+      find.widgetWithText(NoWaveButton, l10n.notionImportReviewConfirm),
+    );
+    expect(review.variant, NoWaveButtonVariant.secondary);
+
+    await tap(tester, l10n.notionImportReviewConfirm);
+    final confirm = tester.widget<NoWaveButton>(
+      find.widgetWithText(NoWaveButton, l10n.notionImportConfirm),
+    );
+    expect(confirm.variant, NoWaveButtonVariant.primary);
+  });
 
   testWidgets(
     'previews first, requires explicit confirmation, and applies the same snapshot',
