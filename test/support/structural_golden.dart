@@ -37,7 +37,6 @@ library;
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/painting.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -173,10 +172,13 @@ String _setupLine(WidgetTester tester) {
 /// search starts at the screen's own scaffold and falls back to the
 /// navigator the router put there.
 BuildContext? _appContext(WidgetTester tester) {
-  final scaffold = find.byType(Scaffold);
-  if (scaffold.evaluate().isNotEmpty) return scaffold.first;
-  final navigator = find.byType(Navigator);
-  if (navigator.evaluate().isNotEmpty) return navigator.first;
+  for (final finder in <Finder>[
+    find.byType(Scaffold),
+    find.byType(Navigator),
+  ]) {
+    final elements = finder.evaluate();
+    if (elements.isNotEmpty) return elements.first;
+  }
   return null;
 }
 
@@ -249,11 +251,12 @@ void _visitSemantics(SemanticsNode node, int depth, List<String> lines) {
 /// framework itself publishes.
 String? _roleOf(SemanticsData data) {
   if (data.role != SemanticsRole.none) return data.role.name;
-  if (data.hasFlag(SemanticsFlag.isButton)) return 'button';
-  if (data.hasFlag(SemanticsFlag.isTextField)) return 'field';
-  if (data.hasFlag(SemanticsFlag.isLink)) return 'link';
-  if (data.hasFlag(SemanticsFlag.isHeader)) return 'header';
-  if (data.hasFlag(SemanticsFlag.isImage)) return 'image';
+  final flags = data.flagsCollection;
+  if (flags.isButton) return 'button';
+  if (flags.isTextField) return 'field';
+  if (flags.isLink) return 'link';
+  if (flags.isHeader) return 'header';
+  if (flags.isImage) return 'image';
   return null;
 }
 
@@ -264,34 +267,40 @@ String? _roleOf(SemanticsData data) {
 /// "this control has a state", not as the state itself: the structure of the
 /// screen is what the golden is about, and a toggle that is on today and off
 /// tomorrow is not a change in the screen's shape.
+///
+/// The names are the framework's own, so a reader of a baseline does not have
+/// to learn a second vocabulary to read it.
 List<String> _flagsOf(SemanticsData data) {
-  const known = <({SemanticsFlag flag, String name})>[
-    (flag: SemanticsFlag.isButton, name: 'button'),
-    (flag: SemanticsFlag.isTextField, name: 'field'),
-    (flag: SemanticsFlag.isLink, name: 'link'),
-    (flag: SemanticsFlag.isHeader, name: 'header'),
-    (flag: SemanticsFlag.isImage, name: 'image'),
-    (flag: SemanticsFlag.isSlider, name: 'slider'),
-    (flag: SemanticsFlag.isFocusable, name: 'focusable'),
-    (flag: SemanticsFlag.isFocused, name: 'focused'),
-    (flag: SemanticsFlag.isLiveRegion, name: 'live'),
-    (flag: SemanticsFlag.isObscured, name: 'obscured'),
-    (flag: SemanticsFlag.isMultiline, name: 'multiline'),
-    (flag: SemanticsFlag.isReadOnly, name: 'readOnly'),
-    (flag: SemanticsFlag.scopesRoute, name: 'scopesRoute'),
-    (flag: SemanticsFlag.namesRoute, name: 'namesRoute'),
-    (flag: SemanticsFlag.hasEnabledState, name: 'enabled'),
-    (flag: SemanticsFlag.hasCheckedState, name: 'checked'),
-    (flag: SemanticsFlag.hasSelectedState, name: 'selected'),
-    (flag: SemanticsFlag.hasExpandedState, name: 'expanded'),
-    (flag: SemanticsFlag.hasRequiredState, name: 'required'),
-    (flag: SemanticsFlag.hasToggledState, name: 'toggled'),
-  ];
+  final present = data.flagsCollection.toStrings().toSet();
   return <String>[
-    for (final entry in known)
-      if (data.hasFlag(entry.flag)) entry.name,
+    for (final flag in _recordedFlags)
+      if (present.contains(flag)) flag,
   ];
 }
+
+/// The flags the golden records, in the order it records them.
+const List<String> _recordedFlags = <String>[
+  'isButton',
+  'isTextField',
+  'isLink',
+  'isHeader',
+  'isImage',
+  'isSlider',
+  'isFocusable',
+  'isFocused',
+  'isLiveRegion',
+  'isObscured',
+  'isMultiline',
+  'isReadOnly',
+  'scopesRoute',
+  'namesRoute',
+  'hasEnabledState',
+  'hasCheckedState',
+  'hasSelectedState',
+  'hasExpandedState',
+  'hasRequiredState',
+  'hasToggledState',
+];
 
 /// The actions a node offers, in a fixed order so the file does not depend
 /// on the order the framework happened to add them.
@@ -360,7 +369,7 @@ List<String> _paintedText(WidgetTester tester) {
     final origin = renderObject.localToGlobal(Offset.zero);
     lines.add(
       'text size=${_number(style.fontSize)} '
-      'weight=${style.fontWeight?.index ?? 0} '
+      'weight=${style.fontWeight?.value ?? 0} '
       'height=${_number(style.height)} '
       'family=${style.fontFamily ?? 'none'} '
       'color=${_color(style.color)} '

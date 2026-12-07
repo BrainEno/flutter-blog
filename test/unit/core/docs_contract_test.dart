@@ -594,7 +594,8 @@ void main() {
                 .replaceAll('.structure.txt', ''),
     ];
     expect(
-      committed.length == 0 || committed.length == names.length,
+      committed,
+      anyOf(isEmpty, hasLength(names.length)),
       reason:
           'the committed baselines are ${committed.join(', ')}; there are '
           '${names.length} screens with a golden, so there are either none '
