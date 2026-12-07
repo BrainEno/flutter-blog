@@ -1,6 +1,6 @@
 # 本地启动排障
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-03 @ 5d2cfcb
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-07 @ d3e12804
 
 > 从根 README 移出（#298）。配置与脚本用法见 [本地开发](local-development.md)，
 > 连通性证据的边界见 [API 连通性证据](api-connectivity-evidence.md)。
