@@ -39,23 +39,25 @@ void main() {
     },
   );
 
-  test('the account is published to the listener, and cleared on close',
-      () async {
-    // The device half keeps its own copy of the account (ADR 0012), and the
-    // origin's cubit is what publishes into it.
-    final listener = _RecordingListener();
-    final cubit = AppUserCubit(listener: listener);
+  test(
+    'the account is published to the listener, and cleared on close',
+    () async {
+      // The device half keeps its own copy of the account (ADR 0012), and the
+      // origin's cubit is what publishes into it.
+      final listener = _RecordingListener();
+      final cubit = AppUserCubit(listener: listener);
 
-    cubit.updateUser(_user('ann'));
-    expect(listener.seen, ['ann']);
+      cubit.updateUser(_user('ann'));
+      expect(listener.seen, ['ann']);
 
-    cubit.updateUser(null);
-    expect(listener.seen, ['ann', null]);
+      cubit.updateUser(null);
+      expect(listener.seen, ['ann', null]);
 
-    // The account is gone with the origin: a cubit that is closed must not
-    // leave the device half answering for a session that no longer exists.
-    cubit.updateUser(_user('bo'));
-    await cubit.close();
-    expect(listener.seen, ['ann', null, 'bo', null]);
-  });
+      // The account is gone with the origin: a cubit that is closed must not
+      // leave the device half answering for a session that no longer exists.
+      cubit.updateUser(_user('bo'));
+      await cubit.close();
+      expect(listener.seen, ['ann', null, 'bo', null]);
+    },
+  );
 }

@@ -303,10 +303,7 @@ void main() {
     await pumpEventQueue();
 
     expect(marks.progressFor('shared-id'), 0.5);
-    expect(
-      marks.progressFor('shared-id', source: ContentSourceId.local),
-      0.25,
-    );
+    expect(marks.progressFor('shared-id', source: ContentSourceId.local), 0.25);
   });
 
   test('the same id in two sources is two marks', () async {

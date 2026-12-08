@@ -57,10 +57,7 @@ void main() {
       final registry = ContentSourceRegistry.forLaunch(apiOrigin: null);
 
       expect(registry.activeSource.id, ContentSourceId.local);
-      expect(
-        registry.capabilitiesFor(ContentSourceId.local).search,
-        isFalse,
-      );
+      expect(registry.capabilitiesFor(ContentSourceId.local).search, isFalse);
       expect(
         registry.capabilitiesFor(ContentSourceId.nowave).search,
         isFalse,

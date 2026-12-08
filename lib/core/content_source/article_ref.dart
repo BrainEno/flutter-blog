@@ -51,10 +51,7 @@ class ArticleRef {
   /// Copy with the fields that change over an article's life.
   ///
   /// The pair is not among them: the identity of an article does not move.
-  ArticleRef copyWith({
-    String? serverId,
-    String? revision,
-  }) {
+  ArticleRef copyWith({String? serverId, String? revision}) {
     return ArticleRef(
       source: source,
       id: id,
@@ -70,7 +67,9 @@ class ArticleRef {
   /// it. Two references to one article can differ in [revision] while the
   /// article is being edited.
   bool sameEdition(ArticleRef other) =>
-      matches(other) && other.serverId == serverId && other.revision == revision;
+      matches(other) &&
+      other.serverId == serverId &&
+      other.revision == revision;
 
   /// Equality is the logical identity: the source and the id.
   ///

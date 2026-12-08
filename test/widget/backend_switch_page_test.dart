@@ -70,9 +70,7 @@ void main() {
     expect(find.text(_en.backendSwitchConfirmTitle), findsNothing);
   });
 
-  testWidgets('the switch asks before it signs the reader out', (
-    tester,
-  ) async {
+  testWidgets('the switch asks before it signs the reader out', (tester) async {
     await tester.pumpWidget(
       _app(
         allowlist: allowlist(),

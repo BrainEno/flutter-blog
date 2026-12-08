@@ -251,20 +251,18 @@ String nowaveNamespaceFor(Uri origin) =>
 /// capabilities the routes read are the same facts, derived once. Two
 /// derivations would be two answers to "which backend is this", and the
 /// answer that matters is the one the rows are filed under.
-ContentSource nowaveContentSource({
-  required Uri apiOrigin,
-  Uri? webBaseUrl,
-}) => ContentSource(
-  id: ContentSourceId.nowave,
-  namespace: contentSourceNamespaceFor(
-    id: ContentSourceId.nowave,
-    origin: apiOrigin,
-  ),
-  capabilities: ContentSourceCapabilities.nowave,
-  origin: apiOrigin,
-  publicLink: PublicArticleLink.nowave(webBaseUrl),
-  probePath: kNowaveHealthProbePath,
-);
+ContentSource nowaveContentSource({required Uri apiOrigin, Uri? webBaseUrl}) =>
+    ContentSource(
+      id: ContentSourceId.nowave,
+      namespace: contentSourceNamespaceFor(
+        id: ContentSourceId.nowave,
+        origin: apiOrigin,
+      ),
+      capabilities: ContentSourceCapabilities.nowave,
+      origin: apiOrigin,
+      publicLink: PublicArticleLink.nowave(webBaseUrl),
+      probePath: kNowaveHealthProbePath,
+    );
 
 /// The namespace a source's rows belong to, given its origin.
 ///

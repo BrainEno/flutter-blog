@@ -133,8 +133,7 @@ class _BlogViewerPageState extends State<BlogViewerPage> {
   /// The history is device-local and per account, so a source without an
   /// account has nothing to attach one to - and asking would only create
   /// rows nobody can read.
-  bool get _keepsHistory =>
-      context.sourceCapabilities.readingHistory;
+  bool get _keepsHistory => context.sourceCapabilities.readingHistory;
 
   /// The source the article being read belongs to.
   ///

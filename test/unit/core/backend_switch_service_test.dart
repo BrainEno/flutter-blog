@@ -36,10 +36,7 @@ void main() {
       applied: applied,
     );
 
-    expect(
-      await switcher.switchTo(foreign),
-      BackendSwitchOutcome.notAllowed,
-    );
+    expect(await switcher.switchTo(foreign), BackendSwitchOutcome.notAllowed);
     expect(applied, isEmpty);
   });
 
@@ -51,10 +48,7 @@ void main() {
       applied: applied,
     );
 
-    expect(
-      await switcher.switchTo(other),
-      BackendSwitchOutcome.bufferNotSaved,
-    );
+    expect(await switcher.switchTo(other), BackendSwitchOutcome.bufferNotSaved);
     expect(applied, isEmpty);
   });
 

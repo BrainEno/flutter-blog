@@ -105,21 +105,23 @@ void main() {
     webBaseUrl: null,
   );
 
-  test('the scope holds the origin layer and the root holds the device half',
-      () async {
-    await openScope(origin);
+  test(
+    'the scope holds the origin layer and the root holds the device half',
+    () async {
+      await openScope(origin);
 
-    // The origin's half.
-    expect(locator.isRegistered<NowaveApiClient>(), isTrue);
-    expect(locator.isRegistered<NowaveSessionManager>(), isTrue);
-    expect(locator.isRegistered<AppUserCubit>(), isTrue);
-    // The device's half, in the root container: the reading history is
-    // device-local, so it is the root's and not the scope's (ADR 0012).
-    expect(locator.isRegistered<ReadingMarks>(), isTrue);
-    expect(locator.isRegistered<ReadingHistoryStore>(), isTrue);
-    expect(locator.isRegistered<ReaderTextSizeController>(), isTrue);
-    expect(locator.isRegistered<AppDatabase>(), isTrue);
-  });
+      // The origin's half.
+      expect(locator.isRegistered<NowaveApiClient>(), isTrue);
+      expect(locator.isRegistered<NowaveSessionManager>(), isTrue);
+      expect(locator.isRegistered<AppUserCubit>(), isTrue);
+      // The device's half, in the root container: the reading history is
+      // device-local, so it is the root's and not the scope's (ADR 0012).
+      expect(locator.isRegistered<ReadingMarks>(), isTrue);
+      expect(locator.isRegistered<ReadingHistoryStore>(), isTrue);
+      expect(locator.isRegistered<ReaderTextSizeController>(), isTrue);
+      expect(locator.isRegistered<AppDatabase>(), isTrue);
+    },
+  );
 
   test('the remote scope can still reach the device half', () async {
     // The device's reading history, taken before the scope exists.
@@ -138,77 +140,83 @@ void main() {
     expect(identical(locator<ReadingHistoryStore>(), history), isTrue);
   });
 
-  test('dropping the scope removes the origin layer and keeps the device one',
-      () async {
-    await openScope(origin);
-    await dropRemoteScope(locator);
+  test(
+    'dropping the scope removes the origin layer and keeps the device one',
+    () async {
+      await openScope(origin);
+      await dropRemoteScope(locator);
 
-    expect(locator.isRegistered<NowaveApiClient>(), isFalse);
-    expect(locator.isRegistered<NowaveSessionManager>(), isFalse);
-    expect(locator.isRegistered<AppUserCubit>(), isFalse);
-    // The device half is untouched: the theme, the language, the Local
-    // library, the reader's own choices and the reading history are the same
-    // before and after a switch - the history is device-local, and only the
-    // namespace it is filed under follows the origin.
-    expect(locator.isRegistered<ReadingMarks>(), isTrue);
-    expect(locator.isRegistered<ReadingHistoryStore>(), isTrue);
-    expect(locator.isRegistered<ReaderTextSizeController>(), isTrue);
-    expect(locator.isRegistered<AppDatabase>(), isTrue);
-  });
+      expect(locator.isRegistered<NowaveApiClient>(), isFalse);
+      expect(locator.isRegistered<NowaveSessionManager>(), isFalse);
+      expect(locator.isRegistered<AppUserCubit>(), isFalse);
+      // The device half is untouched: the theme, the language, the Local
+      // library, the reader's own choices and the reading history are the same
+      // before and after a switch - the history is device-local, and only the
+      // namespace it is filed under follows the origin.
+      expect(locator.isRegistered<ReadingMarks>(), isTrue);
+      expect(locator.isRegistered<ReadingHistoryStore>(), isTrue);
+      expect(locator.isRegistered<ReaderTextSizeController>(), isTrue);
+      expect(locator.isRegistered<AppDatabase>(), isTrue);
+    },
+  );
 
-  test('the device identity follows the origin, and is cleared with it',
-      () async {
-    await openScope(origin);
+  test(
+    'the device identity follows the origin, and is cleared with it',
+    () async {
+      await openScope(origin);
 
-    // The device half keeps its own copy of the account; it does not hold
-    // the origin's cubit, which a switch throws away.
-    final identity = locator<DeviceIdentity>();
-    expect(identity.userId, isNull);
+      // The device half keeps its own copy of the account; it does not hold
+      // the origin's cubit, which a switch throws away.
+      final identity = locator<DeviceIdentity>();
+      expect(identity.userId, isNull);
 
-    locator<AppUserCubit>().updateUser(
-      User(
-        id: 'ann',
-        email: 'ann@example.com',
-        name: 'Ann',
-        updatedAt: DateTime.utc(2025),
-      ),
-    );
-    expect(identity.userId, 'ann');
+      locator<AppUserCubit>().updateUser(
+        User(
+          id: 'ann',
+          email: 'ann@example.com',
+          name: 'Ann',
+          updatedAt: DateTime.utc(2025),
+        ),
+      );
+      expect(identity.userId, 'ann');
 
-    // A runtime backend switch throws the origin away, and the account goes
-    // with it: the device half must not keep answering for an account the
-    // new origin does not know.
-    await dropRemoteScope(locator);
-    expect(identity.userId, isNull);
-  });
+      // A runtime backend switch throws the origin away, and the account goes
+      // with it: the device half must not keep answering for an account the
+      // new origin does not know.
+      await dropRemoteScope(locator);
+      expect(identity.userId, isNull);
+    },
+  );
 
-  test('the reading history follows the origin, and not the one it left',
-      () async {
-    await openScope(origin);
-    final history = locator<ReadingHistoryStore>();
+  test(
+    'the reading history follows the origin, and not the one it left',
+    () async {
+      await openScope(origin);
+      final history = locator<ReadingHistoryStore>();
 
-    await history.record(
-      userId: 'ann',
-      blog: Blog(
-        id: 'night-city',
-        title: 'Night City',
-        content: '正文',
-        posterId: 'author',
-        imageUrl: 'https://api.example.com/night-city.webp',
-        tags: const ['诗歌'],
-        updatedAt: DateTime.utc(2025),
-      ),
-    );
-    expect((await history.list(userId: 'ann')).single.blogId, 'night-city');
+      await history.record(
+        userId: 'ann',
+        blog: Blog(
+          id: 'night-city',
+          title: 'Night City',
+          content: '正文',
+          posterId: 'author',
+          imageUrl: 'https://api.example.com/night-city.webp',
+          tags: const ['诗歌'],
+          updatedAt: DateTime.utc(2025),
+        ),
+      );
+      expect((await history.list(userId: 'ann')).single.blogId, 'night-city');
 
-    // A runtime backend switch moves the namespace the rows are filed under:
-    // the rows the new backend may show are not the rows the old one wrote
-    // (ADR 0002). The history itself is the device's and stays - only what
-    // it shows changes.
-    await dropRemoteScope(locator);
-    await openScope(other);
-    expect(await history.list(userId: 'ann'), isEmpty);
-  });
+      // A runtime backend switch moves the namespace the rows are filed under:
+      // the rows the new backend may show are not the rows the old one wrote
+      // (ADR 0002). The history itself is the device's and stays - only what
+      // it shows changes.
+      await dropRemoteScope(locator);
+      await openScope(other);
+      expect(await history.list(userId: 'ann'), isEmpty);
+    },
+  );
 
   test('dropping a scope that is not there is not an error', () async {
     // A launch without a backend has no remote scope, and a rollback that
@@ -220,9 +228,9 @@ void main() {
     await openScope(origin);
     expect(
       registry.source(ContentSourceId.nowave)!.namespace,
-      ContentSourceRegistry.forLaunch(apiOrigin: origin)
-          .source(ContentSourceId.nowave)!
-          .namespace,
+      ContentSourceRegistry.forLaunch(
+        apiOrigin: origin,
+      ).source(ContentSourceId.nowave)!.namespace,
     );
 
     // The next scope is built for another origin, and the registry's remote
@@ -232,9 +240,9 @@ void main() {
     await openScope(other);
     expect(
       registry.source(ContentSourceId.nowave)!.namespace,
-      ContentSourceRegistry.forLaunch(apiOrigin: other)
-          .source(ContentSourceId.nowave)!
-          .namespace,
+      ContentSourceRegistry.forLaunch(
+        apiOrigin: other,
+      ).source(ContentSourceId.nowave)!.namespace,
     );
     // The device sources do not move.
     expect(registry.source(ContentSourceId.local), isNotNull);

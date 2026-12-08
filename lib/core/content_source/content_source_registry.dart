@@ -136,10 +136,7 @@ class ContentSourceRegistry {
   /// pages. It is a separate deployment from the API origin, so it is passed
   /// in rather than taken from the entry being replaced.
   void replaceRemoteOrigin({required Uri apiOrigin, Uri? webBaseUrl}) {
-    _remote = nowaveContentSource(
-      apiOrigin: apiOrigin,
-      webBaseUrl: webBaseUrl,
-    );
+    _remote = nowaveContentSource(apiOrigin: apiOrigin, webBaseUrl: webBaseUrl);
   }
 
   /// Whether this launch can use [id].

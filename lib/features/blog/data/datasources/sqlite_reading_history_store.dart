@@ -92,13 +92,7 @@ class SqliteReadingHistoryStore
   }) => database.customStatement(
     'UPDATE reading_history SET progress = ? '
     'WHERE backend = ? AND source = ? AND user_id = ? AND blog_id = ?',
-    [
-      progress.clamp(0.0, 1.0),
-      namespace(),
-      source.wireName,
-      userId,
-      blogId,
-    ],
+    [progress.clamp(0.0, 1.0), namespace(), source.wireName, userId, blogId],
   );
 
   @override

@@ -43,7 +43,9 @@ const String kArticleWebPathSegment = kNowaveArticlePathSegment;
 /// `WEB_BASE_URL` still understands `nowave://article/<slug>` - it simply has
 /// no public page to share.
 PublicArticleLink nowaveArticleLink({String? webBaseUrl}) =>
-    PublicArticleLink.nowave(_parseWebBase(webBaseUrl ?? AppSecrets.webBaseUrl));
+    PublicArticleLink.nowave(
+      _parseWebBase(webBaseUrl ?? AppSecrets.webBaseUrl),
+    );
 
 /// The in-app route for an incoming [uri], or null when the URI is not an
 /// article deep link.

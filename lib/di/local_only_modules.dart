@@ -25,9 +25,5 @@ void registerLocalOnlyModules(
   ContentSourceRegistry sources,
 ) {
   registerLaunchStorage(locator, database);
-  registerDeviceModules(
-    locator,
-    database,
-    modules: deviceModulesFor(sources),
-  );
+  registerDeviceModules(locator, database, modules: deviceModulesFor(sources));
 }

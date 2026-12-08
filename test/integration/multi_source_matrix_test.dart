@@ -134,45 +134,53 @@ void main() {
       expect(applied, isEmpty);
     });
 
-    test('the text reaches the disk and the session goes before the switch', () async {
-      final store = _MemorySessionStore();
-      final manager = _manager(store, origin: _primary.toString());
-      await manager.restore();
-      await manager.adoptSession(
-        NowaveTokenPair(
-          accessToken: 'access-1',
-          refreshToken: 'refresh-1',
-          accessExpiresAt: DateTime.utc(2031),
-          refreshExpiresAt: DateTime.utc(2031),
-        ),
-        email: 'user@example.invalid',
-      );
+    test(
+      'the text reaches the disk and the session goes before the switch',
+      () async {
+        final store = _MemorySessionStore();
+        final manager = _manager(store, origin: _primary.toString());
+        await manager.restore();
+        await manager.adoptSession(
+          NowaveTokenPair(
+            accessToken: 'access-1',
+            refreshToken: 'refresh-1',
+            accessExpiresAt: DateTime.utc(2031),
+            refreshExpiresAt: DateTime.utc(2031),
+          ),
+          email: 'user@example.invalid',
+        );
 
-      final buffers = PendingBufferWriters();
-      var flushed = false;
-      buffers.register(
-        _RecordingWriter(() => flushed = true),
-      );
-      final applied = <Uri>[];
+        final buffers = PendingBufferWriters();
+        var flushed = false;
+        buffers.register(_RecordingWriter(() => flushed = true));
+        final applied = <Uri>[];
 
-      final switcher = BackendSwitchService(
-        allowlist: ApiOriginAllowlist.parse(
-          raw: '$_primary,$_staging',
-          defaultOrigin: _primary,
-        ),
-        flushPendingBuffers: buffers.flushAll,
-        signOut: () async {
-          final result = await manager.clearForSignOut();
-          return result != SessionClearResult.failed;
-        },
-        applyOrigin: (origin) async => applied.add(origin),
-      );
+        final switcher = BackendSwitchService(
+          allowlist: ApiOriginAllowlist.parse(
+            raw: '$_primary,$_staging',
+            defaultOrigin: _primary,
+          ),
+          flushPendingBuffers: buffers.flushAll,
+          signOut: () async {
+            final result = await manager.clearForSignOut();
+            return result != SessionClearResult.failed;
+          },
+          applyOrigin: (origin) async => applied.add(origin),
+        );
 
-      expect(await switcher.switchTo(_staging), BackendSwitchOutcome.switched);
-      expect(flushed, isTrue, reason: 'the unsaved text goes to the disk first');
-      expect(store.stored, isNull, reason: 'the session leaves the store');
-      expect(applied, [_staging]);
-    });
+        expect(
+          await switcher.switchTo(_staging),
+          BackendSwitchOutcome.switched,
+        );
+        expect(
+          flushed,
+          isTrue,
+          reason: 'the unsaved text goes to the disk first',
+        );
+        expect(store.stored, isNull, reason: 'the session leaves the store');
+        expect(applied, [_staging]);
+      },
+    );
 
     test('a text that could not be saved stops the switch', () async {
       final store = _MemorySessionStore();
@@ -196,29 +204,32 @@ void main() {
       expect(applied, isEmpty);
     });
 
-    test('a session from the old origin is not restored after the switch', () async {
-      final store = _MemorySessionStore();
-      final before = _manager(store, origin: _primary.toString());
-      await before.restore();
-      await before.adoptSession(
-        NowaveTokenPair(
-          accessToken: 'access-1',
-          refreshToken: 'refresh-1',
-          accessExpiresAt: DateTime.utc(2031),
-          refreshExpiresAt: DateTime.utc(2031),
-        ),
-        email: 'user@example.invalid',
-      );
+    test(
+      'a session from the old origin is not restored after the switch',
+      () async {
+        final store = _MemorySessionStore();
+        final before = _manager(store, origin: _primary.toString());
+        await before.restore();
+        await before.adoptSession(
+          NowaveTokenPair(
+            accessToken: 'access-1',
+            refreshToken: 'refresh-1',
+            accessExpiresAt: DateTime.utc(2031),
+            refreshExpiresAt: DateTime.utc(2031),
+          ),
+          email: 'user@example.invalid',
+        );
 
-      // The switch signs the old origin out, and the next launch against the
-      // new origin refuses the record even if one survived.
-      await before.clearForSignOut();
+        // The switch signs the old origin out, and the next launch against the
+        // new origin refuses the record even if one survived.
+        await before.clearForSignOut();
 
-      final after = _manager(store, origin: _staging.toString());
-      await after.restore();
+        final after = _manager(store, origin: _staging.toString());
+        await after.restore();
 
-      expect(after.currentSession, isNull);
-    });
+        expect(after.currentSession, isNull);
+      },
+    );
   });
 
   group('offline recovery', () {
@@ -227,7 +238,10 @@ void main() {
       var database = await harness.open();
       final namespace = 'https://api.example.com';
 
-      final store = SqliteReadingHistoryStore(database, namespace: () => namespace);
+      final store = SqliteReadingHistoryStore(
+        database,
+        namespace: () => namespace,
+      );
       await store.record(userId: 'u1', blog: _blog('poetry-1a2b'));
       await store.saveProgress(
         userId: 'u1',
@@ -238,7 +252,10 @@ void main() {
       // The app goes away and comes back: a new handle on the same file.
       await harness.closeAll();
       database = await harness.open();
-      final reopened = SqliteReadingHistoryStore(database, namespace: () => namespace);
+      final reopened = SqliteReadingHistoryStore(
+        database,
+        namespace: () => namespace,
+      );
 
       expect(
         await reopened.progressOf(userId: 'u1', blogId: 'poetry-1a2b'),
@@ -295,10 +312,10 @@ void main() {
 
       final entries = await store.list(userId: 'u1');
       expect(entries, hasLength(2));
-      expect(
-        entries.map((entry) => entry.source).toSet(),
-        {ContentSourceId.nowave, ContentSourceId.local},
-      );
+      expect(entries.map((entry) => entry.source).toSet(), {
+        ContentSourceId.nowave,
+        ContentSourceId.local,
+      });
     });
 
     test('a device article and a remote article never share an identity', () {

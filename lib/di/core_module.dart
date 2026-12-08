@@ -91,10 +91,7 @@ void registerCoreModule(GetIt locator, AppDatabase database) {
     // are the same rows.
     ..registerLazySingleton(
       () => ReadingMarks(
-        SqliteReadingHistoryStore(
-          database,
-          namespace: storageNamespace,
-        ),
+        SqliteReadingHistoryStore(database, namespace: storageNamespace),
         identity: locator<DeviceIdentity>(),
       ),
       dispose: (marks) => marks.dispose(),

@@ -110,9 +110,9 @@ void main() {
       expect(remote.namespace, backendKeyOf(second));
       expect(
         remote.namespace,
-        ContentSourceRegistry.forLaunch(apiOrigin: second)
-            .source(ContentSourceId.nowave)!
-            .namespace,
+        ContentSourceRegistry.forLaunch(
+          apiOrigin: second,
+        ).source(ContentSourceId.nowave)!.namespace,
       );
       // The capabilities come from the same declaration, so the routes do
       // not have to know which origin they are talking to.
@@ -131,7 +131,8 @@ void main() {
     });
   });
 
-  group('namespaces', () {    test('a remote source without an origin is refused, not defaulted', () {
+  group('namespaces', () {
+    test('a remote source without an origin is refused, not defaulted', () {
       expect(
         () =>
             contentSourceNamespaceFor(id: ContentSourceId.nowave, origin: null),

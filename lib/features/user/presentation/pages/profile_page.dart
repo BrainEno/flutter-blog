@@ -308,7 +308,8 @@ class _ProfileView extends StatelessWidget {
                               NoWaveActionRow(
                                 icon: Icons.article_outlined,
                                 label: l10n.menuMyArticles,
-                                onTap: () => context.push(RoutePaths.myArticles),
+                                onTap: () =>
+                                    context.push(RoutePaths.myArticles),
                               ),
                               NoWaveActionRow(
                                 icon: Icons.cloud_upload_outlined,
@@ -335,7 +336,8 @@ class _ProfileView extends StatelessWidget {
                               NoWaveActionRow(
                                 icon: Icons.edit_outlined,
                                 label: l10n.menuEditProfile,
-                                onTap: () => context.push(RoutePaths.editProfile),
+                                onTap: () =>
+                                    context.push(RoutePaths.editProfile),
                               ),
                               NoWaveActionRow(
                                 icon: Icons.alternate_email,
@@ -343,7 +345,8 @@ class _ProfileView extends StatelessWidget {
                                 description: user.email.isEmpty
                                     ? null
                                     : user.email,
-                                onTap: () => context.push(RoutePaths.changeEmail),
+                                onTap: () =>
+                                    context.push(RoutePaths.changeEmail),
                               ),
                               NoWaveActionRow(
                                 icon: Icons.mark_email_unread_outlined,

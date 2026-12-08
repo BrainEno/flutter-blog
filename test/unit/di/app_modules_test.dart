@@ -366,10 +366,7 @@ void main() {
   /// away. A resolution from the scope finds the scope's own registration
   /// first and the root's second, so the remote modules can still reach the
   /// database and the reader's own choices.
-  GetIt build({
-    List<DatabaseModule>? device,
-    List<DependencyModule>? remote,
-  }) {
+  GetIt build({List<DatabaseModule>? device, List<DependencyModule>? remote}) {
     final locator = GetIt.asNewInstance();
     containers.add(locator);
     registerLaunchStorage(locator, database);
@@ -493,11 +490,7 @@ void main() {
   test('registering a module twice fails loudly instead of rewiring', () {
     final locator = GetIt.asNewInstance();
     containers.add(locator);
-    registerDeviceModules(
-      locator,
-      database,
-      modules: _fullLaunchDeviceModules,
-    );
+    registerDeviceModules(locator, database, modules: _fullLaunchDeviceModules);
     expect(
       () => registerDeviceModules(
         locator,
@@ -514,7 +507,11 @@ void main() {
     locator.pushNewScope(
       scopeName: kRemoteScopeName,
       init: (scoped) {
-        registerRemoteModules(scoped, context, modules: _fullLaunchRemoteModules);
+        registerRemoteModules(
+          scoped,
+          context,
+          modules: _fullLaunchRemoteModules,
+        );
         expect(
           () => registerRemoteModules(
             scoped,

@@ -36,7 +36,8 @@ class ApiOriginAllowlist {
   /// Compared by the namespace the storage layer uses, so two spellings of
   /// the same backend (a trailing slash, a default port) are one target and
   /// a different path is not.
-  bool allows(Uri origin) => origins.any((allowed) => _sameTarget(allowed, origin));
+  bool allows(Uri origin) =>
+      origins.any((allowed) => _sameTarget(allowed, origin));
 
   /// The allowlist of a build.
   ///

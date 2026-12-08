@@ -89,9 +89,8 @@ class _NoWaveAppState extends State<NoWaveApp> {
               // A backend switch replaces the whole app tree, so the screen
               // that asked for it cannot say what happened. This is where the
               // tree that comes after says it (ADR 0012).
-              builder: (context, child) => BackendSwitchNotice(
-                child: child ?? const SizedBox.shrink(),
-              ),
+              builder: (context, child) =>
+                  BackendSwitchNotice(child: child ?? const SizedBox.shrink()),
               themeMode: state.themeMode,
               theme: AppTheme.lightThemeMode,
               darkTheme: AppTheme.darkThemeMode,

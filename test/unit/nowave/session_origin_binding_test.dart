@@ -41,17 +41,15 @@ NowaveSessionData _session({String? origin}) => NowaveSessionData(
   origin: origin,
 );
 
-NowaveSessionManager _manager(
-  _Store store, {
-  String? origin,
-}) => NowaveSessionManager(
-  client: NowaveApiClient(
-    baseUrl: Uri.parse('https://api.example.com'),
-    httpClient: MockClient((_) async => http.Response('{}', 200)),
-  ),
-  store: store,
-  origin: origin,
-);
+NowaveSessionManager _manager(_Store store, {String? origin}) =>
+    NowaveSessionManager(
+      client: NowaveApiClient(
+        baseUrl: Uri.parse('https://api.example.com'),
+        httpClient: MockClient((_) async => http.Response('{}', 200)),
+      ),
+      store: store,
+      origin: origin,
+    );
 
 void main() {
   const current = 'https://api.example.com';
@@ -81,16 +79,19 @@ void main() {
     expect(store.stored, isNull);
   });
 
-  test('a record without an origin belongs to the build that reads it', () async {
-    final store = _Store(_session());
-    final manager = _manager(store, origin: current);
+  test(
+    'a record without an origin belongs to the build that reads it',
+    () async {
+      final store = _Store(_session());
+      final manager = _manager(store, origin: current);
 
-    await manager.restore();
+      await manager.restore();
 
-    expect(manager.currentSession, isNotNull);
-    // The attribution is written back, so the next launch can refuse it.
-    expect(store.stored?.origin, current);
-  });
+      expect(manager.currentSession, isNotNull);
+      // The attribution is written back, so the next launch can refuse it.
+      expect(store.stored?.origin, current);
+    },
+  );
 
   test('an unbound manager restores whatever it finds', () async {
     final store = _Store(_session(origin: other));

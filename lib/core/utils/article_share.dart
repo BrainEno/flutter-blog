@@ -15,10 +15,7 @@ import 'package:share_plus/share_plus.dart';
 /// function stays the no-wave default so the existing call sites keep
 /// working.
 String? articleWebUrl(String slug, {String? webBaseUrl}) {
-  return articleWebUrlFor(
-    nowaveArticleLink(webBaseUrl: webBaseUrl),
-    slug,
-  );
+  return articleWebUrlFor(nowaveArticleLink(webBaseUrl: webBaseUrl), slug);
 }
 
 /// The canonical public URL of [id] under [link], or null.
@@ -88,9 +85,7 @@ Future<void> shareArticle({
   String? summary,
   PublicArticleLink? link,
 }) async {
-  final url = link != null
-      ? articleWebUrlFor(link, slug)
-      : articleWebUrl(slug);
+  final url = link != null ? articleWebUrlFor(link, slug) : articleWebUrl(slug);
   if (url == null) return;
   await SharePlus.instance.share(
     ShareParams(

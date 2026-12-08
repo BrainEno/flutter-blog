@@ -43,9 +43,7 @@ Future<void> initDependencies({Uri? apiOriginOverride}) async {
   // only for a value that is present - so "missing" cannot be decided twice.
   final uri =
       apiOriginOverride ??
-      (mode == StartupMode.nowave
-          ? parseApiBaseUrlSetting(configured!)
-          : null);
+      (mode == StartupMode.nowave ? parseApiBaseUrlSetting(configured!) : null);
 
   // Say which backend this build targets before anything else can fail. The
   // origin is compiled in, so "it cannot connect" is usually answered by this

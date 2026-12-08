@@ -116,54 +116,60 @@ void main() {
     expect(identity.userId, 'ann');
   });
 
-  test('the remote scope resolves the root bridge, not one of its own',
-      () async {
-    // The instance the root holds.
-    final rootBridge = locator<DeviceIdentityBridge>();
+  test(
+    'the remote scope resolves the root bridge, not one of its own',
+    () async {
+      // The instance the root holds.
+      final rootBridge = locator<DeviceIdentityBridge>();
 
-    await openScope(origin);
+      await openScope(origin);
 
-    // A resolution from inside the scope walks outwards, and finds the
-    // root's instance: the scope registered no bridge of its own. Were it to
-    // register one, this would be a *different* instance - the shadowing
-    // that would leave the device's copy of the identity empty.
-    expect(identical(locator<DeviceIdentityBridge>(), rootBridge), isTrue);
-  });
+      // A resolution from inside the scope walks outwards, and finds the
+      // root's instance: the scope registered no bridge of its own. Were it to
+      // register one, this would be a *different* instance - the shadowing
+      // that would leave the device's copy of the identity empty.
+      expect(identical(locator<DeviceIdentityBridge>(), rootBridge), isTrue);
+    },
+  );
 
-  test('the origin publishes through the root bridge into the device copy',
-      () async {
-    await openScope(origin);
+  test(
+    'the origin publishes through the root bridge into the device copy',
+    () async {
+      await openScope(origin);
 
-    final identity = locator<DeviceIdentity>();
-    expect(identity.userId, isNull);
+      final identity = locator<DeviceIdentity>();
+      expect(identity.userId, isNull);
 
-    // The origin's cubit is the publisher; the bridge it holds is the root's.
-    locator<AppUserCubit>().updateUser(
-      User(
-        id: 'ann',
-        email: 'ann@example.com',
-        name: 'Ann',
-        updatedAt: DateTime.utc(2025),
-      ),
-    );
+      // The origin's cubit is the publisher; the bridge it holds is the root's.
+      locator<AppUserCubit>().updateUser(
+        User(
+          id: 'ann',
+          email: 'ann@example.com',
+          name: 'Ann',
+          updatedAt: DateTime.utc(2025),
+        ),
+      );
 
-    // The device's own copy learned the account, so the reading history
-    // filed under it follows the account.
-    expect(identity.userId, 'ann');
-  });
+      // The device's own copy learned the account, so the reading history
+      // filed under it follows the account.
+      expect(identity.userId, 'ann');
+    },
+  );
 
-  test('dropping the scope leaves no bridge behind, and keeps the root one',
-      () async {
-    final rootBridge = locator<DeviceIdentityBridge>();
-    await openScope(origin);
+  test(
+    'dropping the scope leaves no bridge behind, and keeps the root one',
+    () async {
+      final rootBridge = locator<DeviceIdentityBridge>();
+      await openScope(origin);
 
-    await dropRemoteScope(locator);
+      await dropRemoteScope(locator);
 
-    // The bridge is the device's, so the scope's disposal cannot take it
-    // away - and it is still the very same instance.
-    expect(locator.isRegistered<DeviceIdentityBridge>(), isTrue);
-    expect(identical(locator<DeviceIdentityBridge>(), rootBridge), isTrue);
-  });
+      // The bridge is the device's, so the scope's disposal cannot take it
+      // away - and it is still the very same instance.
+      expect(locator.isRegistered<DeviceIdentityBridge>(), isTrue);
+      expect(identical(locator<DeviceIdentityBridge>(), rootBridge), isTrue);
+    },
+  );
 
   test('a rebuilt scope resolves the same bridge, not a fresh one', () async {
     final rootBridge = locator<DeviceIdentityBridge>();
@@ -178,28 +184,30 @@ void main() {
     expect(identical(locator<DeviceIdentityBridge>(), rootBridge), isTrue);
   });
 
-  test('the account is cleared with the origin, through the root bridge',
-      () async {
-    await openScope(origin);
+  test(
+    'the account is cleared with the origin, through the root bridge',
+    () async {
+      await openScope(origin);
 
-    final identity = locator<DeviceIdentity>();
-    locator<AppUserCubit>().updateUser(
-      User(
-        id: 'ann',
-        email: 'ann@example.com',
-        name: 'Ann',
-        updatedAt: DateTime.utc(2025),
-      ),
-    );
-    expect(identity.userId, 'ann');
+      final identity = locator<DeviceIdentity>();
+      locator<AppUserCubit>().updateUser(
+        User(
+          id: 'ann',
+          email: 'ann@example.com',
+          name: 'Ann',
+          updatedAt: DateTime.utc(2025),
+        ),
+      );
+      expect(identity.userId, 'ann');
 
-    // The origin is gone, so the account goes with it: the device half must
-    // not keep answering for an account the new origin does not know.
-    await dropRemoteScope(locator);
-    expect(identity.userId, isNull);
-    // And the port is still the device's.
-    expect(locator.isRegistered<DeviceIdentityBridge>(), isTrue);
-  });
+      // The origin is gone, so the account goes with it: the device half must
+      // not keep answering for an account the new origin does not know.
+      await dropRemoteScope(locator);
+      expect(identity.userId, isNull);
+      // And the port is still the device's.
+      expect(locator.isRegistered<DeviceIdentityBridge>(), isTrue);
+    },
+  );
 }
 
 class _MemoryStore implements NowaveSessionStore {

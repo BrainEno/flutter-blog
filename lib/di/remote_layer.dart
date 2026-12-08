@@ -74,10 +74,7 @@ Future<RemoteLayer> openRemoteLayer({
     ),
     authority: SqliteSessionAuthorityStore(database),
   );
-  final connectivity = ApiConnectionChecker(
-    apiOrigin,
-    probePath: probePath,
-  );
+  final connectivity = ApiConnectionChecker(apiOrigin, probePath: probePath);
   final httpClient = http.Client();
   final sessionManager = NowaveSessionManager(
     client: NowaveApiClient(

@@ -37,10 +37,7 @@ void main() {
     // that only said "nothing changed" would leave them looking for a
     // session that is gone.
     expect(
-      localizedBackendSwitchOutcome(
-        en,
-        BackendSwitchOutcome.applyFailed,
-      ),
+      localizedBackendSwitchOutcome(en, BackendSwitchOutcome.applyFailed),
       contains('signed out'),
     );
   });

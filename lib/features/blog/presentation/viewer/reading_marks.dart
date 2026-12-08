@@ -163,11 +163,7 @@ class ReadingMarks extends ChangeNotifier
     required String userId,
     required String blogId,
     ContentSourceId source = ContentSourceId.nowave,
-  }) => _history.progressOf(
-    userId: userId,
-    blogId: blogId,
-    source: source,
-  );
+  }) => _history.progressOf(userId: userId, blogId: blogId, source: source);
 
   @override
   Future<void> remove({

@@ -58,7 +58,8 @@ void main() {
           defaultOrigin: primary,
         ),
         throwsA(isA<ArgumentError>()),
-        reason: 'a build that cannot reach its own origin is a mistake, '
+        reason:
+            'a build that cannot reach its own origin is a mistake, '
             'not a mode',
       );
     });

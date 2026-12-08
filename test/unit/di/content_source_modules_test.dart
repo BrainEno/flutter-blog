@@ -67,29 +67,31 @@ void main() {
       }
     });
 
-    test('a row has exactly one half, and it is the one its source asks for',
-        () {
-      // The second dimension: a device module is registered in the root
-      // container and a remote module in the disposable remote scope. A row
-      // with both halves would be registered twice - once in each container -
-      // and a row with neither would be a feature that exists in no launch.
-      for (final module in sourceModules) {
-        final halves = [
-          if (module.withDatabase != null) 'device',
-          if (module.withContext != null) 'remote',
-        ];
-        expect(
-          halves.length,
-          1,
-          reason: '${module.name} has ${halves.length} halves: $halves',
-        );
-        expect(
-          halves.single,
-          module.source == ContentSourceId.local ? 'device' : 'remote',
-          reason: '${module.name} is a ${module.source.name} module',
-        );
-      }
-    });
+    test(
+      'a row has exactly one half, and it is the one its source asks for',
+      () {
+        // The second dimension: a device module is registered in the root
+        // container and a remote module in the disposable remote scope. A row
+        // with both halves would be registered twice - once in each container -
+        // and a row with neither would be a feature that exists in no launch.
+        for (final module in sourceModules) {
+          final halves = [
+            if (module.withDatabase != null) 'device',
+            if (module.withContext != null) 'remote',
+          ];
+          expect(
+            halves.length,
+            1,
+            reason: '${module.name} has ${halves.length} halves: $halves',
+          );
+          expect(
+            halves.single,
+            module.source == ContentSourceId.local ? 'device' : 'remote',
+            reason: '${module.name} is a ${module.source.name} module',
+          );
+        }
+      },
+    );
 
     test('the table holds both kinds of row', () {
       // Without this, the two tests above would pass on a table that lists only

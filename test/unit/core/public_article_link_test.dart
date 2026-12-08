@@ -58,32 +58,30 @@ void main() {
         deepLinkHost: 'post',
       );
 
-      expect(
-        other.deepLink('p1').toString(),
-        'other://post/p1',
-      );
+      expect(other.deepLink('p1').toString(), 'other://post/p1');
       expect(
         other.articleUrl('p1').toString(),
         'https://other.example.com/posts/p1',
       );
       // The no-wave parser does not understand the other source's link.
       expect(other.articleIdFrom(Uri.parse('other://post/p1')), 'p1');
-      expect(
-        link.articleIdFrom(Uri.parse('other://post/p1')),
-        isNull,
-      );
+      expect(link.articleIdFrom(Uri.parse('other://post/p1')), isNull);
     });
   });
 
   group('parsing an incoming link', () {
     test('the custom scheme opens the reader', () {
-      expect(link.articleIdFrom(Uri.parse('nowave://article/poetry-1a2b')),
-          'poetry-1a2b');
+      expect(
+        link.articleIdFrom(Uri.parse('nowave://article/poetry-1a2b')),
+        'poetry-1a2b',
+      );
     });
 
     test('the empty-host form is understood too', () {
-      expect(link.articleIdFrom(Uri.parse('nowave:///article/poetry-1a2b')),
-          'poetry-1a2b');
+      expect(
+        link.articleIdFrom(Uri.parse('nowave:///article/poetry-1a2b')),
+        'poetry-1a2b',
+      );
     });
 
     test('the canonical web URL opens the reader', () {
@@ -95,7 +93,9 @@ void main() {
 
     test('a foreign host is not this source\'s article', () {
       expect(
-        link.articleIdFrom(Uri.parse('https://elsewhere.example.com/articles/p-1')),
+        link.articleIdFrom(
+          Uri.parse('https://elsewhere.example.com/articles/p-1'),
+        ),
         isNull,
       );
     });
@@ -114,10 +114,7 @@ void main() {
         articleWebUrl('my-slug', webBaseUrl: 'https://bot-thk.example'),
         'https://bot-thk.example/articles/my-slug',
       );
-      expect(
-        articleWebUrl('my-slug', webBaseUrl: null),
-        isNull,
-      );
+      expect(articleWebUrl('my-slug', webBaseUrl: null), isNull);
     });
 
     test('the deep link resolves to the reader', () {

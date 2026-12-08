@@ -44,21 +44,24 @@ void main() {
   /// The disposable scope the rebuild throws away.
   Future<void> drop() async => events.add('drop');
 
-  test('a successful rebuild raises the generation and clears the flag', () async {
-    await rebuildContainerFor(
-      other,
-      drop: drop,
-      build: (origin) async => events.add('build $origin'),
-      awaitFrame: noFrame,
-    );
+  test(
+    'a successful rebuild raises the generation and clears the flag',
+    () async {
+      await rebuildContainerFor(
+        other,
+        drop: drop,
+        build: (origin) async => events.add('build $origin'),
+        awaitFrame: noFrame,
+      );
 
-    // The scope goes before the new one is built: a widget must never be
-    // holding a registration that is about to disappear.
-    expect(events, ['drop', 'build $other']);
-    expect(containerStatus.value.generation, 1);
-    expect(containerStatus.value.rebuilding, isFalse);
-    expect(containerStatus.value.failure, isNull);
-  });
+      // The scope goes before the new one is built: a widget must never be
+      // holding a registration that is about to disappear.
+      expect(events, ['drop', 'build $other']);
+      expect(containerStatus.value.generation, 1);
+      expect(containerStatus.value.rebuilding, isFalse);
+      expect(containerStatus.value.failure, isNull);
+    },
+  );
 
   test('a failed rebuild puts the previous origin back', () async {
     await expectLater(
@@ -100,20 +103,23 @@ void main() {
     expect(containerStatus.value.rebuilding, isFalse);
   });
 
-  test('the flag is cleared even when the container cannot be dropped', () async {
-    // A rebuild with no previous origin has nothing to fall back to, which
-    // is the one case the rollback cannot answer.
-    await expectLater(
-      rebuildContainerFor(
-        other,
-        drop: drop,
-        build: (origin) async => throw StateError('the origin is unusable'),
-        awaitFrame: noFrame,
-      ),
-      throwsStateError,
-    );
+  test(
+    'the flag is cleared even when the container cannot be dropped',
+    () async {
+      // A rebuild with no previous origin has nothing to fall back to, which
+      // is the one case the rollback cannot answer.
+      await expectLater(
+        rebuildContainerFor(
+          other,
+          drop: drop,
+          build: (origin) async => throw StateError('the origin is unusable'),
+          awaitFrame: noFrame,
+        ),
+        throwsStateError,
+      );
 
-    expect(containerStatus.value.rebuilding, isFalse);
-    expect(containerStatus.value.failure, isNotNull);
-  });
+      expect(containerStatus.value.rebuilding, isFalse);
+      expect(containerStatus.value.failure, isNotNull);
+    },
+  );
 }

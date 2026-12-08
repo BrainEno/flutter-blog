@@ -186,7 +186,9 @@ class _NoWaveBootAppState extends State<NoWaveBootApp> {
           BlocProvider<ThemeBloc>.value(value: serviceLocator<ThemeBloc>()),
           BlocProvider<LocaleBloc>.value(value: serviceLocator<LocaleBloc>()),
           BlocProvider<AuthBloc>.value(value: serviceLocator<AuthBloc>()),
-          BlocProvider<AppUserCubit>.value(value: serviceLocator<AppUserCubit>()),
+          BlocProvider<AppUserCubit>.value(
+            value: serviceLocator<AppUserCubit>(),
+          ),
         ],
         child: const NoWaveApp(),
       ),
