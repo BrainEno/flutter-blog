@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """评审产出的 issue 数据（单一事实来源）。
 
-`report.html` 与 `REVIEW.md` 的 issue 段落都由这里生成，编号与 GitHub
-预填��链接共用同一份字段，避免三处编号漂移。
+`review/issues/*.md` 与 `REVIEW.md` 的 issue 段落都由这里生成，编号与
+GitHub 预填链接共用同一份字段，避免三处编号漂移。
 
 字段：
   id        编号（F-001 …）

@@ -74,8 +74,8 @@ PAIRS = [
     ),
     (
         "标签页 vs 分类页（bloc）",
-        "lib/features/blog/presentation/blocs/tag_articles/bloc/tag_articles_bloc.dart",
-        "lib/features/blog/presentation/blocs/category_articles/bloc/category_articles_bloc.dart",
+        "lib/features/blog/presentation/bloc/tag_articles/tag_articles_bloc.dart",
+        "lib/features/blog/presentation/bloc/category_articles/category_articles_bloc.dart",
     ),
     (
         "私信角标 vs 通知角标",
