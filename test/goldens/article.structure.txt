@@ -1,0 +1,50 @@
+# structural golden: article
+# surface=412.0x915.0 textScale=1.0 locale=en brightness=light platform=android
+control depth=2 role=none flags=scopesRoute actions=none label="" rect=0.0,0.0,412.0,915.0
+control depth=5 role=none flags=scopesRoute actions=none label="" rect=0.0,0.0,412.0,851.0
+control depth=7 role=none flags=none actions=scrollUp+scrollToOffset label="" rect=0.0,56.0,412.0,795.0
+control depth=8 role=image flags=isImage actions=none label="Cover of An unfinished page: notes on the city at night" rect=0.0,56.0,412.0,257.5
+control depth=8 role=button flags=isButton actions=tap label="Browse articles tagged essay" rect=28.0,329.5,90.3,48.0
+control depth=8 role=button flags=isButton actions=tap label="Browse articles tagged city" rect=118.3,329.5,77.0,48.0
+control depth=8 role=header flags=isHeader actions=none label="An unfinished page: notes on the city at night" rect=28.0,381.5,356.0,276.0
+control depth=8 role=button flags=isButton+isFocusable actions=tap+focus label="Open Lin Yu's profile Lin Yu Jun 1, 2025 About 1 minute" rect=28.0,673.5,356.0,76.0
+control depth=9 role=image flags=isImage actions=none label="Avatar of Lin Yu" rect=28.0,691.5,40.0,40.0
+control depth=8 role=button flags=isButton+isFocusable+hasEnabledState actions=tap+focus label="" rect=44.0,815.5,48.0,35.5
+control depth=7 role=button flags=isButton+isFocusable+hasEnabledState actions=tap+focus label="Back" rect=4.0,4.0,48.0,48.0
+control depth=7 role=button flags=isButton+isFocusable+hasEnabledState actions=tap+focus label="" rect=316.0,4.0,48.0,48.0
+control depth=7 role=button flags=isButton+isFocusable+hasEnabledState actions=tap+focus label="" rect=364.0,4.0,48.0,48.0
+control depth=4 role=button flags=isButton+isFocusable+hasSelectedState actions=tap+focus label="Home" rect=0.0,851.0,103.0,64.0
+control depth=4 role=button flags=isButton+isFocusable+hasSelectedState actions=tap+focus label="Search" rect=103.0,851.0,103.0,64.0
+control depth=4 role=button flags=isButton+isFocusable+hasSelectedState actions=tap+focus label="Saved" rect=206.0,851.0,103.0,64.0
+control depth=4 role=button flags=isButton+isFocusable+hasSelectedState actions=tap+focus label="Profile" rect=309.0,851.0,103.0,64.0
+text size=13.0 weight=500 height=1.5 family=InterTight color=#ff5e5850 lines=0 rect=28.0,343.5,66.3,20.0 "essay"
+text size=13.0 weight=500 height=1.5 family=InterTight color=#ff5e5850 lines=0 rect=118.3,343.5,53.0,20.0 "city"
+text size=40.0 weight=600 height=1.1 family=InstrumentSerif color=#ff0f0d0c lines=0 rect=28.0,381.5,356.0,276.0 "An unfinished page: notes on the city at night"
+text size=18.0 weight=0 height=1.0 family=MaterialIcons color=#ff5e5850 lines=0 rect=39.0,702.5,18.0,18.0 ""
+text size=15.0 weight=700 height=1.4 family=InterTight color=#ff0f0d0c lines=0 rect=84.0,681.5,91.2,22.0 "Lin Yu"
+text size=13.0 weight=400 height=1.4 family=InterTight color=#ff5e5850 lines=0 rect=84.0,703.5,145.2,19.0 "Jun 1, 2025"
+text size=13.0 weight=400 height=1.4 family=InterTight color=#ff5e5850 lines=0 rect=237.2,703.5,13.2,19.0 "·"
+text size=13.0 weight=400 height=1.4 family=InterTight color=#ff5e5850 lines=0 rect=84.0,722.5,184.8,19.0 "About 1 minute"
+text size=22.0 weight=0 height=1.0 family=MaterialIcons color=#fff2eee6 lines=0 rect=57.0,828.5,22.0,22.0 ""
+text size=18.0 weight=600 height=1.3 family=InstrumentSerif color=#ff0f0d0c lines=0 rect=108.0,797.5,260.0,46.0 "Listen to article"
+text size=13.0 weight=400 height=1.4 family=InterTight color=#ff5e5850 lines=0 rect=108.0,843.5,260.0,38.0 "Listen to this article"
+text size=13.0 weight=400 height=1.4 family=InterTight color=#ff5e5850 lines=0 rect=44.0,920.0,66.0,19.0 "Speed"
+text size=13.0 weight=600 height=1.4 family=InterTight color=#ff0f0d0c lines=0 rect=118.0,920.0,26.4,19.0 "1×"
+text size=18.0 weight=0 height=1.0 family=MaterialIcons color=#ff616161 lines=0 rect=184.0,920.5,18.0,18.0 ""
+text size=13.0 weight=400 height=1.4 family=InterTight color=#ff0f0d0c lines=0 rect=92.0,960.0,145.2,19.0 "Follow text"
+text size=18.0 weight=0 height=1.0 family=MaterialIcons color=#ff0f0d0c lines=0 rect=44.0,1012.5,18.0,18.0 ""
+text size=13.0 weight=400 height=1.4 family=InterTight color=#ff0f0d0c lines=0 rect=70.0,1012.0,66.0,19.0 "Voice"
+text size=18.0 weight=0 height=1.0 family=MaterialIcons color=#ff0f0d0c lines=0 rect=176.0,1012.5,18.0,18.0 ""
+text size=14.0 weight=400 height=1.4 family=InterTight color=#ff0f0d0c lines=0 rect=28.0,929.5,356.0,238.0 "The city at night is a page nobody finished. Street lamps come on one by one and cut the road into tidy paragraphs."
+text size=13.0 weight=400 height=1.5 family=InterTight color=#ff5e5850 lines=0 rect=159.6,1219.5,92.8,20.0 "The end"
+text size=24.0 weight=0 height=1.0 family=MaterialIcons color=#ff0f0d0c lines=0 rect=16.0,16.0,24.0,24.0 ""
+text size=24.0 weight=0 height=1.0 family=MaterialIcons color=#ff0f0d0c lines=0 rect=328.0,16.0,24.0,24.0 ""
+text size=24.0 weight=0 height=1.0 family=MaterialIcons color=#ff0f0d0c lines=0 rect=376.0,16.0,24.0,24.0 ""
+text size=22.0 weight=0 height=1.0 family=MaterialIcons color=#ff0f0d0c lines=0 rect=40.5,864.0,22.0,22.0 ""
+text size=12.0 weight=600 height=1.0 family=InterTight color=#ff0f0d0c lines=1 rect=27.5,890.0,48.0,12.0 "Home"
+text size=22.0 weight=0 height=1.0 family=MaterialIcons color=#ff5e5850 lines=0 rect=143.5,864.0,22.0,22.0 ""
+text size=12.0 weight=500 height=1.0 family=InterTight color=#ff5e5850 lines=1 rect=118.5,890.0,72.0,12.0 "Search"
+text size=22.0 weight=0 height=1.0 family=MaterialIcons color=#ff5e5850 lines=0 rect=246.5,864.0,22.0,22.0 ""
+text size=12.0 weight=500 height=1.0 family=InterTight color=#ff5e5850 lines=1 rect=227.5,890.0,60.0,12.0 "Saved"
+text size=22.0 weight=0 height=1.0 family=MaterialIcons color=#ff5e5850 lines=0 rect=349.5,864.0,22.0,22.0 ""
+text size=12.0 weight=500 height=1.0 family=InterTight color=#ff5e5850 lines=1 rect=318.5,890.0,84.0,12.0 "Profile"

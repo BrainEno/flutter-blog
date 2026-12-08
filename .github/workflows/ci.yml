@@ -56,6 +56,12 @@ jobs:
         # directory is called, so nothing caught it; the cost was paid by
         # whoever had to answer "where does this go" (#420).
         run: python3 tool/ci/check_dir_layout.py --root .
+      - name: Check macOS runner labels
+        # The runner label is a deliberate choice, not an alias. On
+        # 2026-12-07 the hosted Apple Silicon macOS pool ran out of
+        # capacity and cancelled queued jobs before their first step ran,
+        # which renders as a build failure and is not one (#450).
+        run: python3 tool/ci/check_macos_runners.py --root .
       - name: Check Dart symbol scope
         # Breaking a cycle means removing an import, and the name that
         # import carried goes with it. `notion_csv.dart` read four helpers
@@ -378,6 +384,65 @@ jobs:
           path: |
             build/reports/flutter-test.log
             coverage/lcov.info
+          if-no-files-found: warn
+          retention-days: 14
+
+  structural-goldens:
+    name: goldens / structural
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      # This job compares and nothing else. It reads the baselines that are
+      # committed to the branch and checks that they still describe the
+      # screens they stand for.
+      #
+      # It used to also record the baselines and write them back to the
+      # pull request's branch, which meant the gate that judges the
+      # baselines was holding a token that could rewrite them, and that a
+      # contributor could find a commit on their branch that they never
+      # wrote. Recording and writing back now live in the manual
+      # `.github/workflows/update-goldens.yml`, which is the only workflow
+      # in this repository that holds a write token.
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The pull request's own head, not the merge commit the checkout
+          # would otherwise give: the baselines are committed to the branch,
+          # so they are about the branch's screens.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Set up pinned Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+          pub-cache: true
+      - name: Resolve dependencies
+        run: flutter pub get
+      - name: Compare the committed baselines with the screens they stand for
+        # The gate. A baseline that is missing, or that no longer matches the
+        # screen it stands for, is a failure and not a silence.
+        #
+        # The strict run is unconditional now. There is no "this repository
+        # has never been recorded" case any more: the baselines are committed
+        # to the repository, and the workflow that records them is manual and
+        # separate, so a baseline that is not there is a baseline that was
+        # lost rather than one that was never written.
+        run: |
+          set -euo pipefail
+          flutter test --dart-define=GOLDEN_STRICT=true test/widget/structural_golden_test.dart
+      - name: Upload the captures and the committed baselines
+        # What the reviewer needs when the gate is red: the capture that was
+        # actually taken next to the baseline it was compared against.
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: structural-goldens
+          path: |
+            test/goldens
+            build/reports/structural-goldens
           if-no-files-found: warn
           retention-days: 14
 

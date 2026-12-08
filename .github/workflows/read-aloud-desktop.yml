@@ -26,7 +26,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
+          # `macos-26-intel`, not `macos-latest`: the hosted Apple Silicon
+          # macOS pool ran out of capacity on 2026-12-07 and cancelled the
+          # queued macOS job before its first step ran. Both images carry
+          # the same Xcode 26.6 toolchain, and a debug compile of the
+          # desktop runner does not depend on the host architecture.
+          - os: macos-26-intel
             target: macos
           - os: windows-latest
             target: windows

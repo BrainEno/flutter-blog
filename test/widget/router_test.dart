@@ -426,10 +426,17 @@ class Harness {
     );
   }
 
-  GoRouter buildRouter({String initialLocation = '/'}) {
+  GoRouter buildRouter({
+    String initialLocation = '/',
+    // The clock the feed's dateline reads. A structural golden pins the day
+    // so its baseline does not change every midnight (#443); every other
+    // test leaves it to the wall clock.
+    DateTime Function()? clock,
+  }) {
     final handle = createAppRouter(
       appUserCubit: appUserCubit,
       initialLocation: initialLocation,
+      clock: clock,
     );
     router = handle;
     return handle.router;

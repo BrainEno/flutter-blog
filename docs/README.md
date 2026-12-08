@@ -11,7 +11,7 @@
 - [功能清单（详细版）](features.md)（contract，最后核对 2026-12-06）：根 README 功能表每一行的完整边界说明。
 - [本地开发](local-development.md)（contract，最后核对 2026-12-01）：初始配置、Windows/macOS 一键脚本、明文 HTTP、
   手动命令与依赖升级。
-- [本地启动排障](troubleshooting.md)（contract，最后核对 2026-12-03）：版本不符、Pub 哈希错误、白屏、「无法连接到网络」
+- [本地启动排障](troubleshooting.md)（contract，最后核对 2026-12-07）：版本不符、Pub 哈希错误、白屏、「无法连接到网络」
   与后端未启动时的表现。
 
 ## 日常使用、隐私与发布
@@ -22,7 +22,7 @@
   （`0.2.0+1`）、许可证、签名和发布门禁。
 - [隐私政策草案](privacy-policy-draft.md)（draft，最后核对 2026-11-16）：未发布；正式政策仍需运营主体审阅。
 - [无障碍](accessibility.md)（contract，最后核对 2026-11-27）：语义、键盘、字体缩放和仍需真机验收的边界。
-- [核心屏的视觉验收策略](visual-acceptance.md)（contract，最后核对 2026-11-27）：结构级 golden 与像素 golden 的界线、
+- [核心屏的视觉验收策略](visual-acceptance.md)（contract，最后核对 2026-12-07）：结构级 golden 与像素 golden 的界线、
   五屏清单各自的「已钉住」与「测不到」，以及引用被测试逐条核对这件事。
 
 ## 架构决策与多来源
@@ -95,7 +95,7 @@
 
 - [Agent 开发流程](agent-development.md)（contract，最后核对 2026-12-06）
   验证与 PR 证据；会话平台若限定工作分支，应遵守该更高优先级的约束。
-- [CI 可观测性](ci-observability.md)（contract，最后核对 2026-12-01）：失败证据与构建诊断。
+- [CI 可观测性](ci-observability.md)（contract，最后核对 2026-12-07）：失败证据与构建诊断。
 - [人设巡检与 AI 真机测试员](agent-testers.md)（contract，最后核对 2026-11-19）：mobile-agent-testers 式的 6 人设 ×
   17 界面巡检（布局、点击区域、名称、对比度、截断、漏翻），以及手动跑真机代理的步骤。
 - [路线图](roadmap.md)（contract，最后核对 2026-11-19）：已落地阶段与重点修复（开放工作以 issue 列表为准）。

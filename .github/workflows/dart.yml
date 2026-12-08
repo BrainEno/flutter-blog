@@ -82,7 +82,11 @@ jobs:
   ios:
     name: iOS unsigned compile check (not distributable)
     if: ${{ inputs.include_ios }}
-    runs-on: macos-latest
+    # `macos-26-intel`, not `macos-latest`: the hosted Apple Silicon macOS
+    # pool ran out of capacity on 2026-12-07 and cancelled queued jobs
+    # before their first step ran. The product is an iOS *device* binary
+    # (arm64), and the target architecture is not the host architecture.
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - name: Check out source
@@ -111,6 +115,10 @@ jobs:
         run: |
           set -o pipefail
           bash tool/ci/with_build_retry.sh build/reports/ios-unsigned-build.log -- flutter build ios --release --no-codesign --dart-define-from-file=env.json --verbose
+      - name: Explain a cancelled job instead of leaving it red
+        if: cancelled()
+        shell: bash
+        run: bash tool/ci/summarize_cancellation.sh "iOS unsigned compile check"
       - name: Package compile output as an explicitly unsigned diagnostic artifact
         if: success()
         shell: bash

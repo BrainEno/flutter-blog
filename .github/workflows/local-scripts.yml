@@ -27,7 +27,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # `macos-26-intel`, not `macos-latest`: on 2026-12-07 the hosted
+        # Apple Silicon macOS pool ran out of capacity and cancelled queued
+        # jobs before their first step ran, which reads as a build failure
+        # and is not one. Both images carry the same Xcode 26.6 / iOS 26
+        # toolchain, and nothing here is architecture-specific.
+        os: [ubuntu-latest, macos-26-intel]
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -43,7 +48,12 @@ jobs:
 
   ios-build:
     name: iOS simulator compile and ad-hoc IPA / macOS
-    runs-on: macos-latest
+    # The Intel image of macOS 26, not `macos-latest`. The product is an
+    # iOS *device* binary (arm64), and the target architecture is not the
+    # host architecture: an Intel host still produces an arm64 IPA. What the
+    # hosted Apple Silicon pool gave us instead was a queue that cancelled
+    # this job before its first step ran.
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - name: Check out source

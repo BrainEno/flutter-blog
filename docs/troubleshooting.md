@@ -1,6 +1,6 @@
 # 本地启动排障
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-03 @ 5d2cfcb
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-07 @ d3e12804
 
 > 从根 README 移出（#298）。配置与脚本用法见 [本地开发](local-development.md)，
 > 连通性证据的边界见 [API 连通性证据](api-connectivity-evidence.md)。
@@ -27,9 +27,9 @@
   锁定原始归档的可信镜像：`PUB_HOSTED_URL`（包下载镜像）与 `FLUTTER_STORAGE_BASE_URL`
   （Flutter SDK/引擎下载源）都只是开发机上的环境变量，仓库不给它们设默认值。别把
   「CI 也是这样配的」当成前提：仓库里没有任何一个 workflow 设置 `PUB_HOSTED_URL`
-  或 `FLUTTER_STORAGE_BASE_URL`，`.github/workflows/ci.yml` 的 6 个作业
+  或 `FLUTTER_STORAGE_BASE_URL`，`.github/workflows/ci.yml` 的 7 个作业
   （`agent-contract`、`environment-contract`、`format`、`analyze`、`test`、
-  `android-release`）全部直连官方源。也就是说 PR 的红/绿与你本地用哪个镜像无关，
+  `structural-goldens`、`android-release`）全部直连官方源。也就是说 PR 的红/绿与你本地用哪个镜像无关，
   反过来也一样——不要把自己机器上的 `PUB_HOSTED_URL` 顺手写进 PR 的 workflow，
   那会让「CI 绿」不再等价于「官方源可用」。真正会替你校验「镜像覆盖是否生效」的
   是 `scripts/run_android.cmd`：它在哈希不符时向官方源重试一次。
@@ -119,3 +119,24 @@
   模拟器可访问的 origin（宿主机本地服务用 `http://10.0.2.2:端口`），或在后端启动后
   重试即可；模拟器里也可用 `adb shell "toybox wget -O - http://10.0.2.2:4000/api/v1/health"`
   直接验证连通性。
+
+## 结构级 golden 红了
+
+`structural-goldens` 作业红了，先分清是「基线跟屏幕不一致」还是「基线不见了」。
+
+- **基线跟屏幕不一致**：这次改动确实动了屏幕的结构（多了一个控件、改了一处措辞、
+  换了个字号）。报错里给出了逐行的差异，捕获的文件在 `structural-goldens` 产物里
+  （`build/reports/structural-goldens/<name>.structure.txt`），可以与仓库里的基线
+  并排看。
+  - 改动是**有意的**：录一份新的基线并提交，或手动触发
+    `.github/workflows/update-goldens.yml`（见下）。
+  - 改动**不是**有意的：那是回归，改代码，别改基线。
+- **基线不见了**（`there is no structural golden for "…"`）：严格模式把缺一份当成失败，
+  而不是当成「还没录过」。用同一个更新工作流重录。
+- **在本地重录**：`flutter test --dart-define=GOLDEN_UPDATE=true test/widget/structural_golden_test.dart`，
+  然后把 `test/goldens/` 下的变化一起提交。本地没有 Flutter SDK 时，用
+  `.github/workflows/update-goldens.yml`：`goldens / record` 录并上传，
+  `goldens / update` 写回分支（仓库里唯一持有 `contents: write` 的阶段），
+  `goldens / verify` 再按新提交跑一次 `ci.yml` 并等它的结果。
+  **不要**去给 `ci.yml` 的 `structural-goldens` 作业加写权限——判定基线的那个东西
+  不该有权改写基线。

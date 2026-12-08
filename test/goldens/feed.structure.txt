@@ -1,0 +1,51 @@
+# structural golden: feed
+# surface=412.0x915.0 textScale=1.0 locale=en brightness=light platform=android
+control depth=2 role=none flags=scopesRoute actions=none label="" rect=0.0,0.0,412.0,915.0
+control depth=5 role=none flags=scopesRoute actions=none label="" rect=0.0,0.0,412.0,851.0
+control depth=6 role=none flags=none actions=scrollLeft+scrollToOffset label="" rect=0.0,64.0,412.0,48.0
+control depth=8 role=button flags=isButton+isFocusable+hasSelectedState actions=tap+focus label="Latest" rect=20.0,64.0,107.0,48.0
+control depth=8 role=button flags=isButton+isFocusable+hasSelectedState actions=tap+focus label="Featured" rect=127.0,64.0,137.0,48.0
+control depth=8 role=button flags=isButton+isFocusable+hasSelectedState actions=tap+focus label="Most saved" rect=264.0,64.0,148.0,48.0
+control depth=8 role=button flags=isButton+isFocusable+hasSelectedState actions=tap+focus label="Following" rect=431.0,64.0,152.0,48.0
+control depth=7 role=none flags=none actions=scrollUp+scrollToOffset label="" rect=0.0,112.0,412.0,739.0
+control depth=8 role=header flags=isHeader actions=none label="Fri, Jan 2 Latest Works" rect=28.0,136.0,356.0,131.0
+control depth=8 role=image flags=isImage+isFocusable actions=tap+focus label="Cover of An unfinished page: notes on the city at night Jun 1, 2025 An unfinished page: notes on the city at night Street lamps cut the road into tidy paragraphs. Lin Yu" rect=28.0,267.0,356.0,554.5
+control depth=9 role=button flags=isButton actions=tap label="Browse articles tagged essay" rect=28.0,505.5,90.3,48.0
+control depth=9 role=button flags=isButton actions=tap label="Browse articles tagged city" rect=118.3,505.5,77.0,48.0
+control depth=8 role=none flags=isFocusable actions=tap+focus label="02 Jun 2, 2025 A second page, still unfinished The city at night is a page nobody finished. Street lamps come on one by one and cut the road into tidy paragraphs. Lin Yu" rect=28.0,821.5,356.0,29.5
+control depth=9 role=button flags=isButton actions=tap label="Browse articles tagged essay" rect=70.4,838.5,90.3,12.5
+control depth=7 role=header flags=isHeader+namesRoute actions=none label="" rect=28.0,17.0,154.0,22.0
+control depth=8 role=header flags=isHeader actions=none label="No Wave" rect=28.0,17.0,154.0,22.0
+control depth=4 role=button flags=isButton+isFocusable+hasSelectedState actions=tap+focus label="Home" rect=0.0,851.0,103.0,64.0
+control depth=4 role=button flags=isButton+isFocusable+hasSelectedState actions=tap+focus label="Search" rect=103.0,851.0,103.0,64.0
+control depth=4 role=button flags=isButton+isFocusable+hasSelectedState actions=tap+focus label="Saved" rect=206.0,851.0,103.0,64.0
+control depth=4 role=button flags=isButton+isFocusable+hasSelectedState actions=tap+focus label="Profile" rect=309.0,851.0,103.0,64.0
+text size=15.0 weight=600 height=1.4 family=InterTight color=#ff0f0d0c lines=1 rect=28.0,77.5,90.6,21.0 "Latest"
+text size=15.0 weight=400 height=1.4 family=InterTight color=#ff5e5850 lines=1 rect=135.0,77.5,120.8,21.0 "Featured"
+text size=15.0 weight=400 height=1.4 family=InterTight color=#ff5e5850 lines=1 rect=272.0,77.5,151.0,21.0 "Most saved"
+text size=15.0 weight=400 height=1.4 family=InterTight color=#ff5e5850 lines=1 rect=439.0,77.5,135.9,21.0 "Following"
+text size=11.0 weight=400 height=1.5 family=InterTight color=#ff5e5850 lines=0 rect=28.0,136.0,112.2,17.0 "Fri, Jan 2"
+text size=36.0 weight=600 height=1.1 family=InstrumentSerif color=#ff0f0d0c lines=0 rect=28.0,161.0,356.0,82.0 "Latest Works"
+text size=13.0 weight=500 height=1.5 family=InterTight color=#ff5e5850 lines=0 rect=28.0,519.5,66.3,20.0 "essay"
+text size=13.0 weight=500 height=1.5 family=InterTight color=#ff5e5850 lines=0 rect=118.3,519.5,53.0,20.0 "city"
+text size=13.0 weight=400 height=1.4 family=InterTight color=#ff5e5850 lines=0 rect=195.3,520.0,145.2,19.0 "Jun 1, 2025"
+text size=30.0 weight=600 height=1.3 family=InstrumentSerif color=#ff0f0d0c lines=3 rect=28.0,561.5,356.0,117.0 "An unfinished page: notes on the city at night"
+text size=15.0 weight=400 height=1.6 family=InstrumentSerif color=#ff5e5850 lines=4 rect=28.0,686.5,356.0,75.0 "Street lamps cut the road into tidy paragraphs."
+text size=13.0 weight=400 height=1.4 family=InterTight color=#ff5e5850 lines=0 rect=28.0,770.0,328.0,19.0 "Lin Yu"
+text size=20.0 weight=0 height=1.0 family=MaterialIcons color=#dd000000 lines=0 rect=364.0,769.5,20.0,20.0 ""
+text size=13.0 weight=600 height=1.4 family=InterTight color=#ff0f0d0c lines=0 rect=28.0,853.0,26.4,19.0 "02"
+text size=13.0 weight=500 height=1.5 family=InterTight color=#ff5e5850 lines=0 rect=70.4,852.5,66.3,20.0 "essay"
+text size=13.0 weight=400 height=1.4 family=InterTight color=#ff5e5850 lines=0 rect=160.7,853.0,145.2,19.0 "Jun 2, 2025"
+text size=24.0 weight=600 height=1.3 family=InstrumentSerif color=#ff0f0d0c lines=2 rect=28.0,894.5,356.0,62.0 "A second page, still unfinished"
+text size=15.0 weight=400 height=1.6 family=InstrumentSerif color=#ff5e5850 lines=3 rect=28.0,964.5,356.0,75.0 "The city at night is a page nobody finished. Street lamps come on one by one and cut the road into tidy paragraphs."
+text size=13.0 weight=400 height=1.4 family=InterTight color=#ff5e5850 lines=0 rect=28.0,1048.0,328.0,19.0 "Lin Yu"
+text size=20.0 weight=0 height=1.0 family=MaterialIcons color=#dd000000 lines=0 rect=364.0,1047.5,20.0,20.0 ""
+text size=20.0 weight=700 height=none family=InterTight color=#ff0f0d0c lines=1 rect=28.0,17.0,154.0,22.0 "No Wave"
+text size=22.0 weight=0 height=1.0 family=MaterialIcons color=#ff0f0d0c lines=0 rect=40.5,864.0,22.0,22.0 ""
+text size=12.0 weight=600 height=1.0 family=InterTight color=#ff0f0d0c lines=1 rect=27.5,890.0,48.0,12.0 "Home"
+text size=22.0 weight=0 height=1.0 family=MaterialIcons color=#ff5e5850 lines=0 rect=143.5,864.0,22.0,22.0 ""
+text size=12.0 weight=500 height=1.0 family=InterTight color=#ff5e5850 lines=1 rect=118.5,890.0,72.0,12.0 "Search"
+text size=22.0 weight=0 height=1.0 family=MaterialIcons color=#ff5e5850 lines=0 rect=246.5,864.0,22.0,22.0 ""
+text size=12.0 weight=500 height=1.0 family=InterTight color=#ff5e5850 lines=1 rect=227.5,890.0,60.0,12.0 "Saved"
+text size=22.0 weight=0 height=1.0 family=MaterialIcons color=#ff5e5850 lines=0 rect=349.5,864.0,22.0,22.0 ""
+text size=12.0 weight=500 height=1.0 family=InterTight color=#ff5e5850 lines=1 rect=318.5,890.0,84.0,12.0 "Profile"

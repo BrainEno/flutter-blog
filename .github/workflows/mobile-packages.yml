@@ -94,7 +94,11 @@ jobs:
       PUBLIC_API_ORIGIN: ${{ needs.prepare.outputs.api_origin }}
       PUBLIC_WEB_ORIGIN: ${{ needs.prepare.outputs.web_origin }}
     if: ${{ needs.prepare.outputs.target == 'both' || needs.prepare.outputs.target == 'ios' }}
-    runs-on: macos-latest
+    # `macos-26-intel`, not `macos-latest`: the hosted Apple Silicon macOS
+    # pool ran out of capacity on 2026-12-07 and cancelled queued jobs
+    # before their first step ran. The IPA is an iOS *device* binary
+    # (arm64), and the target architecture is not the host architecture.
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - name: Check out source
@@ -124,6 +128,10 @@ jobs:
             bash tool/ci/annotate_failure.sh analyze build/reports/ios-mobile.log
             exit 1
           fi
+      - name: Explain a cancelled job instead of leaving it red
+        if: cancelled()
+        shell: bash
+        run: bash tool/ci/summarize_cancellation.sh "AltStore IPA / device arm64"
       - name: Upload AltStore IPA and checksums (manual builds only)
         if: ${{ github.event_name == 'workflow_dispatch' && success() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
