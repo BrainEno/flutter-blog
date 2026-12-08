@@ -255,11 +255,7 @@ void main() {
       }
       // The file is at the schema this build writes: the openers migrated it.
       final db = await harness.open();
-      expect(
-        await harness.userVersion(),
-        db.schemaVersion,
-        reason: evidence,
-      );
+      expect(await harness.userVersion(), db.schemaVersion, reason: evidence);
       expect(
         await harness.objectNames(),
         isNot(contains('blog_cache_v6')),
