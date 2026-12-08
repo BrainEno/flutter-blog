@@ -278,8 +278,16 @@ void main() {
 
     final missing = <String>[];
     for (final entry in entries) {
-      final row = '| ${entry.capability} | `${entry.symbol}` |';
-      if (!rows.contains(row)) missing.add(entry.symbol);
+      final prefix = '| ${entry.capability} | `${entry.symbol}` |';
+      final file = '`${entry.file}` |';
+      var found = false;
+      for (final row in entryRows) {
+        if (row.startsWith(prefix) && row.contains(file)) {
+          found = true;
+          break;
+        }
+      }
+      if (!found) missing.add(entry.symbol);
     }
     final message = 'not in the table:\n${missing.join('\n')}';
     expect(missing, isEmpty, reason: message);
