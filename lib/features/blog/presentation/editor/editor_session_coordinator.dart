@@ -6,6 +6,8 @@ import 'package:belog/core/design/components/no_wave_confirm_dialog.dart';
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/common/entities/image_upload.dart';
 import 'package:belog/core/common/media/cover_crop.dart';
+import 'package:belog/core/content_source/content_source_scope.dart';
+import 'package:belog/core/content_source/pending_buffer_writer.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/l10n/failure_l10n.dart';
 import 'package:belog/core/l10n/l10n.dart';
@@ -70,6 +72,12 @@ class _EditorSessionCoordinatorState extends _EditorSessionBase
   void initState() {
     super.initState();
     _draftStore = widget.config.draftStore ?? GetIt.instance<BlogDraftStore>();
+    // The switch's holder of unsaved text. Absent when the app was wired
+    // without one - a test, or a launch with no runtime switch.
+    _bufferWriters = GetIt.instance.isRegistered<PendingBufferWriters>()
+        ? GetIt.instance<PendingBufferWriters>()
+        : null;
+    _bufferWriters?.register(this);
     _userCubit = context.read<AppUserCubit>();
     _session =
         widget.config.sessionIdentity ?? GetIt.instance<NowaveSessionManager>();
@@ -196,6 +204,7 @@ class _EditorSessionCoordinatorState extends _EditorSessionBase
   void dispose() {
     _autoSaveTimer?.cancel();
     _flushDraftOnDispose();
+    _bufferWriters?.unregister(this);
     unawaited(_identitySubscription?.cancel());
     unawaited(_userSubscription?.cancel());
     _dismissRecoveryDialog();
@@ -232,7 +241,7 @@ class _EditorSessionCoordinatorState extends _EditorSessionBase
         controller: contentController,
         focusNode: bodyFocusNode,
         undoController: bodyUndoController,
-        onPickImage: _bodyImageUploader == null ? null : _insertBodyImage,
+        onPickImage: _canUploadImage ? _insertBodyImage : null,
       ),
       focusMode: _focusMode,
       onToggleFocusMode: () => setState(() => _focusMode = !_focusMode),
@@ -288,6 +297,14 @@ class _EditorSessionCoordinatorState extends _EditorSessionBase
       (GetIt.instance.isRegistered<UploadArticleImage>()
           ? GetIt.instance<UploadArticleImage>()
           : null);
+
+  /// Whether this source can take an uploaded picture.
+  ///
+  /// The uploader is the source's media library. A source that cannot
+  /// upload offers no picture button at all, rather than one that always
+  /// fails (ADR 0003).
+  bool get _canUploadImage =>
+      context.sourceCapabilities.upload && _bodyImageUploader != null;
 
   /// Picks a picture and uploads it under this editor's account and session,
   /// answering its address for the toolbar to write into the body. A failure
@@ -435,6 +452,11 @@ abstract class _EditorSessionBase extends State<EditorSessionCoordinator> {
   String _seenBody = '';
   String _seenSummary = '';
   late final BlogDraftStore _draftStore;
+
+  /// Where this editor's unsaved text is registered, so a runtime backend
+  /// switch can ask for it to be written down (ADR 0012).
+  PendingBufferWriters? _bufferWriters;
+
   late final AppUserCubit _userCubit;
   late final NowaveSessionIdentity _session;
   late final String? _draftOwnerId;

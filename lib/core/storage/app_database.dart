@@ -102,7 +102,7 @@ class AppDatabase extends GeneratedDatabase {
   }
 
   @override
-  int get schemaVersion => 23;
+  int get schemaVersion => 24;
 
   @override
   Iterable<TableInfo<Table, Object?>> get allTables => const [];
@@ -461,6 +461,26 @@ class AppDatabase extends GeneratedDatabase {
         // is touched.
         await _createLocalArticles();
       }
+      if (from < 24) {
+        // v24 makes the reading history source-aware: a row names the source
+        // its article came from, so a device article and a remote article can
+        // never be one entry (ADR 0012's identity work). The table is
+        // rebuilt because the column has to be part of the key, and the rows
+        // are copied rather than dropped - the history is the one table here
+        // that cannot be re-fetched.
+        await customStatement('DROP INDEX IF EXISTS reading_history_by_user');
+        await customStatement(
+          'ALTER TABLE reading_history RENAME TO reading_history_v23',
+        );
+        await _createScopedReadingHistory();
+        await customStatement(
+          "INSERT OR IGNORE INTO reading_history(backend, source, user_id, "
+          "blog_id, title, poster_name, image_url, read_at, progress) "
+          "SELECT backend, 'nowave', user_id, blog_id, title, poster_name, "
+          "image_url, read_at, progress FROM reading_history_v23",
+        );
+        await customStatement('DROP TABLE reading_history_v23');
+      }
       await _stampUserVersion();
     }),
   );
@@ -711,13 +731,14 @@ class AppDatabase extends GeneratedDatabase {
   Future<void> _createScopedReadingHistory() async {
     await customStatement(
       "CREATE TABLE reading_history (backend TEXT NOT NULL DEFAULT '', "
+      "source TEXT NOT NULL DEFAULT 'nowave', "
       "user_id TEXT NOT NULL, blog_id TEXT NOT NULL, title TEXT NOT NULL, "
       "poster_name TEXT NOT NULL DEFAULT '', image_url TEXT NOT NULL DEFAULT '', "
       "read_at INTEGER NOT NULL, progress REAL, "
-      "PRIMARY KEY(backend, user_id, blog_id))",
+      "PRIMARY KEY(backend, source, user_id, blog_id))",
     );
     await customStatement(
-      'CREATE INDEX reading_history_by_user ON reading_history(backend, user_id, read_at DESC, blog_id ASC)',
+      'CREATE INDEX reading_history_by_user ON reading_history(backend, source, user_id, read_at DESC, blog_id ASC)',
     );
   }
 

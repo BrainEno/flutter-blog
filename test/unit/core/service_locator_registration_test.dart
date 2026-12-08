@@ -55,14 +55,13 @@ void main() {
         .toList();
     expect(
       registrations,
-      hasLength(1),
+      isEmpty,
       reason:
-          'only the eager ConnectionChecker (which owns the shared HTTP '
-          'client) is registered by the root: $registrations',
-    );
-    expect(
-      registrations.single,
-      contains('registerSingleton<ConnectionChecker>'),
+          'the composition root assembles the container, it does not register '
+          'into it: every registration belongs to a module under lib/di/ - '
+          'including the connection checker, which since ADR 0012 lives in '
+          'the disposable remote scope with the rest of the origin layer. '
+          '$registrations',
     );
   });
 

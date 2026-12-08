@@ -1,3 +1,4 @@
+import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/features/blog/data/models/blog_model.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
@@ -51,16 +52,22 @@ class _History implements ReadingHistoryStore {
     required String userId,
     required String blogId,
     required double progress,
+    ContentSourceId source = ContentSourceId.nowave,
   }) async => saved.add(progress);
 
   @override
   Future<double?> progressOf({
     required String userId,
     required String blogId,
+    ContentSourceId source = ContentSourceId.nowave,
   }) async => null;
 
   @override
-  Future<void> remove({required String userId, required String blogId}) async {}
+  Future<void> remove({
+    required String userId,
+    required String blogId,
+    ContentSourceId source = ContentSourceId.nowave,
+  }) async {}
 
   @override
   Future<void> clear({required String userId}) async {}

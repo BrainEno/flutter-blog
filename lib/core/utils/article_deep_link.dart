@@ -13,23 +13,37 @@
 ///    host must match `WEB_BASE_URL`, so the app never hijacks a foreign
 ///    site's `/articles/...` path.
 ///
+/// The shape itself is not written down here: it comes from
+/// [PublicArticleLink], which the content source declares. This file only
+/// knows how to turn a link into a location.
+///
 /// This file is pure Dart - no widgets, no router - so the mapping is unit
 /// tested without pumping an app.
 library;
 
+import 'package:belog/core/content_source/public_article_link.dart';
 import 'package:belog/core/secrets/app_secrets.dart';
 
 /// Scheme registered in `android/app/src/main/AndroidManifest.xml` and
 /// `ios/Runner/Info.plist`.
-const String kArticleDeepLinkScheme = 'nowave';
+const String kArticleDeepLinkScheme = kNowaveDeepLinkScheme;
 
 /// Host of the custom-scheme form. `nowave://article/<slug>` keeps the slug
 /// in the first path segment, which is the shape a share sheet and a QR code
 /// can carry without escaping slashes.
-const String kArticleDeepLinkHost = 'article';
+const String kArticleDeepLinkHost = kNowaveDeepLinkHost;
 
 /// Path segment the no-wave web app serves article pages under.
-const String kArticleWebPathSegment = 'articles';
+const String kArticleWebPathSegment = kNowaveArticlePathSegment;
+
+/// The no-wave link shape for this launch.
+///
+/// The web origin is optional: the custom scheme is registered by the
+/// platform and opens the reader on its own, so a build without
+/// `WEB_BASE_URL` still understands `nowave://article/<slug>` - it simply has
+/// no public page to share.
+PublicArticleLink nowaveArticleLink({String? webBaseUrl}) =>
+    PublicArticleLink.nowave(_parseWebBase(webBaseUrl ?? AppSecrets.webBaseUrl));
 
 /// The in-app route for an incoming [uri], or null when the URI is not an
 /// article deep link.
@@ -40,13 +54,17 @@ const String kArticleWebPathSegment = 'articles';
 /// being rewritten into a fake article.
 ///
 /// [webBaseUrl] overrides the configured `WEB_BASE_URL`, mirroring
-/// `articleWebUrl`.
-String? articleLocationFromDeepLink(Uri uri, {String? webBaseUrl}) {
-  final slug =
-      _slugFromCustomScheme(uri) ??
-      _slugFromWebUrl(uri, webBaseUrl: webBaseUrl);
-  if (slug == null) return null;
-  return '/view/${Uri.encodeComponent(slug)}';
+/// `articleWebUrl`. [link] overrides the whole shape, which is how a source
+/// with a public page of its own is resolved.
+String? articleLocationFromDeepLink(
+  Uri uri, {
+  String? webBaseUrl,
+  PublicArticleLink? link,
+}) {
+  final shape = link ?? nowaveArticleLink(webBaseUrl: webBaseUrl);
+  final id = shape.articleIdFrom(uri);
+  if (id == null) return null;
+  return '/view/${Uri.encodeComponent(id)}';
 }
 
 /// Resolves the platform's initial route (`PlatformDispatcher.defaultRouteName`)
@@ -66,56 +84,11 @@ String initialLocationForRoute(String? routeName) {
   return raw.startsWith('/') ? raw : '/';
 }
 
-/// `nowave://article/<slug>` and `nowave:///article/<slug>`.
-String? _slugFromCustomScheme(Uri uri) {
-  if (uri.scheme.toLowerCase() != kArticleDeepLinkScheme) return null;
-  var segments = uri.pathSegments
-      .where((segment) => segment.isNotEmpty)
-      .toList();
-  if (uri.host == kArticleDeepLinkHost) {
-    // nowave://article/<slug>
-  } else if (uri.host.isEmpty &&
-      segments.isNotEmpty &&
-      segments.first == kArticleDeepLinkHost) {
-    // nowave:///article/<slug>
-    segments = segments.sublist(1);
-  } else {
-    return null;
-  }
-  if (segments.length != 1) return null;
-  return _usableSlug(segments.single);
-}
-
-/// `https://<WEB_BASE_URL>[/base]/articles/<slug>`.
-String? _slugFromWebUrl(Uri uri, {String? webBaseUrl}) {
-  if (uri.scheme != 'https' && uri.scheme != 'http') return null;
-  final configured = (webBaseUrl ?? AppSecrets.webBaseUrl)?.trim();
-  if (configured == null || configured.isEmpty) return null;
-  final base = Uri.tryParse(configured);
-  if (base == null || base.host.isEmpty) return null;
-  if (base.host.toLowerCase() != uri.host.toLowerCase()) return null;
-
-  final basePath = base.pathSegments
-      .where((segment) => segment.isNotEmpty)
-      .toList();
-  final segments = uri.pathSegments
-      .where((segment) => segment.isNotEmpty)
-      .toList();
-  if (segments.length != basePath.length + 2) return null;
-  for (var i = 0; i < basePath.length; i++) {
-    if (segments[i] != basePath[i]) return null;
-  }
-  if (segments[basePath.length] != kArticleWebPathSegment) return null;
-  return _usableSlug(segments.last);
-}
-
-/// Slugs address a public article. Anything empty, overlong or containing
-/// whitespace cannot be one (the backend slugs are `ascii-stem-hash`), so it is
-/// refused rather than turned into a request.
-String? _usableSlug(String value) {
-  final slug = value.trim();
-  if (slug.isEmpty || slug.length > 200) return null;
-  if (RegExp(r'\s').hasMatch(slug)) return null;
-  if (slug == '.' || slug == '..') return null;
-  return slug;
+/// The parsed web origin, or null when there is none to parse.
+Uri? _parseWebBase(String? value) {
+  final base = value?.trim();
+  if (base == null || base.isEmpty) return null;
+  final uri = Uri.tryParse(base);
+  if (uri == null || uri.host.isEmpty) return null;
+  return uri;
 }

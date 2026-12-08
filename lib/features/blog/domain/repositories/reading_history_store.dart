@@ -1,4 +1,6 @@
 import 'package:belog/core/config/app_limits.dart';
+import 'package:belog/core/content_source/article_ref.dart';
+import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 
 /// One entry of the device-local reading history (issue #22).
@@ -7,7 +9,17 @@ import 'package:belog/features/blog/domain/entities/blog.dart';
 /// article was read, so the list stays presentable even after the article
 /// drops out of the bounded blog cache.
 class ReadingHistoryEntry {
+  /// The source the article came from.
+  ///
+  /// The history is scoped per account *and* per backend namespace, and the
+  /// source says which of the two named the article inside it. A device
+  /// article and a remote article are different entries even when their ids
+  /// happen to look alike.
+  final ContentSourceId source;
+
+  /// The article's id in [source].
   final String blogId;
+
   final String title;
   final String posterName;
   final String imageUrl;
@@ -24,7 +36,11 @@ class ReadingHistoryEntry {
     required this.imageUrl,
     required this.readAt,
     this.progress,
+    this.source = ContentSourceId.nowave,
   });
+
+  /// The article's identity, as one value.
+  ArticleRef get ref => ArticleRef(source: source, id: blogId);
 }
 
 /// How far a reader got with an article, as the history and the article
@@ -67,6 +83,9 @@ abstract final class ReadingProgress {
 abstract class ReadingHistoryStore {
   /// Records (or re-records) [blog] as just read by [userId]: the composite
   /// primary key deduplicates re-reads and bumps [ReadingHistoryEntry.readAt].
+  ///
+  /// The row is filed under the article's own source, so a device article
+  /// and a remote article are two entries even when their ids look alike.
   Future<void> record({required String userId, required Blog blog});
 
   /// The user's most recent reads, newest first.
@@ -75,7 +94,7 @@ abstract class ReadingHistoryStore {
     int limit = AppLimits.readingHistoryPageSize,
   });
 
-  /// Remembers where [userId] left [blogId], as a share of the article's
+  /// Remembers where [userId] left the article, as a share of the article's
   /// text from 0 to 1, so the reader can pick up there next time. Only an
   /// article already in the history is updated: the position belongs to its
   /// entry and goes when the entry does.
@@ -83,13 +102,22 @@ abstract class ReadingHistoryStore {
     required String userId,
     required String blogId,
     required double progress,
+    ContentSourceId source = ContentSourceId.nowave,
   });
 
-  /// Where [userId] last left [blogId], or null when unknown.
-  Future<double?> progressOf({required String userId, required String blogId});
+  /// Where [userId] last left the article, or null when unknown.
+  Future<double?> progressOf({
+    required String userId,
+    required String blogId,
+    ContentSourceId source = ContentSourceId.nowave,
+  });
 
   /// Deletes one entry.
-  Future<void> remove({required String userId, required String blogId});
+  Future<void> remove({
+    required String userId,
+    required String blogId,
+    ContentSourceId source = ContentSourceId.nowave,
+  });
 
   /// Deletes every entry of [userId].
   Future<void> clear({required String userId});

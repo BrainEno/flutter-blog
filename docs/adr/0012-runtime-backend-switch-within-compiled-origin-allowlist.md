@@ -1,6 +1,6 @@
 # 0012 运行时切换后端：只在编译期白名单内切，切换必须显式、先清会话
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-05 @ 26c4aed
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ 163ddd3b
 
 本决策：accepted ｜ 日期：2026-12-05 ｜ 相关：[0002 本地存储按「来源」命名空间隔离](0002-source-namespaced-local-storage.md)、
 [0003 内容源用能力声明，不在 UI 里分叉](0003-capability-declared-content-sources.md)、
@@ -88,4 +88,39 @@
 
 ## 状态说明
 
-本 ADR 记录的是已确认的决定。截至本文撰写时，上面四步尚未实施。
+本 ADR 记录的是已确认的决定。四步的落地情况：
+
+1. **PR-A（会话记录带 origin）已落地。** `NowaveSessionData` 带 origin 字段；恢复时 origin 与当前
+   构建不一致即视为无会话并清除，旧记录在第一次读取时归属当前构建的 origin。
+2. **PR-B（`API_ORIGINS` 解析与校验）已落地。** `ApiOriginAllowlist.parse` 用与 `API_BASE_URL`
+   相同的规则校验每一项，release 构建拒绝明文 http，且启动 origin 必须在列表内。
+3. **PR-C（可丢弃的 no-wave 子作用域与切换用例）已落地。** 设备半边留在根容器，远端半边（会话、
+   HTTP 客户端、连接检查器与所有 no-wave 模块）在一个可丢弃的子作用域里
+   （`lib/di/remote_scope.dart`）；切换时释放该作用域并按新 origin 重建。
+4. **Notion mock 层** 与本决策无先后依赖，另行推进。
+
+第 5 条决定现在的形状，逐句对照：
+
+- *「本地源的模块留在根容器」* —— 主题、语言、本机库、阅读器自己的选择与编辑器未落盘缓冲的
+  登记表都在根容器里，换后端不动它们；本机库自己的 `local_articles` 也不受 namespace 影响。
+- *「no-wave 的模块、会话、HTTP 客户端、连接检查器放进一个可丢弃的子作用域」* —— 这正是
+  `kRemoteScopeName` 那个作用域的内容。它必须整体释放：远端半边里的带命名空间 store
+  （ADR 0002）按 origin 分行，不跟着重建就会在新后端名下读到旧后端的行；会话与登录用户也必须
+  跟着走，否则切换之后屏幕上还留着已经失效的账号。
+- *「阅读历史与阅读标记是设备半边的」* —— 阅读历史（以及列表上那个「已读 42%」的标记）已经搬回
+  根容器（`lib/di/core_module.dart`）：它从不同步到任何地方。但它按账号归档，而账号属于 origin，
+  所以设备半边不能持有 origin 的 `AppUserCubit`——换后端时那个 cubit 会被释放。跨过这条线的
+  是 `DeviceIdentity`（`lib/core/common/identity/device_identity.dart`）与它的桥
+  （`lib/di/device_identity_bridge.dart`）：origin 那边发布账号，设备半边读自己那份副本；origin
+  被释放时账号随之清空，设备半边不会替一个已经不存在的会话作答。
+- *「阅读历史仍然按 origin 命名空间」* —— 设备半边的 store 不再在构造时把 namespace 拍死成一个
+  值：它每次读写都问注册表要当前 origin 的命名空间，而 `ContentSourceRegistry.replaceRemoteOrigin`
+  是唯一改它的地方。所以切换之后新后端名下看不到旧后端写的行，历史本身却仍然是设备的，
+  切回原后端仍在。守卫是 `test/unit/di/remote_scope_test.dart` 里「阅读历史跟着 origin 走」那一条。
+- *「`ContentSourceRegistry` 的 `nowave` 条目随之替换，能力声明与命名空间由同一个函数派生」* ——
+  `ContentSourceRegistry.replaceRemoteOrigin` 与启动时走的是同一个派生函数
+  （`nowaveContentSource`），所以「来源行印出来的 namespace」与「新 store 写下去的 namespace」
+  不会各说各话；设备条目不动。
+- *「切换时整体释放并按新 origin 重建」* —— `rebuildContainerFor` 的顺序是：先释放作用域，再按新
+  origin 建一个新的；建失败则把旧 origin 再建回来，所以「切换没有发生」与「app 仍在原来的
+  后端上」是同一件事。

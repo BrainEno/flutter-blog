@@ -58,6 +58,36 @@ class ConfigTests(unittest.TestCase):
                     self.check(value)
                 self.assertNotIn('badsecret', str(caught.exception))
 
+    def test_the_runtime_switch_allowlist_is_validated_like_an_origin(self):
+        # The list is the set of origins a released build may be pointed at
+        # (ADR 0012), so it is validated exactly like API_BASE_URL and it has
+        # to contain the origin the build starts with.
+        self.check({
+            'API_BASE_URL': 'https://api.real-site.dev',
+            'API_ORIGINS': 'https://api.real-site.dev,https://api-staging.real-site.dev',
+        })
+        for value in [
+            'not-a-url',
+            'https://user:badsecret@api.real.dev',
+            'https://api.real-site.dev?secret=badsecret',
+        ]:
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError) as caught:
+                    self.check({
+                        'API_BASE_URL': 'https://api.real-site.dev',
+                        'API_ORIGINS': value,
+                    })
+                self.assertNotIn('badsecret', str(caught.exception))
+
+    def test_an_empty_allowlist_means_one_origin(self):
+        self.check({'API_BASE_URL': 'https://api.real-site.dev', 'API_ORIGINS': ''})
+        self.check({'API_BASE_URL': 'https://api.real-site.dev'})
+        # The list may name only the origin the build starts with.
+        self.check({
+            'API_BASE_URL': 'https://api.real-site.dev',
+            'API_ORIGINS': 'https://api.real-site.dev',
+        })
+
     def test_duplicate_json_keys_fail(self):
         self.path.write_text('{"API_BASE_URL":"https://a.dev","API_BASE_URL":"https://b.dev"}')
         with self.assertRaises(ValueError):

@@ -211,9 +211,19 @@ class _ReadingHistoryPageState extends State<ReadingHistoryPage>
   Future<void> _remove(ReadingHistoryEntry entry) async {
     final userId = _userId;
     if (userId == null || userId != _entriesUserId) return;
-    setState(() => _entries.removeWhere((e) => e.blogId == entry.blogId));
+    // The entry names its source, so the removal does too: the same id in
+    // another source is a different entry (ADR 0003's identity rule).
+    setState(
+      () => _entries.removeWhere(
+        (e) => e.blogId == entry.blogId && e.source == entry.source,
+      ),
+    );
     try {
-      await _store.remove(userId: userId, blogId: entry.blogId);
+      await _store.remove(
+        userId: userId,
+        blogId: entry.blogId,
+        source: entry.source,
+      );
     } catch (_) {
       if (mounted && _userId == userId) await _reload();
     }

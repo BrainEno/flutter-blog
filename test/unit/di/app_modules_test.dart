@@ -1,6 +1,10 @@
 import 'dart:io';
 
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
+import 'package:belog/core/common/identity/device_identity.dart';
+import 'package:belog/core/content_source/api_origin_allowlist.dart';
+import 'package:belog/core/content_source/backend_switch_service.dart';
+import 'package:belog/core/content_source/pending_buffer_writer.dart';
 import 'package:belog/core/l10n/content_locale.dart';
 import 'package:belog/core/l10n/locale_bloc.dart';
 import 'package:belog/core/l10n/locale_preference_store.dart';
@@ -11,7 +15,13 @@ import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/core/theme/theme_bloc.dart';
 import 'package:belog/core/theme/theme_preference_store.dart';
 import 'package:belog/di/app_modules.dart';
+import 'package:belog/di/backend_switch.dart';
+import 'package:belog/di/content_source_module.dart';
+import 'package:belog/di/content_source_modules.dart';
 import 'package:belog/di/dependency_context.dart';
+import 'package:belog/di/device_identity_bridge.dart';
+import 'package:belog/di/launch_storage.dart';
+import 'package:belog/di/remote_scope.dart';
 import 'package:belog/features/local_library/data/sqlite_local_article_store.dart';
 import 'package:belog/features/local_library/domain/local_article_export.dart';
 import 'package:belog/features/local_library/domain/local_article_import.dart';
@@ -146,6 +156,10 @@ const Map<String, _Row<Object>> _resolutions = {
   'AuthRemoteDataSource': _Row<AuthRemoteDataSource>(),
   'AuthRepository': _Row<AuthRepository>(),
   'AuthSessionSync': _Row<AuthSessionSync>(),
+  // The runtime backend switch (ADR 0012). It lives in the remote scope,
+  // because the origin it can fall back to is the origin that scope was
+  // built for.
+  'BackendSwitchService': _Row<BackendSwitchService>(),
   'AuthorRelationshipRemoteDataSource':
       _Row<AuthorRelationshipRemoteDataSource>(),
   'AuthorRelationshipRepository': _Row<AuthorRelationshipRepository>(),
@@ -178,6 +192,10 @@ const Map<String, _Row<Object>> _resolutions = {
   'CurrentUser': _Row<CurrentUser>(),
   'DeleteBlog': _Row<DeleteBlog>(),
   'DeleteComment': _Row<DeleteComment>(),
+  // The device's own copy of the identity, and the bridge that publishes the
+  // origin's account into it (ADR 0012).
+  'DeviceIdentity': _Row<DeviceIdentity>(),
+  'DeviceIdentityBridge': _Row<DeviceIdentityBridge>(),
   'EditUserUseCase': _Row<EditUserUseCase>(),
   'ExportUserData': _Row<ExportUserData>(),
   'FollowAuthor': _Row<FollowAuthor>(),
@@ -219,6 +237,8 @@ const Map<String, _Row<Object>> _resolutions = {
   'NowaveSessionIdentity': _Row<NowaveSessionIdentity>(),
   'OfflineLibraryCubit': _Row<OfflineLibraryCubit>(),
   'PasswordRecoveryRepository': _Row<PasswordRecoveryRepository>(),
+  // The unsaved buffers a switch writes down before it changes the origin.
+  'PendingBufferWriters': _Row<PendingBufferWriters>(),
   'LocalArticleRepository': _Row<LocalArticleRepository>(),
   'LocalArticleExporter': _Row<LocalArticleExporter>(),
   'LocalArticleImporter': _Row<LocalArticleImporter>(),
@@ -287,11 +307,16 @@ class _MemoryStore implements NowaveSessionStore {
   Future<void> write(NowaveSessionData session) async => stored = session;
 }
 
-/// The modules of a launch that has every declared source.
+/// The device modules of a launch that has every declared source.
 ///
-/// [appModules] is itself derived from `sourceModules` and a registry, so this
-/// test walks the list the app builds rather than a copy that can fall behind.
-final List<DependencyModule> _fullLaunchModules = appModules;
+/// [deviceModules] is itself derived from `sourceModules` and a registry, so
+/// this test walks the list the app builds rather than a copy that can fall
+/// behind.
+final List<DatabaseModule> _fullLaunchDeviceModules = deviceModules;
+
+/// The remote modules of the same launch: the ones that live in the
+/// disposable scope a backend switch replaces.
+final List<DependencyModule> _fullLaunchRemoteModules = remoteModules;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -300,12 +325,13 @@ void main() {
   late Directory documents;
   late DependencyContext context;
   late List<GetIt> containers;
+  late Uri baseUrl;
 
   setUp(() {
     database = AppDatabase(NativeDatabase.memory());
     documents = Directory.systemTemp.createTempSync('di_modules_test');
     final httpClient = MockClient((request) async => http.Response('{}', 503));
-    final baseUrl = Uri.parse('https://api.example.invalid');
+    baseUrl = Uri.parse('https://api.example.invalid');
     final sessionManager = NowaveSessionManager(
       client: NowaveApiClient(baseUrl: baseUrl, httpClient: httpClient),
       store: _MemoryStore(),
@@ -332,16 +358,44 @@ void main() {
     documents.deleteSync(recursive: true);
   });
 
-  /// A container wired the way `initDependencies` wires the app: the eager
-  /// `ConnectionChecker` first, then the modules.
-  GetIt build({List<DependencyModule>? modules}) {
+  /// A container wired the way `initDependencies` wires the app.
+  ///
+  /// Two containers, and the split is the contract ADR 0012 asks for: the
+  /// launch's storage and the device modules live in the root container, and
+  /// the remote modules live in the disposable scope a backend switch throws
+  /// away. A resolution from the scope finds the scope's own registration
+  /// first and the root's second, so the remote modules can still reach the
+  /// database and the reader's own choices.
+  GetIt build({
+    List<DatabaseModule>? device,
+    List<DependencyModule>? remote,
+  }) {
     final locator = GetIt.asNewInstance();
     containers.add(locator);
-    locator.registerSingleton<ConnectionChecker>(_Offline());
-    registerAppModules(
+    registerLaunchStorage(locator, database);
+    // The content sources, and with them the registry that owns the
+    // namespace the device's rows are filed under: the composition root
+    // registers it before the device modules, and so does this container.
+    registerContentSources(locator, apiOrigin: baseUrl);
+    registerDeviceModules(
       locator,
-      context,
-      modules: modules ?? _fullLaunchModules,
+      database,
+      modules: device ?? _fullLaunchDeviceModules,
+    );
+    locator.pushNewScope(
+      scopeName: kRemoteScopeName,
+      init: (scoped) {
+        scoped.registerSingleton<ConnectionChecker>(_Offline());
+        scoped.registerSingleton<ApiOriginAllowlist>(
+          ApiOriginAllowlist(origins: [baseUrl], defaultOrigin: baseUrl),
+        );
+        registerRemoteModules(
+          scoped,
+          context,
+          modules: remote ?? _fullLaunchRemoteModules,
+        );
+        registerBackendSwitch(scoped, applyOrigin: (_) async {});
+      },
     );
     return locator;
   }
@@ -428,25 +482,57 @@ void main() {
 
   test('module order does not matter: reversed modules resolve too', () async {
     final failures = await resolveAll(
-      build(modules: _fullLaunchModules.reversed.toList()),
+      build(
+        device: _fullLaunchDeviceModules.reversed.toList(),
+        remote: _fullLaunchRemoteModules.reversed.toList(),
+      ),
     );
     expect(failures, isEmpty, reason: failures.join('\n'));
   });
 
   test('registering a module twice fails loudly instead of rewiring', () {
-    final locator = build();
+    final locator = GetIt.asNewInstance();
+    containers.add(locator);
+    registerDeviceModules(
+      locator,
+      database,
+      modules: _fullLaunchDeviceModules,
+    );
     expect(
-      () => registerAppModules(locator, context, modules: _fullLaunchModules),
+      () => registerDeviceModules(
+        locator,
+        database,
+        modules: _fullLaunchDeviceModules,
+      ),
       throwsA(isA<Error>()),
     );
   });
 
-  test('every module registers something and none overlap', () {
+  test('registering a remote module twice fails loudly too', () {
+    final locator = GetIt.asNewInstance();
+    containers.add(locator);
+    locator.pushNewScope(
+      scopeName: kRemoteScopeName,
+      init: (scoped) {
+        registerRemoteModules(scoped, context, modules: _fullLaunchRemoteModules);
+        expect(
+          () => registerRemoteModules(
+            scoped,
+            context,
+            modules: _fullLaunchRemoteModules,
+          ),
+          throwsA(isA<Error>()),
+        );
+      },
+    );
+  });
+
+  test('every device module registers something and none overlap', () {
     final seen = <String, int>{};
-    for (var index = 0; index < _fullLaunchModules.length; index++) {
+    for (var index = 0; index < _fullLaunchDeviceModules.length; index++) {
       final locator = GetIt.asNewInstance();
       containers.add(locator);
-      _fullLaunchModules[index](locator, context);
+      _fullLaunchDeviceModules[index](locator, database);
       for (final name in _resolutions.keys) {
         if (!_resolutions[name]!.isRegisteredOn(locator)) continue;
         expect(
@@ -459,7 +545,33 @@ void main() {
       expect(
         seen.containsValue(index),
         isTrue,
-        reason: 'module #$index registers nothing',
+        reason: 'device module #$index registers nothing',
+      );
+    }
+  });
+
+  test('every remote module registers something and none overlap', () {
+    final seen = <String, int>{};
+    for (var index = 0; index < _fullLaunchRemoteModules.length; index++) {
+      final locator = GetIt.asNewInstance();
+      containers.add(locator);
+      locator.pushNewScope(
+        scopeName: kRemoteScopeName,
+        init: (scoped) => _fullLaunchRemoteModules[index](scoped, context),
+      );
+      for (final name in _resolutions.keys) {
+        if (!_resolutions[name]!.isRegisteredOn(locator)) continue;
+        expect(
+          seen[name],
+          isNull,
+          reason: '$name is registered by more than one module',
+        );
+        seen[name] = index;
+      }
+      expect(
+        seen.containsValue(index),
+        isTrue,
+        reason: 'remote module #$index registers nothing',
       );
     }
   });

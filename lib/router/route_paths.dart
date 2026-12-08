@@ -87,6 +87,13 @@ abstract final class RoutePaths {
 
   static const about = '/about';
   static const login = '/login';
+
+  /// The runtime backend switch (ADR 0012).
+  ///
+  /// A root route on purpose: the switch signs the reader out of the origin
+  /// they are on, so a route behind the auth guard would send them to the
+  /// sign-in page in the middle of the action they asked for.
+  static const backendSwitch = '/backend-switch';
   static const signup = '/signup';
   static const forgotPassword = '/forgot-password';
   static const resetPassword = '/reset-password';

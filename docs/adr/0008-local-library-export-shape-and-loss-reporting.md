@@ -33,7 +33,7 @@
   `domain/local_article_export.dart` 里的 `abstract interface class`，
   `data/local_library_export.dart` 的 `LocalLibraryExporter` 实现它；页面接的是端口
   （`LocalLibraryPage({required this.repository, required this.exporter})`），
-  路由和两个容器（`registerLocalLibraryModule` / `registerLocalLibraryFromContext`）负责注入。
+  路由和容器（`registerLocalLibraryModule`，登记在根容器的设备半边里）负责注入。
   理由和 `LocalArticleRepository` 是同一个：本机库必须在登出、离线、`local_only` 容器里可用，
   所以它不能依赖任何 client；顺带让 widget 测试能用一个记录用的假导出器，一个字节都不写。
 - **损失从文件里报，不从文案里猜。** `text` 走 `encodeText` 的 `ConversionResult.notes`；整库

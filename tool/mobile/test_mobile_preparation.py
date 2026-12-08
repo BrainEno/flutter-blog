@@ -26,6 +26,7 @@ class MobilePreparationTests(unittest.TestCase):
             'GITHUB_OUTPUT': str(self.root / 'output'),
             'PUBLIC_API_ORIGIN': 'https://api.real-service.dev',
             'PUBLIC_WEB_ORIGIN': 'https://web.real-service.dev',
+            'PUBLIC_API_ORIGINS': '',
             'INPUT_TARGET': 'both',
             'INPUT_ANDROID_MODE': 'personal',
             'INPUT_BUILD_NUMBER': '',
@@ -42,6 +43,7 @@ class MobilePreparationTests(unittest.TestCase):
         self.assertEqual(json.loads(self.config.read_text()), {
             'API_BASE_URL': self.env['PUBLIC_API_ORIGIN'],
             'WEB_BASE_URL': self.env['PUBLIC_WEB_ORIGIN'],
+            'API_ORIGINS': '',
         })
         self.assertEqual(self.config.stat().st_mode & 0o777, 0o600)
         self.assertIn('build_name=1.2.3\nbuild_number=8', (self.root / 'output').read_text())
@@ -72,6 +74,29 @@ class MobilePreparationTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertFalse(self.config.exists())
                 self.assertNotIn('private-password', result.stdout + result.stderr)
+
+    def test_the_runtime_switch_allowlist_is_written_and_checked(self):
+        result = self.invoke(
+            CONFIG,
+            self.config,
+            PUBLIC_API_ORIGINS='https://api.real-service.dev,https://api-staging.real-service.dev',
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            json.loads(self.config.read_text())['API_ORIGINS'],
+            'https://api.real-service.dev,https://api-staging.real-service.dev',
+        )
+        # An allowlist that does not name the launch's own origin is refused.
+        for origins in (
+            'https://api-staging.real-service.dev',
+            'https://api.real-service.dev,http://api-staging.real-service.dev',
+            'https://api.real-service.dev,not-a-url',
+        ):
+            with self.subTest(origins=origins):
+                self.config.unlink(missing_ok=True)
+                result = self.invoke(CONFIG, self.config, PUBLIC_API_ORIGINS=origins)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse(self.config.exists())
 
     def test_pull_request_always_uses_disconnected_fixture_and_no_owner_input(self):
         result = self.invoke(CONFIG, self.config, GITHUB_EVENT_NAME='pull_request',

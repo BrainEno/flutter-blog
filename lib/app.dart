@@ -11,6 +11,7 @@ import 'package:belog/init_dependencies.dart';
 import 'package:belog/l10n/app_localizations.dart';
 import 'package:belog/features/local_library/domain/local_article_export.dart';
 import 'package:belog/features/local_library/domain/local_article_import.dart';
+import 'package:belog/features/user/presentation/widgets/backend_switch_notice.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
 import 'package:belog/router/app_router.dart';
 import 'package:belog/router/local_only_router.dart';
@@ -85,6 +86,12 @@ class _NoWaveAppState extends State<NoWaveApp> {
               debugShowCheckedModeBanner: false,
               routerConfig: _router,
               scaffoldMessengerKey: rootScaffoldMessengerKey,
+              // A backend switch replaces the whole app tree, so the screen
+              // that asked for it cannot say what happened. This is where the
+              // tree that comes after says it (ADR 0012).
+              builder: (context, child) => BackendSwitchNotice(
+                child: child ?? const SizedBox.shrink(),
+              ),
               themeMode: state.themeMode,
               theme: AppTheme.lightThemeMode,
               darkTheme: AppTheme.darkThemeMode,

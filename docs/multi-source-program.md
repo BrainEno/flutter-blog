@@ -133,11 +133,26 @@ Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
   `ContentSourceRegistry`，两个源（`nowave`、`local`）经 `registerContentSources` 在组合根
   注册；`boot_sequence` 与 `no_wave_boot_app` 改成问能力而不是比模式。**后半「按激活源装配每个
   领域仓储」也落地了**（2026-12-06，ADR 0009 补记）：`lib/di/content_source_modules.dart` 一张
-  12 行的表把「源 → 模块」写成数据，`appModules` 与 local-only 的设备半边都是它的投影，
+  12 行的表把「源 → 模块」写成数据，设备半边与远端半边都是它的投影，
   `registerContentSources` 把注册表交回组合根去装配。当时「排在 P0-4 之后」的理由（领域签名里带着
   `NowaveSessionFence`）不再是前提——投影的单位是模块而不是签名，而 P0-4 已把那个依赖清零。
   守卫是 `test/unit/di/content_source_modules_test.dart`：一行 Local 模块没有设备形状，测试就红，
   不必等到有人离线打开 app 才发现那个按钮不见了。
+- P0-2 的表在 ADR 0012 落地后多出**第二个维度**（2026-12-06，ADR 0012 实施）：每行现在说明自己
+  属于哪个容器。Local 行是设备半边，登记在根容器里（换后端不动它们）；no-wave 行是远端半边，
+  登记在一个**可丢弃的子作用域**里（GetIt 的 scope），切换时整体释放并按新 origin 重建。
+  这条边界不是为了整洁：远端那一半里的每个带命名空间的 store（ADR 0002）都是按 origin 分行的，
+  不跟着重建就会在新后端名下读到旧后端的行；会话、客户端与登录用户也必须跟着走，否则切换之后
+  屏幕上还留着已经失效的账号。注册表多了一个显式的远端条目替换口
+  （`ContentSourceRegistry.replaceRemoteOrigin`），它与启动时走的是同一个派生函数，所以「来源行
+  印出来的 namespace」与「新 store 写下去的 namespace」不会各说各话。
+  这条边界后来逼出一次归属修正（2026-12-06）：阅读历史与列表上的阅读标记原本登记在远端子作用域里，
+  但它们是设备本地的（从不同步到任何地方），而且按账号归档——账号属于 origin，设备半边不能持有
+  那个换后端时会被释放的 `AppUserCubit`。所以它们搬回根容器，跨过这条线的桥是 `DeviceIdentity`
+  （`lib/core/common/identity/device_identity.dart`）与 `lib/di/device_identity_bridge.dart`：
+  origin 那边发布账号，设备半边读自己那份副本，origin 被释放时账号随之清空。命名空间仍然是
+  origin 级的，只是它不再在构造时拍死成一个值，而是每次读写都问注册表要当前 origin 的那一个——
+  于是切换之后新后端名下看不到旧后端写的行，而历史本身仍然是设备的。
 - P0-3 启动门禁按源**已落地**（2026-12-03，ADR 0004 补记）：未配 `API_BASE_URL` 是
   `localOnly` 模式而不是故障；配了就必须校验，`describeApiOrigin` 那行诊断只在有 origin
   时打。收尾的一半是把**失败面**改成与这句话一致：`StartupFailureApp` 现在按
@@ -240,9 +255,11 @@ Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
   `putAutosave` 的 `Either` 必须检查（`blocked` 就不许建行），而写槽与建行改用同一份快照，
   交接条件才是构造出来的而不是巧合。新增的两句文案（`localEditorSlotUnreadable` /
   `localEditorSlotElsewhere`）就是为了让「读不到」在屏幕上是一句话而不是一行日志。
-  两条边界写清楚：`ContentSourceRegistry` 是 per-launch 派生的，**没有运行时切源入口**，所以
-  「尚未落盘的当前缓冲」在杀进程时照旧会丢，这一格不在本轮范围；本机库自己的
-  `local_articles` 也不需要这套机制（namespace 是常量 `local`，换后端不会把它藏起来）。
+  两条边界写清楚：`ContentSourceRegistry` 的**远端条目**仍是 per-launch 派生的，但 ADR 0012 的
+  运行时切源入口已经落地（只能在编译期 `API_ORIGINS` 白名单内切），所以切源前「尚未落盘的
+  当前缓冲」会被写进本地槽（`PendingBufferWriters`）；杀进程仍然会丢，这一格不在本轮范围；
+  本机库自己的 `local_articles` 也不需要这套机制（namespace 是常量 `local`，换后端不会把它
+  藏起来）。
   未验证：没有真机跑过这条提示（本地无 Dart SDK，测试只在 CI 执行）。
 
 **P2 Notion 只读源（旧评估 §4 的 P1，5 个 PR）**：`NotionClient`（钉 `Notion-Version`、

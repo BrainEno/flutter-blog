@@ -5,6 +5,9 @@ param(
     # Creates the config on first run instead of asking for it interactively.
     [string]$ApiBaseUrl = '',
     [string]$WebBaseUrl = '',
+    # Comma-separated origins a runtime backend switch may choose from
+    # (ADR 0012). Empty means this build talks to one origin only.
+    [string]$ApiOrigins = '',
     [ValidateRange(1, 1800)][int]$BootTimeoutSeconds = 300,
     [switch]$StrictFlutterVersion
 )
@@ -145,14 +148,47 @@ function Validate-Origin($Value, [string]$Name) {
     return $uri
 }
 
+# The runtime switch allowlist (ADR 0012): a comma-separated list of origins
+# the build may be pointed at. Every entry is checked like API_BASE_URL, and
+# the origin the build starts with has to be among them.
+function Validate-Origins([string]$Value, [string]$Name) {
+    $entries = @($Value -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    if ($entries.Count -eq 0) {
+        throw "$Name must name at least one origin when it is not empty."
+    }
+    foreach ($entry in $entries) {
+        try { $null = Validate-Origin $entry $Name }
+        catch { throw "$Name must be a comma-separated list of plain HTTP(S) origins: no credentials, path, query or fragment." }
+    }
+    return $entries
+}
+
+# The comparison the storage layer makes: scheme, host and port, so a trailing
+# slash or a spelled-out default port is the same backend (ADR 0012).
+function Get-OriginKey($Uri) {
+    return "$($Uri.Scheme.ToLowerInvariant())://$($Uri.Host.ToLowerInvariant()):$($Uri.Port)"
+}
+
+# The build starts at API_BASE_URL, so that origin has to be among the ones it
+# may switch to. An allowlist without it would leave the app pointing at a
+# backend its own list does not name - and the app itself refuses to launch in
+# that case, so the launcher says so here rather than at boot.
+function Assert-StartupOriginAllowed($ApiUri, [string[]]$Origins) {
+    $startup = Get-OriginKey $ApiUri
+    foreach ($entry in $Origins) {
+        if ((Get-OriginKey (Validate-Origin $entry 'API_ORIGINS')) -eq $startup) { return }
+    }
+    throw "API_ORIGINS must contain API_BASE_URL ($($ApiUri.OriginalString)): it is the origin this build starts with."
+}
+
 # Writes the public, Git-ignored dart-define file. `-Encoding UTF8` would add a
 # BOM under Windows PowerShell 5.1, which Flutter's JSON parser rejects.
-function Write-ConfigFile([string]$Path, [string]$ApiUrl, [string]$WebUrl) {
+function Write-ConfigFile([string]$Path, [string]$ApiUrl, [string]$WebUrl, [string]$Origins) {
     $directory = [IO.Path]::GetDirectoryName($Path)
     if ($directory -and !(Test-Path -LiteralPath $directory -PathType Container)) {
         throw "Cannot create $([IO.Path]::GetFileName($Path)): its directory does not exist."
     }
-    $payload = [ordered]@{ API_BASE_URL = $ApiUrl; WEB_BASE_URL = $WebUrl }
+    $payload = [ordered]@{ API_BASE_URL = $ApiUrl; WEB_BASE_URL = $WebUrl; API_ORIGINS = $Origins }
     $json = ($payload | ConvertTo-Json) + [Environment]::NewLine
     $encoding = New-Object -TypeName System.Text.UTF8Encoding -ArgumentList $false
     [IO.File]::WriteAllText($Path, $json, $encoding)
@@ -234,9 +270,10 @@ try {
     if (![IO.Path]::IsPathRooted($Config)) { $Config = Join-Path $ProjectRoot $Config }
     if ($ApiBaseUrl) { $ApiBaseUrl = $ApiBaseUrl.Trim() }
     if ($WebBaseUrl) { $WebBaseUrl = $WebBaseUrl.Trim() }
+    if ($ApiOrigins) { $ApiOrigins = $ApiOrigins.Trim() }
     $configExists = Test-Path -LiteralPath $Config -PathType Leaf
-    if ($configExists -and ($ApiBaseUrl -or $WebBaseUrl)) {
-        throw "-ApiBaseUrl/-WebBaseUrl only create a missing config; $([IO.Path]::GetFileName($Config)) already exists. Edit it, or pass -Config to use another file."
+    if ($configExists -and ($ApiBaseUrl -or $WebBaseUrl -or $ApiOrigins)) {
+        throw "-ApiBaseUrl/-WebBaseUrl/-ApiOrigins only create a missing config; $([IO.Path]::GetFileName($Config)) already exists. Edit it, or pass -Config to use another file."
     }
     if (!$configExists) {
         # First run: ask once instead of sending the user to copy a file by hand.
@@ -265,7 +302,13 @@ try {
             try { $null = Validate-Origin $WebBaseUrl 'WEB_BASE_URL' }
             catch { throw 'WEB_BASE_URL must be a plain HTTP(S) origin: no credentials, path, query or fragment.' }
         }
-        Write-ConfigFile $Config $origin $WebBaseUrl
+        if ($ApiOrigins) {
+            $origins = $null
+            try { $origins = Validate-Origins $ApiOrigins 'API_ORIGINS' }
+            catch { throw 'API_ORIGINS must be a comma-separated list of plain HTTP(S) origins: no credentials, path, query or fragment.' }
+            Assert-StartupOriginAllowed (Validate-Origin $origin 'API_BASE_URL') $origins
+        }
+        Write-ConfigFile $Config $origin $WebBaseUrl $ApiOrigins
         # The file is Git-ignored and holds only these public origins.
         Write-Host "Wrote $([IO.Path]::GetFileName($Config)) with API_BASE_URL $origin (public config only, Git-ignored). Edit it to point at another backend."
     }
@@ -274,8 +317,8 @@ try {
     catch { throw 'Cannot read config JSON. Run `copy env.example.json env.json`, then set API_BASE_URL (and optionally WEB_BASE_URL) to real HTTP(S) origins.' }
     if (!$data -or $data -is [array] -or $data -isnot [PSCustomObject]) { throw 'Config must be a JSON object.' }
     foreach ($property in $data.PSObject.Properties) {
-        if (-not (@('API_BASE_URL', 'WEB_BASE_URL') -ccontains $property.Name)) {
-            throw 'Config may contain only API_BASE_URL and WEB_BASE_URL; never embed secrets in a client build.'
+        if (-not (@('API_BASE_URL', 'WEB_BASE_URL', 'API_ORIGINS') -ccontains $property.Name)) {
+            throw 'Config may contain only API_BASE_URL, WEB_BASE_URL and API_ORIGINS; never embed secrets in a client build.'
         }
     }
     $apiProperty = $data.PSObject.Properties['API_BASE_URL']
@@ -283,6 +326,11 @@ try {
     $api = Validate-Origin $apiProperty.Value 'API_BASE_URL'
     $webProperty = $data.PSObject.Properties['WEB_BASE_URL']
     if ($webProperty -and $webProperty.Value -cne '') { $null = Validate-Origin $webProperty.Value 'WEB_BASE_URL' }
+    $originsProperty = $data.PSObject.Properties['API_ORIGINS']
+    if ($originsProperty -and $originsProperty.Value -cne '') {
+        $origins = Validate-Origins $originsProperty.Value 'API_ORIGINS'
+        Assert-StartupOriginAllowed $api $origins
+    }
     if ($api.IsLoopback) {
         Write-Host "Detected a loopback API origin; after boot the script will set up adb reverse for port $($api.Port)."
     }

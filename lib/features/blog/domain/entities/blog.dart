@@ -1,3 +1,5 @@
+import 'package:belog/core/content_source/article_ref.dart';
+import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/features/blog/domain/authoring/article_markdown.dart';
 import 'package:belog/features/blog/domain/entities/article_document.dart';
 import 'package:belog/features/blog/domain/entities/article_revision.dart';
@@ -26,6 +28,19 @@ class Blog {
   /// It is deliberately an opaque string value, not a timestamp or a locally
   /// incremented counter. Null means this source cannot authorize a safe edit.
   ArticleRevision? get authoringRevision => null;
+
+  /// The article's identity, as the source names it.
+  ///
+  /// The public slug is the id; the server's own work id and the revision it
+  /// was read at travel with it when the source can prove them. One value
+  /// answers "which article is this" for the cache, the history, the drafts
+  /// and the router alike, so no two layers can disagree about it.
+  ArticleRef get ref => ArticleRef(
+    source: ContentSourceId.nowave,
+    id: id,
+    serverId: authoringArticleId,
+    revision: authoringRevision?.value,
+  );
 
   final String title;
   final String content;

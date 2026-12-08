@@ -15,9 +15,17 @@ import 'package:http/http.dart' as http;
 /// within it; repositories must preserve their own transport-failure handling.
 /// Only the origin and configured path prefix can contribute evidence. This
 /// object is intended to be shared for the app lifetime for one fixed backend.
+///
+/// The probe's *target* is the source's business, not this layer's: the
+/// checker is handed a [probePath] and knows only how to join it to the
+/// configured base. It used to hard-code no-wave's `/api/v1/health`, which
+/// meant every other backend would have had to be probed at a path that does
+/// not exist on it - a 404 that still proved reachability, but by accident
+/// rather than by design.
 class ApiConnectionChecker implements ConnectionChecker, ConnectivityEvidence {
   ApiConnectionChecker(
     Uri baseUrl, {
+    String probePath = '',
     http.Client Function()? clientFactory,
     this.timeout = AppDurations.healthProbeTimeout,
     this.successTtl = AppDurations.healthProbeSuccessTtl,
@@ -25,7 +33,7 @@ class ApiConnectionChecker implements ConnectionChecker, ConnectivityEvidence {
   }) : _baseUrl = baseUrl,
        _prefix = baseUrl.path.replaceFirst(RegExp(r'/$'), ''),
        _healthUri = baseUrl.replace(
-         path: '${baseUrl.path.replaceFirst(RegExp(r'/$'), '')}/api/v1/health',
+         path: '${baseUrl.path.replaceFirst(RegExp(r'/$'), '')}$probePath',
          query: null,
          fragment: null,
        ),
@@ -50,8 +58,15 @@ class ApiConnectionChecker implements ConnectionChecker, ConnectivityEvidence {
   bool _lastEvidenceReachable = false;
   bool _closed = false;
 
-  bool _belongsToBackend(Uri uri) =>
-      uri.origin == _baseUrl.origin && uri.path.startsWith('$_prefix/api/v1/');
+  /// Whether [uri] belongs to the backend this checker speaks to.
+  ///
+  /// The origin and the configured base path are the whole rule. The
+  /// versioned API prefix used to be part of it, which made the evidence
+  /// layer depend on one backend's URL layout.
+  bool _belongsToBackend(Uri uri) {
+    if (uri.origin != _baseUrl.origin) return false;
+    return uri.path == _prefix || uri.path.startsWith('$_prefix/');
+  }
 
   bool get _fresh {
     final last = _lastResponse;

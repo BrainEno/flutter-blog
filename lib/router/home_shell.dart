@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:belog/core/content_source/content_source_scope.dart';
 import 'package:belog/core/design/components/no_wave_fade_transition.dart';
 import 'package:belog/core/design/components/no_wave_return_to_top.dart';
 import 'package:belog/core/design/components/no_wave_tab_bar.dart';
@@ -83,6 +84,9 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
     Icons.person,
   ];
 
+  /// The branch the search tab lives in.
+  static const int _searchBranch = 1;
+
   List<String> _tabLabels(AppLocalizations l10n) => [
     l10n.tabHome,
     l10n.tabSearch,
@@ -90,9 +94,25 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
     l10n.tabProfile,
   ];
 
+  /// The branches the bar offers, in the order the bar shows them.
+  ///
+  /// A source that cannot search has no search tab, and the branch it would
+  /// have used is simply not offered. The list keeps the shell's branch index
+  /// apart from the bar's index, so hiding one does not move the others -
+  /// which is what a fixed list of icons would do.
+  List<int> get _offeredBranches {
+    final canSearch = context.sourceCapabilities.search;
+    return [
+      for (var index = 0; index < _icons.length; index++)
+        if (index != _searchBranch || canSearch) index,
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final labels = _tabLabels(context.l10n);
+    final branches = _offeredBranches;
+    final selected = branches.indexOf(widget.shell.currentIndex);
     return Scaffold(
       body: SafeArea(
         top: false,
@@ -108,23 +128,24 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
       // The bar hangs from a hairline and marks the chosen destination with
       // the same ink rule as the in-page tabs, drawn across when it changes.
       bottomNavigationBar: NoWaveTabBar(
-        selectedIndex: widget.shell.currentIndex,
+        selectedIndex: selected < 0 ? 0 : selected,
         onSelected: (index) {
           // Re-tapping the active destination preserves its existing
           // stack and takes the list on screen back to its top.
-          if (index != widget.shell.currentIndex) {
+          final branch = branches[index];
+          if (branch != widget.shell.currentIndex) {
             _stopAfterNavigation();
-            widget.shell.goBranch(index);
+            widget.shell.goBranch(branch);
           } else {
             _returnToTop.currentState?.toTop();
           }
         },
         destinations: [
-          for (var i = 0; i < _icons.length; i++)
+          for (final branch in branches)
             NoWaveTabDestination(
-              icon: _icons[i],
-              selectedIcon: _selectedIcons[i],
-              label: labels[i],
+              icon: _icons[branch],
+              selectedIcon: _selectedIcons[branch],
+              label: labels[branch],
             ),
         ],
       ),

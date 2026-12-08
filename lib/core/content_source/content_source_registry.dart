@@ -14,7 +14,35 @@ import 'package:belog/core/content_source/content_source.dart';
 /// the rest follows, so the registry and the storage layer cannot disagree about
 /// which namespaces exist.
 class ContentSourceRegistry {
-  const ContentSourceRegistry({required this.sources});
+  ContentSourceRegistry({required List<ContentSource> sources})
+    : _remote = _remoteOf(sources),
+      _device = List<ContentSource>.unmodifiable(
+        sources.where((source) => !source.isRemote),
+      );
+
+  /// The one remote source this launch talks to, or null for a launch
+  /// without a backend.
+  ///
+  /// This is the one part of the registry that moves during a launch. A
+  /// runtime backend switch (ADR 0012) changes what the app talks to, and
+  /// the remote entry has to change with it: the namespace the source line
+  /// prints is the namespace the new stores write under, and the
+  /// capabilities the routes read have to come from the same derivation
+  /// that built the first entry.
+  ///
+  /// It is a field rather than a constant so the replacement is one explicit
+  /// call ([replaceRemoteOrigin]) instead of a second registry instance
+  /// replacing the first one in the container - two instances would be two
+  /// answers to "which sources does this launch have", and only one of them
+  /// would be the one the container hands out.
+  ContentSource? _remote;
+
+  /// The device sources, in a stable order.
+  ///
+  /// They never move: the Local library holds the same rows whichever
+  /// backend the app talks to, and the launch's own storage does not belong
+  /// to an origin.
+  final List<ContentSource> _device;
 
   /// The sources present on this launch, in a stable order.
   ///
@@ -23,7 +51,18 @@ class ContentSourceRegistry {
   /// failed with the storage error instead. `AppDatabase.openForLaunch` is what
   /// upholds that, and `docs/sqlite-storage.md` records why the boot path
   /// probes rather than defers.
-  final List<ContentSource> sources;
+  List<ContentSource> get sources => [
+    if (_remote != null) _remote!,
+    ..._device,
+  ];
+
+  /// The remote source of [sources], or null when there is none.
+  static ContentSource? _remoteOf(List<ContentSource> sources) {
+    for (final source in sources) {
+      if (source.isRemote) return source;
+    }
+    return null;
+  }
 
   /// The device source, as every launch lists it.
   ///
@@ -40,7 +79,13 @@ class ContentSourceRegistry {
   ///
   /// `[localSource]` and nothing else: which repositories a launch assembles is
   /// this list's business, not a branch that knows about offline mode.
-  static const ContentSourceRegistry localOnlyLaunch = ContentSourceRegistry(
+  ///
+  /// A shared value, so a test can name the shape it is wiring without
+  /// inventing an origin. A *launch* builds its own registry through
+  /// [forLaunch] instead of taking this one, because a registry's remote
+  /// entry can be replaced (ADR 0012) and a shared value must not be one
+  /// launch's switch away from changing under another.
+  static final ContentSourceRegistry localOnlyLaunch = ContentSourceRegistry(
     sources: [localSource],
   );
 
@@ -51,24 +96,49 @@ class ContentSourceRegistry {
   /// `startupModeFor` documents, and `ContentSourceRegistryTest` asserts the
   /// two agree for every input, so neither can drift into treating a missing
   /// origin as a failure or a present-but-invalid one as a local launch.
-  factory ContentSourceRegistry.forLaunch({required Uri? apiOrigin}) {
+  ///
+  /// [webBaseUrl] is the origin that serves the source's public article
+  /// pages. It is separate from the API origin on purpose - the two are
+  /// different deployments - and it is optional: without it the source has no
+  /// public page, and the share entry is not offered rather than sharing a
+  /// link that cannot open.
+  factory ContentSourceRegistry.forLaunch({
+    required Uri? apiOrigin,
+    Uri? webBaseUrl,
+  }) {
     const local = localSource;
     if (apiOrigin == null) {
-      return localOnlyLaunch;
+      // A fresh value, not the shared [localOnlyLaunch]: this registry's
+      // remote entry can be replaced, and a shared one would let one
+      // launch's switch change another's.
+      return ContentSourceRegistry(sources: [local]);
     }
     return ContentSourceRegistry(
       sources: [
-        ContentSource(
-          id: ContentSourceId.nowave,
-          namespace: contentSourceNamespaceFor(
-            id: ContentSourceId.nowave,
-            origin: apiOrigin,
-          ),
-          capabilities: ContentSourceCapabilities.nowave,
-          origin: apiOrigin,
-        ),
+        nowaveContentSource(apiOrigin: apiOrigin, webBaseUrl: webBaseUrl),
         local,
       ],
+    );
+  }
+
+  /// Replaces the remote entry with the one [apiOrigin] derives.
+  ///
+  /// The runtime backend switch (ADR 0012) changes what the app talks to, so
+  /// the remote entry changes with it: the namespace the source line prints
+  /// is the namespace the new stores write under, and the capabilities have
+  /// to be derived by the same function that derived the first entry.
+  ///
+  /// The device sources do not move. The Local library holds the same rows
+  /// whichever backend the app talks to, and a switch does not make them
+  /// disappear.
+  ///
+  /// [webBaseUrl] is the origin that serves the source's public article
+  /// pages. It is a separate deployment from the API origin, so it is passed
+  /// in rather than taken from the entry being replaced.
+  void replaceRemoteOrigin({required Uri apiOrigin, Uri? webBaseUrl}) {
+    _remote = nowaveContentSource(
+      apiOrigin: apiOrigin,
+      webBaseUrl: webBaseUrl,
     );
   }
 
@@ -92,6 +162,24 @@ class ContentSourceRegistry {
     }
     return null;
   }
+
+  /// The source this launch is talking to.
+  ///
+  /// The remote one when the launch has one, the device one otherwise: a
+  /// launch without a backend can only read its own rows. This is the source
+  /// the app-level entry points (the search tab, the profile) belong to; a
+  /// screen showing one article's content asks that article's source
+  /// instead.
+  ContentSource get activeSource {
+    for (final source in sources) {
+      if (source.isRemote) return source;
+    }
+    return sources.first;
+  }
+
+  /// What [id] can do, or nothing at all when this launch cannot use it.
+  ContentSourceCapabilities capabilitiesFor(ContentSourceId id) =>
+      source(id)?.capabilities ?? ContentSourceCapabilities.none;
 
   /// Whether any source needs the session restored before the first frame.
   bool get requiresSessionRestore =>

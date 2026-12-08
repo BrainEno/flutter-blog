@@ -81,18 +81,17 @@
 正文说的「注册表给能力与命名空间」管的是**读侧**；这一片补上写侧的那一半：**有哪些仓储**也从注册表
 投影出来，不再由组合根数第二遍。
 
-- `lib/di/content_source_modules.dart` 是一张 `const` 表，12 行，每行 =（一个源、一个功能名、
-  一个 `withContext`、可选的一个 `withDatabase`）。`appModules` 现在是
-  `appModulesFor(所有源都在的注册表)`，`registerLocalOnlyModules` 的设备半边是
-  `deviceModulesFor(那个注册表)`——两处都不再自己列功能。`registerAppModules` 的 `modules` 因此
-  从默认参数变成必填：调用方必须说出「我为哪些源装配」。
+- `lib/di/content_source_modules.dart` 是一张 `const` 表，13 行，每行 =（一个源、一个功能名、
+  一个形状）。设备半边是 `deviceModulesFor(那个注册表)`，远端半边是
+  `remoteModulesFor(那个注册表)`——两处都不再自己列功能。`registerDeviceModules` /
+  `registerRemoteModules` 的 `modules` 因此从默认参数变成必填：调用方必须说出「我为哪些源装配」。
 - **为什么两个形状都要在表里。** `withContext` 收 `DependencyContext`，`withDatabase` 只收打开的
   `AppDatabase`——离线那次启动手里只有后者。一行 Local 模块若只声明前者，就是「有后端时存在、
   离线时消失」的功能，而这正是本程序要禁止的那句话。所以守卫（`test/unit/di/`
   `content_source_modules_test.dart`）钉三件事：`withDatabase` 存在**当且仅当**该行的源是 Local；
   表里两种行都必须在（否则前一条是空话）；投影出来的名字表对两次启动各自完整。
 - **顺带拆掉一处越界。** `registerCoreModule` 过去内联调用 `registerAppPreferences`，等于组合根里
-  藏着第二个设备功能的清单；现在它进了表（Local 行，两个形状都有），core 模块只注册 core 的东西。
+  藏着第二个设备功能的清单；现在它进了表（Local 行），core 模块只注册 core 的东西。
 - **为什么这一步不需要动领域签名。** 当初排到 P0-4 之后的理由是「领域仓储签名里还带着
   `NowaveSessionFence`」——那是按**仓储**装配的看法。投影的单位是**模块**，不是签名：Local 的两行
   本来就不需要票，no-wave 的十行照常从 context 取。ADR 0010 关掉之后这个耦合已经清零，两边都不欠
@@ -104,3 +103,21 @@
 - 表仍然是手写的：加一个源要在 `ContentSourceId` 加值、在这里加行。**没有**做的是「模块自己声明
   属于哪个源」的注解式方案——Dart 没有那种元数据，硬做就会变成一个注册期才报的查找表，而表在编译期
   就能被守卫扫。
+
+## 补记二：形状即容器（2026-12-06，ADR 0012 实施）
+
+ADR 0012 落地之后，这张表多出第二个维度：**形状说明模块住在哪个容器里**。
+
+- `withDatabase` 的行是**设备半边**，登记在根容器（`registerDeviceModules`）。它们不依赖 origin：
+  主题、语言、本机库、阅读器自己的选择、编辑器未落盘缓冲的登记表，都是这台设备的事，换后端不动
+  它们。`withContext` 的行是**远端半边**，登记在一个可丢弃的子作用域（GetIt 的 scope，
+  `lib/di/remote_scope.dart`）里；切换时整体释放并按新 origin 重建。
+- **为什么远端半边必须是一个可丢弃的作用域，而不是「重建整个容器」。** 远端半边里的每个带命名
+  空间的 store（ADR 0002）都按 origin 分行：不跟着重建，新后端就会在自己的名下读到旧后端的行。
+  会话、客户端与登录用户也必须跟着走——切换之后屏幕上不能还留着已经失效的账号。反过来，设备半边
+  必须留下：重建整个容器会把本机库和阅读器偏好也换掉，而它们与后端无关。
+- **守卫多了一条。** 一行必须**恰好**有一个形状，且形状要与它的源一致：两行形状会让模块被登记
+  两次（一次在每个容器里），零行形状是「哪次启动都不存在」的功能。
+- **注册表的远端条目现在是可替换的。** `ContentSourceRegistry.replaceRemoteOrigin` 与启动时走的是
+  同一个派生函数（`nowaveContentSource`），所以「来源行印出来的 namespace」与「新 store 写下去的
+  namespace」不会各说各话；设备条目不动。

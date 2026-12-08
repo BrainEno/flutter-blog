@@ -1533,5 +1533,31 @@
   "localImportIssueNewerVersion": "This backup was written by a newer version of the app.",
   "localImportIssueUnknownAlgorithm": "This backup names a checksum format this version cannot read.",
   "localImportIssueMalformed": "A line in the file could not be read, so nothing was imported.",
-  "localImportIssueTooLarge": "That file is larger than this app reads, so it was not opened."
+  "localImportIssueTooLarge": "That file is larger than this app reads, so it was not opened.",
+  "backendSwitchTitle": "Backend",
+  "backendSwitchHint": "This build can talk to the backends its publisher listed. Switching signs you out of the one you are using.",
+  "backendSwitchCurrentBadge": "In use",
+  "backendSwitchOriginsLabel": "Backends this build can use",
+  "backendSwitchMenuLabel": "Switch backend",
+  "backendSwitchMenuHint": "Talk to another backend this build was given.",
+  "backendSwitchConfirmTitle": "Switch backend?",
+  "backendSwitchConfirmMessage": "You will be signed out of {current}, and the app will talk to {target} from now on. Unsaved drafts are written to this device first.",
+  "@backendSwitchConfirmMessage": {
+    "placeholders": {
+      "current": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "backendSwitchConfirmAction": "Switch",
+  "backendSwitchOutcomeSwitched": "The app talks to the backend you chose now. Sign in again to continue.",
+  "backendSwitchOutcomeApplyFailed": "The switch did not happen. You have been signed out of the backend you were using.",
+  "backendSwitchOutcomeBufferNotSaved": "Your unsaved text could not be written to this device, so nothing changed.",
+  "backendSwitchOutcomeSessionNotCleared": "The account could not be signed out, so nothing changed.",
+  "backendSwitchOutcomeNotAllowed": "This build is not allowed to talk to that backend.",
+  "backendSwitchUnavailable": "This build has no backend to switch to.",
+  "backendSwitchAlreadyInUse": "This is the backend the app is talking to now."
 }

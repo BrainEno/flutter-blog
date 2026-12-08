@@ -13,6 +13,7 @@ class NowaveSessionData {
     required this.accessExpiresAt,
     required this.refreshExpiresAt,
     this.refreshTokenSpent = false,
+    this.origin,
   });
 
   final String userId;
@@ -32,6 +33,19 @@ class NowaveSessionData {
   /// until the user signs in again (#101).
   final bool refreshTokenSpent;
 
+  /// The API origin this session belongs to.
+  ///
+  /// ADR 0012: a token must never be sent to a server that did not issue
+  /// it. The record names its origin so a build pointed at a different
+  /// backend can refuse the record instead of restoring it - which is what
+  /// happens today to anyone who installs a build with a different
+  /// `API_BASE_URL` over an older one: the old account's tokens are
+  /// restored and sent to the new server.
+  ///
+  /// Null means "written before origins were recorded". Such a record is
+  /// attributed to the origin that reads it, once, and never travels again.
+  final String? origin;
+
   /// Copy with the fields that change over a session's lifetime.
   NowaveSessionData copyWith({
     String? userId,
@@ -41,6 +55,7 @@ class NowaveSessionData {
     DateTime? accessExpiresAt,
     DateTime? refreshExpiresAt,
     bool? refreshTokenSpent,
+    String? origin,
   }) {
     return NowaveSessionData(
       userId: userId ?? this.userId,
@@ -50,6 +65,7 @@ class NowaveSessionData {
       accessExpiresAt: accessExpiresAt ?? this.accessExpiresAt,
       refreshExpiresAt: refreshExpiresAt ?? this.refreshExpiresAt,
       refreshTokenSpent: refreshTokenSpent ?? this.refreshTokenSpent,
+      origin: origin ?? this.origin,
     );
   }
 
@@ -61,6 +77,7 @@ class NowaveSessionData {
     'accessExpiresAt': accessExpiresAt.toIso8601String(),
     'refreshExpiresAt': refreshExpiresAt.toIso8601String(),
     'refreshTokenSpent': refreshTokenSpent,
+    'origin': origin,
   };
 
   static NowaveSessionData fromJson(Map<String, dynamic> map) =>
@@ -76,6 +93,7 @@ class NowaveSessionData {
             DateTime.tryParse(map['refreshExpiresAt'] as String? ?? '') ??
             DateTime.fromMillisecondsSinceEpoch(0),
         refreshTokenSpent: map['refreshTokenSpent'] as bool? ?? false,
+        origin: map['origin'] as String?,
       );
 }
 

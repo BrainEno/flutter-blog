@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/common/entities/user.dart';
+import 'package:belog/core/content_source/api_origin_allowlist.dart';
+import 'package:belog/core/content_source/content_source_scope.dart';
 import 'package:belog/core/common/widgets/no_wave_action_row.dart';
 import 'package:belog/core/common/widgets/no_wave_avatar.dart';
 import 'package:belog/core/common/widgets/no_wave_menu_group.dart';
@@ -131,9 +133,22 @@ class _ProfileView extends StatelessWidget {
     await context.push<bool>(RoutePaths.profileEditor);
   }
 
+  /// Whether this build may switch backends (ADR 0012).
+  ///
+  /// The allowlist's own answer, read from the container: a build with one
+  /// origin has nothing to choose, so the entry is not offered at all rather
+  /// than offered and then refusing.
+  bool get _canSwitchBackend {
+    if (!GetIt.instance.isRegistered<ApiOriginAllowlist>()) return false;
+    return GetIt.instance<ApiOriginAllowlist>().canSwitch;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    // What the source behind this account can do. The rows below are the
+    // account's own, so a source without one offers none of them (ADR 0003).
+    final capabilities = context.sourceCapabilities;
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.profileTitle),
@@ -236,13 +251,14 @@ class _ProfileView extends StatelessWidget {
                         // Writing is what an account is for here, so it is
                         // the page's one primary action rather than a row
                         // buried among the settings.
-                        NoWaveButton(
-                          key: const Key('profile-write-article'),
-                          label: l10n.editorNewTitle,
-                          icon: Icons.edit_outlined,
-                          expand: true,
-                          onPressed: () => _openEditor(context),
-                        ),
+                        if (capabilities.publish)
+                          NoWaveButton(
+                            key: const Key('profile-write-article'),
+                            label: l10n.editorNewTitle,
+                            icon: Icons.edit_outlined,
+                            expand: true,
+                            onPressed: () => _openEditor(context),
+                          ),
                         // Thirteen destinations in four groups, the ones
                         // with news first: a flat list made the reader scan
                         // every row to find the inbox.
@@ -288,72 +304,87 @@ class _ProfileView extends StatelessWidget {
                         NoWaveMenuGroup(
                           title: l10n.profileGroupLibrary,
                           children: [
-                            NoWaveActionRow(
-                              icon: Icons.article_outlined,
-                              label: l10n.menuMyArticles,
-                              onTap: () => context.push(RoutePaths.myArticles),
-                            ),
-                            NoWaveActionRow(
-                              icon: Icons.cloud_upload_outlined,
-                              label: l10n.publishQueueTitle,
-                              description: l10n.publishQueueMenuHint,
-                              onTap: () =>
-                                  context.push(RoutePaths.publishQueue),
-                            ),
-                            NoWaveActionRow(
-                              icon: Icons.history,
-                              label: l10n.menuReadingHistory,
-                              onTap: () => context.push(RoutePaths.history),
-                            ),
+                            if (capabilities.publish) ...[
+                              NoWaveActionRow(
+                                icon: Icons.article_outlined,
+                                label: l10n.menuMyArticles,
+                                onTap: () => context.push(RoutePaths.myArticles),
+                              ),
+                              NoWaveActionRow(
+                                icon: Icons.cloud_upload_outlined,
+                                label: l10n.publishQueueTitle,
+                                description: l10n.publishQueueMenuHint,
+                                onTap: () =>
+                                    context.push(RoutePaths.publishQueue),
+                              ),
+                            ],
+                            if (capabilities.readingHistory)
+                              NoWaveActionRow(
+                                icon: Icons.history,
+                                label: l10n.menuReadingHistory,
+                                onTap: () => context.push(RoutePaths.history),
+                              ),
                             _EditorialShelfRow(l10n: l10n),
                             _EditorialCatalogueRow(l10n: l10n),
                           ],
                         ),
-                        NoWaveMenuGroup(
-                          title: l10n.profileGroupAccount,
-                          children: [
-                            NoWaveActionRow(
-                              icon: Icons.edit_outlined,
-                              label: l10n.menuEditProfile,
-                              onTap: () => context.push(RoutePaths.editProfile),
-                            ),
-                            NoWaveActionRow(
-                              icon: Icons.alternate_email,
-                              label: l10n.accountEmailTitle,
-                              description: user.email.isEmpty
-                                  ? null
-                                  : user.email,
-                              onTap: () => context.push(RoutePaths.changeEmail),
-                            ),
-                            NoWaveActionRow(
-                              icon: Icons.mark_email_unread_outlined,
-                              label: l10n.emailVerifyTitle,
-                              onTap: () =>
-                                  context.push(RoutePaths.emailVerification),
-                            ),
-                            NoWaveActionRow(
-                              icon: Icons.lock_outline,
-                              label: l10n.menuChangePassword,
-                              onTap: () =>
-                                  context.push(RoutePaths.changePassword),
-                            ),
-                            NoWaveActionRow(
-                              icon: Icons.devices_outlined,
-                              label: l10n.accountSessionsTitle,
-                              onTap: () => context.push(RoutePaths.sessions),
-                            ),
-                            NoWaveActionRow(
-                              icon: Icons.file_download_outlined,
-                              label: l10n.exportMyData,
-                              description: l10n.exportMyDataHint,
-                              onTap: () => _exportData(context, user),
-                            ),
-                          ],
-                        ),
+                        if (capabilities.profile)
+                          NoWaveMenuGroup(
+                            title: l10n.profileGroupAccount,
+                            children: [
+                              NoWaveActionRow(
+                                icon: Icons.edit_outlined,
+                                label: l10n.menuEditProfile,
+                                onTap: () => context.push(RoutePaths.editProfile),
+                              ),
+                              NoWaveActionRow(
+                                icon: Icons.alternate_email,
+                                label: l10n.accountEmailTitle,
+                                description: user.email.isEmpty
+                                    ? null
+                                    : user.email,
+                                onTap: () => context.push(RoutePaths.changeEmail),
+                              ),
+                              NoWaveActionRow(
+                                icon: Icons.mark_email_unread_outlined,
+                                label: l10n.emailVerifyTitle,
+                                onTap: () =>
+                                    context.push(RoutePaths.emailVerification),
+                              ),
+                              NoWaveActionRow(
+                                icon: Icons.lock_outline,
+                                label: l10n.menuChangePassword,
+                                onTap: () =>
+                                    context.push(RoutePaths.changePassword),
+                              ),
+                              NoWaveActionRow(
+                                icon: Icons.devices_outlined,
+                                label: l10n.accountSessionsTitle,
+                                onTap: () => context.push(RoutePaths.sessions),
+                              ),
+                              NoWaveActionRow(
+                                icon: Icons.file_download_outlined,
+                                label: l10n.exportMyData,
+                                description: l10n.exportMyDataHint,
+                                onTap: () => _exportData(context, user),
+                              ),
+                            ],
+                          ),
                         // The last group has no title: the app itself, and
                         // the way out of it.
                         NoWaveMenuGroup(
                           children: [
+                            // The backend switch (ADR 0012), offered only by a
+                            // build that has more than one origin to choose
+                            // from: one origin is not a choice.
+                            if (_canSwitchBackend)
+                              NoWaveActionRow(
+                                icon: Icons.dns_outlined,
+                                label: l10n.backendSwitchMenuLabel,
+                                description: l10n.backendSwitchMenuHint,
+                                onTap: () =>
+                                    context.push(RoutePaths.backendSwitch),
+                              ),
                             NoWaveActionRow(
                               icon: Icons.info_outline,
                               label: l10n.menuAbout,

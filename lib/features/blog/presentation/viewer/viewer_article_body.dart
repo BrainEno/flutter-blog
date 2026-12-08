@@ -1,3 +1,4 @@
+import 'package:belog/core/content_source/content_source_scope.dart';
 import 'package:belog/core/design/components/no_wave_end_mark.dart';
 import 'package:belog/core/design/components/no_wave_notice.dart';
 import 'package:belog/core/design/design_tokens.dart';
@@ -97,6 +98,13 @@ class ViewerArticleBody extends StatelessWidget {
     }
 
     final endMatter = Theme.of(context).colorScheme.surfaceContainer;
+    // What the source of this article can do. A draft has neither: nobody
+    // else can read it yet, so there is nothing to relate or reply to.
+    final capabilities = context.sourceCapabilities;
+    final showComments = capabilities.comments && !blog.isDraft;
+    final showRelated = capabilities.relatedArticles && !blog.isDraft;
+    final showEndMatter = showComments || showRelated;
+    final related = showRelated ? getRelatedArticles : null;
     return CustomScrollView(
       controller: scrollController,
       slivers: [
@@ -204,7 +212,7 @@ class ViewerArticleBody extends StatelessWidget {
         // says "the article is over" more plainly than any rule, and lets
         // the sections inside it drop theirs. A draft has none: nobody else
         // can read it yet, so there is nothing to relate or reply to.
-        if (!blog.isDraft) ...[
+        if (showEndMatter) ...[
           SliverToBoxAdapter(
             child: ColoredBox(
               key: const ValueKey('article-end-matter'),
@@ -225,7 +233,7 @@ class ViewerArticleBody extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (getRelatedArticles case final related?)
+                        if (related case final related?)
                           RelatedArticlesSection(
                             getRelatedArticles: related,
                             slug: blog.id,
@@ -237,12 +245,13 @@ class ViewerArticleBody extends StatelessWidget {
                               extra: article,
                             ),
                           ),
-                        CommentsSection(
-                          slug: blog.id,
-                          onRequestLogin: onRequestLogin,
-                          onOpenAuthor: openAuthor,
-                          articleAuthorId: blog.posterId,
-                        ),
+                        if (showComments)
+                          CommentsSection(
+                            slug: blog.id,
+                            onRequestLogin: onRequestLogin,
+                            onOpenAuthor: openAuthor,
+                            articleAuthorId: blog.posterId,
+                          ),
                       ],
                     ),
                   ),

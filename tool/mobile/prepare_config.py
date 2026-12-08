@@ -17,7 +17,11 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from scripts.validate_config import validate_origin  # noqa: E402
-from tool.release.validate_release import validate_api_base_url, validate_version  # noqa: E402
+from tool.release.validate_release import (  # noqa: E402
+    validate_api_base_url,
+    validate_api_origins,
+    validate_version,
+)
 
 
 def public_origin(value: str, name: str) -> None:
@@ -62,7 +66,7 @@ def main() -> int:
         event = os.environ.get('GITHUB_EVENT_NAME', '')
         if event == 'pull_request':
             # Never upload this config as an installable personal artifact.
-            api, web = 'https://127.0.0.1', ''
+            api, web, origins = 'https://127.0.0.1', '', ''
             target, mode = 'both', 'personal'
             requested = ''
         elif event == 'workflow_dispatch':
@@ -73,6 +77,12 @@ def main() -> int:
             public_origin(api, 'API_BASE_URL')
             if web:
                 public_origin(web, 'WEB_BASE_URL')
+            # The runtime switch allowlist (ADR 0012): the origins this build
+            # may be pointed at. It is checked like the API origin itself, and
+            # it has to name the origin the build starts with.
+            origins = ','.join(
+                validate_api_origins(os.environ.get('PUBLIC_API_ORIGINS', ''), api)
+            )
             target = os.environ.get('INPUT_TARGET', '')
             mode = os.environ.get('INPUT_ANDROID_MODE', '')
             requested = os.environ.get('INPUT_BUILD_NUMBER', '')
@@ -82,7 +92,7 @@ def main() -> int:
             raise ValueError('Only pull-request validation and manual builds are supported.')
         name, number = build_metadata(Path('pubspec.yaml').read_text(),
                                       os.environ.get('GITHUB_RUN_NUMBER', ''), requested)
-        config = {'API_BASE_URL': api, 'WEB_BASE_URL': web}
+        config = {'API_BASE_URL': api, 'WEB_BASE_URL': web, 'API_ORIGINS': origins}
         descriptor = os.open(args.output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(descriptor, 'w', encoding='utf-8') as stream:
             json.dump(config, stream)
@@ -90,7 +100,8 @@ def main() -> int:
         if output:
             with open(output, 'a', encoding='utf-8') as stream:
                 stream.write(f'build_name={name}\nbuild_number={number}\ntarget={target}\nandroid_mode={mode}\n'
-                             f'api_origin={api}\nweb_origin={web}\n')
+                             f'api_origin={api}\nweb_origin={web}\n'
+                             f'api_origins={origins}\n')
         print('Public client configuration and build metadata validated; backend reachability was not tested.')
     except (ValueError, OSError, KeyError) as error:
         print(f'::error::{error}', file=sys.stderr)

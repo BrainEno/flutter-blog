@@ -26,6 +26,12 @@ CocoaPods 以及 Xcode 命令行工具。脚本只检查并使用现有工具，
 地址不要附加 `/api/v1`、路径、查询或
 凭据，客户端会添加 `/api/v1`。模板的 `example.com` 是占位符，不可直接使用。
 
+`API_ORIGINS` 是可选的**运行时切换白名单**（ADR 0012）：逗号分隔的 origin 列表，
+只填发布方审核过的地址。留空表示这个构建只连 `API_BASE_URL` 一个后端，也不显示
+切换入口；填了多个 origin 时，应用内的切换只会在这份列表里选，不会接受自由输入
+（[多来源程序 §三 B.8](multi-source-program.md)）。列表里必须包含 `API_BASE_URL`：
+连自己默认后端都做不到的构建是配置错误，不是模式。
+
 只想跑**纯离线**（本地文章库，不连任何后端）就把这一步整个跳过：`flutter run --debug`
 不带 `--dart-define-from-file`，`API_BASE_URL` 编译期就是空，启动进 `localOnly` 模式
 （ADR 0004）——没有网络客户端、没有会话、没有 no-wave 路由，本地库照常读写。注意

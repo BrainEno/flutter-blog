@@ -81,8 +81,9 @@ lib/
 - **本地存储**：Drift (SQLite) 保存文章缓存、草稿、阅读历史与离线资料；
   会话通常保存在平台安全存储，不可用时可能回退 SQLite。新版草稿按后端、
   账号与文章隔离；旧版无归属草稿保留但不自动展示或分配，导出与降级限制见
-  [旧草稿说明](unclaimed-drafts.md)。阅读历史按用户 ID 去重（不区分
-  后端），退出时尽力清理。
+  [旧草稿说明](unclaimed-drafts.md)。阅读历史按后端、账号与文章去重
+  （`reading_history` 的主键含 `backend` 与 `source`），它本身是设备本地的，
+  但换后端后新后端名下看不到旧后端写的行；退出时尽力清理。
   离线资料按后端和账号隔离；旧版没有归属信息的资料缓存保留但不再展示，
   联网后重新获取。存储失败、已在途写入或系统备份可能使退出清理不完整，
   不承诺物理擦除。
@@ -204,10 +205,10 @@ cubit 各写了一套账号切换守卫。这些都不是不知道约定，而�
 
 | 能力 | 入口符号 | 文件 | 用法 |
 | --- | --- | --- | --- |
-| 分享文章 | `shareArticle` | `lib/core/utils/article_share.dart` | 把文章交给系统分享面板；网页地址、分享文字和摘要用同文件的几个函数。（同文件另有公开名 `articleWebUrl`、`shareArticleText`、`shareSummary`） |
+| 分享文章 | `shareArticle` | `lib/core/utils/article_share.dart` | 把文章交给系统分享面板；网页地址、分享文字和摘要用同文件的几个函数。（同文件另有公开名 `articleWebUrl`、`articleWebUrlFor`、`shareArticleText`、`shareSummary`） |
 | 外部链接唯一出口 | `ArticleResourceOpener` | `lib/core/utils/article_resource_opener.dart` | **唯一**调用 `launchUrl` 的地方；它做白名单判定，页面按返回值说不同的话。（同文件另有公开名 `ArticleResourceLaunch`、`ArticleResourceOutcome`） |
 | 外链白名单 | `resolveArticleResourceUrl` | `lib/core/utils/article_resource_url.dart` | 判定一个地址能不能打开：http(s) 且无凭据，站内相对地址按 `WEB_BASE_URL` 解析。（同文件另有公开名 `isValidArticleResourceUrl`） |
-| 深链解析 | `articleLocationFromDeepLink` | `lib/core/utils/article_deep_link.dart` | 把进来的 URI 解析成路由位置；scheme、host 与网页路径段是同文件的常量。（同文件另有公开名 `initialLocationForRoute`、`kArticleDeepLinkHost`、`kArticleDeepLinkScheme`、`kArticleWebPathSegment`） |
+| 深链解析 | `articleLocationFromDeepLink` | `lib/core/utils/article_deep_link.dart` | 把进来的 URI 解析成路由位置；scheme、host 与网页路径段由内容源声明，同文件的常量是它的别名。（同文件另有公开名 `initialLocationForRoute`、`kArticleDeepLinkHost`、`kArticleDeepLinkScheme`、`kArticleWebPathSegment`、`nowaveArticleLink`） |
 
 ### 网络与重试
 
@@ -250,6 +251,41 @@ cubit 各写了一套账号切换守卫。这些都不是不知道约定，而�
 | --- | --- | --- | --- |
 | 标签与分类浏览 | `TaxonomyArticlesFlow` | `lib/features/blog/presentation/bloc/taxonomy_articles/taxonomy_articles_flow.dart` | 标签与分类共用的分页、去重与状态流程；寻址、失败码和状态文案由各 bloc 自己覆写。 |
 | 账号级计数角标 | `AccountScopedCountCubit` | `lib/core/common/cubits/account_scoped_count_cubit.dart` | 账号维度的未读数徽标基类：身份订阅、账号围栏、单飞守卫、关闭清理只有一份；子类只提供 `readCount(fence)` 并在构造函数末尾调 `start()`。 |
+
+### 内容源与身份
+
+| 能力 | 入口符号 | 文件 | 用法 |
+| --- | --- | --- | --- |
+| 上下文取来源 | `ContentSourceContext` | `lib/core/content_source/content_source_scope.dart` | `BuildContext` 上的来源扩展：当前子树的能力、当前来源、以及按 id 问某个来源；先读最近的作用域，再退回启动来源。 |
+| 上次切换结果 | `lastBackendSwitchOutcome` | `lib/core/content_source/backend_switch_service.dart` | 刚那次切换的结果，给替换掉的那棵树之后的新树看；null 表示没有可报告的事。 |
+| 公开链接形状 | `PublicArticleLink` | `lib/core/content_source/public_article_link.dart` | 一个来源的文章在 app 之外怎么寻址：网页 origin、路径段与自定义 scheme；没有公开页面的来源就没有它。 |
+| 内容源标识 | `ContentSourceId` | `lib/core/content_source/content_source.dart` | 来源的稳定标识（nowave / local）；线上字符串由 `wireName` 给出，不写死枚举序号。 |
+| 写入作用域 | `WriteScope` | `lib/core/content_source/write_scope.dart` | 写入所代表的「代表谁」的令牌；故意是空标记类型，领域层只传递、不读取，由各来源在自己的边界上认领。 |
+| 切换结果 | `BackendSwitchOutcome` | `lib/core/content_source/backend_switch_service.dart` | 一次换后端的结果；除 `switched` 外都表示「什么都没变」。 |
+| 后端白名单 | `ApiOriginAllowlist` | `lib/core/content_source/api_origin_allowlist.dart` | 编译期写死的可切换 origin 列表；运行期切换只能从中选，一个 origin 时不提供切换。 |
+| 命名空间派生 | `contentSourceNamespaceFor` | `lib/core/content_source/content_source.dart` | 来源的行所归属的命名空间；远端来源缺 origin 时抛错，不编一个空命名空间。 |
+| 当前来源 | `activeContentSource` | `lib/core/content_source/content_source_scope.dart` | 当前生效的来源；不在任何作用域里时退回注册表给出的启动来源。 |
+| 当前来源能力 | `activeSourceCapabilities` | `lib/core/content_source/content_source_scope.dart` | 当前来源的能力；连注册表都没有时给「没有能力」，入口因此被隐藏而不是坏掉。 |
+| 待写缓冲条目 | `PendingBufferWriter` | `lib/core/content_source/pending_buffer_writer.dart` | 一份未落盘的文本与它的写盘动作。 |
+| 待写缓冲登记 | `PendingBufferWriters` | `lib/core/content_source/pending_buffer_writer.dart` | 打开中的编辑器登记的未落盘文本；换后端前先把它们写到磁盘上。 |
+| 换后端服务 | `BackendSwitchService` | `lib/core/content_source/backend_switch_service.dart` | 换后端的顺序就是契约：先查白名单，再把未落盘文本写到磁盘，再清会话，最后才换 origin。 |
+| 探活路径 | `kNowaveHealthProbePath` | `lib/core/content_source/content_source.dart` | no-wave API 的探活路径；写在拥有它的来源里，网络层不硬编码某个后端的 URL 布局。 |
+| 文章引用 | `ArticleRef` | `lib/core/content_source/article_ref.dart` | 「哪一篇文章」的唯一答案：一个来源加一个 id；serverId 与 revision 是写入要用的两个facet，不属于身份。 |
+| 文章页路径段 | `kNowaveArticlePathSegment` | `lib/core/content_source/public_article_link.dart` | 公开网页应用放文章页的路径段。 |
+| 本机命名空间 | `localSourceNamespace` | `lib/core/content_source/content_source.dart` | 本机库的行所归属的命名空间；固定值，不随 origin 变化。 |
+| 来源作用域 | `ContentSourceScope` | `lib/core/content_source/content_source_scope.dart` | 把一个来源包在子树外，让 widget 问「我能做什么」而不点名来源。 |
+| 来源描述 | `ContentSource` | `lib/core/content_source/content_source.dart` | 一个来源的完整描述：命名空间、能力、origin、公开链接与探活路径。 |
+| 来源注册表 | `ContentSourceRegistry` | `lib/core/content_source/content_source_registry.dart` | 本次启动有哪些来源的唯一答案；远端条目由 `replaceRemoteOrigin` 替换，来源行与存储层因此不会各说各话。 |
+| 来源状态行 | `ContentSourceStatus` | `lib/core/content_source/content_source_status.dart` | 屏幕上的「内容存在哪里」：哪个来源、有没有远端、远端是谁；只认命名空间，不做可达性判断。 |
+| 来源线名解析 | `contentSourceIdFromWire` | `lib/core/content_source/content_source.dart` | 把线上字符串解析成 `ContentSourceId`；未知名字返回 null，不静默落成第一个枚举值。 |
+| 来源能力声明 | `ContentSourceCapabilities` | `lib/core/content_source/content_source.dart` | 一个来源「能做什么」的声明；UI 按能力渲染，不按来源分支。未被读取的位由守卫测试拦住。 |
+| 深链 host 段 | `kNowaveDeepLinkHost` | `lib/core/content_source/public_article_link.dart` | 自定义 scheme 形式的 host 段：`nowave://article/<id>`。 |
+| 网页 origin 解析 | `parseWebBaseUrl` | `lib/core/content_source/public_article_link.dart` | 解析 `WEB_BASE_URL`；解析不出来不算错误，只是这个来源没有公开页面，分享入口因此隐藏。 |
+| 自定义 scheme | `kNowaveDeepLinkScheme` | `lib/core/content_source/public_article_link.dart` | no-wave 构建在两个平台注册的自定义 scheme。 |
+| 设备身份 | `DeviceIdentity` | `lib/core/common/identity/device_identity.dart` | 设备自己那份账号副本：设备半边的行按它归档；同一个账号重复发布不算变化。 |
+| 账号变化端口 | `AccountChangeListener` | `lib/core/common/identity/device_identity.dart` | 账号变了时被告知的端口；只带身份，不带授权结论。 |
+| 远端命名空间派生 | `nowaveNamespaceFor` | `lib/core/content_source/content_source.dart` | 给定 origin 得出 no-wave 行的命名空间；只有注册表与组合根两处调用，这个窄就是不变式。 |
+| 远端来源派生 | `nowaveContentSource` | `lib/core/content_source/content_source.dart` | no-wave 来源的唯一派生点：命名空间、能力、origin、公开链接与探活路径都出自这里。 |
 
 <!-- module-index:end -->
 

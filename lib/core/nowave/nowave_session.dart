@@ -42,6 +42,7 @@ class NowaveSessionManager
     required NowaveApiClient client,
     required NowaveSessionStore store,
     this.refreshLeadTime = AppDurations.sessionRefreshLead,
+    this.origin,
     DateTime Function() now = DateTime.now,
   }) : _client = client,
        _store = store,
@@ -49,6 +50,15 @@ class NowaveSessionManager
 
   final NowaveApiClient _client;
   final NowaveSessionStore _store;
+
+  /// The API origin this manager's sessions belong to.
+  ///
+  /// ADR 0012: a stored session names the origin that issued it, and a
+  /// record from another origin is refused rather than restored - its tokens
+  /// must never reach a server that did not issue them. Null leaves the
+  /// manager unbound, which is what a test double wants; the production
+  /// manager always names its origin.
+  final String? origin;
 
   /// How far before its expiry the access token is rotated proactively
   /// by [ensureFreshAccess].
@@ -78,6 +88,9 @@ class NowaveSessionManager
 
   NowaveSessionData? _session;
 
+  /// Whether the manager has been released.
+  bool _disposed = false;
+
   @override
   Stream<void> get identityChanges => _identityChanges.stream;
 
@@ -102,10 +115,11 @@ class NowaveSessionManager
   /// access token is validated lazily by the first authenticated request.
   Future<void> restore() async {
     final generation = _generation.advance();
-    _identityChanges.add(null);
+    _addIdentityChange();
     try {
       final restored = await _storeQueue.run(_store.read);
-      if (_generation.isCurrent(generation)) _session = restored;
+      if (!_generation.isCurrent(generation)) return;
+      _session = await _acceptRestored(restored, generation);
     } catch (e, stackTrace) {
       AppLogger.error(
         'restoring the persisted session failed',
@@ -114,6 +128,52 @@ class NowaveSessionManager
       );
       if (_generation.isCurrent(generation)) _session = null;
     }
+  }
+
+  /// Decides what a restored record means for this launch.
+  ///
+  /// Three cases, and the middle one is the bug this closes:
+  ///
+  /// * A record that names this launch's origin is restored.
+  /// * A record that names *another* origin is refused and removed. Its
+  ///   tokens were issued by a server this build does not talk to, and
+  ///   sending them here would hand one backend another's credentials.
+  /// * A record with no origin at all was written before the field
+  ///   existed. It belongs to the origin that reads it - the one migration
+  ///   ADR 0012 allows - and the attribution is written back so the next
+  ///   launch can refuse it.
+  Future<NowaveSessionData?> _acceptRestored(
+    NowaveSessionData? restored,
+    int generation,
+  ) async {
+    if (restored == null) return null;
+    final current = origin;
+    if (current == null) return restored;
+    final bound = restored.origin;
+    if (bound == current) return restored;
+    if (bound == null) {
+      final adopted = restored.copyWith(origin: current);
+      if (!_generation.isCurrent(generation)) return null;
+      _session = adopted;
+      await _persist();
+      AppLogger.debug(
+        'adopted a session written before sessions named their origin',
+      );
+      return adopted;
+    }
+    AppLogger.error(
+      'the stored session belongs to another backend; refusing it',
+    );
+    try {
+      await _storeQueue.run(_store.clear);
+    } catch (e, stackTrace) {
+      AppLogger.error(
+        'removing the session of another backend failed',
+        error: e,
+        stackTrace: stackTrace,
+      );
+    }
+    return null;
   }
 
   /// Stores a fresh token pair from `/auth/login` or `/auth/register`.
@@ -136,8 +196,12 @@ class NowaveSessionManager
       refreshToken: tokens.refreshToken,
       accessExpiresAt: tokens.accessExpiresAt,
       refreshExpiresAt: tokens.refreshExpiresAt,
+      // The record says which backend issued these tokens, so a later launch
+      // against another backend refuses them instead of sending them on
+      // (ADR 0012).
+      origin: origin,
     );
-    _identityChanges.add(null);
+    _addIdentityChange();
     return _persist();
   }
 
@@ -146,7 +210,7 @@ class NowaveSessionManager
     final session = _session;
     if (session == null || session.userId == userId) return;
     _session = session.copyWith(userId: userId);
-    _identityChanges.add(null);
+    _addIdentityChange();
     await _persist();
   }
 
@@ -342,7 +406,7 @@ class NowaveSessionManager
     final hadSession = _session != null;
     final generation = _generation.advance();
     _session = null;
-    _identityChanges.add(null);
+    _addIdentityChange();
     var result = SessionClearResult.failed;
     final store = _store;
     try {
@@ -367,7 +431,7 @@ class NowaveSessionManager
       );
     }
     if (hadSession && _generation.isCurrent(generation) && _session == null) {
-      _status.add(const NowaveAuthSignedOut());
+      _addStatus(const NowaveAuthSignedOut());
     }
     return result;
   }
@@ -379,8 +443,36 @@ class NowaveSessionManager
   void notifySignedIn() {
     final userId = _session?.userId;
     if (userId != null && userId.isNotEmpty) {
-      _status.add(NowaveAuthSignedIn(userId));
+      _addStatus(NowaveAuthSignedIn(userId));
     }
+  }
+
+  /// Releases the manager's streams.
+  ///
+  /// A container that is replaced (a runtime backend switch, ADR 0012) drops
+  /// this manager, and a broadcast controller that outlived it would keep
+  /// the old origin's identity events alive for listeners that are already
+  /// wired to the new container.
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    unawaited(_identityChanges.close());
+    unawaited(_status.close());
+  }
+
+  /// Tells the listeners that the identity changed.
+  ///
+  /// A released manager stays silent: adding to a closed controller throws,
+  /// and the caller that outlives the manager is a leak, not a crash.
+  void _addIdentityChange() {
+    if (_disposed) return;
+    _identityChanges.add(null);
+  }
+
+  /// Broadcasts a sign-in or a sign-out.
+  void _addStatus(NowaveAuthStatus status) {
+    if (_disposed) return;
+    _status.add(status);
   }
 
   /// Writes the current session and reports whether that worked.

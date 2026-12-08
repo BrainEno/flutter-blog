@@ -1,6 +1,8 @@
 import 'package:belog/core/design/components/no_wave_running_head.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
+import 'package:belog/core/content_source/content_source.dart';
+import 'package:belog/core/content_source/content_source_scope.dart';
 import 'package:belog/core/design/components/no_wave_stamp_switcher.dart';
 import 'package:belog/core/l10n/failure_l10n.dart';
 import 'package:belog/core/l10n/l10n.dart';
@@ -64,6 +66,17 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
   Widget _bar(BuildContext context, {required bool headVisible}) {
     final theme = Theme.of(context);
     final rule = theme.dividerTheme.color ?? theme.colorScheme.outlineVariant;
+    // What the source of this article can do, asked as data. The bar does not
+    // know which source it is showing: it asks whether the source may share
+    // an article and whether it may keep one (ADR 0003).
+    final source = context.contentSource;
+    final capabilities =
+        source?.capabilities ?? ContentSourceCapabilities.unrestricted;
+    // The link comes from the source's own public shape, so a source with a
+    // public page of its own shares that page and not another one's.
+    final shareUrl = source == null
+        ? articleWebUrl(blog.id)
+        : articleWebUrlFor(source.publicLink, blog.id);
     return AppBar(
       title: runningHead == null
           ? null
@@ -97,22 +110,24 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
             icon: const Icon(Icons.text_fields),
             onPressed: onTextSize,
           ),
-        // Only share a canonical URL when WEB_BASE_URL is configured, and
-        // never for the viewer's own draft: the public web page would not
-        // exist for the recipient (issue #21, "don't share drafts").
-        if (!blog.isDraft && articleWebUrl(blog.id) != null)
+        // Only share a canonical URL when the source has a public page and
+        // one exists for this article, and never for the viewer's own draft:
+        // the public web page would not exist for the recipient (issue #21,
+        // "don't share drafts").
+        if (capabilities.share && !blog.isDraft && shareUrl != null)
           IconButton(
             tooltip: context.l10n.shareArticleTooltip,
             icon: const Icon(Icons.share_outlined),
             onPressed: () => shareArticle(
               title: blog.title,
               slug: blog.id,
+              link: source?.publicLink,
               // Title, excerpt, canonical URL - what the issue asks the
               // sheet to carry, and nothing that only exists on this device.
               summary: shareSummary(blog.content, maxChars: 120),
             ),
           ),
-        if (!blog.isDraft)
+        if (capabilities.likes && !blog.isDraft)
           BlocConsumer<BlogLikedBloc, BlogLikedState>(
             listener: (context, state) {
               if (state is ToggleBlogLikeFailure) {

@@ -1,5 +1,6 @@
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/common/entities/user.dart';
+import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/entities/reading_stats.dart';
@@ -37,7 +38,11 @@ class _Store implements ReadingHistoryStore {
   Future<void> record({required String userId, required Blog blog}) async {}
 
   @override
-  Future<void> remove({required String userId, required String blogId}) async {
+  Future<void> remove({
+    required String userId,
+    required String blogId,
+    ContentSourceId source = ContentSourceId.nowave,
+  }) async {
     removed.add(blogId);
   }
 
@@ -49,12 +54,14 @@ class _Store implements ReadingHistoryStore {
     required String userId,
     required String blogId,
     required double progress,
+    ContentSourceId source = ContentSourceId.nowave,
   }) async {}
 
   @override
   Future<double?> progressOf({
     required String userId,
     required String blogId,
+    ContentSourceId source = ContentSourceId.nowave,
   }) async => null;
 }
 

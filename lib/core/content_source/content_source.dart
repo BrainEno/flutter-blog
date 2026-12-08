@@ -1,3 +1,4 @@
+import 'package:belog/core/content_source/public_article_link.dart';
 import 'package:belog/core/storage/backend_key.dart';
 
 /// Which store a piece of content came from, and which one a write goes to.
@@ -35,10 +36,24 @@ ContentSourceId? contentSourceIdFromWire(String? value) {
 /// reader is a liability, so `test/unit/core/content_source_guard_test.dart`
 /// fails if a declared capability is never read in `lib/`, and this class does
 /// not grow until the entry it gates lands.
+///
+/// The bits below are the *shared* entry points - the ones every source
+/// could offer. A source that has an entry point of its own (the device
+/// library's own folder tree, say) does not need a bit for it: a bit means
+/// "the common screen may offer this", not "this exists somewhere".
 class ContentSourceCapabilities {
   const ContentSourceCapabilities({
     required this.sessionRestoreAtBoot,
     required this.remoteRoutes,
+    this.comments = false,
+    this.likes = false,
+    this.search = false,
+    this.upload = false,
+    this.share = false,
+    this.readingHistory = false,
+    this.relatedArticles = false,
+    this.profile = false,
+    this.publish = false,
   });
 
   /// A launch has a persisted account whose state must be restored before the
@@ -56,16 +71,96 @@ class ContentSourceCapabilities {
   /// will not always have the same answer.
   final bool remoteRoutes;
 
+  /// The article carries a public conversation: the comment thread below it
+  /// and the drafts a reader has not sent yet.
+  ///
+  /// False means the reader sees no thread at all - not an empty one, which
+  /// would read as "nobody has commented".
+  final bool comments;
+
+  /// The reader can keep an article, and the saved list can show what they
+  /// kept.
+  final bool likes;
+
+  /// The source's articles can be searched from the shared search entry.
+  ///
+  /// This is the *common* search, not a source's own search: the device
+  /// library searches its own rows without asking any backend, and that
+  /// screen does not consult this bit.
+  final bool search;
+
+  /// A picture can be uploaded to the source and referenced from an article
+  /// body.
+  final bool upload;
+
+  /// An article has a public page that can be handed to the share sheet.
+  ///
+  /// False means there is nothing to share: the entry hides rather than
+  /// sharing a link that leads nowhere.
+  final bool share;
+
+  /// The device keeps a reading history for this source's articles.
+  ///
+  /// The history is device-local and per account, so a source without an
+  /// account has nothing to attach one to.
+  final bool readingHistory;
+
+  /// The reader is offered other articles from the same source.
+  final bool relatedArticles;
+
+  /// The source has an account the reader can manage: the profile rows, the
+  /// address, the password and the sessions.
+  ///
+  /// False means the profile shows the app's own rows and nothing that
+  /// belongs to an account that does not exist.
+  final bool profile;
+
+  /// Articles can be published to this source, and the ones that were can be
+  /// listed.
+  final bool publish;
+
   /// Nothing to restore, nothing to navigate to: the source is not wired.
   static const ContentSourceCapabilities none = ContentSourceCapabilities(
     sessionRestoreAtBoot: false,
     remoteRoutes: false,
   );
 
-  /// The no-wave source as it is wired today: a session and a full route tree.
+  /// Every shared entry point is offered.
+  ///
+  /// The answer for a container that has not wired a registry yet - a test, a
+  /// half-built launch. It keeps such a tree behaving the way it did before
+  /// capabilities existed, instead of silently losing its buttons. A wired
+  /// launch always answers from the registry, so this is a fallback and not a
+  /// second opinion: it is reached only when nothing has been decided.
+  static const ContentSourceCapabilities unrestricted =
+      ContentSourceCapabilities(
+        sessionRestoreAtBoot: true,
+        remoteRoutes: true,
+        comments: true,
+        likes: true,
+        search: true,
+        upload: true,
+        share: true,
+        readingHistory: true,
+        relatedArticles: true,
+        profile: true,
+        publish: true,
+      );
+
+  /// The no-wave source as it is wired today: a session, a full route tree
+  /// and every shared entry point the server can answer.
   static const ContentSourceCapabilities nowave = ContentSourceCapabilities(
     sessionRestoreAtBoot: true,
     remoteRoutes: true,
+    comments: true,
+    likes: true,
+    search: true,
+    upload: true,
+    share: true,
+    readingHistory: true,
+    relatedArticles: true,
+    profile: true,
+    publish: true,
   );
 }
 
@@ -76,6 +171,8 @@ class ContentSource {
     required this.namespace,
     required this.capabilities,
     this.origin,
+    this.publicLink,
+    this.probePath,
   });
 
   final ContentSourceId id;
@@ -99,6 +196,20 @@ class ContentSource {
   /// The HTTP origin behind this source, if any. Never contains credentials.
   final Uri? origin;
 
+  /// How this source's articles are addressed outside the app, if they are at
+  /// all. Null for a source whose articles have no public page - the device
+  /// library, for one - and then the share entry is not offered.
+  final PublicArticleLink? publicLink;
+
+  /// The path, relative to the API base, the availability probe asks for.
+  ///
+  /// Declared here because the shape of a backend's URL layout belongs to
+  /// the source that owns it: the network layer used to hard-code no-wave's
+  /// `/api/v1/health`, so every other backend would have been probed at a
+  /// path that does not exist on it. Null or empty probes the configured
+  /// base itself, which is enough to prove the origin answers.
+  final String? probePath;
+
   bool get isRemote => origin != null;
 }
 
@@ -108,6 +219,12 @@ class ContentSource {
 /// keeping the value constant is what makes a reinstall-with-a-different-backend
 /// leave the local rows alone.
 const String localSourceNamespace = 'local';
+
+/// The path the no-wave API answers a reachability probe on.
+///
+/// Declared with the source that owns it, so the network layer never has to
+/// know one backend's URL layout (ADR 0003).
+const String kNowaveHealthProbePath = '/api/v1/health';
 
 /// The namespace the no-wave source stores under, for an origin.
 ///
@@ -120,6 +237,34 @@ const String localSourceNamespace = 'local';
 /// `test/unit/core/content_source_guard_test.dart` keeps closed.
 String nowaveNamespaceFor(Uri origin) =>
     contentSourceNamespaceFor(id: ContentSourceId.nowave, origin: origin);
+
+/// The no-wave source for [apiOrigin].
+///
+/// The one derivation of the remote entry: the namespace its rows are keyed
+/// by, the capabilities the UI reads, the origin itself, the public link and
+/// the probe path all come from here.
+///
+/// It is a function rather than a constructor call in two places on purpose.
+/// A launch builds its registry from it, and a runtime backend switch
+/// (ADR 0012) replaces the remote entry with it - so the namespace the
+/// source line prints, the namespace the new stores write under and the
+/// capabilities the routes read are the same facts, derived once. Two
+/// derivations would be two answers to "which backend is this", and the
+/// answer that matters is the one the rows are filed under.
+ContentSource nowaveContentSource({
+  required Uri apiOrigin,
+  Uri? webBaseUrl,
+}) => ContentSource(
+  id: ContentSourceId.nowave,
+  namespace: contentSourceNamespaceFor(
+    id: ContentSourceId.nowave,
+    origin: apiOrigin,
+  ),
+  capabilities: ContentSourceCapabilities.nowave,
+  origin: apiOrigin,
+  publicLink: PublicArticleLink.nowave(webBaseUrl),
+  probePath: kNowaveHealthProbePath,
+);
 
 /// The namespace a source's rows belong to, given its origin.
 ///
