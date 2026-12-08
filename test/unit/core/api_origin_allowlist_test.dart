@@ -48,6 +48,7 @@ void main() {
       );
 
       expect(allowlist.origins.first, primary);
+      expect(allowlist.origins, [primary, other]);
       expect(allowlist.defaultOrigin, primary);
     });
 

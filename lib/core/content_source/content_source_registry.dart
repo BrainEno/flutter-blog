@@ -51,10 +51,7 @@ class ContentSourceRegistry {
   /// failed with the storage error instead. `AppDatabase.openForLaunch` is what
   /// upholds that, and `docs/sqlite-storage.md` records why the boot path
   /// probes rather than defers.
-  List<ContentSource> get sources => [
-    ?_remote,
-    ..._device,
-  ];
+  List<ContentSource> get sources => [?_remote, ..._device];
 
   /// The remote source of [sources], or null when there is none.
   static ContentSource? _remoteOf(List<ContentSource> sources) {
