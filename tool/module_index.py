@@ -976,13 +976,13 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command in {"verify", "coverage"}:
-        problems = check(root, index)
+        # `coverage` answers one question - which public names the index does
+        # not account for - so it asks the rule that answers it instead of
+        # filtering the whole report by the shape of its sentences.
         if args.command == "coverage":
-            problems = [
-                problem
-                for problem in problems
-                if "does not mention" in problem or "exempt" in problem
-            ]
+            problems = coverage_problems(root, index)
+        else:
+            problems = check(root, index)
         for problem in problems:
             print(problem, file=sys.stderr)
         if problems:

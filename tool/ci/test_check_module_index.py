@@ -28,6 +28,8 @@ something a program can read.
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import subprocess
 import sys
@@ -528,6 +530,52 @@ class IndexRenderingTest(unittest.TestCase):
             ),
             1,
         )
+
+
+class CoverageCommandTest(unittest.TestCase):
+    """The `coverage` command answers one question, and answers it directly."""
+
+    def setUp(self) -> None:
+        self._tmp = TemporaryDirectory()
+        self.fixture = Fixture(Path(self._tmp.name))
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def _run(self) -> tuple[int, str]:
+        errors = io.StringIO()
+        with contextlib.redirect_stderr(errors):
+            status = module_index.main(
+                ["--root", str(self.fixture.root), "coverage"]
+            )
+        return status, errors.getvalue()
+
+    def test_an_unclaimed_public_name_is_reported(self) -> None:
+        self.fixture.write(
+            "lib/core/design/components/no_wave_badge.dart",
+            "/// A badge.\nclass NoWaveBadge extends StatelessWidget {}\n",
+        )
+        status, errors = self._run()
+
+        self.assertEqual(status, 1)
+        self.assertIn("NoWaveBadge", errors)
+
+    def test_an_exempted_name_is_not_reported(self) -> None:
+        self.fixture.write(
+            "lib/core/design/components/no_wave_badge.dart",
+            "/// A badge.\nclass NoWaveBadge extends StatelessWidget {}\n",
+        )
+        self.fixture.exemptions.append(
+            {
+                "symbol": "NoWaveBadge",
+                "file": "lib/core/design/components/no_wave_badge.dart",
+                "reason": "只有一个页面用得到。",
+            }
+        )
+        self.fixture.write_index()
+        status, _errors = self._run()
+
+        self.assertEqual(status, 0)
 
 
 class DartReadingTest(unittest.TestCase):
