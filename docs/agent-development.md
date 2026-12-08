@@ -1,6 +1,6 @@
 # Agent Development Workflow
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ f5269c4
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-08 @ f2b0162c
 
 This document operationalizes the repository instructions in [`AGENTS.md`](../AGENTS.md). It is intended for Hermes and other coding agents that work through GitHub Issues and Pull Requests.
 
@@ -8,8 +8,10 @@ This document operationalizes the repository instructions in [`AGENTS.md`](../AG
 
 1. Fetch the complete GitHub Issue body, comments, acceptance checklist and relevant linked issues/PRs.
 2. Inspect the current default branch, working tree, dependency versions, related tests and platform configuration.
-3. Write a short internal task checklist. Identify prerequisites, files likely to change, migrations, tests and any required owner decision.
-4. If a prerequisite is not merged, do not pretend it exists. Work on another independent issue, or use an explicitly documented stacked PR.
+3. Search the public module index before planning anything that builds: `python3 tool/module_index.py search "<能力>"`. The index is a machine-readable directory of what this repository already has - the shared components, the utilities, the configured values - and the search matches capability names, entry symbols, keywords and usage sentences in Chinese and in English. What it says is what already exists, so a plan that ignores it is a plan to write a second copy.
+4. Write a short internal task checklist. Identify prerequisites, files likely to change, migrations, tests and any required owner decision.
+5. If a prerequisite is not merged, do not pretend it exists. Work on another independent issue, or use an explicitly documented stacked PR.
+6. If the work adds a public module to a shared directory (`lib/core/design/components`, `lib/core/common/widgets`, `lib/core/utils`, `lib/core/config`), add it to `docs/module-index.json` in the same commit and run `python3 tool/module_index.py render`. `tool/ci/check_module_index.py` fails the build when a public name is claimed by nobody, and an exemption has to carry a reason.
 
 ## 2. Implement in a focused branch
 

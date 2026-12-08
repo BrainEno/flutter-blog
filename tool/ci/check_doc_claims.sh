@@ -606,7 +606,17 @@ if index_doc.exists():
             r"\b(?:class|mixin|enum|extension|typedef)\s+" + re.escape(symbol) + r"\b",
             declaration,
         ) or re.search(
-            r"^\s*(?:Future<[^>]*>|[\w<>?,\s]+)\s+" + re.escape(symbol) + r"\s*\(",
+            r"^\s*(?:Future<[^>]*>|[\w<>?,\s]+)\s+" + re.escape(symbol)
+            + r"(?:<[^>]*>)?\s*\(",
+            declaration,
+            re.MULTILINE,
+        ) or re.search(
+            # A constant or a variable: `final GlobalKey<...> name = ...`.
+            # The index may name one - the root messenger key is one - and a
+            # row that points at a constant is as real as a row that points
+            # at a class.
+            r"^\s*(?:const|final|late\s+final|var)\s+"
+            r"(?:[\w<>?,\s]+\s+)?" + re.escape(symbol) + r"\s*=",
             declaration,
             re.MULTILINE,
         )

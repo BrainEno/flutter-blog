@@ -1,6 +1,6 @@
 # 架构与约定
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ 0d4cfa2c
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-08 @ f2b0162c
 
 > 从根 README 移出（#298）。依赖注入按功能拆在 `lib/di/`（#304），组合根是
 > `lib/init_dependencies.dart`。
@@ -109,25 +109,149 @@ cubit 各写了一套账号切换守卫。这些都不是不知道约定，而�
 
 所以这里每行给出：能力 → 入口符号 → 文件 → 一句话用法。
 
+这张表不再是手写的：事实来源是 `docs/module-index.json`，检索入口是
+`python3 tool/module_index.py search "<能力>"`，`tool/ci/check_module_index.py`
+保证 JSON、这张表和代码三者不漂移。改索引要改 JSON，然后运行
+`python3 tool/module_index.py render`；规则、豁免与流程见
+[公共模块索引（可检索清单）](module-index.md)。
+
+<!-- module-index:start -->
+<!-- 由 `tool/module_index.py` 从 `docs/module-index.json` 生成。
+     改 JSON，然后运行 `python3 tool/module_index.py render`；
+     不要手改这张表 - `tool/ci/check_module_index.py` 会比对。 -->
+
+### 按压与反馈
+
 | 能力 | 入口符号 | 文件 | 用法 |
 | --- | --- | --- | --- |
-| 可按压面 | `NoWavePressable` | `lib/core/design/components/no_wave_pressable.dart` | 包住可点内容；自带按下下沉、焦点/悬停洗色。`sink: false` 用于不该缩放的短标签 |
-| 按压时的箭头 | `NoWavePressArrow` | `lib/core/design/components/no_wave_pressable.dart` | 放在可按压行末尾；按下/悬停/聚焦时前移一格 |
-| 骨架屏 | `NoWaveSkeleton` | `lib/core/design/components/no_wave_skeleton.dart` | 加载中的占位块 |
-| 空态 / 错误态 | `NoWaveStatus` | `lib/core/common/widgets/no_wave_status.dart` | 一整页或一块区域的「没有内容 / 出错了」 |
-| 行动行 | `NoWaveActionRow` | `lib/core/common/widgets/no_wave_action_row.dart` | 设置类页面里的一行可点项 |
-| 菜单组 | `NoWaveMenuGroup` | `lib/core/common/widgets/no_wave_menu_group.dart` | 一组带标题的行动行 |
-| 提示条 | `showSnackBar` | `lib/core/utils/show_snackbar.dart` | 唯一的 SnackBar 出口 |
-| 日期格式 | `formatDate` | `lib/core/utils/format_date.dart` | 按 locale 输出日期；不要自己拼 |
-| 搜索防抖 | `SearchDebounce` | `lib/core/utils/search_debounce.dart` | 输入框的防抖；`dispose()` 里释放 |
-| 外部链接 | `ArticleResourceOpener` | `lib/core/utils/article_resource_opener.dart` | **唯一**调用 `launchUrl` 的地方；它做白名单判定，页面按返回值说不同的话 |
-| 失败契约 | `Failure` + `failure_l10n.dart` | `lib/core/error/failures.dart` | 按 `code` / `l10nKey` 本地化；原始异常文本不进 UI |
-| 时长 | `AppDurations` | `lib/core/config/app_durations.dart` | 超时、防抖、自动保存、保留窗口 |
-| 分页与上限 | `AppLimits` | `lib/core/config/app_limits.dart` | 页大小、行数上限、搜索/分页边界 |
-| 路由 | `RoutePaths` | `lib/router/route_paths.dart` | 路径与跳转地址；动态段统一 `Uri.encodeComponent` |
-| 编译期配置 | `AppSecrets` | `lib/core/secrets/` | `API_BASE_URL`、`WEB_BASE_URL` |
-| 账号级计数角标 | `AccountScopedCountCubit` | `lib/core/common/cubits/account_scoped_count_cubit.dart` | 账号维度的未读数徽标基类：身份订阅、账号围栏、单飞守卫、关闭清理只有一份；子类只提供 `readCount(fence)` 并在构造函数末尾调 `start()` |
-| 标签/分类浏览 | `TaxonomyArticlesFlow` | `lib/features/blog/presentation/bloc/taxonomy_articles/taxonomy_articles_flow.dart` | 标签与分类共用的分页、去重与状态流程；寻址、失败码和状态文案由各 bloc 自己覆写 |
+| 下拉刷新 | `NoWaveRefresh` | `lib/core/design/components/no_wave_refresh.dart` | 无 spinner 的下拉刷新；刷新中的状态自己传进去，不要另写一套刷新控件。 |
+| 可按压面 | `NoWavePressable` | `lib/core/design/components/no_wave_pressable.dart` | 包住可点内容；自带按下下沉、焦点/悬停洗色。`sink: false` 用于不该缩放的短标签。（同文件另有公开名 `NoWavePressState`） |
+| 按压时的箭头 | `NoWavePressArrow` | `lib/core/design/components/no_wave_pressable.dart` | 放在可按压行末尾；按下/悬停/聚焦时前移一格。 |
+| 文字链接按钮 | `NoWaveLinkButton` | `lib/core/design/components/no_wave_link_button.dart` | 行内的链接式按钮；不要用 Material 的 `TextButton`，它有自己的圆角和内边距。 |
+
+### 按钮与确认
+
+| 能力 | 入口符号 | 文件 | 用法 |
+| --- | --- | --- | --- |
+| 主次按钮 | `NoWaveButton` | `lib/core/design/components/no_wave_button.dart` | 页面主行动与次行动的按钮；`NoWaveButton.primary` 是纸墨配色的那一种。（同文件另有公开名 `NoWaveButtonVariant`） |
+| 确认对话框 | `showNoWaveConfirmDialog` | `lib/core/design/components/no_wave_confirm_dialog.dart` | 破坏性或不可逆动作的二次确认；不要直接用 `AlertDialog`。 |
+
+### 状态与占位
+
+| 能力 | 入口符号 | 文件 | 用法 |
+| --- | --- | --- | --- |
+| 列表末尾标记 | `NoWaveEndMark` | `lib/core/design/components/no_wave_end_mark.dart` | 列表到底的标记；分页结束用它收尾。 |
+| 加载文案 | `NoWaveLoadingLabel` | `lib/core/design/components/no_wave_loading_label.dart` | 整页或整块的加载文案；不要自己拼「加载中…」。 |
+| 忙碌指示 | `NoWaveBusyMark` | `lib/core/design/components/no_wave_busy_mark.dart` | 按钮或局部区域的转圈指示；整页等待用 `NoWaveLoadingLabel`。 |
+| 提示条 | `NoWaveNotice` | `lib/core/design/components/no_wave_notice.dart` | 页面内的横幅提示；瞬时反馈用 `showSnackBar`。（同文件另有公开名 `NoWaveNoticeTone`） |
+| 空态与错误态 | `NoWaveStatus` | `lib/core/common/widgets/no_wave_status.dart` | 一整页或一块区域的「没有内容 / 出错了」；带可选的行动按钮。 |
+| 角标 | `NoWaveBadge` | `lib/core/design/components/no_wave_badge.dart` | 图标上的小计数；账号维度的未读数用 `AccountScopedCountCubit` 取数。（同文件另有公开名 `NoWaveBadgeTone`） |
+| 骨架屏 | `NoWaveSkeleton` | `lib/core/design/components/no_wave_skeleton.dart` | 加载中的占位块；列表骨架用 `NoWaveSkeletonList`，段落用 `NoWaveSkeletonBlock`。（同文件另有公开名 `NoWaveSkeletonBlock`、`NoWaveSkeletonDivider`、`NoWaveSkeletonLine`、`NoWaveSkeletonList`） |
+
+### 版面与转场
+
+| 能力 | 入口符号 | 文件 | 用法 |
+| --- | --- | --- | --- |
+| 分栏容器 | `NoWaveColumn` | `lib/core/design/components/no_wave_column.dart` | 页面的竖向版面；间距走 `NoWaveSpacing`。 |
+| 列表注记 | `NoWaveListNote` | `lib/core/design/components/no_wave_list_note.dart` | 列表项下面的一行小字说明。 |
+| 区块标题 | `NoWaveSectionHead` | `lib/core/design/components/no_wave_section_head.dart` | 设置类页面的区块标题。 |
+| 区块标题与眉标 | `NoWaveSectionHeading` | `lib/core/common/widgets/no_wave_section_heading.dart` | 长文与详情页的区块标题；上面的眉标用 `NoWaveEyebrow`。（同文件另有公开名 `NoWaveEyebrow`） |
+| 淡入转场 | `NoWaveFadeTransition` | `lib/core/design/components/no_wave_fade_transition.dart` | 淡入淡出的页面转场；时长走 `NoWaveMotion`。 |
+| 页面进入转场 | `NoWaveEntrance` | `lib/core/design/components/no_wave_entrance.dart` | 新页面的入场；淡入淡出用 `NoWaveFadeTransition`。（同文件另有公开名 `NoWaveEntranceScope`、`NoWaveEntranceScopeState`） |
+
+### 导航
+
+| 能力 | 入口符号 | 文件 | 用法 |
+| --- | --- | --- | --- |
+| 印记切换器 | `NoWaveStampSwitcher` | `lib/core/design/components/no_wave_stamp_switcher.dart` | 两三个互斥选项之间的切换（像邮戳那样盖上去）。 |
+| 应用字标 | `NoWaveWordmark` | `lib/core/common/widgets/no_wave_wordmark.dart` | 应用名字的字标；品牌资源在 `tool/brand`。 |
+| 底部标签栏 | `NoWaveTabBar` | `lib/core/design/components/no_wave_tab_bar.dart` | 底栏；每个目的地用 `NoWaveTabDestination` 描述。（同文件另有公开名 `NoWaveTabDestination`） |
+| 整页报头 | `NoWaveMasthead` | `lib/core/common/widgets/no_wave_masthead.dart` | 整页顶部的报头；页内窄条用 `NoWaveRunningHead`。 |
+| 滑动标签页 | `NoWaveSlidingTabs` | `lib/core/design/components/no_wave_sliding_tabs.dart` | 可滑动的分段标签；每个标签用 `NoWaveSlidingTab` 描述。（同文件另有公开名 `NoWaveSlidingTab`） |
+| 返回顶部 | `NoWaveReturnToTop` | `lib/core/design/components/no_wave_return_to_top.dart` | 长列表滚到底后出现的回到顶部；出现与否由 `NoWaveReturnToTopState` 决定。（同文件另有公开名 `NoWaveReturnToTopState`） |
+| 阅读进度 | `NoWaveReadingProgress` | `lib/core/design/components/no_wave_reading_progress.dart` | 正文页顶部的阅读进度线。 |
+| 页内报头 | `NoWaveRunningHead` | `lib/core/design/components/no_wave_running_head.dart` | 正文页顶部的窄条；整页的报头用 `NoWaveMasthead`。 |
+
+### 通用控件
+
+| 能力 | 入口符号 | 文件 | 用法 |
+| --- | --- | --- | --- |
+| 主题切换按钮 | `ThemeToggleButton` | `lib/core/common/widgets/theme_toggle_button.dart` | 切换纸墨主题的按钮；主题状态由 `AppThemeModePresentation` 读出。 |
+| 头像 | `NoWaveAvatar` | `lib/core/common/widgets/no_wave_avatar.dart` | 圆形头像与占位；图片地址用 `resolveAvatarUrl` 解析。 |
+| 菜单组 | `NoWaveMenuGroup` | `lib/core/common/widgets/no_wave_menu_group.dart` | 一组带标题的行动行。 |
+| 行动行 | `NoWaveActionRow` | `lib/core/common/widgets/no_wave_action_row.dart` | 设置类页面里的一行可点项；一组行动行用 `NoWaveMenuGroup`。 |
+| 语言菜单按钮 | `LanguageMenuButton` | `lib/core/common/widgets/language_menu_button.dart` | 切换界面语言的按钮；标签文案用同文件的 `languageLabel`。（同文件另有公开名 `languageLabel`） |
+
+### 反馈出口
+
+| 能力 | 入口符号 | 文件 | 用法 |
+| --- | --- | --- | --- |
+| 全局提示条宿主 | `rootScaffoldMessengerKey` | `lib/core/utils/global_snackbar.dart` | 挂在 `MaterialApp.router` 上的根 messenger key；页面级反馈仍走 `showSnackBar`。 |
+| 提示条出口 | `showSnackBar` | `lib/core/utils/show_snackbar.dart` | 唯一的 SnackBar 出口；页面不要直接调 `ScaffoldMessenger.of(context).showSnackBar`。（同文件另有公开名 `NoWaveSnackBarContent`） |
+
+### 格式化与工具
+
+| 能力 | 入口符号 | 文件 | 用法 |
+| --- | --- | --- | --- |
+| 图片选择 | `pickImage` | `lib/core/utils/pick_image.dart` | 从相册选图；失败抛 `PickImageException`，成功给出 `PickedImage`。（同文件另有公开名 `PickImageException`、`PickedImage`） |
+| 头像地址 | `resolveAvatarUrl` | `lib/core/utils/avatar_url.dart` | 把服务端给的相对或绝对头像地址解析成可显示的 URL；不猜 API origin。 |
+| 搜索防抖 | `SearchDebounce` | `lib/core/utils/search_debounce.dart` | 输入框的防抖；`dispose()` 里释放。 |
+| 日期与数字格式 | `formatDate` | `lib/core/utils/format_date.dart` | 按 locale 输出日期；不要自己拼。同文件还有相对时间、百分比和数字的写法。（同文件另有公开名 `formatDateline`、`formatNumber`、`formatPercent`、`formatRecent`、`formatWeekdayShort`） |
+| 稳定哈希 | `stableHash32` | `lib/core/utils/stable_hash.dart` | 跨次运行一致的 32 位哈希；缓存键、去重都用它，别用 `Object.hash`。 |
+| 预计阅读时长 | `calculateReadingTime` | `lib/core/utils/calculate_reading_time.dart` | 由正文算出预计阅读时长；不要在页面里另算一套字数/速度。 |
+
+### 链接与分享
+
+| 能力 | 入口符号 | 文件 | 用法 |
+| --- | --- | --- | --- |
+| 分享文章 | `shareArticle` | `lib/core/utils/article_share.dart` | 把文章交给系统分享面板；网页地址、分享文字和摘要用同文件的几个函数。（同文件另有公开名 `articleWebUrl`、`shareArticleText`、`shareSummary`） |
+| 外部链接唯一出口 | `ArticleResourceOpener` | `lib/core/utils/article_resource_opener.dart` | **唯一**调用 `launchUrl` 的地方；它做白名单判定，页面按返回值说不同的话。（同文件另有公开名 `ArticleResourceLaunch`、`ArticleResourceOutcome`） |
+| 外链白名单 | `resolveArticleResourceUrl` | `lib/core/utils/article_resource_url.dart` | 判定一个地址能不能打开：http(s) 且无凭据，站内相对地址按 `WEB_BASE_URL` 解析。（同文件另有公开名 `isValidArticleResourceUrl`） |
+| 深链解析 | `articleLocationFromDeepLink` | `lib/core/utils/article_deep_link.dart` | 把进来的 URI 解析成路由位置；scheme、host 与网页路径段是同文件的常量。（同文件另有公开名 `initialLocationForRoute`、`kArticleDeepLinkHost`、`kArticleDeepLinkScheme`、`kArticleWebPathSegment`） |
+
+### 网络与重试
+
+| 能力 | 入口符号 | 文件 | 用法 |
+| --- | --- | --- | --- |
+| 连接中断重试 | `retryOnConnectionClosed` | `lib/core/utils/retry_on_connection_closed.dart` | 连接在响应前断掉时的指数退避重试；退避时长走 `AppDurations`。 |
+
+### 诊断
+
+| 能力 | 入口符号 | 文件 | 用法 |
+| --- | --- | --- | --- |
+| 日志 | `AppLogger` | `lib/core/utils/app_logger.dart` | 开发期日志与内存诊断缓冲；不要把令牌、邮箱、密码或正文写进去。 |
+| 诊断导出正文 | `composeDiagnosticsExport` | `lib/core/utils/diagnostics_report.dart` | 拼出导出的纯文本；脱敏、条数上限与格式标签都在同文件。（同文件另有公开名 `describeDiagnosticsWindow`、`kDiagnosticsExportFormat`、`kDiagnosticsExportMaxEntries`、`redactDiagnosticsText`） |
+| 诊断抬头 | `buildDiagnosticsHeader` | `lib/core/utils/diagnostics_header.dart` | 导出文件抬头：版本、构建、平台、语言与 API origin。 |
+| 诊断文件导出 | `DiagnosticsFileExporter` | `lib/core/utils/diagnostics_file_export.dart` | 把诊断正文写成文件并交给系统分享；导出动作的结果用 `DiagnosticsExportAction` 区分。（同文件另有公开名 `DiagnosticsExportAction`、`DiagnosticsFileSharer`） |
+| 诊断缓冲 | `DiagnosticsBuffer` | `lib/core/utils/diagnostics_buffer.dart` | 有界的进程内诊断记录；只留类别、状态码、路径和耗时，不留正文。（同文件另有公开名 `DiagnosticsEntry`） |
+
+### 配置与常量
+
+| 能力 | 入口符号 | 文件 | 用法 |
+| --- | --- | --- | --- |
+| 分页与上限 | `AppLimits` | `lib/core/config/app_limits.dart` | 页大小、行数上限、搜索/分页边界的唯一来源；页面里不写数字。 |
+| 时长 | `AppDurations` | `lib/core/config/app_durations.dart` | 超时、防抖、自动保存、保留窗口的唯一来源。 |
+| 编译期配置 | `AppSecrets` | `lib/core/secrets/app_secrets.dart` | `API_BASE_URL`、`WEB_BASE_URL`；编译期注入，不要在运行时猜。 |
+| 路由路径 | `RoutePaths` | `lib/router/route_paths.dart` | 路径与跳转地址；动态段统一 `Uri.encodeComponent`。路径段常量在 `RouteSegments`。 |
+| 透明度档位 | `NoWaveOpacity` | `lib/core/design/design_tokens.dart` | 页面用到的透明度只从这里取；写 `withAlpha(0.5)` 这样的字面量就是重复实现。其余令牌见设计系统文档。 |
+
+### 契约与本地化
+
+| 能力 | 入口符号 | 文件 | 用法 |
+| --- | --- | --- | --- |
+| 失败契约 | `Failure` | `lib/core/error/failures.dart` | 按 `code` / `l10nKey` 本地化；原始异常文本不进 UI。分类见 `FailureKind`。 |
+| 失败文案 | `localizedFailure` | `lib/core/l10n/failure_l10n.dart` | 把稳定 failure code 翻成本地化文案；没有对应文案时用 `localizedFailureOr` 的兜底。（同文件另有公开名 `localizedFailureOr`） |
+| 标签本地化 | `localizedTag` | `lib/core/l10n/tag_l10n.dart` | 把服务端的标签值翻成本地化名字；内置标签在同文件里。 |
+| 界面语言 | `ContextL10n` | `lib/core/l10n/l10n.dart` | 页面读本地化字符串的入口；当前 locale 用 `resolveAppLocale` 解析。（同文件另有公开名 `resolveAppLocale`） |
+
+### 共享流程
+
+| 能力 | 入口符号 | 文件 | 用法 |
+| --- | --- | --- | --- |
+| 标签与分类浏览 | `TaxonomyArticlesFlow` | `lib/features/blog/presentation/bloc/taxonomy_articles/taxonomy_articles_flow.dart` | 标签与分类共用的分页、去重与状态流程；寻址、失败码和状态文案由各 bloc 自己覆写。 |
+| 账号级计数角标 | `AccountScopedCountCubit` | `lib/core/common/cubits/account_scoped_count_cubit.dart` | 账号维度的未读数徽标基类：身份订阅、账号围栏、单飞守卫、关闭清理只有一份；子类只提供 `readCount(fence)` 并在构造函数末尾调 `start()`。 |
+
+<!-- module-index:end -->
 
 设计令牌（`NoWaveSpacing` / `NoWaveSizes` / `NoWaveRadius` / `NoWaveOpacity` /
 `NoWaveIconSize` / `NoWaveStroke` / `NoWaveMotion`）在

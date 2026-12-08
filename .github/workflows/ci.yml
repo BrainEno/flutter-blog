@@ -42,6 +42,16 @@ jobs:
       # it still bites (docs/ci-observability.md).
       - name: Check CI tooling self-consistency
         run: python3 tool/ci/check_ci_tooling.py
+      - name: Check the public module index
+        # The index answers "does this repository already have that?", and an
+        # index that answers wrongly is worse than none: a row pointing at a
+        # symbol that no longer exists sends the reader looking and lets them
+        # conclude the capability was never built. The JSON is the source of
+        # truth, the tables in the documents are rendered from it, and this
+        # gate is what says the three of them still agree - including the rule
+        # that a new public module in a shared directory has to be written
+        # down (#444).
+        run: python3 tool/ci/check_module_index.py --root .
       - name: Check Dart import graph
         # The import graph is the one thing `flutter analyze` does not tell
         # you: it reports an unused import, but two files that import each
