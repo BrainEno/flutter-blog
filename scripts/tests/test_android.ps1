@@ -22,7 +22,10 @@ function Run-Subject([string[]]$ExtraArguments, [string]$ConfigPath = $config) {
     $oldPreference = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
-        $output = (& $engine -NoLogo -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'scripts/run_android.ps1') -Config $ConfigPath -BootTimeoutSeconds 4 @ExtraArguments 2>&1 | Out-String)
+        # -Width 4096 so the captured text is never wrapped: an assertion that
+        # looks for a phrase in the script's own message must not depend on
+        # where the console happened to break the line.
+        $output = (& $engine -NoLogo -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'scripts/run_android.ps1') -Config $ConfigPath -BootTimeoutSeconds 4 @ExtraArguments 2>&1 | Out-String -Width 4096)
         return @{ ExitCode = $LASTEXITCODE; Output = $output }
     } finally { $ErrorActionPreference = $oldPreference }
 }
