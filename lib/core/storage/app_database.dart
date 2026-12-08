@@ -468,18 +468,27 @@ class AppDatabase extends GeneratedDatabase {
         // rebuilt because the column has to be part of the key, and the rows
         // are copied rather than dropped - the history is the one table here
         // that cannot be re-fetched.
-        await customStatement('DROP INDEX IF EXISTS reading_history_by_user');
-        await customStatement(
-          'ALTER TABLE reading_history RENAME TO reading_history_v23',
-        );
-        await _createScopedReadingHistory();
-        await customStatement(
-          "INSERT OR IGNORE INTO reading_history(backend, source, user_id, "
-          "blog_id, title, poster_name, image_url, read_at, progress) "
-          "SELECT backend, 'nowave', user_id, blog_id, title, poster_name, "
-          "image_url, read_at, progress FROM reading_history_v23",
-        );
-        await customStatement('DROP TABLE reading_history_v23');
+        if (await _tableExists('reading_history')) {
+          await customStatement('DROP INDEX IF EXISTS reading_history_by_user');
+          await customStatement(
+            'ALTER TABLE reading_history RENAME TO reading_history_v23',
+          );
+          await _createScopedReadingHistory();
+          await customStatement(
+            "INSERT OR IGNORE INTO reading_history(backend, source, user_id, "
+            "blog_id, title, poster_name, image_url, read_at, progress) "
+            "SELECT backend, 'nowave', user_id, blog_id, title, poster_name, "
+            "image_url, read_at, progress FROM reading_history_v23",
+          );
+          await customStatement('DROP TABLE reading_history_v23');
+        } else {
+          // A file that claims v23 but carries no history table at all: there
+          // is nothing to make source-aware, so the current shape is created -
+          // the same move the v19 step makes when the table is missing. A
+          // rename would have thrown "no such table" here and taken the whole
+          // open down with it.
+          await _createScopedReadingHistory();
+        }
       }
       await _stampUserVersion();
     }),

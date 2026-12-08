@@ -15,12 +15,14 @@ class _Store implements NowaveSessionStore {
 
   NowaveSessionData? stored;
   int clears = 0;
+  int writes = 0;
 
   @override
   Future<NowaveSessionData?> read() async => stored;
 
   @override
   Future<void> write(NowaveSessionData session) async {
+    writes++;
     stored = session;
   }
 
@@ -76,7 +78,11 @@ void main() {
 
     expect(manager.currentSession, isNotNull);
     expect(manager.activeUserId, 'u1');
-    expect(store.stored, isNull);
+    // The record names this origin, so it is kept - a foreign record is
+    // removed, this one is not - and it is not rewritten either.
+    expect(store.clears, isZero);
+    expect(store.writes, isZero);
+    expect(store.stored?.origin, current);
   });
 
   test(

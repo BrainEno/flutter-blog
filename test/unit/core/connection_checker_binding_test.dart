@@ -14,6 +14,9 @@ void main() {
       final requests = <http.Request>[];
       final checker = ApiConnectionChecker(
         Uri.parse(origin),
+        // The probe path belongs to the source, not to this layer: the
+        // no-wave source declares `/api/v1/health`.
+        probePath: '/api/v1/health',
         clientFactory: () => MockClient((request) async {
           requests.add(request);
           return http.Response('{"ok":true}', 200);
@@ -37,6 +40,7 @@ void main() {
     final requests = <http.Request>[];
     final checker = ApiConnectionChecker(
       Uri.parse('https://blog.example.invalid'),
+      probePath: '/api/v1/health',
       clientFactory: () => MockClient((request) async {
         requests.add(request);
         return http.Response('', 200);
