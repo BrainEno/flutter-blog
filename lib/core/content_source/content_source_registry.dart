@@ -52,7 +52,7 @@ class ContentSourceRegistry {
   /// upholds that, and `docs/sqlite-storage.md` records why the boot path
   /// probes rather than defers.
   List<ContentSource> get sources => [
-    if (_remote != null) _remote!,
+    ?_remote,
     ..._device,
   ];
 

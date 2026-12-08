@@ -183,8 +183,6 @@ void main() {
     );
 
     test('a text that could not be saved stops the switch', () async {
-      final store = _MemorySessionStore();
-      final manager = _manager(store, origin: _primary.toString());
       final applied = <Uri>[];
 
       final switcher = BackendSwitchService(

@@ -47,9 +47,8 @@ class PublicArticleLink {
   /// [webBaseUrl] may be null: the custom scheme is registered by the
   /// platform and works without a web deployment, but without a web origin
   /// there is no public page to share.
-  const PublicArticleLink.nowave(Uri? webBaseUrl)
-    : webBaseUrl = webBaseUrl,
-      pathSegment = kNowaveArticlePathSegment,
+  const PublicArticleLink.nowave(this.webBaseUrl)
+    : pathSegment = kNowaveArticlePathSegment,
       deepLinkScheme = kNowaveDeepLinkScheme,
       deepLinkHost = kNowaveDeepLinkHost;
 
