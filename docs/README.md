@@ -1,6 +1,6 @@
 # 文档索引
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-08 @ b2b7a601
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-08 @ f2b0162c
 
 以当前源码和 GitHub issue/PR 状态为准。审计文件固定在所列快照，不是自动更新
 的部署或生产验收报告；未合并 PR 不代表主线功能。根 [README](../README.md)
