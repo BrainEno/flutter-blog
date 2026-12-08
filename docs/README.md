@@ -1,6 +1,6 @@
 # 文档索引
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ 274cdf74
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-08 @ b2b7a601
 
 以当前源码和 GitHub issue/PR 状态为准。审计文件固定在所列快照，不是自动更新
 的部署或生产验收报告；未合并 PR 不代表主线功能。根 [README](../README.md)
@@ -72,8 +72,11 @@
 
 ## 架构、编辑器与后端集成
 
-- [架构与约定](architecture.md)（contract，最后核对 2026-12-06）：目录分层、数据流、正文模型、Failure 契约、本地存储、
+- [架构与约定](architecture.md)（contract，最后核对 2026-12-08）：目录分层、数据流、正文模型、Failure 契约、本地存储、
   首页离线范围、图片/媒体约定，以及**公共模块索引**（已有能力 → 入口符号 → 文件）；依赖注入模块在 `lib/di/`。
+
+- [公共模块索引（可检索清单）](module-index.md)（contract，最后核对 2026-12-08）：机器可读目录 `docs/module-index.json`、
+  检索入口 `python3 tool/module_index.py search`、覆盖规则与豁免流程，以及按文件查看的公开名清单。
 
 - [冷启动与墨色幕布](startup.md)（contract，最后核对 2026-12-03）：`main` 之后不再 await 的启动顺序、幕布时序与
   原生静态启动图的边界。
@@ -93,9 +96,9 @@
 
 ## 工程与质量门禁
 
-- [Agent 开发流程](agent-development.md)（contract，最后核对 2026-12-06）
+- [Agent 开发流程](agent-development.md)（contract，最后核对 2026-12-08）
   验证与 PR 证据；会话平台若限定工作分支，应遵守该更高优先级的约束。
-- [CI 可观测性](ci-observability.md)（contract，最后核对 2026-12-07）：失败证据与构建诊断。
+- [CI 可观测性](ci-observability.md)（contract，最后核对 2026-12-08）：失败证据与构建诊断。
 - [人设巡检与 AI 真机测试员](agent-testers.md)（contract，最后核对 2026-11-19）：mobile-agent-testers 式的 6 人设 ×
   17 界面巡检（布局、点击区域、名称、对比度、截断、漏翻），以及手动跑真机代理的步骤。
 - [路线图](roadmap.md)（contract，最后核对 2026-11-19）：已落地阶段与重点修复（开放工作以 issue 列表为准）。

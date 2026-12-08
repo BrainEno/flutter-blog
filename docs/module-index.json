@@ -1,0 +1,676 @@
+{
+  "schema": 1,
+  "description": "公共模块索引：能力 → 入口符号 → 文件 → 用法。这份 JSON 是唯一的事实来源；docs/architecture.md 的「公共模块索引」一节和 docs/module-index.md 的按文件清单都由它渲染。",
+  "scanned_directories": [
+    "lib/core/design/components",
+    "lib/core/common/widgets",
+    "lib/core/utils",
+    "lib/core/config"
+  ],
+  "group_order": [
+    "按压与反馈",
+    "按钮与确认",
+    "状态与占位",
+    "版面与转场",
+    "导航",
+    "通用控件",
+    "反馈出口",
+    "格式化与工具",
+    "链接与分享",
+    "网络与重试",
+    "诊断",
+    "配置与常量",
+    "契约与本地化",
+    "共享流程"
+  ],
+  "entries": [
+    {
+      "capability": "可按压面",
+      "symbol": "NoWavePressable",
+      "file": "lib/core/design/components/no_wave_pressable.dart",
+      "group": "按压与反馈",
+      "kind": "widget",
+      "usage": "包住可点内容；自带按下下沉、焦点/悬停洗色。`sink: false` 用于不该缩放的短标签。",
+      "keywords": ["pressable", "pressed", "tap", "touch", "按压", "点击区", "焦点"],
+      "related": ["NoWavePressState"]
+    },
+    {
+      "capability": "下拉刷新",
+      "symbol": "NoWaveRefresh",
+      "file": "lib/core/design/components/no_wave_refresh.dart",
+      "group": "按压与反馈",
+      "kind": "widget",
+      "usage": "无 spinner 的下拉刷新；刷新中的状态自己传进去，不要另写一套刷新控件。",
+      "keywords": ["refresh", "pull to refresh", "刷新", "下拉"],
+      "related": []
+    },
+    {
+      "capability": "按压时的箭头",
+      "symbol": "NoWavePressArrow",
+      "file": "lib/core/design/components/no_wave_pressable.dart",
+      "group": "按压与反馈",
+      "kind": "widget",
+      "usage": "放在可按压行末尾；按下/悬停/聚焦时前移一格。",
+      "keywords": ["arrow", "chevron", "箭头", "前移"],
+      "related": []
+    },
+    {
+      "capability": "文字链接按钮",
+      "symbol": "NoWaveLinkButton",
+      "file": "lib/core/design/components/no_wave_link_button.dart",
+      "group": "按压与反馈",
+      "kind": "widget",
+      "usage": "行内的链接式按钮；不要用 Material 的 `TextButton`，它有自己的圆角和内边距。",
+      "keywords": ["link", "text button", "链接", "文字按钮"],
+      "related": []
+    },
+    {
+      "capability": "主次按钮",
+      "symbol": "NoWaveButton",
+      "file": "lib/core/design/components/no_wave_button.dart",
+      "group": "按钮与确认",
+      "kind": "widget",
+      "usage": "页面主行动与次行动的按钮；`NoWaveButton.primary` 是纸墨配色的那一种。",
+      "keywords": ["button", "filled", "primary", "按钮", "主行动"],
+      "related": ["NoWaveButtonVariant"]
+    },
+    {
+      "capability": "确认对话框",
+      "symbol": "showNoWaveConfirmDialog",
+      "file": "lib/core/design/components/no_wave_confirm_dialog.dart",
+      "group": "按钮与确认",
+      "kind": "helper",
+      "usage": "破坏性或不可逆动作的二次确认；不要直接用 `AlertDialog`。",
+      "keywords": ["dialog", "confirm", "确认", "二次确认", "危险操作"],
+      "related": []
+    },
+    {
+      "capability": "空态与错误态",
+      "symbol": "NoWaveStatus",
+      "file": "lib/core/common/widgets/no_wave_status.dart",
+      "group": "状态与占位",
+      "kind": "widget",
+      "usage": "一整页或一块区域的「没有内容 / 出错了」；带可选的行动按钮。",
+      "keywords": ["empty", "error state", "status", "空态", "错误态", "没有内容"],
+      "related": []
+    },
+    {
+      "capability": "骨架屏",
+      "symbol": "NoWaveSkeleton",
+      "file": "lib/core/design/components/no_wave_skeleton.dart",
+      "group": "状态与占位",
+      "kind": "widget",
+      "usage": "加载中的占位块；列表骨架用 `NoWaveSkeletonList`，段落用 `NoWaveSkeletonBlock`。",
+      "keywords": ["skeleton", "placeholder", "loading", "骨架", "占位", "加载中"],
+      "related": [
+        "NoWaveSkeletonBlock",
+        "NoWaveSkeletonDivider",
+        "NoWaveSkeletonLine",
+        "NoWaveSkeletonList"
+      ]
+    },
+    {
+      "capability": "忙碌指示",
+      "symbol": "NoWaveBusyMark",
+      "file": "lib/core/design/components/no_wave_busy_mark.dart",
+      "group": "状态与占位",
+      "kind": "widget",
+      "usage": "按钮或局部区域的转圈指示；整页等待用 `NoWaveLoadingLabel`。",
+      "keywords": ["busy", "spinner", "progress", "忙碌", "转圈"],
+      "related": []
+    },
+    {
+      "capability": "加载文案",
+      "symbol": "NoWaveLoadingLabel",
+      "file": "lib/core/design/components/no_wave_loading_label.dart",
+      "group": "状态与占位",
+      "kind": "widget",
+      "usage": "整页或整块的加载文案；不要自己拼「加载中…」。",
+      "keywords": ["loading label", "加载中", "文案"],
+      "related": []
+    },
+    {
+      "capability": "列表末尾标记",
+      "symbol": "NoWaveEndMark",
+      "file": "lib/core/design/components/no_wave_end_mark.dart",
+      "group": "状态与占位",
+      "kind": "widget",
+      "usage": "列表到底的标记；分页结束用它收尾。",
+      "keywords": ["end mark", "footer", "末尾", "到底了"],
+      "related": []
+    },
+    {
+      "capability": "提示条",
+      "symbol": "NoWaveNotice",
+      "file": "lib/core/design/components/no_wave_notice.dart",
+      "group": "状态与占位",
+      "kind": "widget",
+      "usage": "页面内的横幅提示；瞬时反馈用 `showSnackBar`。",
+      "keywords": ["notice", "banner", "提示条", "横幅"],
+      "related": ["NoWaveNoticeTone"]
+    },
+    {
+      "capability": "角标",
+      "symbol": "NoWaveBadge",
+      "file": "lib/core/design/components/no_wave_badge.dart",
+      "group": "状态与占位",
+      "kind": "widget",
+      "usage": "图标上的小计数；账号维度的未读数用 `AccountScopedCountCubit` 取数。",
+      "keywords": ["badge", "counter", "角标", "未读", "徽标"],
+      "related": ["NoWaveBadgeTone"]
+    },
+    {
+      "capability": "分栏容器",
+      "symbol": "NoWaveColumn",
+      "file": "lib/core/design/components/no_wave_column.dart",
+      "group": "版面与转场",
+      "kind": "widget",
+      "usage": "页面的竖向版面；间距走 `NoWaveSpacing`。",
+      "keywords": ["column", "layout", "分栏", "版面", "间距"],
+      "related": []
+    },
+    {
+      "capability": "区块标题",
+      "symbol": "NoWaveSectionHead",
+      "file": "lib/core/design/components/no_wave_section_head.dart",
+      "group": "版面与转场",
+      "kind": "widget",
+      "usage": "设置类页面的区块标题。",
+      "keywords": ["section head", "标题", "区块"],
+      "related": []
+    },
+    {
+      "capability": "区块标题与眉标",
+      "symbol": "NoWaveSectionHeading",
+      "file": "lib/core/common/widgets/no_wave_section_heading.dart",
+      "group": "版面与转场",
+      "kind": "widget",
+      "usage": "长文与详情页的区块标题；上面的眉标用 `NoWaveEyebrow`。",
+      "keywords": ["heading", "eyebrow", "标题", "眉标"],
+      "related": ["NoWaveEyebrow"]
+    },
+    {
+      "capability": "列表注记",
+      "symbol": "NoWaveListNote",
+      "file": "lib/core/design/components/no_wave_list_note.dart",
+      "group": "版面与转场",
+      "kind": "widget",
+      "usage": "列表项下面的一行小字说明。",
+      "keywords": ["note", "caption", "注记", "小字"],
+      "related": []
+    },
+    {
+      "capability": "页面进入转场",
+      "symbol": "NoWaveEntrance",
+      "file": "lib/core/design/components/no_wave_entrance.dart",
+      "group": "版面与转场",
+      "kind": "widget",
+      "usage": "新页面的入场；淡入淡出用 `NoWaveFadeTransition`。",
+      "keywords": ["entrance", "transition", "入场", "转场"],
+      "related": ["NoWaveEntranceScope", "NoWaveEntranceScopeState"]
+    },
+    {
+      "capability": "淡入转场",
+      "symbol": "NoWaveFadeTransition",
+      "file": "lib/core/design/components/no_wave_fade_transition.dart",
+      "group": "版面与转场",
+      "kind": "widget",
+      "usage": "淡入淡出的页面转场；时长走 `NoWaveMotion`。",
+      "keywords": ["fade", "transition", "淡入", "转场"],
+      "related": []
+    },
+    {
+      "capability": "底部标签栏",
+      "symbol": "NoWaveTabBar",
+      "file": "lib/core/design/components/no_wave_tab_bar.dart",
+      "group": "导航",
+      "kind": "widget",
+      "usage": "底栏；每个目的地用 `NoWaveTabDestination` 描述。",
+      "keywords": ["tab bar", "bottom bar", "标签栏", "底栏", "导航"],
+      "related": ["NoWaveTabDestination"]
+    },
+    {
+      "capability": "滑动标签页",
+      "symbol": "NoWaveSlidingTabs",
+      "file": "lib/core/design/components/no_wave_sliding_tabs.dart",
+      "group": "导航",
+      "kind": "widget",
+      "usage": "可滑动的分段标签；每个标签用 `NoWaveSlidingTab` 描述。",
+      "keywords": ["sliding tabs", "segmented", "滑动", "分段", "标签页"],
+      "related": ["NoWaveSlidingTab"]
+    },
+    {
+      "capability": "印记切换器",
+      "symbol": "NoWaveStampSwitcher",
+      "file": "lib/core/design/components/no_wave_stamp_switcher.dart",
+      "group": "导航",
+      "kind": "widget",
+      "usage": "两三个互斥选项之间的切换（像邮戳那样盖上去）。",
+      "keywords": ["stamp", "switcher", "切换", "互斥"],
+      "related": []
+    },
+    {
+      "capability": "返回顶部",
+      "symbol": "NoWaveReturnToTop",
+      "file": "lib/core/design/components/no_wave_return_to_top.dart",
+      "group": "导航",
+      "kind": "widget",
+      "usage": "长列表滚到底后出现的回到顶部；出现与否由 `NoWaveReturnToTopState` 决定。",
+      "keywords": ["back to top", "返回顶部", "滚动"],
+      "related": ["NoWaveReturnToTopState"]
+    },
+    {
+      "capability": "阅读进度",
+      "symbol": "NoWaveReadingProgress",
+      "file": "lib/core/design/components/no_wave_reading_progress.dart",
+      "group": "导航",
+      "kind": "widget",
+      "usage": "正文页顶部的阅读进度线。",
+      "keywords": ["reading progress", "progress", "阅读进度"],
+      "related": []
+    },
+    {
+      "capability": "页内报头",
+      "symbol": "NoWaveRunningHead",
+      "file": "lib/core/design/components/no_wave_running_head.dart",
+      "group": "导航",
+      "kind": "widget",
+      "usage": "正文页顶部的窄条；整页的报头用 `NoWaveMasthead`。",
+      "keywords": ["running head", "报头", "页眉"],
+      "related": []
+    },
+    {
+      "capability": "应用字标",
+      "symbol": "NoWaveWordmark",
+      "file": "lib/core/common/widgets/no_wave_wordmark.dart",
+      "group": "导航",
+      "kind": "widget",
+      "usage": "应用名字的字标；品牌资源在 `tool/brand`。",
+      "keywords": ["wordmark", "logo", "字标", "品牌"],
+      "related": []
+    },
+    {
+      "capability": "整页报头",
+      "symbol": "NoWaveMasthead",
+      "file": "lib/core/common/widgets/no_wave_masthead.dart",
+      "group": "导航",
+      "kind": "widget",
+      "usage": "整页顶部的报头；页内窄条用 `NoWaveRunningHead`。",
+      "keywords": ["masthead", "报头", "页眉"],
+      "related": []
+    },
+    {
+      "capability": "头像",
+      "symbol": "NoWaveAvatar",
+      "file": "lib/core/common/widgets/no_wave_avatar.dart",
+      "group": "通用控件",
+      "kind": "widget",
+      "usage": "圆形头像与占位；图片地址用 `resolveAvatarUrl` 解析。",
+      "keywords": ["avatar", "portrait", "头像", "头像地址"],
+      "related": []
+    },
+    {
+      "capability": "行动行",
+      "symbol": "NoWaveActionRow",
+      "file": "lib/core/common/widgets/no_wave_action_row.dart",
+      "group": "通用控件",
+      "kind": "widget",
+      "usage": "设置类页面里的一行可点项；一组行动行用 `NoWaveMenuGroup`。",
+      "keywords": ["action row", "setting row", "行动行", "设置项"],
+      "related": []
+    },
+    {
+      "capability": "菜单组",
+      "symbol": "NoWaveMenuGroup",
+      "file": "lib/core/common/widgets/no_wave_menu_group.dart",
+      "group": "通用控件",
+      "kind": "widget",
+      "usage": "一组带标题的行动行。",
+      "keywords": ["menu group", "section", "菜单组", "分组"],
+      "related": []
+    },
+    {
+      "capability": "语言菜单按钮",
+      "symbol": "LanguageMenuButton",
+      "file": "lib/core/common/widgets/language_menu_button.dart",
+      "group": "通用控件",
+      "kind": "widget",
+      "usage": "切换界面语言的按钮；标签文案用同文件的 `languageLabel`。",
+      "keywords": ["language", "locale", "语言", "切换语言"],
+      "related": ["languageLabel"]
+    },
+    {
+      "capability": "主题切换按钮",
+      "symbol": "ThemeToggleButton",
+      "file": "lib/core/common/widgets/theme_toggle_button.dart",
+      "group": "通用控件",
+      "kind": "widget",
+      "usage": "切换纸墨主题的按钮；主题状态由 `AppThemeModePresentation` 读出。",
+      "keywords": ["theme", "dark mode", "主题", "深色模式"],
+      "related": []
+    },
+    {
+      "capability": "提示条出口",
+      "symbol": "showSnackBar",
+      "file": "lib/core/utils/show_snackbar.dart",
+      "group": "反馈出口",
+      "kind": "helper",
+      "usage": "唯一的 SnackBar 出口；页面不要直接调 `ScaffoldMessenger.of(context).showSnackBar`。",
+      "keywords": ["snackbar", "toast", "提示", "浮层", "反馈"],
+      "related": ["NoWaveSnackBarContent"]
+    },
+    {
+      "capability": "全局提示条宿主",
+      "symbol": "rootScaffoldMessengerKey",
+      "file": "lib/core/utils/global_snackbar.dart",
+      "group": "反馈出口",
+      "kind": "helper",
+      "usage": "挂在 `MaterialApp.router` 上的根 messenger key；页面级反馈仍走 `showSnackBar`。",
+      "keywords": ["scaffold messenger", "root key", "全局", "根"],
+      "related": []
+    },
+    {
+      "capability": "日期与数字格式",
+      "symbol": "formatDate",
+      "file": "lib/core/utils/format_date.dart",
+      "group": "格式化与工具",
+      "kind": "helper",
+      "usage": "按 locale 输出日期；不要自己拼。同文件还有相对时间、百分比和数字的写法。",
+      "keywords": ["date", "format", "locale", "日期", "格式化", "相对时间"],
+      "related": [
+        "formatDateline",
+        "formatNumber",
+        "formatPercent",
+        "formatRecent",
+        "formatWeekdayShort"
+      ]
+    },
+    {
+      "capability": "搜索防抖",
+      "symbol": "SearchDebounce",
+      "file": "lib/core/utils/search_debounce.dart",
+      "group": "格式化与工具",
+      "kind": "helper",
+      "usage": "输入框的防抖；`dispose()` 里释放。",
+      "keywords": ["debounce", "search", "防抖", "搜索", "输入框"],
+      "related": []
+    },
+    {
+      "capability": "预计阅读时长",
+      "symbol": "calculateReadingTime",
+      "file": "lib/core/utils/calculate_reading_time.dart",
+      "group": "格式化与工具",
+      "kind": "helper",
+      "usage": "由正文算出预计阅读时长；不要在页面里另算一套字数/速度。",
+      "keywords": ["reading time", "estimate", "阅读时长", "字数"],
+      "related": []
+    },
+    {
+      "capability": "头像地址",
+      "symbol": "resolveAvatarUrl",
+      "file": "lib/core/utils/avatar_url.dart",
+      "group": "格式化与工具",
+      "kind": "helper",
+      "usage": "把服务端给的相对或绝对头像地址解析成可显示的 URL；不猜 API origin。",
+      "keywords": ["avatar url", "avatar", "头像地址", "解析"],
+      "related": []
+    },
+    {
+      "capability": "稳定哈希",
+      "symbol": "stableHash32",
+      "file": "lib/core/utils/stable_hash.dart",
+      "group": "格式化与工具",
+      "kind": "helper",
+      "usage": "跨次运行一致的 32 位哈希；缓存键、去重都用它，别用 `Object.hash`。",
+      "keywords": ["hash", "stable", "哈希", "缓存键", "去重"],
+      "related": []
+    },
+    {
+      "capability": "图片选择",
+      "symbol": "pickImage",
+      "file": "lib/core/utils/pick_image.dart",
+      "group": "格式化与工具",
+      "kind": "helper",
+      "usage": "从相册选图；失败抛 `PickImageException`，成功给出 `PickedImage`。",
+      "keywords": ["image", "pick", "gallery", "选图", "相册"],
+      "related": ["PickImageException", "PickedImage"]
+    },
+    {
+      "capability": "外部链接唯一出口",
+      "symbol": "ArticleResourceOpener",
+      "file": "lib/core/utils/article_resource_opener.dart",
+      "group": "链接与分享",
+      "kind": "helper",
+      "usage": "**唯一**调用 `launchUrl` 的地方；它做白名单判定，页面按返回值说不同的话。",
+      "keywords": ["launch url", "external link", "外链", "打开链接", "白名单"],
+      "related": ["ArticleResourceLaunch", "ArticleResourceOutcome"]
+    },
+    {
+      "capability": "外链白名单",
+      "symbol": "resolveArticleResourceUrl",
+      "file": "lib/core/utils/article_resource_url.dart",
+      "group": "链接与分享",
+      "kind": "helper",
+      "usage": "判定一个地址能不能打开：http(s) 且无凭据，站内相对地址按 `WEB_BASE_URL` 解析。",
+      "keywords": ["whitelist", "resolve url", "白名单", "校验", "地址"],
+      "related": ["isValidArticleResourceUrl"]
+    },
+    {
+      "capability": "分享文章",
+      "symbol": "shareArticle",
+      "file": "lib/core/utils/article_share.dart",
+      "group": "链接与分享",
+      "kind": "helper",
+      "usage": "把文章交给系统分享面板；网页地址、分享文字和摘要用同文件的几个函数。",
+      "keywords": ["share", "sheet", "分享", "转发"],
+      "related": ["articleWebUrl", "shareArticleText", "shareSummary"]
+    },
+    {
+      "capability": "深链解析",
+      "symbol": "articleLocationFromDeepLink",
+      "file": "lib/core/utils/article_deep_link.dart",
+      "group": "链接与分享",
+      "kind": "helper",
+      "usage": "把进来的 URI 解析成路由位置；scheme、host 与网页路径段是同文件的常量。",
+      "keywords": ["deep link", "uri", "scheme", "深链", "路由入口"],
+      "related": [
+        "initialLocationForRoute",
+        "kArticleDeepLinkHost",
+        "kArticleDeepLinkScheme",
+        "kArticleWebPathSegment"
+      ]
+    },
+    {
+      "capability": "日志",
+      "symbol": "AppLogger",
+      "file": "lib/core/utils/app_logger.dart",
+      "group": "诊断",
+      "kind": "helper",
+      "usage": "开发期日志与内存诊断缓冲；不要把令牌、邮箱、密码或正文写进去。",
+      "keywords": ["logger", "log", "日志", "诊断"],
+      "related": []
+    },
+    {
+      "capability": "诊断缓冲",
+      "symbol": "DiagnosticsBuffer",
+      "file": "lib/core/utils/diagnostics_buffer.dart",
+      "group": "诊断",
+      "kind": "helper",
+      "usage": "有界的进程内诊断记录；只留类别、状态码、路径和耗时，不留正文。",
+      "keywords": ["diagnostics", "buffer", "诊断", "缓冲", "内存记录"],
+      "related": ["DiagnosticsEntry"]
+    },
+    {
+      "capability": "诊断导出正文",
+      "symbol": "composeDiagnosticsExport",
+      "file": "lib/core/utils/diagnostics_report.dart",
+      "group": "诊断",
+      "kind": "helper",
+      "usage": "拼出导出的纯文本；脱敏、条数上限与格式标签都在同文件。",
+      "keywords": ["export", "report", "redact", "导出", "脱敏", "报告"],
+      "related": [
+        "describeDiagnosticsWindow",
+        "kDiagnosticsExportFormat",
+        "kDiagnosticsExportMaxEntries",
+        "redactDiagnosticsText"
+      ]
+    },
+    {
+      "capability": "诊断抬头",
+      "symbol": "buildDiagnosticsHeader",
+      "file": "lib/core/utils/diagnostics_header.dart",
+      "group": "诊断",
+      "kind": "helper",
+      "usage": "导出文件抬头：版本、构建、平台、语言与 API origin。",
+      "keywords": ["header", "diagnostics", "抬头", "版本"],
+      "related": []
+    },
+    {
+      "capability": "诊断文件导出",
+      "symbol": "DiagnosticsFileExporter",
+      "file": "lib/core/utils/diagnostics_file_export.dart",
+      "group": "诊断",
+      "kind": "helper",
+      "usage": "把诊断正文写成文件并交给系统分享；导出动作的结果用 `DiagnosticsExportAction` 区分。",
+      "keywords": ["export file", "share sheet", "导出文件", "分享"],
+      "related": ["DiagnosticsExportAction", "DiagnosticsFileSharer"]
+    },
+    {
+      "capability": "连接中断重试",
+      "symbol": "retryOnConnectionClosed",
+      "file": "lib/core/utils/retry_on_connection_closed.dart",
+      "group": "网络与重试",
+      "kind": "helper",
+      "usage": "连接在响应前断掉时的指数退避重试；退避时长走 `AppDurations`。",
+      "keywords": ["retry", "backoff", "connection", "重试", "退避", "断线"],
+      "related": []
+    },
+    {
+      "capability": "分页与上限",
+      "symbol": "AppLimits",
+      "file": "lib/core/config/app_limits.dart",
+      "group": "配置与常量",
+      "kind": "config",
+      "usage": "页大小、行数上限、搜索/分页边界的唯一来源；页面里不写数字。",
+      "keywords": ["limits", "page size", "paging", "上限", "分页", "条数"],
+      "related": []
+    },
+    {
+      "capability": "时长",
+      "symbol": "AppDurations",
+      "file": "lib/core/config/app_durations.dart",
+      "group": "配置与常量",
+      "kind": "config",
+      "usage": "超时、防抖、自动保存、保留窗口的唯一来源。",
+      "keywords": ["duration", "timeout", "debounce", "时长", "超时", "防抖"],
+      "related": []
+    },
+    {
+      "capability": "路由路径",
+      "symbol": "RoutePaths",
+      "file": "lib/router/route_paths.dart",
+      "group": "配置与常量",
+      "kind": "config",
+      "usage": "路径与跳转地址；动态段统一 `Uri.encodeComponent`。路径段常量在 `RouteSegments`。",
+      "keywords": ["route", "path", "navigation", "路由", "路径", "跳转"],
+      "related": []
+    },
+    {
+      "capability": "编译期配置",
+      "symbol": "AppSecrets",
+      "file": "lib/core/secrets/app_secrets.dart",
+      "group": "配置与常量",
+      "kind": "config",
+      "usage": "`API_BASE_URL`、`WEB_BASE_URL`；编译期注入，不要在运行时猜。",
+      "keywords": ["secrets", "config", "base url", "编译期", "配置", "地址"],
+      "related": []
+    },
+    {
+      "capability": "透明度档位",
+      "symbol": "NoWaveOpacity",
+      "file": "lib/core/design/design_tokens.dart",
+      "group": "配置与常量",
+      "kind": "config",
+      "usage": "页面用到的透明度只从这里取；写 `withAlpha(0.5)` 这样的字面量就是重复实现。其余令牌见设计系统文档。",
+      "keywords": ["opacity", "alpha", "token", "透明度", "令牌"],
+      "related": []
+    },
+    {
+      "capability": "失败契约",
+      "symbol": "Failure",
+      "file": "lib/core/error/failures.dart",
+      "group": "契约与本地化",
+      "kind": "contract",
+      "usage": "按 `code` / `l10nKey` 本地化；原始异常文本不进 UI。分类见 `FailureKind`。",
+      "keywords": ["failure", "error", "contract", "失败", "错误", "契约"],
+      "related": []
+    },
+    {
+      "capability": "失败文案",
+      "symbol": "localizedFailure",
+      "file": "lib/core/l10n/failure_l10n.dart",
+      "group": "契约与本地化",
+      "kind": "helper",
+      "usage": "把稳定 failure code 翻成本地化文案；没有对应文案时用 `localizedFailureOr` 的兜底。",
+      "keywords": ["failure", "l10n", "message", "失败文案", "本地化", "错误提示"],
+      "related": ["localizedFailureOr"]
+    },
+    {
+      "capability": "标签本地化",
+      "symbol": "localizedTag",
+      "file": "lib/core/l10n/tag_l10n.dart",
+      "group": "契约与本地化",
+      "kind": "helper",
+      "usage": "把服务端的标签值翻成本地化名字；内置标签在同文件里。",
+      "keywords": ["tag", "l10n", "标签", "本地化"],
+      "related": []
+    },
+    {
+      "capability": "界面语言",
+      "symbol": "ContextL10n",
+      "file": "lib/core/l10n/l10n.dart",
+      "group": "契约与本地化",
+      "kind": "helper",
+      "usage": "页面读本地化字符串的入口；当前 locale 用 `resolveAppLocale` 解析。",
+      "keywords": ["l10n", "locale", "context", "本地化", "界面语言", "字符串"],
+      "related": ["resolveAppLocale"]
+    },
+    {
+      "capability": "标签与分类浏览",
+      "symbol": "TaxonomyArticlesFlow",
+      "file": "lib/features/blog/presentation/bloc/taxonomy_articles/taxonomy_articles_flow.dart",
+      "group": "共享流程",
+      "kind": "flow",
+      "usage": "标签与分类共用的分页、去重与状态流程；寻址、失败码和状态文案由各 bloc 自己覆写。",
+      "keywords": ["taxonomy", "tag", "category", "paging", "标签", "分类", "分页", "去重"],
+      "related": []
+    },
+    {
+      "capability": "账号级计数角标",
+      "symbol": "AccountScopedCountCubit",
+      "file": "lib/core/common/cubits/account_scoped_count_cubit.dart",
+      "group": "共享流程",
+      "kind": "contract",
+      "usage": "账号维度的未读数徽标基类：身份订阅、账号围栏、单飞守卫、关闭清理只有一份；子类只提供 `readCount(fence)` 并在构造函数末尾调 `start()`。",
+      "keywords": ["badge", "count", "cubit", "角标", "未读", "账号"],
+      "related": []
+    }
+  ],
+  "exemptions": [
+    {
+      "symbol": "kDefaultSnackBarDuration",
+      "file": "lib/core/utils/show_snackbar.dart",
+      "reason": "时长按契约住在 `AppDurations`；这个别名只是它的转写，能力登记在「时长」一行。"
+    },
+    {
+      "symbol": "kShortSnackBarDuration",
+      "file": "lib/core/utils/show_snackbar.dart",
+      "reason": "同上：短反馈的时长也来自 `AppDurations`，不在这里另立一条能力。"
+    },
+    {
+      "symbol": "kSearchDebounceDelay",
+      "file": "lib/core/utils/search_debounce.dart",
+      "reason": "防抖时长按契约住在 `AppDurations`；这里只登记「搜索防抖」这个入口。"
+    }
+  ]
+}
