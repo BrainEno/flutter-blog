@@ -140,7 +140,9 @@ void main() {
     // ask for a second switch.
     final gate = Completer<void>();
     final applied = <Uri>[];
+    final coordinator = BackendSwitchCoordinator();
     final service = switcher(
+      coordinator: coordinator,
       apply: (origin) async {
         applied.add(origin);
         await gate.future;
@@ -171,6 +173,12 @@ void main() {
     await tester.pump();
     final refused = await tester.runAsync(() => service.switchTo(other));
     expect(refused, BackendSwitchOutcome.switchInProgress);
+
+    // The refusal left a record of its own: the reader who says "the app
+    // ignored my tap" gets an answer.
+    final record = coordinator.lastRecord!;
+    expect(record.result, BackendSwitchOutcome.switchInProgress);
+    expect(record.failureStage, BackendSwitchStage.refused);
 
     gate.complete();
     await tester.pumpAndSettle();

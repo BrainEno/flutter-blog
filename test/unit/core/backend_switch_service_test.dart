@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:belog/core/content_source/api_origin_allowlist.dart';
 import 'package:belog/core/content_source/backend_switch_service.dart';
+import 'package:belog/core/utils/app_logger.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// ADR 0012's switch, in the order the ADR fixes it.
@@ -332,6 +333,83 @@ void main() {
       final line = coordinator.lastRecord!.toLogLine();
       expect(line, contains('from=https://api.example.com'));
       expect(line, contains('to=https://api-staging.example.com'));
+    });
+
+    test('a refused request leaves a record of its own', () async {
+      // The apply step waits: that is the window in which a second request
+      // is turned away.
+      final gate = Completer<void>();
+      final coordinator = BackendSwitchCoordinator();
+      final switcher = BackendSwitchService(
+        allowlist: allowlist(),
+        flushPendingBuffers: () async => true,
+        signOut: () async => true,
+        applyOrigin: (origin) async => gate.future,
+        coordinator: coordinator,
+      );
+      coordinator.adoptOrigin(primary);
+
+      final running = switcher.switchTo(other);
+      expect(
+        await switcher.switchTo(other),
+        BackendSwitchOutcome.switchInProgress,
+      );
+
+      // The refusal is a request that was answered, so it is written down:
+      // the reader who says "the app ignored my tap" gets an answer.
+      final record = coordinator.lastRecord!;
+      expect(record.result, BackendSwitchOutcome.switchInProgress);
+      expect(record.failureStage, BackendSwitchStage.refused);
+      expect(record.from, primary);
+      expect(record.to, other);
+      expect(record.rolledBack, isFalse);
+      // Nothing was applied, so the container is on the generation it was
+      // on, and the app is on the origin it was on.
+      expect(record.generation, 0);
+      expect(coordinator.currentOrigin, primary);
+
+      gate.complete();
+      expect(await running, BackendSwitchOutcome.switched);
+      // The running switch finished last, so its record is the one that is
+      // left behind.
+      expect(coordinator.lastRecord!.result, BackendSwitchOutcome.switched);
+    });
+
+    test('a refused request reaches the diagnostics buffer', () async {
+      AppLogger.clearDiagnostics();
+      final gate = Completer<void>();
+      final coordinator = BackendSwitchCoordinator();
+      final switcher = BackendSwitchService(
+        allowlist: allowlist(),
+        flushPendingBuffers: () async => true,
+        signOut: () async => true,
+        applyOrigin: (origin) async => gate.future,
+        coordinator: coordinator,
+      );
+      coordinator.adoptOrigin(primary);
+
+      final running = switcher.switchTo(other);
+      // The refused origin carries a path and a query string: neither may
+      // reach the buffer.
+      final noisy = Uri.parse(
+        'https://api-staging.example.com/v1?token=super-secret-value',
+      );
+      expect(
+        await switcher.switchTo(noisy),
+        BackendSwitchOutcome.switchInProgress,
+      );
+
+      // A switch that did not go through is the kind of thing a reader
+      // reports, so the refusal is in the buffer as well.
+      final report = AppLogger.diagnosticsReport();
+      expect(report, contains('switchInProgress'));
+      expect(report, contains('stage refused'));
+      expect(report, contains('https://api-staging.example.com'));
+      expect(report, isNot(contains('super-secret-value')));
+      expect(report, isNot(contains('token')));
+
+      gate.complete();
+      await running;
     });
   });
 }
