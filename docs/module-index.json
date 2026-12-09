@@ -660,8 +660,8 @@
       "file": "lib/features/blog/presentation/bloc/taxonomy_articles/taxonomy_paging.dart",
       "group": "共享流程",
       "kind": "contract",
-      "usage": "标签与分类共用的分页事实：还有没有下一页、下一页是否在路上、上一次失败的原因；三种状态之间怎么移动只有一份规则。",
-      "keywords": ["taxonomy", "paging", "hasMore", "loadingMore", "分页", "还有更多", "重试"],
+      "usage": "标签与分类共用的分页事实：已经走到第几行、还有没有下一页、下一页是否在路上、上一次失败的原因；状态之间怎么移动只有一份规则。",
+      "keywords": ["taxonomy", "paging", "offset", "hasMore", "loadingMore", "分页", "还有更多", "重试"],
       "related": []
     },
     {

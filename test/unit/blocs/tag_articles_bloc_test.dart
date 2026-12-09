@@ -119,6 +119,64 @@ void main() {
     expect(params.last.slug, _tag.slug);
   });
 
+  test('a repeated row does not walk the offset backwards', () async {
+    // Offset paging can repeat a row when something is published while the
+    // reader scrolls. The repeated row is dropped from the list, because ids
+    // are stable - but the server still counted it, so the next page has to
+    // be asked for from where the *server* left off. Counting the rows on
+    // screen instead would ask for the same page again.
+    var call = 0;
+    when(() => getArticlesByTag(any())).thenAnswer((_) async {
+      call += 1;
+      if (call == 1) return right(_page(0, AppLimits.taxonomyPageSize));
+      if (call == 2) {
+        // A full page, one of whose rows is a repeat of the last row the
+        // server already sent.
+        return right([
+          _blog('a${AppLimits.taxonomyPageSize - 1}'),
+          ..._page(AppLimits.taxonomyPageSize, AppLimits.taxonomyPageSize - 1),
+        ]);
+      }
+      return right(_page(AppLimits.taxonomyPageSize * 2, 1));
+    });
+
+    final first = settled();
+    bloc.add(TagArticlesRequested(tag: '夜航'));
+    await first;
+
+    final second = bloc.stream.firstWhere(
+      (state) =>
+          state is TagArticlesSuccess &&
+          state.articles.length == AppLimits.taxonomyPageSize * 2 - 1,
+    );
+    bloc.add(TagArticlesMoreRequested());
+    await second;
+
+    final third = bloc.stream.firstWhere(
+      (state) =>
+          state is TagArticlesSuccess &&
+          state.articles.length == AppLimits.taxonomyPageSize * 2,
+    );
+    bloc.add(TagArticlesMoreRequested());
+    await third;
+
+    final params = verify(
+      () => getArticlesByTag(captureAny()),
+    ).captured.cast<TagArticlesParams>();
+    expect(params[0].offset, 0);
+    expect(params[1].offset, AppLimits.taxonomyPageSize);
+    // The server has sent 40 rows by now: 20, then 20. The list shows 39 of
+    // them, because one was a repeat - and the offset must count the 40,
+    // not the 39.
+    expect(params[2].offset, AppLimits.taxonomyPageSize * 2);
+    // The state says so too: the offset is a fact about the walk, not a
+    // number the flow keeps to itself.
+    expect(
+      (bloc.state as TagArticlesSuccess).offset,
+      AppLimits.taxonomyPageSize * 2 + 1,
+    );
+  });
+
   test('an unknown tag is its own state and reads no articles', () async {
     when(() => resolveTag(any())).thenAnswer((_) async => right(null));
 

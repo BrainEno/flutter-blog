@@ -136,15 +136,26 @@ mixin TaxonomyArticlesFlow<TState, TTaxonomy extends TaxonomyRef> {
     }
     _resolvedTaxonomy = taxonomy;
 
+    // The walk starts again from the beginning, so the count of what the
+    // server has sent starts again too.
     final res = await fetchTaxonomyArticles(taxonomy.slug, 0);
     res.fold(
       (failure) => emit(taxonomyFailureOrNotFound(failure, address)),
-      (articles) => emit(
-        taxonomyListState(
-          taxonomy,
-          articles,
-          TaxonomyPaging(hasMore: _mayHaveMore(articles)),
-        ),
+      (articles) => emit(_firstPageState(taxonomy, articles)),
+    );
+  }
+
+  /// The state after the first page came back.
+  ///
+  /// The count of what the server has sent starts again with the walk: the
+  /// first page is all the server has sent so far.
+  TState _firstPageState(TTaxonomy taxonomy, List<Blog> articles) {
+    return taxonomyListState(
+      taxonomy,
+      articles,
+      TaxonomyPaging(
+        offset: articles.length,
+        hasMore: _mayHaveMore(articles),
       ),
     );
   }
@@ -186,7 +197,11 @@ mixin TaxonomyArticlesFlow<TState, TTaxonomy extends TaxonomyRef> {
     final articles = taxonomyArticlesOf(current);
     emit(taxonomyListState(taxonomy, articles, paging.loadingNext));
 
-    final res = await fetchTaxonomyArticles(taxonomy.slug, articles.length);
+    // The offset is the count of what the server has sent, not the count of
+    // what is on screen: a repeated row is dropped from the list, and the
+    // server still counts it.
+    final offset = paging.offset;
+    final res = await fetchTaxonomyArticles(taxonomy.slug, offset);
     res.fold(
       (failure) => emit(
         taxonomyListState(
@@ -204,7 +219,10 @@ mixin TaxonomyArticlesFlow<TState, TTaxonomy extends TaxonomyRef> {
           taxonomyListState(taxonomy, [
             ...articles,
             ...added,
-          ], paging.loadedMore(hasMore: _mayHaveMore(more))),
+          ], paging.loadedMore(
+            offset: offset + more.length,
+            hasMore: _mayHaveMore(more),
+          )),
         );
       },
     );

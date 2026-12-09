@@ -40,9 +40,7 @@ class _TagArticlesPageState extends State<TagArticlesPage> {
     final bloc = context.read<TagArticlesBloc>();
     // The gesture ends when the page has an answer, not when it starts
     // looking again.
-    final settled = bloc.stream.firstWhere(
-      (state) => state.view.isSettled,
-    );
+    final settled = bloc.stream.firstWhere((state) => state.view.isSettled);
     bloc.add(TagArticlesRefreshed());
     await settled;
   }

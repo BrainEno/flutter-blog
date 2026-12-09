@@ -46,9 +46,7 @@ class _CategoryArticlesPageState extends State<CategoryArticlesPage> {
     final bloc = context.read<CategoryArticlesBloc>();
     // The gesture ends when the page has an answer, not when it starts
     // looking again.
-    final settled = bloc.stream.firstWhere(
-      (state) => state.view.isSettled,
-    );
+    final settled = bloc.stream.firstWhere((state) => state.view.isSettled);
     bloc.add(CategoryArticlesRefreshed());
     await settled;
   }
@@ -79,9 +77,8 @@ class _CategoryArticlesPageState extends State<CategoryArticlesPage> {
             // stands in until that name is known.
             title: TaxonomyArticlesTitle(
               state: view,
-              pending: (context) => Text(
-                known.isNotEmpty ? known : l10n.categoryArticlesTitle,
-              ),
+              pending: (context) =>
+                  Text(known.isNotEmpty ? known : l10n.categoryArticlesTitle),
               resolved: (context, name) => Text(name),
             ),
           ),

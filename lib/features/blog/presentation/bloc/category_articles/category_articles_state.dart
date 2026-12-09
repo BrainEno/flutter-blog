@@ -42,9 +42,10 @@ final class CategoryArticlesSuccess extends CategoryArticlesState {
 
   /// Where the list stands.
   ///
-  /// The three facts - there may be more, the next page is on its way, the
-  /// last attempt failed - travel together, so a state cannot say one
-  /// thing about the list and another about the page that is on its way.
+  /// The facts - how far the walk has got, there may be more, the next page
+  /// is on its way, the last attempt failed - travel together, so a state
+  /// cannot say one thing about the list and another about the page that is
+  /// on its way.
   final TaxonomyPaging paging;
 
   CategoryArticlesSuccess({
@@ -55,6 +56,13 @@ final class CategoryArticlesSuccess extends CategoryArticlesState {
 
   /// Whether the server may have more articles under this category.
   bool get hasMore => paging.hasMore;
+
+  /// How many articles the server has sent, the repeated ones included.
+  ///
+  /// The offset the next page is asked for. It is not the length of the
+  /// list: a row the server repeated is dropped from the list, and the
+  /// server still counted it.
+  int get offset => paging.offset;
 
   /// Whether the next page is on its way.
   bool get loadingMore => paging.loadingMore;

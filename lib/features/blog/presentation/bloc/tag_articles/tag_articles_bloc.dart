@@ -50,9 +50,8 @@ class TagArticlesBloc extends Bloc<TagArticlesEvent, TagArticlesState>
   String get taxonomyNotFoundCode => 'tag.notFound';
 
   @override
-  Future<Either<Failure, TagRef?>> resolveTaxonomyAddress(
-    String address,
-  ) => _resolveTag(ResolveTagParams(name: address));
+  Future<Either<Failure, TagRef?>> resolveTaxonomyAddress(String address) =>
+      _resolveTag(ResolveTagParams(name: address));
 
   @override
   Future<Either<Failure, List<Blog>>> fetchTaxonomyArticles(

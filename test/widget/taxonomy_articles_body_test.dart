@@ -1,4 +1,5 @@
 import 'package:belog/core/design/components/no_wave_end_mark.dart';
+import 'package:belog/core/design/components/no_wave_refresh.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/presentation/bloc/taxonomy_articles/taxonomy_articles_view_state.dart';
@@ -214,10 +215,7 @@ void main() {
   ) async {
     await pumpBody(
       tester,
-      state: _listing(
-        hasMore: true,
-        loadMoreFailure: Failure.networkOffline(),
-      ),
+      state: _listing(hasMore: true, loadMoreFailure: Failure.networkOffline()),
     );
     await tester.pump();
 
@@ -232,10 +230,7 @@ void main() {
   testWidgets('the reader asks for the failed page again', (tester) async {
     await pumpBody(
       tester,
-      state: _listing(
-        hasMore: true,
-        loadMoreFailure: Failure.networkOffline(),
-      ),
+      state: _listing(hasMore: true, loadMoreFailure: Failure.networkOffline()),
     );
     await tester.pump();
 
@@ -252,6 +247,19 @@ void main() {
     await tester.pump();
 
     expect(moreRequests, 0);
+  });
+
+  testWidgets('a pull asks the browser to read the first page again', (
+    tester,
+  ) async {
+    await pumpBody(tester, state: _listing());
+
+    // The pull gesture runs the callback the body hands it, so the body is
+    // what decides whether a pull reaches the browser at all.
+    final refresh = tester.widget<NoWaveRefresh>(find.byType(NoWaveRefresh));
+    await refresh.onRefresh();
+
+    expect(refreshes, 1);
   });
 
   testWidgets('the title waits for the taxonomy it names', (tester) async {

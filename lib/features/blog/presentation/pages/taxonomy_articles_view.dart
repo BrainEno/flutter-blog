@@ -389,7 +389,7 @@ class _TaxonomyArticlesBodyState extends State<TaxonomyArticlesBody> {
     final l10n = context.l10n;
     return TaxonomyStatusPage(
       status: NoWaveStatus(
-        message: localizedFailure(l10n, failed),
+        message: localizedFailure(l10n, failure),
         actionLabel: l10n.actionRetry,
         onAction: _retry,
       ),
