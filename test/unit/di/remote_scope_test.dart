@@ -288,7 +288,8 @@ void main() {
     expect(
       identical(locator<BackendSwitchCoordinator>(), coordinator),
       isTrue,
-      reason: 'the coordinator is the root`s, so the next scope finds the '
+      reason:
+          'the coordinator is the root`s, so the next scope finds the '
           'same one',
     );
     expect(

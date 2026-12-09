@@ -173,6 +173,7 @@ class DiagnosticsBuffer {
   }
 
   void clear() => _entries.clear();
+
   /// Defense in depth: everything from a '?' or '#' on is dropped, so a
   /// query string or fragment can never reach the buffer - even when a
   /// future caller misbehaves.
