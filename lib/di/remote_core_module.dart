@@ -2,6 +2,7 @@ import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/nowave/session/session_identity.dart';
 import 'package:belog/di/dependency_context.dart';
 import 'package:belog/di/device_identity_bridge.dart';
+import 'package:belog/di/safe_dispose.dart';
 import 'package:get_it/get_it.dart';
 
 /// The origin-bound half of the app-wide state: the client, the session and
@@ -53,6 +54,6 @@ void registerRemoteCoreModule(GetIt locator, DependencyContext context) {
     // the device half never sees.
     ..registerLazySingleton(
       () => AppUserCubit(listener: locator<DeviceIdentityBridge>()),
-      dispose: (cubit) => cubit.close(),
+      dispose: (cubit) => disposeSafely('the signed-in user', cubit.close),
     );
 }

@@ -53,8 +53,13 @@ class _BackendSwitchPageState extends State<BackendSwitchPage> {
   /// Whether a switch is already running.
   ///
   /// The confirm dialog is modal, so a second tap cannot happen while it is
-  /// open - but it can happen after it closes and before the switch is done,
-  /// and two switches at once would fight over the same container.
+  /// open - but it can happen after it closes and before the switch is done.
+  ///
+  /// This flag is the screen's own politeness: it saves the reader a second
+  /// confirmation that would be refused. The rule is the coordinator's - one
+  /// switch at a time - and the coordinator is shared by every screen and
+  /// outlives the tree this one lives in, so a switch started somewhere else
+  /// is refused too.
   bool _switching = false;
 
   ApiOriginAllowlist? get _allowlist =>

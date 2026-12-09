@@ -4,19 +4,32 @@
 // These run against a real SQLite database (in memory, or a temp file where
 // persistence matters), so the migration ladder, the namespace scoping and
 // the session binding are all exercised for real rather than described.
+import 'dart:io';
+
 import 'package:belog/core/content_source/api_origin_allowlist.dart';
 import 'package:belog/core/content_source/backend_switch_service.dart';
 import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/content_source/content_source_registry.dart';
 import 'package:belog/core/content_source/pending_buffer_writer.dart';
+import 'package:belog/core/network/api_connection_checker.dart';
 import 'package:belog/core/nowave/nowave_api_client.dart';
 import 'package:belog/core/nowave/nowave_session.dart';
+import 'package:belog/core/nowave/resilient_nowave_session_store.dart';
 import 'package:belog/core/storage/app_database.dart';
+import 'package:belog/di/backend_switch.dart';
+import 'package:belog/di/container_rebuild.dart';
+import 'package:belog/di/core_module.dart';
+import 'package:belog/di/device_identity_bridge.dart';
+import 'package:belog/di/launch_storage.dart';
+import 'package:belog/di/remote_layer.dart';
+import 'package:belog/di/remote_scope.dart';
 import 'package:belog/features/blog/data/datasources/sqlite_reading_history_store.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
+import 'package:belog/features/blog/domain/repositories/reading_history_store.dart';
 import 'package:belog/features/local_library/domain/local_article.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get_it/get_it.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -125,6 +138,7 @@ void main() {
         flushPendingBuffers: () async => true,
         signOut: () async => true,
         applyOrigin: (origin) async => applied.add(origin),
+        coordinator: BackendSwitchCoordinator(),
       );
 
       expect(
@@ -166,6 +180,7 @@ void main() {
             return result != SessionClearResult.failed;
           },
           applyOrigin: (origin) async => applied.add(origin),
+          coordinator: BackendSwitchCoordinator(),
         );
 
         expect(
@@ -193,6 +208,7 @@ void main() {
         flushPendingBuffers: () async => false,
         signOut: () async => true,
         applyOrigin: (origin) async => applied.add(origin),
+        coordinator: BackendSwitchCoordinator(),
       );
 
       expect(
@@ -330,6 +346,156 @@ void main() {
       expect(remote.key, isNot(device.key));
     });
   });
+
+  group('the remote scope, for real', () {
+    late AppDatabase database;
+    late Directory documents;
+    late GetIt locator;
+    late ContentSourceRegistry registry;
+
+    setUp(() {
+      database = AppDatabase(NativeDatabase.memory());
+      documents = Directory.systemTemp.createTempSync('multi_source_scope');
+      locator = GetIt.asNewInstance();
+      registry = ContentSourceRegistry.forLaunch(apiOrigin: _primary);
+      // The container the app builds: the launch's own storage and the
+      // device half in the root, the origin's half in a scope that can be
+      // thrown away.
+      registerLaunchStorage(locator, database);
+      locator.registerSingleton<ContentSourceRegistry>(registry);
+      registerCoreModule(locator, database);
+    });
+
+    tearDown(() async {
+      await locator.reset();
+      await database.close();
+      documents.deleteSync(recursive: true);
+    });
+
+    /// Opens the remote scope for [apiOrigin].
+    ///
+    /// The layer is built here rather than opened: the session store needs
+    /// the platform's secure storage, and the scope's own behaviour does
+    /// not.
+    Future<void> openScope(Uri apiOrigin) => registerRemoteScope(
+      locator: locator,
+      remote: _layerFor(apiOrigin),
+      apiOrigin: apiOrigin,
+      database: database,
+      documentsDirectory: documents,
+      registry: registry,
+      webBaseUrl: null,
+    );
+
+    test('a switch replaces the scope and moves the origin', () async {
+      await openScope(_primary);
+      final coordinator = locator<BackendSwitchCoordinator>();
+      expect(locator.hasScope(kRemoteScopeName), isTrue);
+
+      await rebuildContainerFor(
+        _staging,
+        previousOrigin: _primary,
+        drop: () => dropRemoteScope(locator),
+        build: (next) => openScope(next),
+        // The frame the tree needs is not what this test is about.
+        awaitFrame: () async {},
+      );
+
+      // One scope, for the new origin.
+      expect(locator.hasScope(kRemoteScopeName), isTrue);
+      expect(registry.source(ContentSourceId.nowave)!.origin, _staging);
+      // The container was replaced, and the switch was not a failure.
+      expect(containerStatus.value.generation, 1);
+      expect(containerStatus.value.failure, isNull);
+      // The rule that keeps one switch at a time is the root's, so the new
+      // scope finds the same coordinator - not a second one.
+      expect(
+        identical(locator<BackendSwitchCoordinator>(), coordinator),
+        isTrue,
+      );
+      expect(coordinator.currentOrigin, _staging);
+    });
+
+    test('the rows of the old origin do not follow the switch', () async {
+      await openScope(_primary);
+      final history = locator<ReadingHistoryStore>();
+      await history.record(userId: 'u1', blog: _blog('poetry-1a2b'));
+      expect((await history.list(userId: 'u1')).single.blogId, 'poetry-1a2b');
+
+      await rebuildContainerFor(
+        _staging,
+        previousOrigin: _primary,
+        drop: () => dropRemoteScope(locator),
+        build: (next) => openScope(next),
+        awaitFrame: () async {},
+      );
+
+      // The history is the device's and stays; what it shows is filed under
+      // the namespace of the origin that is talking now (ADR 0002).
+      expect(await history.list(userId: 'u1'), isEmpty);
+    });
+
+    test('the device half is the same before and after the switch', () async {
+      await openScope(_primary);
+      final database = locator<AppDatabase>();
+      final buffers = locator<PendingBufferWriters>();
+      final bridge = locator<DeviceIdentityBridge>();
+
+      await rebuildContainerFor(
+        _staging,
+        previousOrigin: _primary,
+        drop: () => dropRemoteScope(locator),
+        build: (next) => openScope(next),
+        awaitFrame: () async {},
+      );
+
+      expect(identical(locator<AppDatabase>(), database), isTrue);
+      expect(identical(locator<PendingBufferWriters>(), buffers), isTrue);
+      expect(identical(locator<DeviceIdentityBridge>(), bridge), isTrue);
+      // The origin's half is new: the session belongs to the new origin.
+      expect(locator.isRegistered<NowaveSessionManager>(), isTrue);
+    });
+  });
+}
+
+/// A remote layer that needs no device: the session store is in memory and
+/// the client never leaves the process.
+RemoteLayer _layerFor(Uri apiOrigin) {
+  final httpClient = MockClient((_) async => http.Response('{}', 503));
+  final sessionManager = NowaveSessionManager(
+    client: NowaveApiClient(baseUrl: apiOrigin, httpClient: httpClient),
+    store: _MemorySessionStore(),
+  );
+  return RemoteLayer(
+    apiOrigin: apiOrigin,
+    sessionStore: ResilientNowaveSessionStore(
+      secure: _MemorySessionStore(),
+      sqlite: _MemorySessionStore(),
+      authority: _MemoryAuthority(),
+    ),
+    sessionManager: sessionManager,
+    apiClient: NowaveApiClient(
+      baseUrl: apiOrigin,
+      authenticator: sessionManager,
+      httpClient: httpClient,
+    ),
+    connectivity: ApiConnectionChecker(
+      apiOrigin,
+      probePath: '',
+      clientFactory: () => httpClient,
+    ),
+    httpClient: httpClient,
+  );
+}
+
+class _MemoryAuthority implements SessionAuthorityStore {
+  String? marker;
+
+  @override
+  Future<String?> readMarker() async => marker;
+
+  @override
+  Future<void> writeMarker(String value) async => marker = value;
 }
 
 /// A writer that only records that it was asked to flush.

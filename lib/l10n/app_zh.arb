@@ -1236,6 +1236,7 @@
   "backendSwitchOutcomeBufferNotSaved": "未保存的内容没能写入这台设备，因此没有任何改变。",
   "backendSwitchOutcomeSessionNotCleared": "没能退出账号，因此没有任何改变。",
   "backendSwitchOutcomeNotAllowed": "这个版本不允许连接那个后端。",
+  "backendSwitchOutcomeSwitchInProgress": "已经有一次后端切换在进行中，因此没有任何改变。",
   "backendSwitchUnavailable": "这个版本没有可以切换的后端。",
   "backendSwitchAlreadyInUse": "这就是当前连接的后端。"
 }

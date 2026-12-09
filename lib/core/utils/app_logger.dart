@@ -75,6 +75,31 @@ class AppLogger {
   static void probeInconclusive(String path, int elapsedMs, int budgetMs) =>
       diagnostics.recordProbeInconclusive(path, elapsedMs, budgetMs);
 
+  /// Records a backend switch that did not go through (ADR 0012).
+  ///
+  /// The fields are the switch's own: the two origins, the result, the step
+  /// that stopped it, whether the old origin was put back, how long it took
+  /// and the generation the container was on. There is no error text in it -
+  /// an error's message can embed a token, and this buffer is read by a
+  /// human and handed to support.
+  static void backendSwitch({
+    required String from,
+    required String to,
+    required String result,
+    required String stage,
+    required bool rolledBack,
+    required int elapsedMs,
+    required int generation,
+  }) => diagnostics.recordBackendSwitch(
+    from: from,
+    to: to,
+    result: result,
+    stage: stage,
+    rolledBack: rolledBack,
+    elapsedMs: elapsedMs,
+    generation: generation,
+  );
+
   /// Records a response whose body could not be decoded; [reason] is a
   /// fixed token (`non-utf8`, `non-json`), never body content.
   static void responseMalformed(

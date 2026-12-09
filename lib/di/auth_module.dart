@@ -1,5 +1,6 @@
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/di/dependency_context.dart';
+import 'package:belog/di/safe_dispose.dart';
 import 'package:belog/features/auth/auth_session_sync.dart';
 import 'package:belog/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:belog/features/auth/data/datasources/profile_cache_store.dart';
@@ -121,6 +122,6 @@ void registerAuthModule(GetIt locator, DependencyContext context) {
       // The subscription outlives the session manager it listens to, so the
       // container that replaces it (a runtime backend switch, ADR 0012) has
       // to cancel it rather than leave it on a closed stream.
-      dispose: (sync) => sync.dispose(),
+      dispose: (sync) => disposeSafely('the auth session sync', sync.dispose),
     );
 }
