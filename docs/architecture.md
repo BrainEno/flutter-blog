@@ -249,6 +249,7 @@ cubit 各写了一套账号切换守卫。这些都不是不知道约定，而�
 
 | 能力 | 入口符号 | 文件 | 用法 |
 | --- | --- | --- | --- |
+| 分类轴分页状态 | `TaxonomyPaging` | `lib/features/blog/presentation/bloc/taxonomy_articles/taxonomy_paging.dart` | 标签与分类共用的分页事实：已经走到第几行、还有没有下一页、下一页是否在路上、上一次失败的原因；状态之间怎么移动只有一份规则。 |
 | 标签与分类浏览 | `TaxonomyArticlesFlow` | `lib/features/blog/presentation/bloc/taxonomy_articles/taxonomy_articles_flow.dart` | 标签与分类共用的分页、去重与状态流程；寻址、失败码和状态文案由各 bloc 自己覆写。 |
 | 账号级计数角标 | `AccountScopedCountCubit` | `lib/core/common/cubits/account_scoped_count_cubit.dart` | 账号维度的未读数徽标基类：身份订阅、账号围栏、单飞守卫、关闭清理只有一份；子类只提供 `readCount(fence)` 并在构造函数末尾调 `start()`。 |
 

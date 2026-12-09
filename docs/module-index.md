@@ -163,6 +163,7 @@ python3 tool/module_index.py verify
 | `lib/core/utils/show_snackbar.dart` | `showSnackBar` | 提示条出口 | helper |
 | `lib/core/utils/stable_hash.dart` | `stableHash32` | 稳定哈希 | helper |
 | `lib/features/blog/presentation/bloc/taxonomy_articles/taxonomy_articles_flow.dart` | `TaxonomyArticlesFlow` | 标签与分类浏览 | flow |
+| `lib/features/blog/presentation/bloc/taxonomy_articles/taxonomy_paging.dart` | `TaxonomyPaging` | 分类轴分页状态 | contract |
 | `lib/router/route_paths.dart` | `RoutePaths` | 路由路径 | config |
 
 <!-- module-index:catalogue:end -->

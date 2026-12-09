@@ -1,3 +1,4 @@
+import 'package:belog/core/config/app_limits.dart';
 import 'package:belog/core/error/error_mapper.dart';
 import 'package:belog/core/error/exceptions.dart';
 import 'package:belog/core/error/failures.dart';
@@ -140,7 +141,7 @@ class CategoryRemoteDataSourceImpl implements CategoryRemoteDataSource {
       final data = await _client.getJson(
         '/categories/${Uri.encodeComponent(wanted)}/articles',
         query: {
-          'limit': '$kCategoryPageSize',
+          'limit': '${AppLimits.taxonomyPageSize}',
           'offset': '$offset',
           'locale': _locale,
         },

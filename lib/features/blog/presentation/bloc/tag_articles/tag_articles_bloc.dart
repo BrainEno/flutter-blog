@@ -1,8 +1,6 @@
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/entities/tag_ref.dart';
-import 'package:belog/features/blog/domain/entities/taxonomy_ref.dart';
-import 'package:belog/features/blog/domain/tag_paging.dart';
 import 'package:belog/features/blog/domain/usecases/get_articles_by_tag.dart';
 import 'package:belog/features/blog/domain/usecases/resolve_tag.dart';
 import 'package:flutter/material.dart';
@@ -10,6 +8,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fpdart/fpdart.dart';
 
 import '../taxonomy_articles/taxonomy_articles_flow.dart';
+import '../taxonomy_articles/taxonomy_articles_view_state.dart';
+import '../taxonomy_articles/taxonomy_paging.dart';
 
 part 'tag_articles_event.dart';
 part 'tag_articles_state.dart';
@@ -27,7 +27,7 @@ part 'tag_articles_state.dart';
 /// it is addressed by name, so it has to be resolved before it can be
 /// walked, and "no such tag" is a failure code of its own.
 class TagArticlesBloc extends Bloc<TagArticlesEvent, TagArticlesState>
-    with TaxonomyArticlesFlow<TagArticlesState> {
+    with TaxonomyArticlesFlow<TagArticlesState, TagRef> {
   final ResolveTag _resolveTag;
   final GetArticlesByTag _getArticlesByTag;
 
@@ -43,18 +43,15 @@ class TagArticlesBloc extends Bloc<TagArticlesEvent, TagArticlesState>
     on<TagArticlesRequested>(_onRequested);
     on<TagArticlesRefreshed>(_onRefreshed);
     on<TagArticlesMoreRequested>(_onMoreRequested);
+    on<TagArticlesMoreRetried>(_onMoreRetried);
   }
-
-  @override
-  int get taxonomyPageSize => kTagPageSize;
 
   @override
   String get taxonomyNotFoundCode => 'tag.notFound';
 
   @override
-  Future<Either<Failure, TaxonomyRef?>> resolveTaxonomyAddress(
-    String address,
-  ) => _resolveTag(ResolveTagParams(name: address));
+  Future<Either<Failure, TagRef?>> resolveTaxonomyAddress(String address) =>
+      _resolveTag(ResolveTagParams(name: address));
 
   @override
   Future<Either<Failure, List<Blog>>> fetchTaxonomyArticles(
@@ -70,57 +67,23 @@ class TagArticlesBloc extends Bloc<TagArticlesEvent, TagArticlesState>
       TagArticlesUnknown(tag: address);
 
   @override
-  TagArticlesState taxonomySuccessState(
-    TaxonomyRef taxonomy,
-    List<Blog> articles,
-    bool hasMore,
-  ) => TagArticlesSuccess(
-    tag: taxonomy as TagRef,
-    articles: articles,
-    hasMore: hasMore,
-  );
-
-  @override
   TagArticlesState taxonomyFailureState(Failure failure) =>
       TagArticlesFailure(failure: failure);
 
   @override
-  TagArticlesState taxonomyLoadingMoreState(TagArticlesState current) =>
-      (current as TagArticlesSuccess).copyWith(
-        loadingMore: true,
-        loadMoreFailure: null,
-      );
-
-  @override
-  TagArticlesState taxonomyLoadedMoreState(
-    TagArticlesState current,
+  TagArticlesState taxonomyListState(
+    TagRef taxonomy,
     List<Blog> articles,
-    bool hasMore,
-  ) {
-    final success = current as TagArticlesSuccess;
-    return TagArticlesSuccess(
-      tag: success.tag,
-      articles: articles,
-      hasMore: hasMore,
-    );
-  }
-
-  @override
-  TagArticlesState taxonomyLoadMoreFailedState(
-    TagArticlesState current,
-    Failure failure,
-  ) => (current as TagArticlesSuccess).copyWith(
-    loadingMore: false,
-    loadMoreFailure: failure,
-  );
-
-  @override
-  String taxonomySlugOf(TagArticlesState current) =>
-      (current as TagArticlesSuccess).tag.slug;
+    TaxonomyPaging paging,
+  ) => TagArticlesSuccess(tag: taxonomy, articles: articles, paging: paging);
 
   @override
   List<Blog> taxonomyArticlesOf(TagArticlesState current) =>
       (current as TagArticlesSuccess).articles;
+
+  @override
+  TaxonomyPaging taxonomyPagingOf(TagArticlesState current) =>
+      (current as TagArticlesSuccess).paging;
 
   Future<void> _onRequested(
     TagArticlesRequested event,
@@ -146,13 +109,23 @@ class TagArticlesBloc extends Bloc<TagArticlesEvent, TagArticlesState>
     await loadTaxonomyFirstPage(emit, name, resolvedTaxonomy);
   }
 
+  /// The list reached its end and asked for the next page.
   Future<void> _onMoreRequested(
     TagArticlesMoreRequested event,
     Emitter<TagArticlesState> emit,
   ) async {
     final current = state;
     if (current is! TagArticlesSuccess) return;
-    if (!current.hasMore || current.loadingMore) return;
     await loadTaxonomyMore(emit, current);
+  }
+
+  /// The reader asked for the page that failed again.
+  Future<void> _onMoreRetried(
+    TagArticlesMoreRetried event,
+    Emitter<TagArticlesState> emit,
+  ) async {
+    final current = state;
+    if (current is! TagArticlesSuccess) return;
+    await retryTaxonomyMore(emit, current);
   }
 }
