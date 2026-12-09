@@ -262,4 +262,57 @@ void main() {
 
     expect(find.text('随笔'), findsOneWidget);
   });
+
+  testWidgets('a failed next page waits for the reader, and only them', (
+    tester,
+  ) async {
+    final bloc = newBloc();
+    var calls = 0;
+    when(() => getArticlesByCategory(any())).thenAnswer((_) async {
+      calls += 1;
+      if (calls == 1) {
+        // A full page, so the list knows there may be more.
+        return right([for (var i = 0; i < 20; i++) _blog('a$i', '文章 $i')]);
+      }
+      if (calls == 2) return left(Failure.networkOffline());
+      return right([_blog('b', '第二篇')]);
+    });
+
+    /// Waits until the server has been asked [expected] times.
+    Future<void> waitForCalls(int expected) async {
+      for (var i = 0; i < 40 && calls < expected; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+    }
+
+    await pumpPage(tester, bloc);
+    // The list asks for the next page when its footer is built, and the
+    // footer is at the bottom of the list: scroll there.
+    await tester.drag(find.byType(ListView).first, const Offset(0, -100000));
+    await tester.pump();
+    await waitForCalls(2);
+    expect(calls, 2, reason: '列表到底后应当请求下一页');
+    expect(
+      find.textContaining('无法连接到网络'),
+      findsOneWidget,
+      reason: diagnostics(tester, bloc),
+    );
+
+    // The list does not ask again by itself: a server that has already
+    // failed once is not asked twice without being asked to.
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump();
+    expect(calls, 2, reason: '分页失败后不得自动重复请求');
+
+    // The reader asks for it again, and the list grows.
+    await tester.ensureVisible(find.text('重试'));
+    await tester.pump();
+    await tester.tap(find.text('重试'));
+    await waitForCalls(3);
+    await tester.pump();
+    expect(calls, 3);
+    final state = bloc.state as CategoryArticlesSuccess;
+    expect(state.articles, hasLength(21));
+    expect(state.loadMoreFailure, isNull);
+  });
 }

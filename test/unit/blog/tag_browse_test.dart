@@ -1,9 +1,9 @@
 import 'dart:convert';
 
+import 'package:belog/core/config/app_limits.dart';
 import 'package:belog/core/error/exceptions.dart';
 import 'package:belog/core/nowave/nowave_api_client.dart';
 import 'package:belog/features/blog/data/datasources/blog_remote_data_source.dart';
-import 'package:belog/features/blog/domain/tag_paging.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -123,7 +123,7 @@ void main() {
     expect(requests.single.queryParameters['offset'], '20');
     expect(
       requests.single.queryParameters['limit'],
-      '$kTagPageSize',
+      '${AppLimits.taxonomyPageSize}',
       reason: '页大小是「还有下一页」的判断依据',
     );
   });

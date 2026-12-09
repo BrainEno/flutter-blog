@@ -1,7 +1,7 @@
+import 'package:belog/core/config/app_limits.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/entities/tag_ref.dart';
-import 'package:belog/features/blog/domain/tag_paging.dart';
 import 'package:belog/features/blog/domain/usecases/get_articles_by_tag.dart';
 import 'package:belog/features/blog/domain/usecases/resolve_tag.dart';
 import 'package:belog/features/blog/presentation/bloc/tag_articles/tag_articles_bloc.dart';
@@ -64,12 +64,12 @@ void main() {
   test('a full first page reports that more exist', () async {
     when(
       () => getArticlesByTag(any()),
-    ).thenAnswer((_) async => right(_page(0, kTagPageSize)));
+    ).thenAnswer((_) async => right(_page(0, AppLimits.taxonomyPageSize)));
     final done = settled();
     bloc.add(TagArticlesRequested(tag: '夜航'));
     final state = await done as TagArticlesSuccess;
 
-    expect(state.articles, hasLength(kTagPageSize));
+    expect(state.articles, hasLength(AppLimits.taxonomyPageSize));
     expect(state.hasMore, isTrue);
     expect(state.tag, _tag);
     verify(() => getArticlesByTag(any())).called(1);
@@ -91,7 +91,7 @@ void main() {
     var call = 0;
     when(() => getArticlesByTag(any())).thenAnswer((_) async {
       call += 1;
-      if (call == 1) return right(_page(0, kTagPageSize));
+      if (call == 1) return right(_page(0, AppLimits.taxonomyPageSize));
       // The server repeats the last row it already handed out.
       return right([_blog('a19'), _blog('a20')]);
     });
@@ -106,16 +106,16 @@ void main() {
     bloc.add(TagArticlesMoreRequested());
     final state = await second as TagArticlesSuccess;
 
-    expect(state.articles, hasLength(kTagPageSize + 1));
+    expect(state.articles, hasLength(AppLimits.taxonomyPageSize + 1));
     expect(
       state.articles.map((blog) => blog.id).toSet(),
-      hasLength(kTagPageSize + 1),
+      hasLength(AppLimits.taxonomyPageSize + 1),
     );
     expect(state.articles.last.id, 'a20');
     final params = verify(
       () => getArticlesByTag(captureAny()),
     ).captured.cast<TagArticlesParams>();
-    expect(params.last.offset, kTagPageSize);
+    expect(params.last.offset, AppLimits.taxonomyPageSize);
     expect(params.last.slug, _tag.slug);
   });
 
@@ -174,7 +174,7 @@ void main() {
     var call = 0;
     when(() => getArticlesByTag(any())).thenAnswer((_) async {
       call += 1;
-      if (call == 1) return right(_page(0, kTagPageSize));
+      if (call == 1) return right(_page(0, AppLimits.taxonomyPageSize));
       return left(Failure.networkOffline());
     });
 
@@ -188,9 +188,72 @@ void main() {
     bloc.add(TagArticlesMoreRequested());
     final state = await failedMore as TagArticlesSuccess;
 
-    expect(state.articles, hasLength(kTagPageSize));
+    expect(state.articles, hasLength(AppLimits.taxonomyPageSize));
     expect(state.loadingMore, isFalse);
     expect(state.hasMore, isTrue, reason: '失败不等于没有下一页');
+  });
+
+  test('the list does not ask for a failed page again by itself', () async {
+    var call = 0;
+    when(() => getArticlesByTag(any())).thenAnswer((_) async {
+      call += 1;
+      if (call == 1) return right(_page(0, AppLimits.taxonomyPageSize));
+      return left(Failure.networkOffline());
+    });
+
+    final first = settled();
+    bloc.add(TagArticlesRequested(tag: '夜航'));
+    await first;
+
+    final failedMore = bloc.stream.firstWhere(
+      (state) => state is TagArticlesSuccess && state.loadMoreFailure != null,
+    );
+    bloc.add(TagArticlesMoreRequested());
+    await failedMore;
+
+    // The list asks for the next page by itself when it reaches its end.
+    // After a failure it must not: the server has already failed once, and
+    // the reader is the one who decides to ask again.
+    bloc.add(TagArticlesMoreRequested());
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    verify(() => getArticlesByTag(any())).called(2);
+    final state = bloc.state as TagArticlesSuccess;
+    expect(state.loadMoreFailure, isNotNull);
+    expect(state.articles, hasLength(AppLimits.taxonomyPageSize));
+  });
+
+  test('the reader asks for the failed page again', () async {
+    var call = 0;
+    when(() => getArticlesByTag(any())).thenAnswer((_) async {
+      call += 1;
+      if (call == 1) return right(_page(0, AppLimits.taxonomyPageSize));
+      if (call == 2) return left(Failure.networkOffline());
+      return right([_blog('a20')]);
+    });
+
+    final first = settled();
+    bloc.add(TagArticlesRequested(tag: '夜航'));
+    await first;
+
+    final failedMore = bloc.stream.firstWhere(
+      (state) => state is TagArticlesSuccess && state.loadMoreFailure != null,
+    );
+    bloc.add(TagArticlesMoreRequested());
+    await failedMore;
+
+    final retried = bloc.stream.firstWhere(
+      (state) =>
+          state is TagArticlesSuccess &&
+          state.loadMoreFailure == null &&
+          state.articles.length > AppLimits.taxonomyPageSize,
+    );
+    bloc.add(TagArticlesMoreRetried());
+    final state = await retried as TagArticlesSuccess;
+
+    expect(state.articles, hasLength(AppLimits.taxonomyPageSize + 1));
+    expect(state.hasMore, isFalse);
+    verify(() => getArticlesByTag(any())).called(3);
   });
 
   test('a blank tag never reaches the server', () async {

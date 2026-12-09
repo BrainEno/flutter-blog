@@ -1,11 +1,25 @@
 part of 'tag_articles_bloc.dart';
 
 @immutable
-sealed class TagArticlesState {}
+sealed class TagArticlesState {
+  /// What the page shows, in the words the page uses.
+  ///
+  /// The tag browser keeps its own states - a tag that does not exist is
+  /// "unknown", a category that does not exist is "not found" - and the
+  /// shared view reads them through this. The page is therefore written
+  /// once, and the two browsers still say their own words.
+  TaxonomyArticlesViewState get view;
+}
 
-final class TagArticlesInitial extends TagArticlesState {}
+final class TagArticlesInitial extends TagArticlesState {
+  @override
+  TaxonomyArticlesViewState get view => const TaxonomyArticlesViewLoading();
+}
 
-final class TagArticlesLoading extends TagArticlesState {}
+final class TagArticlesLoading extends TagArticlesState {
+  @override
+  TaxonomyArticlesViewState get view => const TaxonomyArticlesViewLoading();
+}
 
 /// The server has no tag by this name (or it vanished mid-session). The page
 /// says so instead of listing everything, which is what a silent empty list
@@ -14,42 +28,57 @@ final class TagArticlesUnknown extends TagArticlesState {
   final String tag;
 
   TagArticlesUnknown({required this.tag});
+
+  @override
+  TaxonomyArticlesViewState get view => TaxonomyArticlesViewNotFound(tag);
 }
 
 final class TagArticlesSuccess extends TagArticlesState {
+  /// The tag the articles are filed under.
   final TagRef tag;
-  final List<Blog> articles;
-  final bool hasMore;
-  final bool loadingMore;
 
-  /// A failed next page keeps the rows already on screen and offers a retry.
-  final Failure? loadMoreFailure;
+  /// The articles shown so far.
+  final List<Blog> articles;
+
+  /// Where the list stands.
+  ///
+  /// The three facts - there may be more, the next page is on its way, the
+  /// last attempt failed - travel together, so a state cannot say one
+  /// thing about the list and another about the page that is on its way.
+  final TaxonomyPaging paging;
 
   TagArticlesSuccess({
     required this.tag,
     required this.articles,
-    this.hasMore = false,
-    this.loadingMore = false,
-    this.loadMoreFailure,
+    this.paging = const TaxonomyPaging(),
   });
+
+  /// Whether the server may have more articles under this tag.
+  bool get hasMore => paging.hasMore;
+
+  /// Whether the next page is on its way.
+  bool get loadingMore => paging.loadingMore;
+
+  /// A failed next page keeps the rows already on screen and offers a retry.
+  Failure? get loadMoreFailure => paging.loadMoreFailure;
 
   bool get isEmpty => articles.isEmpty;
 
-  TagArticlesSuccess copyWith({bool? loadingMore, Failure? loadMoreFailure}) {
-    return TagArticlesSuccess(
-      tag: tag,
-      articles: articles,
-      hasMore: hasMore,
-      loadingMore: loadingMore ?? this.loadingMore,
-      loadMoreFailure: loadMoreFailure,
-    );
-  }
+  @override
+  TaxonomyArticlesViewState get view => TaxonomyArticlesViewState.of(
+    name: tag.name,
+    articles: articles,
+    paging: paging,
+  );
 }
 
 final class TagArticlesFailure extends TagArticlesState {
   final Failure failure;
 
   TagArticlesFailure({required this.failure});
+
+  @override
+  TaxonomyArticlesViewState get view => TaxonomyArticlesViewFailure(failure);
 
   /// Display-safe Chinese fallback; the UI localizes via `localizedFailure`
   /// (issue #24).

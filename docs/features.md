@@ -1,6 +1,6 @@
 # 功能清单（详细版）
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ 274cdf74
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ 4d0b7937
 
 > 根 README 只保留一行一项的摘要（#298）；这里是每项功能的完整边界说明。
 > 各功能的专题文档见 [文档索引](README.md)。
@@ -35,6 +35,16 @@
   [离线书库](offline-library.md)）。文末相关阅读推荐（服务端 related，最多 6 篇）；首页可切换
   最新、编辑精选、按收藏排序的作品，以及登录后查看关注作者的作品。精选、收藏榜和关注
   仅在线读取，不能用公共缓存伪造排序或关注关系。
+- 按标签 / 分类浏览：两个页面是同一份实现——同一篇文章列表、同一个加载骨架、同一套
+  分页与去重、同一句重试话术；标签与分类只提供各自的寻址方式与说法
+  （`lib/features/blog/presentation/pages/taxonomy_articles_view.dart`、
+  `lib/features/blog/presentation/bloc/taxonomy_articles/taxonomy_articles_flow.dart`）。
+  标签按文章上写的**名字**解析成服务端的 slug，分类按 slug 直接查；两边的页大小都是
+  `AppLimits.taxonomyPageSize`（`lib/core/config/app_limits.dart`），「还有下一页」的判据
+  是这一页没有凑满。「标签 / 分类不存在」与「存在但一篇都没有」是两种不同的说法，不会
+  合成一个空列表。分类页的标题在目录查询返回之前先显示调用方已经知道的名字（深链进来
+  也有标题），标签页的标题始终是 `#标签名`。下一页加载失败时，已经显示的文章留在屏幕上
+  并给出「重试」；列表自己不会再问一次——要再试由读者点「重试」。
 - 最近搜索：登录后，搜索框为空时列出最近 8 次搜索（`RecentSearches`，
   `lib/features/blog/presentation/search/recent_searches.dart`），点一下即重新搜索并移到最前，
   每行末尾的 × 单独移除，「清空」可在提示条里撤销。只记录按下键盘「搜索」或点开结果时的

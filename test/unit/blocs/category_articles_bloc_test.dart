@@ -1,5 +1,5 @@
+import 'package:belog/core/config/app_limits.dart';
 import 'package:belog/core/error/failures.dart';
-import 'package:belog/features/blog/domain/category_paging.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/entities/category_ref.dart';
 import 'package:belog/features/blog/domain/usecases/get_articles_by_category.dart';
@@ -65,13 +65,13 @@ void main() {
   test('a full first page reports that more exist', () async {
     when(
       () => getArticlesByCategory(any()),
-    ).thenAnswer((_) async => right(_page(0, kCategoryPageSize)));
+    ).thenAnswer((_) async => right(_page(0, AppLimits.taxonomyPageSize)));
 
     final done = settled();
     bloc.add(CategoryArticlesRequested(slug: _category.slug));
     final state = await done as CategoryArticlesSuccess;
 
-    expect(state.articles, hasLength(kCategoryPageSize));
+    expect(state.articles, hasLength(AppLimits.taxonomyPageSize));
     expect(state.hasMore, isTrue);
     expect(state.category, _category);
     verify(() => getCategory(_category.slug)).called(1);
@@ -94,7 +94,7 @@ void main() {
     var call = 0;
     when(() => getArticlesByCategory(any())).thenAnswer((_) async {
       call += 1;
-      if (call == 1) return right(_page(0, kCategoryPageSize));
+      if (call == 1) return right(_page(0, AppLimits.taxonomyPageSize));
       // The server repeats the last row it already handed out.
       return right([_blog('a19'), _blog('a20')]);
     });
@@ -109,15 +109,15 @@ void main() {
     bloc.add(CategoryArticlesMoreRequested());
     final state = await second as CategoryArticlesSuccess;
 
-    expect(state.articles, hasLength(kCategoryPageSize + 1));
+    expect(state.articles, hasLength(AppLimits.taxonomyPageSize + 1));
     expect(
       state.articles.map((blog) => blog.id).toSet(),
-      hasLength(kCategoryPageSize + 1),
+      hasLength(AppLimits.taxonomyPageSize + 1),
     );
     final params = verify(
       () => getArticlesByCategory(captureAny()),
     ).captured.cast<CategoryArticlesParams>();
-    expect(params.last.offset, kCategoryPageSize);
+    expect(params.last.offset, AppLimits.taxonomyPageSize);
     expect(params.last.slug, _category.slug);
   });
 
@@ -126,7 +126,7 @@ void main() {
     () async {
       when(
         () => getArticlesByCategory(any()),
-      ).thenAnswer((_) async => right(_page(0, kCategoryPageSize)));
+      ).thenAnswer((_) async => right(_page(0, AppLimits.taxonomyPageSize)));
 
       final first = settled();
       bloc.add(CategoryArticlesRequested(slug: _category.slug));
@@ -141,6 +141,95 @@ void main() {
       verify(() => getCategory(_category.slug)).called(1);
     },
   );
+
+  test('a failed next page keeps what is on screen', () async {
+    var call = 0;
+    when(() => getArticlesByCategory(any())).thenAnswer((_) async {
+      call += 1;
+      if (call == 1) return right(_page(0, AppLimits.taxonomyPageSize));
+      return left(Failure.networkOffline());
+    });
+
+    final first = settled();
+    bloc.add(CategoryArticlesRequested(slug: _category.slug));
+    await first;
+
+    final failedMore = bloc.stream.firstWhere(
+      (state) =>
+          state is CategoryArticlesSuccess && state.loadMoreFailure != null,
+    );
+    bloc.add(CategoryArticlesMoreRequested());
+    final state = await failedMore as CategoryArticlesSuccess;
+
+    expect(state.articles, hasLength(AppLimits.taxonomyPageSize));
+    expect(state.loadingMore, isFalse);
+    expect(state.hasMore, isTrue, reason: '失败不等于没有下一页');
+  });
+
+  test('the list does not ask for a failed page again by itself', () async {
+    var call = 0;
+    when(() => getArticlesByCategory(any())).thenAnswer((_) async {
+      call += 1;
+      if (call == 1) return right(_page(0, AppLimits.taxonomyPageSize));
+      return left(Failure.networkOffline());
+    });
+
+    final first = settled();
+    bloc.add(CategoryArticlesRequested(slug: _category.slug));
+    await first;
+
+    final failedMore = bloc.stream.firstWhere(
+      (state) =>
+          state is CategoryArticlesSuccess && state.loadMoreFailure != null,
+    );
+    bloc.add(CategoryArticlesMoreRequested());
+    await failedMore;
+
+    // The list asks for the next page by itself when it reaches its end.
+    // After a failure it must not: the server has already failed once, and
+    // the reader is the one who decides to ask again.
+    bloc.add(CategoryArticlesMoreRequested());
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    verify(() => getArticlesByCategory(any())).called(2);
+    final state = bloc.state as CategoryArticlesSuccess;
+    expect(state.loadMoreFailure, isNotNull);
+    expect(state.articles, hasLength(AppLimits.taxonomyPageSize));
+  });
+
+  test('the reader asks for the failed page again', () async {
+    var call = 0;
+    when(() => getArticlesByCategory(any())).thenAnswer((_) async {
+      call += 1;
+      if (call == 1) return right(_page(0, AppLimits.taxonomyPageSize));
+      if (call == 2) return left(Failure.networkOffline());
+      return right([_blog('a20')]);
+    });
+
+    final first = settled();
+    bloc.add(CategoryArticlesRequested(slug: _category.slug));
+    await first;
+
+    final failedMore = bloc.stream.firstWhere(
+      (state) =>
+          state is CategoryArticlesSuccess && state.loadMoreFailure != null,
+    );
+    bloc.add(CategoryArticlesMoreRequested());
+    await failedMore;
+
+    final retried = bloc.stream.firstWhere(
+      (state) =>
+          state is CategoryArticlesSuccess &&
+          state.loadMoreFailure == null &&
+          state.articles.length > AppLimits.taxonomyPageSize,
+    );
+    bloc.add(CategoryArticlesMoreRetried());
+    final state = await retried as CategoryArticlesSuccess;
+
+    expect(state.articles, hasLength(AppLimits.taxonomyPageSize + 1));
+    expect(state.hasMore, isFalse);
+    verify(() => getArticlesByCategory(any())).called(3);
+  });
 
   test('an unknown slug is its own state and reads no articles', () async {
     when(() => getCategory('gone-9z9z')).thenAnswer((_) async => right(null));

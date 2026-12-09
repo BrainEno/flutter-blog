@@ -282,7 +282,7 @@ mixin _BlogRemoteReadOperations on _BlogRemoteOperationContext {
       final data = await client.getJson(
         '/tags/${Uri.encodeComponent(slug)}/articles',
         query: {
-          'limit': '$kTagPageSize',
+          'limit': '${AppLimits.taxonomyPageSize}',
           'offset': '$offset',
           'locale': _locale,
         },

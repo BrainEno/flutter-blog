@@ -1,8 +1,11 @@
+import 'package:belog/core/config/app_limits.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/entities/taxonomy_ref.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fpdart/fpdart.dart';
+
+import 'taxonomy_paging.dart';
 
 /// The paging half of browsing a taxonomy, shared by the tag browser and
 /// the category browser.
@@ -30,20 +33,18 @@ import 'package:fpdart/fpdart.dart';
 /// saying the other's sentence, and the reviewer who notices would be
 /// right. So the mixin asks each browser to build its own states rather
 /// than building them itself.
-mixin TaxonomyArticlesFlow<TState> {
+///
+/// The taxonomy type is a parameter too: a tag browser resolves a tag and a
+/// category browser resolves a category, and neither has to cast the other's
+/// answer.
+mixin TaxonomyArticlesFlow<TState, TTaxonomy extends TaxonomyRef> {
   /// The taxonomy the current address resolved to.
   ///
   /// A refresh reuses it: a slug only changes if an editor renames the
   /// thing, and a pull-to-refresh is not the moment to check. Re-resolving
   /// would cost a round trip per pull for no answer.
-  TaxonomyRef? get resolvedTaxonomy => _resolvedTaxonomy;
-  TaxonomyRef? _resolvedTaxonomy;
-
-  /// How many articles one page holds.
-  ///
-  /// The endpoint offers one signal for "there may be more" - a page that
-  /// comes back shorter than the size asked for is the end of the list.
-  int get taxonomyPageSize;
+  TTaxonomy? get resolvedTaxonomy => _resolvedTaxonomy;
+  TTaxonomy? _resolvedTaxonomy;
 
   /// The failure code that means "this address names nothing".
   ///
@@ -59,7 +60,7 @@ mixin TaxonomyArticlesFlow<TState> {
   /// A tag is opened by the name an article stores and has to be resolved;
   /// a category is opened by its slug and is fetched. Both answer `null`
   /// when nothing is there.
-  Future<Either<Failure, TaxonomyRef?>> resolveTaxonomyAddress(String address);
+  Future<Either<Failure, TTaxonomy?>> resolveTaxonomyAddress(String address);
 
   /// One page of the articles filed under a resolved slug.
   Future<Either<Failure, List<Blog>>> fetchTaxonomyArticles(
@@ -72,26 +73,26 @@ mixin TaxonomyArticlesFlow<TState> {
 
   TState taxonomyNotFoundState(String address);
 
-  TState taxonomySuccessState(
-    TaxonomyRef taxonomy,
-    List<Blog> articles,
-    bool hasMore,
-  );
-
   TState taxonomyFailureState(Failure failure);
 
-  /// The same success state, with the "loading the next page" flag raised.
-  TState taxonomyLoadingMoreState(TState current);
-
-  /// The success state after the next page came back.
-  TState taxonomyLoadedMoreState(
-    TState current,
+  /// The success state: the taxonomy, the articles shown, and where the
+  /// list stands.
+  ///
+  /// Every step of the walk produces this one state - the first page, the
+  /// page on its way, the page that came back, the page that failed - so
+  /// the rules for moving between them are written once, here, and each
+  /// browser only says what its success state looks like.
+  TState taxonomyListState(
+    TTaxonomy taxonomy,
     List<Blog> articles,
-    bool hasMore,
+    TaxonomyPaging paging,
   );
 
-  /// The success state after the next page failed.
-  TState taxonomyLoadMoreFailedState(TState current, Failure failure);
+  /// The articles the current state is showing.
+  List<Blog> taxonomyArticlesOf(TState current);
+
+  /// Where the list the current state is showing stands.
+  TaxonomyPaging taxonomyPagingOf(TState current);
 
   /// Loads the first page for an address.
   ///
@@ -101,20 +102,20 @@ mixin TaxonomyArticlesFlow<TState> {
   Future<void> loadTaxonomyFirstPage(
     Emitter<TState> emit,
     String address,
-    TaxonomyRef? resolved,
+    TTaxonomy? resolved,
   ) async {
     emit(taxonomyLoadingState());
 
     // The taxonomy is a `final` local rather than a `var` that is assigned
     // in a branch: a variable that may hold null is not narrowed by the
     // code that assigns it, so the two would have to be read apart.
-    final TaxonomyRef taxonomy;
+    final TTaxonomy taxonomy;
     if (resolved != null) {
       taxonomy = resolved;
     } else {
       final answer = await resolveTaxonomyAddress(address);
       Failure? resolveFailure;
-      TaxonomyRef? found;
+      TTaxonomy? found;
       answer.fold((failure) => resolveFailure = failure, (value) {
         found = value;
       });
@@ -139,42 +140,82 @@ mixin TaxonomyArticlesFlow<TState> {
     res.fold(
       (failure) => emit(taxonomyFailureOrNotFound(failure, address)),
       (articles) => emit(
-        taxonomySuccessState(
+        taxonomyListState(
           taxonomy,
           articles,
-          articles.length >= taxonomyPageSize,
+          TaxonomyPaging(hasMore: _mayHaveMore(articles)),
         ),
       ),
     );
   }
 
-  /// Walks to the next page.
+  /// Walks to the next page, because the list asked for it.
   ///
-  /// The caller has already established that the current state is a success
-  /// state with more to come.
+  /// The list asks by itself when its footer is built, and it only does
+  /// that while there is no failure on screen: a server that has already
+  /// failed once is not asked twice without being asked to. A page that
+  /// failed therefore waits for the reader - see [retryTaxonomyMore].
   Future<void> loadTaxonomyMore(Emitter<TState> emit, TState current) async {
-    emit(taxonomyLoadingMoreState(current));
-    final res = await fetchTaxonomyArticles(
-      taxonomySlugOf(current),
-      taxonomyArticlesOf(current).length,
-    );
+    await _loadTaxonomyMore(emit, current, explicit: false);
+  }
+
+  /// Walks to the next page again, because the reader asked for it.
+  ///
+  /// This is the only way a failed page is asked for again. The rows on
+  /// screen stay, the list keeps saying there may be more, and the reader
+  /// decides whether to try once more.
+  Future<void> retryTaxonomyMore(Emitter<TState> emit, TState current) async {
+    await _loadTaxonomyMore(emit, current, explicit: true);
+  }
+
+  /// The one walk, told apart by who asked for it.
+  Future<void> _loadTaxonomyMore(
+    Emitter<TState> emit,
+    TState current, {
+    required bool explicit,
+  }) async {
+    final paging = taxonomyPagingOf(current);
+    if (!paging.canRequestMore) return;
+    // A failed page waits for the reader: the list does not ask again by
+    // itself, because the reader is the one who means it.
+    if (!explicit && paging.loadMoreFailure != null) return;
+
+    final taxonomy = _resolvedTaxonomy;
+    if (taxonomy == null) return;
+
+    final articles = taxonomyArticlesOf(current);
+    emit(taxonomyListState(taxonomy, articles, paging.loadingNext));
+
+    final res = await fetchTaxonomyArticles(taxonomy.slug, articles.length);
     res.fold(
-      (failure) =>
-          emit(taxonomyLoadMoreFailedState(current, failure.forPresentation())),
+      (failure) => emit(
+        taxonomyListState(
+          taxonomy,
+          articles,
+          paging.failed(failure.forPresentation()),
+        ),
+      ),
       (more) {
         // Offset paging can repeat a row when something is published while
         // the reader scrolls; ids are stable, so drop what is already shown.
-        final seen = taxonomyArticlesOf(current).map((blog) => blog.id).toSet();
+        final seen = articles.map((blog) => blog.id).toSet();
         final added = more.where((blog) => seen.add(blog.id)).toList();
         emit(
-          taxonomyLoadedMoreState(current, [
-            ...taxonomyArticlesOf(current),
+          taxonomyListState(taxonomy, [
+            ...articles,
             ...added,
-          ], more.length >= taxonomyPageSize),
+          ], paging.loadedMore(hasMore: _mayHaveMore(more))),
         );
       },
     );
   }
+
+  /// Whether the server may have more after a page of this size.
+  ///
+  /// The endpoint offers one signal for it: a page that comes back shorter
+  /// than the size asked for is the end of the list.
+  bool _mayHaveMore(List<Blog> articles) =>
+      articles.length >= AppLimits.taxonomyPageSize;
 
   /// A taxonomy that vanished between reading its name and reading its
   /// articles is the same situation as one that never existed.
@@ -184,10 +225,4 @@ mixin TaxonomyArticlesFlow<TState> {
     }
     return taxonomyFailureState(failure.forPresentation());
   }
-
-  /// The slug the current state's articles are filed under.
-  String taxonomySlugOf(TState current);
-
-  /// The articles the current state is showing.
-  List<Blog> taxonomyArticlesOf(TState current);
 }
