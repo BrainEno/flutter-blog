@@ -153,10 +153,7 @@ mixin TaxonomyArticlesFlow<TState, TTaxonomy extends TaxonomyRef> {
     return taxonomyListState(
       taxonomy,
       articles,
-      TaxonomyPaging(
-        offset: articles.length,
-        hasMore: _mayHaveMore(articles),
-      ),
+      TaxonomyPaging(offset: articles.length, hasMore: _mayHaveMore(articles)),
     );
   }
 
@@ -216,13 +213,14 @@ mixin TaxonomyArticlesFlow<TState, TTaxonomy extends TaxonomyRef> {
         final seen = articles.map((blog) => blog.id).toSet();
         final added = more.where((blog) => seen.add(blog.id)).toList();
         emit(
-          taxonomyListState(taxonomy, [
-            ...articles,
-            ...added,
-          ], paging.loadedMore(
-            offset: offset + more.length,
-            hasMore: _mayHaveMore(more),
-          )),
+          taxonomyListState(
+            taxonomy,
+            [...articles, ...added],
+            paging.loadedMore(
+              offset: offset + more.length,
+              hasMore: _mayHaveMore(more),
+            ),
+          ),
         );
       },
     );
