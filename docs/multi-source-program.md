@@ -129,6 +129,10 @@ Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
   `backendKeyOf`，所以只数调用者的守卫看不见），守卫因此扩成两条形状检查：谁能推导、
   装配点递的是不是同一个表达式。**P0-1 到此完成**；只有「引入第二个远端源时需要一次值域
   迁移」仍按原计划留到那时再做。
+  **第二个远端源已经出现，但迁移仍然不急**（2026-12-09，issue #458）：`ContentSourceId`
+  多了 `notion`，而 `Blog` 也有了 `source` 字段（默认 `nowave`）——但 Notion 这一片**不往
+  缓存里写任何行**（它的仓储只读，不碰 SQLite），所以磁盘上的 `backend` 值域没有变，
+  一次迁移都还用不上。等它真的开始写缓存时再做，那时才知道该加列还是该加表。
 - P0-2 **整条已合并**（ADR 0009）：`ContentSourceId` + `ContentSourceCapabilities` +
   `ContentSourceRegistry`，两个源（`nowave`、`local`）经 `registerContentSources` 在组合根
   注册；`boot_sequence` 与 `no_wave_boot_app` 改成问能力而不是比模式。**后半「按激活源装配每个
