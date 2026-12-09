@@ -1,3 +1,4 @@
+import 'package:belog/core/content_source/backend_switch_service.dart';
 import 'package:belog/core/utils/app_logger.dart';
 import 'package:belog/di/backend_switch.dart';
 import 'package:flutter/widgets.dart';
@@ -23,6 +24,23 @@ import 'package:flutter/widgets.dart';
 /// rebuild that leaves the flag set takes the app tree away for good - and
 /// the failure is published only when the previous scope could not be put
 /// back, because that is the one state the app cannot recover from.
+///
+/// The one thing this function must never do is claim a container the app
+/// does not have. There are three ways to end up without one, and each of
+/// them says so:
+///
+/// * the old scope could not be released. Its registrations are disposed one
+///   by one, and a disposal that failed leaves the scope half-alive: what is
+///   left of it is unknown, so the app cannot be said to have a container,
+///   and a second scope must not be built on top of it.
+/// * the new scope could not be built *and* the half-built one could not be
+///   released. The scope may still be registered, so the app would have two
+///   origins live at once - which ADR 0012 forbids.
+/// * the new scope could not be built and the previous one could not be put
+///   back. There is nothing to render.
+///
+/// In every other case the previous origin is back, the failure belongs to
+/// the switch the reader asked for, and the container's `failure` stays null.
 ///
 /// [build] is handed in rather than imported: assembling a container is the
 /// composition root's job, and a module that imported the composition root
@@ -50,7 +68,24 @@ Future<void> rebuildContainerFor(
     // One frame, so the tree below is really gone before the registrations it
     // holds are dropped.
     await (awaitFrame ?? _endOfFrame)();
-    await drop();
+    try {
+      await drop();
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'dropping the remote scope failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      // The old scope is half-released: what is left of it is unknown, and a
+      // second scope built on top of it would leave two origins live at
+      // once. The app cannot be said to have a container.
+      failure = 'the container could not be released';
+      throw BackendSwitchFailure(
+        stage: BackendSwitchStage.apply,
+        rolledBack: false,
+        cause: error,
+      );
+    }
     try {
       await build(origin);
     } catch (error, stackTrace) {
@@ -62,9 +97,32 @@ Future<void> rebuildContainerFor(
       // The half-built scope is not a scope. It is dropped before the
       // rollback, or the rollback would find the failed attempt's
       // registrations already in place.
-      await drop();
-      failure = await _restore(previousOrigin, build);
-      rethrow;
+      var halfBuiltReleased = true;
+      try {
+        await drop();
+      } catch (dropError, dropStackTrace) {
+        AppLogger.error(
+          'dropping the half-built scope failed',
+          error: dropError,
+          stackTrace: dropStackTrace,
+        );
+        halfBuiltReleased = false;
+      }
+      final restored = await _restore(previousOrigin, build);
+      // The old origin is back only when the half-built scope is gone *and*
+      // the previous one was built again: a scope that could not be
+      // released may still be registered, and the app would then have two.
+      final rolledBack = halfBuiltReleased && restored == null;
+      if (!rolledBack) {
+        failure = restored ?? 'the failed container could not be released';
+      }
+      throw BackendSwitchFailure(
+        stage: rolledBack
+            ? BackendSwitchStage.apply
+            : BackendSwitchStage.rollback,
+        rolledBack: rolledBack,
+        cause: error,
+      );
     }
     generation = start.generation + 1;
   } finally {

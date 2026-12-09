@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/common/entities/user.dart';
 import 'package:belog/core/common/identity/device_identity.dart';
+import 'package:belog/core/content_source/api_origin_allowlist.dart';
+import 'package:belog/core/content_source/backend_switch_service.dart';
 import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/content_source/content_source_registry.dart';
 import 'package:belog/core/nowave/nowave_api_client.dart';
@@ -53,6 +55,12 @@ void main() {
     // filed under, so it is registered before the device modules - which is
     // the order the composition root uses.
     locator.registerSingleton<ContentSourceRegistry>(registry);
+    // The compiled-in allowlist sits next to the registry in the root
+    // container (see `registerContentSources`), and the switch service reads
+    // it the first time it is resolved.
+    locator.registerSingleton<ApiOriginAllowlist>(
+      ApiOriginAllowlist(origins: [origin, other], defaultOrigin: origin),
+    );
     registerCoreModule(locator, database);
   });
 
@@ -246,6 +254,69 @@ void main() {
     );
     // The device sources do not move.
     expect(registry.source(ContentSourceId.local), isNotNull);
+  });
+
+  test('a second remote scope is refused', () async {
+    // Two scopes at once would mean two origins live at the same time - two
+    // sessions, two clients, two namespaces - and ADR 0012 allows one.
+    // GetIt only guards the duplicate name with an assertion, which a
+    // release build does not run.
+    await openScope(origin);
+
+    await expectLater(openScope(other), throwsStateError);
+
+    // The scope that was already there is untouched.
+    expect(locator.isRegistered<NowaveSessionManager>(), isTrue);
+    expect(
+      registry.source(ContentSourceId.nowave)!.origin,
+      origin,
+      reason: 'the refused scope did not move the registry',
+    );
+  });
+
+  test('the coordinator is the root`s, and outlives the scope', () async {
+    await openScope(origin);
+    // The switch service lives in the scope it replaces, so the "one switch
+    // at a time" rule cannot live there: a successful switch throws the
+    // scope away, and the rule has to outlive it.
+    final coordinator = locator<BackendSwitchCoordinator>();
+    expect(
+      identical(
+        locator<BackendSwitchService>(),
+        locator<BackendSwitchService>(),
+      ),
+      isTrue,
+      reason: 'the service is one instance inside the scope',
+    );
+
+    await dropRemoteScope(locator);
+    await openScope(other);
+
+    expect(
+      identical(locator<BackendSwitchCoordinator>(), coordinator),
+      isTrue,
+      reason:
+          'the coordinator is the root`s, so the next scope finds the '
+          'same one',
+    );
+    expect(
+      identical(
+        locator<BackendSwitchService>(),
+        locator<BackendSwitchService>(),
+      ),
+      isTrue,
+    );
+  });
+
+  test('the coordinator knows which origin the app is on', () async {
+    await openScope(origin);
+    expect(locator<BackendSwitchCoordinator>().currentOrigin, origin);
+
+    // A switch that was rolled back leaves the app on the previous origin,
+    // and the rebuild tells the coordinator about it.
+    await dropRemoteScope(locator);
+    await openScope(other);
+    expect(locator<BackendSwitchCoordinator>().currentOrigin, other);
   });
 }
 

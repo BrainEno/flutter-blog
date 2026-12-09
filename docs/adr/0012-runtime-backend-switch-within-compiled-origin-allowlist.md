@@ -1,6 +1,6 @@
 # 0012 运行时切换后端：只在编译期白名单内切，切换必须显式、先清会话
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ 163ddd3b
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ 2d18aefe
 
 本决策：accepted ｜ 日期：2026-12-05 ｜ 相关：[0002 本地存储按「来源」命名空间隔离](0002-source-namespaced-local-storage.md)、
 [0003 内容源用能力声明，不在 UI 里分叉](0003-capability-declared-content-sources.md)、
@@ -124,3 +124,61 @@
 - *「切换时整体释放并按新 origin 重建」* —— `rebuildContainerFor` 的顺序是：先释放作用域，再按新
   origin 建一个新的；建失败则把旧 origin 再建回来，所以「切换没有发生」与「app 仍在原来的
   后端上」是同一件事。
+
+## 加固：一次切换、一次释放、一个诚实的结果
+
+PR-C 落地之后，三件事还是开口的：切换没有互斥、作用域释放失败会连累其余资源、失败的重建会
+谎报旧容器还在。这三条都写进了下面这份契约，代码与守卫测试一一对应。
+
+### 一次只跑一次切换（`BackendSwitchCoordinator`，根容器）
+
+切换服务注册在**可丢弃的远端作用域**里，而一次成功的切换会把那个作用域整个扔掉。所以互斥不能
+放在服务实例上——它会跟着它守护的作用域一起死掉，下一次切换就能在上一次还在跑的时候开始。
+
+协调器因此登记在**根容器**（`lib/di/core_module.dart`），规则是：
+
+- 同一时刻只跑一次切换。第二次请求被**拒绝**（`BackendSwitchOutcome.switchInProgress`），不排队：
+  读者只要求了一件事，而两次切换会登出两次，并让 app 落在最后完成的那个 origin 上。
+- 失败的步骤只算失败，不算异常：写缓冲、清会话这两步抛出时按「这一步没成功」处理，切换停在那里，
+  原因进日志，不进读者眼前。
+- 回滚目标在**应用的那一刻**才从注册表读（`registry.source(ContentSourceId.nowave)?.origin`），
+  不是作用域建立时拍死的那个 origin。否则一次早于前一次切换的旧请求会把 app 拖回读者已经离开的
+  后端。
+- 同一时刻至多一个远端作用域活着。GetIt 只用断言守重名，release 构建不跑断言，所以这条规则由
+  `registerRemoteScope` 自己拒绝（抛 `StateError`），不靠断言。
+
+### 释放失败不连累其余资源
+
+GetIt 按注册的逆序释放作用域，遇到第一个抛错的注册就停下——后面的资源全都不释放，作用域也留在
+半销毁的状态里（已经 popping，第二次 drop 会被直接忽略）。所以：
+
+- `RemoteLayer.dispose()` 逐个资源捕获异常（探针、共享 HTTP client、会话管理器），失败记日志，
+  其余照常释放；
+- 作用域里我们自己登记的 dispose 回调都走 `disposeSafely()`（`lib/di/safe_dispose.dart`），同样
+  不把异常抛回 GetIt。
+
+### 重建的终态必须诚实
+
+`rebuildContainerFor` 有三种「app 没有容器」的结局，每一种都必须说出来，不能报成「切换没发生，
+app 还在原来的后端上」：
+
+1. 旧作用域释放失败——它半活着，剩下什么没人知道，而且不能在上面再盖一个新作用域；
+2. 新作用域建不起来，**并且**半建的那个也释放不掉——它可能还注册着，那样就有两个 origin 同时活着；
+3. 新作用域建不起来，旧 origin 也建不回来——没有东西可渲染。
+
+其余情况（旧 origin 回来了）`containerStatus.failure` 保持 null，`generation` 不动：失败的切换
+属于读者要求的那次切换，不属于 app。
+
+### 切换有结构化的日志
+
+每次切换留下一条记录（`BackendSwitchRecord`）：两个 origin、起止与耗时、结果、停在哪个阶段、
+有没有回滚、容器代数。**记录里没有错误原文**——错误消息可能带 token，而这条记录是给人看的。
+origin 只写 scheme、host、port，路径、query、fragment 与凭据都进不来。失败的切换还会进诊断缓冲
+（`AppLogger.backendSwitch`），因为那正是读者会报上来的那种失败。
+
+守卫：`test/unit/core/backend_switch_service_test.dart`（顺序、拒绝、记录、脱敏）、
+`test/unit/di/container_rebuild_test.dart`（三种终态与回滚）、
+`test/unit/di/remote_layer_test.dart`（释放失败不连累）、
+`test/unit/di/remote_scope_test.dart`（根侧协调器、拒绝第二个作用域）、
+`test/integration/multi_source_matrix_test.dart`（真实容器里换一次后端）、
+`test/widget/backend_switch_page_test.dart`（连点只跑一次）。

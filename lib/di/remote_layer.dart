@@ -7,6 +7,7 @@ import 'package:belog/core/nowave/secure_nowave_session_store.dart';
 import 'package:belog/core/nowave/session_store_migration.dart';
 import 'package:belog/core/nowave/sqlite_nowave_session_store.dart';
 import 'package:belog/core/storage/app_database.dart';
+import 'package:belog/core/utils/app_logger.dart';
 import 'package:http/http.dart' as http;
 
 /// The remote layer: everything that talks to one backend origin.
@@ -44,10 +45,34 @@ class RemoteLayer {
   /// The session manager is part of this: it owns two broadcast controllers,
   /// and a container that is replaced (a runtime backend switch, ADR 0012)
   /// has to leave no listener of the old origin behind.
+  ///
+  /// Every resource is asked to release, even when one of them fails. The
+  /// layer is released inside GetIt's disposal of the remote scope, and that
+  /// disposal walks the registrations in reverse order and *stops* at the
+  /// first one that throws - so a probe that cannot close would keep the
+  /// session manager's controllers and the shared client alive, and the app
+  /// would go on listening to an origin it no longer talks to.
+  ///
+  /// The failures are logged, not raised: this runs inside a disposal, and
+  /// the point of the per-resource release is that the rest of the layer is
+  /// still released.
   void dispose() {
-    connectivity.close();
-    httpClient.close();
-    sessionManager.dispose();
+    _release('the connection probe', connectivity.close);
+    _release('the HTTP client', httpClient.close);
+    _release('the session manager', sessionManager.dispose);
+  }
+
+  /// Releases one resource, and keeps going when it fails.
+  void _release(String what, void Function() release) {
+    try {
+      release();
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'releasing $what failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
   }
 }
 

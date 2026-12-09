@@ -27,5 +27,7 @@ String localizedBackendSwitchOutcome(
       return l10n.backendSwitchOutcomeSessionNotCleared;
     case BackendSwitchOutcome.notAllowed:
       return l10n.backendSwitchOutcomeNotAllowed;
+    case BackendSwitchOutcome.switchInProgress:
+      return l10n.backendSwitchOutcomeSwitchInProgress;
   }
 }

@@ -1,4 +1,5 @@
 import 'package:belog/core/common/identity/device_identity.dart';
+import 'package:belog/core/content_source/backend_switch_service.dart';
 import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/content_source/content_source_registry.dart';
 import 'package:belog/core/content_source/pending_buffer_writer.dart';
@@ -21,7 +22,8 @@ import 'package:get_it/get_it.dart';
 ///
 /// The read-aloud settings, the article text size, the one synthesizer the
 /// reader routes share, the registry of the editors that hold unsaved text,
-/// the device's own copy of the identity and the reading history.
+/// the device's own copy of the identity, the reading history, and the
+/// coordinator that keeps a backend switch to one at a time.
 ///
 /// These live in the root container, not in the disposable remote scope
 /// (ADR 0012), because none of them belongs to an origin: the rows they
@@ -63,6 +65,16 @@ void registerCoreModule(GetIt locator, AppDatabase database) {
     // switch can write it down before it changes what the app talks to
     // (ADR 0012).
     ..registerLazySingleton<PendingBufferWriters>(() => PendingBufferWriters())
+    // The one switch that may run at a time.
+    //
+    // It belongs to the root container and to neither half: the device half
+    // outlives an origin, and the origin's half is thrown away by a switch.
+    // The rule it holds - one switch at a time, and one remote scope alive
+    // at a time - has to survive the scope the switch replaces, so it cannot
+    // live in that scope (ADR 0012).
+    ..registerLazySingleton<BackendSwitchCoordinator>(
+      () => BackendSwitchCoordinator(),
+    )
     // The device's own copy of the identity: which account the device's rows
     // belong to. The origin publishes into it - see the bridge below - and
     // the device half reads it. It outlives the origin, which is why it is

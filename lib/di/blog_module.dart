@@ -2,6 +2,7 @@ import 'package:belog/core/l10n/content_locale.dart';
 import 'package:belog/core/network/connection_checker.dart';
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/di/dependency_context.dart';
+import 'package:belog/di/safe_dispose.dart';
 import 'package:belog/features/blog/data/datasources/blog_local_data_source.dart';
 import 'package:belog/features/blog/data/datasources/blog_remote_data_source.dart';
 import 'package:belog/features/blog/data/datasources/sqlite_blog_cache.dart';
@@ -55,7 +56,8 @@ void registerBlogModule(GetIt locator, DependencyContext context) {
   // made on any other page.
   locator.registerLazySingleton<SavedArticlesChanges>(
     SavedArticlesChanges.new,
-    dispose: (changes) => changes.dispose(),
+    dispose: (changes) =>
+        disposeSafely('the saved-articles channel', changes.dispose),
   );
   locator.registerLazySingleton<RecordArticleView>(
     () => RecordArticleView(
@@ -151,7 +153,7 @@ void registerBlogModule(GetIt locator, DependencyContext context) {
         ),
         users: locator(),
       ),
-      dispose: (recent) => recent.dispose(),
+      dispose: (recent) => disposeSafely('the recent searches', recent.dispose),
     )
     ..registerFactory(
       () => OfflineLibraryCubit(

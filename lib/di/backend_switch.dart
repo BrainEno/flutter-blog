@@ -52,6 +52,12 @@ final ValueNotifier<ContainerStatus> containerStatus =
 /// * the container is rebuilt, because the storage namespace is derived from
 ///   the origin and every namespaced store is built with it.
 ///
+/// The coordinator comes from the root container. The service itself lives in
+/// the disposable remote scope, and a successful switch throws that scope
+/// away - so a mutex kept on the service would have died with the scope it
+/// was guarding, and the next switch would have started while the first was
+/// still running.
+///
 /// [applyOrigin] is handed in rather than imported: rebuilding the container
 /// means running the composition root again, and a module that imported the
 /// composition root would close a cycle the import gate forbids.
@@ -61,6 +67,10 @@ BackendSwitchService backendSwitchServiceFor(
 }) {
   final allowlist = locator<ApiOriginAllowlist>();
   final buffers = locator<PendingBufferWriters>();
+  // Resolved from the root: the remote scope registers no coordinator of its
+  // own, so this is the one instance the whole app shares - before a switch,
+  // during it, and after the scope it replaced is gone.
+  final coordinator = locator<BackendSwitchCoordinator>();
   return BackendSwitchService(
     allowlist: allowlist,
     flushPendingBuffers: buffers.flushAll,
@@ -74,6 +84,7 @@ BackendSwitchService backendSwitchServiceFor(
       return result != SessionClearResult.failed;
     },
     applyOrigin: applyOrigin,
+    coordinator: coordinator,
   );
 }
 
@@ -84,6 +95,11 @@ BackendSwitchService backendSwitchServiceFor(
 /// origin. The service is a lazy singleton: it resolves the allowlist and
 /// the session manager when it is first asked for, never while the container
 /// is being assembled.
+///
+/// The coordinator is *not* registered here. It belongs to the root
+/// container, because it has to outlive the scope this registration lives
+/// in: a switch replaces the scope, and the next switch must still find the
+/// first one finished.
 void registerBackendSwitch(
   GetIt locator, {
   required Future<void> Function(Uri origin) applyOrigin,

@@ -151,6 +151,27 @@ class DiagnosticsBuffer {
     );
   }
 
+  /// Records a backend switch that did not go through (ADR 0012).
+  ///
+  /// The origins are the app's own configured backends: the allowlist
+  /// refuses credentials, paths and query strings, so there is nothing here
+  /// that could carry a token. The stage is a fixed word, never the error's
+  /// own text.
+  void recordBackendSwitch({
+    required String from,
+    required String to,
+    required String result,
+    required String stage,
+    required bool rolledBack,
+    required int elapsedMs,
+    required int generation,
+  }) {
+    _add(
+      'switch $from -> $to $result (stage $stage, rolledBack $rolledBack, '
+      'generation $generation, ${elapsedMs}ms)',
+    );
+  }
+
   void clear() => _entries.clear();
 
   /// Defense in depth: everything from a '?' or '#' on is dropped, so a

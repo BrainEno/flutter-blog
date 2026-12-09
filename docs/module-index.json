@@ -895,6 +895,26 @@
       "related": []
     },
     {
+      "capability": "切换协调",
+      "symbol": "BackendSwitchCoordinator",
+      "file": "lib/core/content_source/backend_switch_service.dart",
+      "group": "内容源与身份",
+      "kind": "contract",
+      "usage": "同一时刻只允许一次换后端；它属于根容器，所以这条规则跨远端作用域依然成立（ADR 0012）。",
+      "keywords": ["backend switch", "coordinator", "切换", "协调", "并发", "互斥", "one at a time"],
+      "related": ["BackendSwitchStage"]
+    },
+    {
+      "capability": "切换记录",
+      "symbol": "BackendSwitchRecord",
+      "file": "lib/core/content_source/backend_switch_service.dart",
+      "group": "内容源与身份",
+      "kind": "contract",
+      "usage": "一次换后端的结构化记录：两个 origin、起止与耗时、结果、失败的阶段、是否回滚、容器代数；不含任何错误原文。",
+      "keywords": ["backend switch", "record", "切换", "记录", "日志", "回滚", "generation"],
+      "related": ["BackendSwitchFailure"]
+    },
+    {
       "capability": "公开链接形状",
       "symbol": "PublicArticleLink",
       "file": "lib/core/content_source/public_article_link.dart",

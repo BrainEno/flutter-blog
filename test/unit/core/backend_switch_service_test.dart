@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:belog/core/content_source/api_origin_allowlist.dart';
 import 'package:belog/core/content_source/backend_switch_service.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,24 +9,33 @@ import 'package:flutter_test/flutter_test.dart';
 /// The order is the whole point: the allowlist, then the unsaved text, then
 /// the session, then the new origin. Each step can stop the switch, and
 /// every answer but "switched" means *nothing changed*.
+///
+/// The second half of the file is the part the first half could not check:
+/// the switch has to hold for every caller, across the lifetime of the
+/// remote scope it replaces. That is the coordinator's job, and these are
+/// the facts it has to keep.
 void main() {
   final primary = Uri.parse('https://api.example.com');
   final other = Uri.parse('https://api-staging.example.com');
   final foreign = Uri.parse('https://evil.example.com');
 
+  ApiOriginAllowlist allowlist() => ApiOriginAllowlist.parse(
+    raw: 'https://api.example.com,https://api-staging.example.com',
+    defaultOrigin: primary,
+  );
+
   BackendSwitchService service({
     required bool flushSucceeds,
     required bool signOutSucceeds,
     List<Uri>? applied,
+    BackendSwitchCoordinator? coordinator,
   }) {
     return BackendSwitchService(
-      allowlist: ApiOriginAllowlist.parse(
-        raw: 'https://api.example.com,https://api-staging.example.com',
-        defaultOrigin: primary,
-      ),
+      allowlist: allowlist(),
       flushPendingBuffers: () async => flushSucceeds,
       signOut: () async => signOutSucceeds,
       applyOrigin: (origin) async => applied?.add(origin),
+      coordinator: coordinator ?? BackendSwitchCoordinator(),
     );
   }
 
@@ -70,10 +81,7 @@ void main() {
   test('an origin that could not be applied changes nothing', () async {
     final applied = <Uri>[];
     final switcher = BackendSwitchService(
-      allowlist: ApiOriginAllowlist.parse(
-        raw: 'https://api.example.com,https://api-staging.example.com',
-        defaultOrigin: primary,
-      ),
+      allowlist: allowlist(),
       flushPendingBuffers: () async => true,
       signOut: () async => true,
       // The apply step replaces the container, so it is the one that can fail
@@ -83,6 +91,7 @@ void main() {
         applied.add(origin);
         throw StateError('the new origin is unusable');
       },
+      coordinator: BackendSwitchCoordinator(),
     );
 
     expect(await switcher.switchTo(other), BackendSwitchOutcome.applyFailed);
@@ -95,10 +104,7 @@ void main() {
     final applied = <Uri>[];
     final steps = <String>[];
     final switcher = BackendSwitchService(
-      allowlist: ApiOriginAllowlist.parse(
-        raw: 'https://api.example.com,https://api-staging.example.com',
-        defaultOrigin: primary,
-      ),
+      allowlist: allowlist(),
       flushPendingBuffers: () async {
         steps.add('flush');
         return true;
@@ -111,10 +117,221 @@ void main() {
         steps.add('apply');
         applied.add(origin);
       },
+      coordinator: BackendSwitchCoordinator(),
     );
 
     expect(await switcher.switchTo(other), BackendSwitchOutcome.switched);
     expect(steps, ['flush', 'sign-out', 'apply']);
     expect(applied, [other]);
+  });
+
+  group('one switch at a time', () {
+    test('a second switch while one is running is refused', () async {
+      // The apply step waits: that is the window in which a second request
+      // could start a second transaction.
+      final gate = Completer<void>();
+      final applied = <Uri>[];
+      var signOuts = 0;
+      final coordinator = BackendSwitchCoordinator();
+      final switcher = BackendSwitchService(
+        allowlist: allowlist(),
+        flushPendingBuffers: () async => true,
+        signOut: () async {
+          signOuts += 1;
+          return true;
+        },
+        applyOrigin: (origin) async {
+          applied.add(origin);
+          await gate.future;
+        },
+        coordinator: coordinator,
+      );
+
+      final first = switcher.switchTo(other);
+      // The first switch is running: the coordinator is busy, and it says
+      // where it is going.
+      expect(coordinator.isSwitching, isTrue);
+      expect(coordinator.switchingTo, other);
+
+      final second = await switcher.switchTo(other);
+      expect(second, BackendSwitchOutcome.switchInProgress);
+
+      // The first switch is let finish before the counts are read: the
+      // refusal is what is under test, and the counts are only final once
+      // the switch that held the gate is done.
+      gate.complete();
+      expect(await first, BackendSwitchOutcome.switched);
+
+      expect(signOuts, 1, reason: 'the reader is signed out once, not twice');
+      expect(applied, [other], reason: 'the origin is applied once');
+      expect(coordinator.isSwitching, isFalse);
+    });
+
+    test('a refused switch does not sign the reader out again', () async {
+      final gate = Completer<void>();
+      final signOuts = <String>[];
+      final coordinator = BackendSwitchCoordinator();
+      final switcher = BackendSwitchService(
+        allowlist: allowlist(),
+        flushPendingBuffers: () async => true,
+        signOut: () async {
+          signOuts.add('sign-out');
+          return true;
+        },
+        applyOrigin: (origin) async => gate.future,
+        coordinator: coordinator,
+      );
+
+      final first = switcher.switchTo(other);
+      final second = await switcher.switchTo(other);
+      expect(second, BackendSwitchOutcome.switchInProgress);
+
+      gate.complete();
+      await first;
+
+      expect(signOuts, ['sign-out']);
+    });
+
+    test('the next switch runs once the first one is done', () async {
+      final coordinator = BackendSwitchCoordinator();
+      final applied = <Uri>[];
+      final switcher = BackendSwitchService(
+        allowlist: allowlist(),
+        flushPendingBuffers: () async => true,
+        signOut: () async => true,
+        applyOrigin: (origin) async => applied.add(origin),
+        coordinator: coordinator,
+      );
+
+      expect(await switcher.switchTo(other), BackendSwitchOutcome.switched);
+      expect(coordinator.isSwitching, isFalse);
+      expect(await switcher.switchTo(primary), BackendSwitchOutcome.switched);
+      expect(applied, [other, primary]);
+    });
+  });
+
+  group('the record', () {
+    test('it names the origin, the result and the generation', () async {
+      final coordinator = BackendSwitchCoordinator();
+      final switcher = BackendSwitchService(
+        allowlist: allowlist(),
+        flushPendingBuffers: () async => true,
+        signOut: () async => true,
+        applyOrigin: (origin) async {},
+        coordinator: coordinator,
+      );
+      coordinator.adoptOrigin(primary);
+
+      expect(await switcher.switchTo(other), BackendSwitchOutcome.switched);
+
+      final record = coordinator.lastRecord!;
+      expect(record.from, primary);
+      expect(record.to, other);
+      expect(record.result, BackendSwitchOutcome.switched);
+      expect(record.failureStage, isNull);
+      expect(record.rolledBack, isFalse);
+      expect(record.generation, 1);
+    });
+
+    test('it names the stage that stopped a failed switch', () async {
+      final coordinator = BackendSwitchCoordinator();
+      final switcher = BackendSwitchService(
+        allowlist: allowlist(),
+        flushPendingBuffers: () async => false,
+        signOut: () async => true,
+        applyOrigin: (origin) async {},
+        coordinator: coordinator,
+      );
+
+      expect(
+        await switcher.switchTo(other),
+        BackendSwitchOutcome.bufferNotSaved,
+      );
+
+      final record = coordinator.lastRecord!;
+      expect(record.failureStage, BackendSwitchStage.flush);
+      expect(record.result, BackendSwitchOutcome.bufferNotSaved);
+    });
+
+    test('it says whether the old origin was put back', () async {
+      final coordinator = BackendSwitchCoordinator();
+      final switcher = BackendSwitchService(
+        allowlist: allowlist(),
+        flushPendingBuffers: () async => true,
+        signOut: () async => true,
+        applyOrigin: (origin) async => throw const BackendSwitchFailure(
+          stage: BackendSwitchStage.apply,
+          rolledBack: true,
+        ),
+        coordinator: coordinator,
+      );
+
+      expect(await switcher.switchTo(other), BackendSwitchOutcome.applyFailed);
+
+      final record = coordinator.lastRecord!;
+      expect(record.failureStage, BackendSwitchStage.apply);
+      expect(record.rolledBack, isTrue);
+    });
+
+    test('it says when the old origin could not be put back', () async {
+      final coordinator = BackendSwitchCoordinator();
+      final switcher = BackendSwitchService(
+        allowlist: allowlist(),
+        flushPendingBuffers: () async => true,
+        signOut: () async => true,
+        applyOrigin: (origin) async => throw const BackendSwitchFailure(
+          stage: BackendSwitchStage.rollback,
+          rolledBack: false,
+        ),
+        coordinator: coordinator,
+      );
+
+      expect(await switcher.switchTo(other), BackendSwitchOutcome.applyFailed);
+
+      final record = coordinator.lastRecord!;
+      expect(record.failureStage, BackendSwitchStage.rollback);
+      expect(record.rolledBack, isFalse);
+    });
+
+    test('the log line carries no error text', () async {
+      // An error's own message can embed anything the app promised not to
+      // write down, so the record names the stage and not the error.
+      final coordinator = BackendSwitchCoordinator();
+      final switcher = BackendSwitchService(
+        allowlist: allowlist(),
+        flushPendingBuffers: () async => true,
+        signOut: () async => true,
+        applyOrigin: (origin) async => throw StateError(
+          'the token is super-secret-value and must not be logged',
+        ),
+        coordinator: coordinator,
+      );
+
+      await switcher.switchTo(other);
+
+      final line = coordinator.lastRecord!.toLogLine();
+      expect(line, contains('result=applyFailed'));
+      expect(line, contains('failureStage=apply'));
+      expect(line, isNot(contains('super-secret-value')));
+      expect(line, isNot(contains('token')));
+    });
+
+    test('the log line writes the origin without its path', () async {
+      final coordinator = BackendSwitchCoordinator();
+      final switcher = BackendSwitchService(
+        allowlist: allowlist(),
+        flushPendingBuffers: () async => true,
+        signOut: () async => true,
+        applyOrigin: (origin) async {},
+        coordinator: coordinator,
+      );
+      coordinator.adoptOrigin(primary);
+
+      await switcher.switchTo(other);
+
+      final line = coordinator.lastRecord!.toLogLine();
+      expect(line, contains('from=https://api.example.com'));
+      expect(line, contains('to=https://api-staging.example.com'));
+    });
   });
 }

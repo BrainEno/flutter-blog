@@ -1558,6 +1558,7 @@
   "backendSwitchOutcomeBufferNotSaved": "Your unsaved text could not be written to this device, so nothing changed.",
   "backendSwitchOutcomeSessionNotCleared": "The account could not be signed out, so nothing changed.",
   "backendSwitchOutcomeNotAllowed": "This build is not allowed to talk to that backend.",
+  "backendSwitchOutcomeSwitchInProgress": "Another backend switch is already running, so nothing changed.",
   "backendSwitchUnavailable": "This build has no backend to switch to.",
   "backendSwitchAlreadyInUse": "This is the backend the app is talking to now."
 }

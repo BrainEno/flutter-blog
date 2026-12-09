@@ -261,7 +261,9 @@ cubit 各写了一套账号切换守卫。这些都不是不知道约定，而�
 | 公开链接形状 | `PublicArticleLink` | `lib/core/content_source/public_article_link.dart` | 一个来源的文章在 app 之外怎么寻址：网页 origin、路径段与自定义 scheme；没有公开页面的来源就没有它。 |
 | 内容源标识 | `ContentSourceId` | `lib/core/content_source/content_source.dart` | 来源的稳定标识（nowave / local）；线上字符串由 `wireName` 给出，不写死枚举序号。 |
 | 写入作用域 | `WriteScope` | `lib/core/content_source/write_scope.dart` | 写入所代表的「代表谁」的令牌；故意是空标记类型，领域层只传递、不读取，由各来源在自己的边界上认领。 |
+| 切换协调 | `BackendSwitchCoordinator` | `lib/core/content_source/backend_switch_service.dart` | 同一时刻只允许一次换后端；它属于根容器，所以这条规则跨远端作用域依然成立（ADR 0012）。（同文件另有公开名 `BackendSwitchStage`） |
 | 切换结果 | `BackendSwitchOutcome` | `lib/core/content_source/backend_switch_service.dart` | 一次换后端的结果；除 `switched` 外都表示「什么都没变」。 |
+| 切换记录 | `BackendSwitchRecord` | `lib/core/content_source/backend_switch_service.dart` | 一次换后端的结构化记录：两个 origin、起止与耗时、结果、失败的阶段、是否回滚、容器代数；不含任何错误原文。（同文件另有公开名 `BackendSwitchFailure`） |
 | 后端白名单 | `ApiOriginAllowlist` | `lib/core/content_source/api_origin_allowlist.dart` | 编译期写死的可切换 origin 列表；运行期切换只能从中选，一个 origin 时不提供切换。 |
 | 命名空间派生 | `contentSourceNamespaceFor` | `lib/core/content_source/content_source.dart` | 来源的行所归属的命名空间；远端来源缺 origin 时抛错，不编一个空命名空间。 |
 | 当前来源 | `activeContentSource` | `lib/core/content_source/content_source_scope.dart` | 当前生效的来源；不在任何作用域里时退回注册表给出的启动来源。 |

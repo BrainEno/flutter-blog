@@ -160,6 +160,9 @@ const Map<String, _Row<Object>> _resolutions = {
   // because the origin it can fall back to is the origin that scope was
   // built for.
   'BackendSwitchService': _Row<BackendSwitchService>(),
+  // The coordinator that keeps one switch at a time. It lives in the root
+  // container, because the rule has to outlive the scope a switch replaces.
+  'BackendSwitchCoordinator': _Row<BackendSwitchCoordinator>(),
   'AuthorRelationshipRemoteDataSource':
       _Row<AuthorRelationshipRemoteDataSource>(),
   'AuthorRelationshipRepository': _Row<AuthorRelationshipRepository>(),
