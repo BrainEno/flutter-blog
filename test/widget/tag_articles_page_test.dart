@@ -258,10 +258,17 @@ void main() {
     });
 
     /// Waits until the server has been asked [expected] times.
+    ///
+    /// The wait pumps first and asks afterwards: the answer reaches the
+    /// screen on the frame after it arrives, and a wait that stopped as
+    /// soon as the counter moved would look at the screen before the
+    /// answer was drawn on it.
     Future<void> waitForCalls(int expected) async {
-      for (var i = 0; i < 40 && calls < expected; i++) {
+      for (var i = 0; i < 40; i++) {
         await tester.pump(const Duration(milliseconds: 20));
+        if (calls >= expected) break;
       }
+      await tester.pump();
     }
 
     await pumpPage(tester, bloc);
