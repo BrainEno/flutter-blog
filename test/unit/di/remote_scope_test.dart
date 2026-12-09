@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/common/entities/user.dart';
 import 'package:belog/core/common/identity/device_identity.dart';
+import 'package:belog/core/content_source/api_origin_allowlist.dart';
 import 'package:belog/core/content_source/backend_switch_service.dart';
 import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/content_source/content_source_registry.dart';
@@ -54,6 +55,12 @@ void main() {
     // filed under, so it is registered before the device modules - which is
     // the order the composition root uses.
     locator.registerSingleton<ContentSourceRegistry>(registry);
+    // The compiled-in allowlist sits next to the registry in the root
+    // container (see `registerContentSources`), and the switch service reads
+    // it the first time it is resolved.
+    locator.registerSingleton<ApiOriginAllowlist>(
+      ApiOriginAllowlist(origins: [origin, other], defaultOrigin: origin),
+    );
     registerCoreModule(locator, database);
   });
 
