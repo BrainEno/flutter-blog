@@ -1,0 +1,599 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:belog/core/config/app_durations.dart';
+import 'package:belog/core/config/app_limits.dart';
+import 'package:belog/core/error/failures.dart';
+import 'package:belog/core/notion/notion_api_error.dart';
+import 'package:belog/core/utils/app_logger.dart';
+import 'package:http/http.dart' as http;
+
+/// The Notion API version this client speaks.
+///
+/// Notion asks every request to name the version it is written against, and
+/// the answer changes what the API returns - the query endpoint, the data
+/// source shape and the block types all moved between versions. Pinning it
+/// here means the client and the tests agree on one shape, and a future
+/// upgrade is one line rather than a hunt.
+///
+/// The value is the one the API documents as current; it is not read from the
+/// network, so it cannot change under the app.
+const String kNotionApiVersion = '2026-03-11';
+
+/// One page of query results.
+///
+/// The results are the wire shape, not typed objects: the domain reads them
+/// through a mapper that knows Notion's own vocabulary, and a transport type
+/// of its own would be a second shape to keep in step.
+class NotionQueryPage {
+  const NotionQueryPage({
+    required this.results,
+    required this.hasMore,
+    this.nextCursor,
+    this.incompleteReason,
+  });
+
+  /// The pages or rows the query returned.
+  final List<Map<String, dynamic>> results;
+
+  /// Whether Notion says there is more.
+  final bool hasMore;
+
+  /// The cursor for the next page, handed back to Notion unchanged.
+  ///
+  /// Null with [hasMore] true would be a broken answer, so the client treats
+  /// it as the end of the list rather than asking for the same page forever.
+  final String? nextCursor;
+
+  /// Why the answer is not the whole answer, when Notion says so.
+  ///
+  /// Notion caps what one query may return and says so instead of quietly
+  /// handing over fewer rows. The list is real, and it may be missing rows -
+  /// so the reader is told, rather than being left to believe they had
+  /// reached the end of the table.
+  final String? incompleteReason;
+
+  /// Whether this page is the whole answer.
+  bool get isComplete => incompleteReason == null;
+}
+
+/// One page of a block's children.
+class NotionBlockPage {
+  const NotionBlockPage({
+    required this.blocks,
+    required this.hasMore,
+    this.nextCursor,
+  });
+
+  /// The child blocks, in the order Notion returned them.
+  final List<Map<String, dynamic>> blocks;
+
+  /// Whether Notion says there is more.
+  final bool hasMore;
+
+  /// The cursor for the next page, handed back to Notion unchanged.
+  final String? nextCursor;
+}
+
+/// The shape both kinds of page are read into, before it is named.
+///
+/// Query results and block children come back with the same three parts and
+/// differ only in what the rows are called. Reading them into one shape
+/// keeps the two readers from drifting apart, and the names the domain uses
+/// stay on the outside of it.
+class _RawPage {
+  const _RawPage({
+    required this.results,
+    required this.hasMore,
+    this.nextCursor,
+    this.incompleteReason,
+  });
+
+  final List<Map<String, dynamic>> results;
+  final bool hasMore;
+  final String? nextCursor;
+  final String? incompleteReason;
+}
+
+/// One data source of a Notion database.
+///
+/// A database may hold several - the "multi source" databases - and each one
+/// is queried on its own.
+class NotionDataSource {
+  const NotionDataSource({required this.id, required this.title});
+
+  /// The data source's id, which is what the query endpoint takes.
+  final String id;
+
+  /// The data source's name, as the workspace wrote it.
+  final String title;
+}
+
+/// The Notion API client.
+///
+/// What it is responsible for, and nothing else:
+///
+/// * sends the `Notion-Version` header and the bearer token on every request,
+///   because Notion refuses a request that names no version and one that
+///   names no integration;
+/// * turns an HTTP status into a stable error code, so the layer above never
+///   has to know what 429 means;
+/// * waits when Notion asks it to wait - `Retry-After` on a 429 or a 529 -
+///   but only for as long as it is willing to, and says so when it gives up;
+/// * hands the cursor back exactly as Notion wrote it, because a cursor is
+///   Notion's own token and re-encoding it is how a page gets skipped.
+///
+/// The token is read through a callback rather than held in a field, so the
+/// client never keeps a credential alive longer than a request needs it and
+/// a store that rotates it is picked up on the next call.
+class NotionClient {
+  NotionClient({
+    required this.baseUrl,
+    required Future<String?> Function() readToken,
+    http.Client? httpClient,
+    this.timeout = AppDurations.requestTimeout,
+    Future<void> Function(Duration)? delay,
+  }) : _readToken = readToken,
+       _httpClient = httpClient ?? http.Client(),
+       _delay = delay ?? Future<void>.delayed;
+
+  /// Where the requests go: Notion's API origin.
+  final Uri baseUrl;
+
+  /// The client every request goes through.
+  final http.Client _httpClient;
+
+  /// Reads the integration token at the moment a request is made.
+  ///
+  /// It is a callback and not a field because the token lives in the
+  /// platform's secure storage: reading it is asynchronous, and a store that
+  /// rotates it must be picked up on the next call rather than on the next
+  /// launch.
+  final Future<String?> Function() _readToken;
+
+  /// How long one request may take.
+  final Duration timeout;
+
+  /// How the client waits between a rate-limited attempt and the next one.
+  final Future<void> Function(Duration) _delay;
+
+  /// Asks who the token belongs to.
+  ///
+  /// This is the reachability probe for a Notion source: a 200 says both that
+  /// the origin answers and that the credential works, and a 401 says the
+  /// credential does not. There is no separate health endpoint to ask.
+  Future<Map<String, dynamic>> readWorkspace() async {
+    final body = await _send('GET', '/v1/users/me');
+    if (body is! Map<String, dynamic>) {
+      throw const NotionApiException(
+        code: NotionApiException.codeParse,
+        message: 'Notion 的回答不是预期格式',
+        kind: FailureKind.server,
+      );
+    }
+    return body;
+  }
+
+  /// Reads one page.
+  ///
+  /// A page and its body are two requests: this one answers the page's own
+  /// properties, and the body comes from the page's blocks.
+  Future<Map<String, dynamic>> readPage({required String pageId}) async {
+    final body = await _send('GET', '/v1/pages/$pageId');
+    if (body is! Map<String, dynamic>) {
+      throw const NotionApiException(
+        code: NotionApiException.codeParse,
+        message: 'Notion 的回答不是预期格式',
+        kind: FailureKind.server,
+      );
+    }
+    return body;
+  }
+
+  /// The data sources a database holds.
+  ///
+  /// A Notion database may be made of several data sources - the "multi
+  /// source" databases - and the query endpoint takes a *data source* id, not
+  /// a database id. Using the database id where the data source id belongs
+  /// is a 404 that reads like the database is gone, so the id is looked up
+  /// first.
+  Future<List<NotionDataSource>> readDataSources({
+    required String databaseId,
+  }) async {
+    final body = await _send('GET', '/v1/databases/$databaseId');
+    if (body is! Map<String, dynamic>) {
+      throw const NotionApiException(
+        code: NotionApiException.codeParse,
+        message: 'Notion 的回答不是预期格式',
+        kind: FailureKind.server,
+      );
+    }
+    final raw = body['data_sources'];
+    if (raw is! List) {
+      throw const NotionApiException(
+        code: NotionApiException.codeParse,
+        message: 'Notion 的回答不是预期格式',
+        kind: FailureKind.server,
+      );
+    }
+    return [
+      for (final item in raw)
+        if (item is Map<String, dynamic> && item['id'] is String)
+          NotionDataSource(
+            id: item['id'] as String,
+            title: _plainTextOf(item['title']),
+          ),
+    ];
+  }
+
+  /// The words of a Notion rich text list, with no formatting in them.
+  ///
+  /// Kept here rather than borrowed from the domain layer: the client is
+  /// below the domain, and the domain must not be below it.
+  String _plainTextOf(Object? richText) {
+    if (richText is! List) return '';
+    final buffer = StringBuffer();
+    for (final part in richText) {
+      if (part is! Map<String, dynamic>) continue;
+      final text = part['plain_text'];
+      if (text is String) buffer.write(text);
+    }
+    return buffer.toString();
+  }
+
+  /// Queries a data source - the table of pages the workspace shares with the
+  /// integration.
+  ///
+  /// [cursor] is the cursor Notion handed out for the next page, given back
+  /// unchanged. [pageSize] is capped at the API's own limit: asking for more
+  /// is not an error, it is silently ignored, and a reader would then wonder
+  /// why the page is short.
+  ///
+  /// [filter] is Notion's own filter shape, handed over untouched: the
+  /// repository knows which property it means, and this layer has no opinion
+  /// about what a filter is.
+  Future<NotionQueryPage> queryDataSource({
+    required String dataSourceId,
+    String? cursor,
+    int? pageSize,
+    Map<String, dynamic>? filter,
+  }) async {
+    final body = <String, dynamic>{
+      'page_size': _pageSize(pageSize),
+      if (cursor != null && cursor.isNotEmpty) 'start_cursor': cursor,
+      if (filter != null) 'filter': filter,
+    };
+    final answer = await _send(
+      'POST',
+      '/v1/data_sources/$dataSourceId/query',
+      body: body,
+    );
+    return _pageOf(answer, 'results');
+  }
+
+  /// Reads a block's children - the body of a page, one level at a time.
+  ///
+  /// Notion's blocks nest, so a page's body is read by walking down: this
+  /// reads one level, and the caller asks again for the children of a block
+  /// that has any.
+  Future<NotionBlockPage> readBlockChildren({
+    required String blockId,
+    String? cursor,
+    int? pageSize,
+  }) async {
+    final query = <String, String>{
+      'page_size': '${_pageSize(pageSize)}',
+      if (cursor != null && cursor.isNotEmpty) 'start_cursor': cursor,
+    };
+    final answer = await _send(
+      'GET',
+      '/v1/blocks/$blockId/children',
+      query: query,
+    );
+    return _blockPageOf(answer, 'results');
+  }
+
+  /// The size to ask for, capped at what the API accepts.
+  int _pageSize(int? asked) {
+    final wanted = asked ?? AppLimits.notionPageSize;
+    if (wanted <= 0) return AppLimits.notionPageSize;
+    if (wanted > AppLimits.notionPageSize) return AppLimits.notionPageSize;
+    return wanted;
+  }
+
+  /// Reads one page of results out of an answer.
+  ///
+  /// The raw answer is read once and shaped into whichever page type the
+  /// caller asked for: the two differ only in the name of the field that
+  /// holds the rows, and a shared reader keeps them from drifting apart.
+  _RawPage _rawPageOf(Object? answer, String field) {
+    if (answer is! Map<String, dynamic>) {
+      throw const NotionApiException(
+        code: NotionApiException.codeParse,
+        message: 'Notion 的回答不是预期格式',
+        kind: FailureKind.server,
+      );
+    }
+    final raw = answer[field];
+    if (raw is! List) {
+      throw const NotionApiException(
+        code: NotionApiException.codeParse,
+        message: 'Notion 的回答不是预期格式',
+        kind: FailureKind.server,
+      );
+    }
+    final results = <Map<String, dynamic>>[
+      for (final item in raw)
+        if (item is Map<String, dynamic>) item,
+    ];
+    final hasMore = answer['has_more'] == true;
+    final cursor = answer['next_cursor'];
+    final status = answer['request_status'];
+    String? incomplete;
+    if (status is Map<String, dynamic>) {
+      final reason = status['incomplete_reason'];
+      if (reason is String && reason.isNotEmpty) incomplete = reason;
+    }
+    return _RawPage(
+      results: results,
+      hasMore: hasMore,
+      // A cursor is Notion's own token: it is handed back exactly as it came.
+      nextCursor: cursor is String && cursor.isNotEmpty ? cursor : null,
+      incompleteReason: incomplete,
+    );
+  }
+
+  /// A page of query results.
+  NotionQueryPage _pageOf(Object? answer, String field) {
+    final raw = _rawPageOf(answer, field);
+    return NotionQueryPage(
+      results: raw.results,
+      hasMore: raw.hasMore,
+      nextCursor: raw.nextCursor,
+      incompleteReason: raw.incompleteReason,
+    );
+  }
+
+  /// A page of a block's children.
+  NotionBlockPage _blockPageOf(Object? answer, String field) {
+    final raw = _rawPageOf(answer, field);
+    return NotionBlockPage(
+      blocks: raw.results,
+      hasMore: raw.hasMore,
+      nextCursor: raw.nextCursor,
+    );
+  }
+
+  /// Sends one request and returns the decoded body.
+  ///
+  /// [body] is sent as JSON; the answer is decoded as JSON, and a body that
+  /// is not JSON is a parse failure rather than a silent empty result.
+  ///
+  /// A rate-limited or busy answer is waited out once, because Notion's
+  /// `Retry-After` is the only thing that knows how long the shared quota
+  /// needs. The wait is capped: a workspace whose quota is spent for an hour
+  /// must not hold the reader's screen for an hour, so past the cap the
+  /// client gives up and says the quota is spent.
+  Future<Object?> _send(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    Map<String, String>? query,
+  }) async {
+    final token = await _readToken();
+    if (token == null || token.isEmpty) {
+      // Asking without a credential is the same mistake as sending a wrong
+      // one, and it costs a round trip to find out.
+      throw const NotionApiException(
+        code: NotionApiException.codeUnauthorized,
+        message: '还没有配置 Notion 令牌',
+        kind: FailureKind.auth,
+      );
+    }
+    final uri = baseUrl.replace(
+      path: path,
+      queryParameters: (query == null || query.isEmpty) ? null : query,
+    );
+    for (var attempt = 1; attempt <= AppLimits.notionMaxAttempts; attempt++) {
+      final response = await _sendOnce(method, uri, token, body);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return _decode(response.body);
+      }
+      final failure = _failureFor(response);
+      final isLast = attempt == AppLimits.notionMaxAttempts;
+      if (isLast || !_isRetryable(failure)) throw failure;
+      final wait = _waitFor(failure);
+      // Past the cap the client does not wait: the reader is told the quota
+      // is spent, and the screen is theirs again.
+      if (wait > AppDurations.notionRetryAfterCap) throw failure;
+      if (wait > Duration.zero) await _delay(wait);
+    }
+    // The loop always returns or throws; this is only here so the analyzer
+    // can see that the method cannot fall through.
+    throw const NotionApiException(
+      code: NotionApiException.codeServerError,
+      message: 'Notion 服务暂时不可用，请稍后重试',
+      kind: FailureKind.server,
+    );
+  }
+
+  /// Whether a failure is worth one more try.
+  ///
+  /// Only the answer that means "not now, try again": the workspace's quota
+  /// is spent - which is what a 429 and a 529 both mean here, so they share
+  /// one code. A wrong token or a missing share is not going to change, and
+  /// asking again would only waste the reader's time.
+  bool _isRetryable(NotionApiException failure) =>
+      failure.code == NotionApiException.codeRateLimited;
+
+  /// How long to wait before the second attempt.
+  ///
+  /// Notion's own word first; when it did not give one, the client's own
+  /// short backoff. The answer is never negative.
+  Duration _waitFor(NotionApiException failure) {
+    final asked = failure.retryAfter;
+    if (asked == null) return AppDurations.notionRetryBackoff;
+    if (asked.isNegative) return Duration.zero;
+    return asked;
+  }
+
+  /// One request, without the retry around it.
+  ///
+  /// The body is read here rather than in [http.Client.get]: a streamed
+  /// answer that breaks halfway through has to fail the same way a missing
+  /// one does, and the two are only the same once the bytes are in hand.
+  Future<http.Response> _sendOnce(
+    String method,
+    Uri uri,
+    String token,
+    Map<String, dynamic>? body,
+  ) async {
+    final started = DateTime.now();
+    try {
+      final streamed = await _httpClient
+          .send(_request(method, uri, token, body))
+          .timeout(timeout);
+      final response = await http.Response.fromStream(streamed).timeout(timeout);
+      final elapsed = DateTime.now().difference(started).inMilliseconds;
+      AppLogger.debug(
+        'notion $method ${uri.path} -> ${response.statusCode} (${elapsed}ms)',
+      );
+      return response;
+    } on TimeoutException {
+      throw const NotionApiException(
+        code: NotionApiException.codeTimeout,
+        message: '请求超时，请稍后重试',
+        kind: FailureKind.timeout,
+      );
+    } on Object {
+      throw const NotionApiException(
+        code: NotionApiException.codeNetwork,
+        message: '无法连接到网络，请检查网络设置',
+        kind: FailureKind.network,
+      );
+    }
+  }
+
+  /// The request as it goes on the wire.
+  ///
+  /// The token is in the header and nowhere else: it is never logged, never
+  /// put in a URL and never part of an error message.
+  http.Request _request(
+    String method,
+    Uri uri,
+    String token,
+    Map<String, dynamic>? body,
+  ) {
+    final request = http.Request(method, uri);
+    request.headers['Authorization'] = 'Bearer $token';
+    request.headers['Notion-Version'] = kNotionApiVersion;
+    if (body != null) {
+      request.headers['Content-Type'] = 'application/json';
+      request.body = jsonEncode(body);
+    }
+    return request;
+  }
+
+  /// The decoded body, or a parse failure.
+  Object? _decode(String raw) {
+    if (raw.trim().isEmpty) return null;
+    try {
+      return jsonDecode(raw);
+    } on FormatException {
+      throw const NotionApiException(
+        code: NotionApiException.codeParse,
+        message: 'Notion 的回答不是预期格式',
+        kind: FailureKind.server,
+      );
+    }
+  }
+
+  /// The failure a status answers with.
+  ///
+  /// A rate-limited or busy answer is waited out once, because Notion's own
+  /// `Retry-After` is the only thing that knows how long the shared quota
+  /// needs. The wait is capped: a workspace whose quota is spent for an hour
+  /// must not hold the reader's screen for an hour, so past the cap the
+  /// client gives up and says the quota is spent.
+  NotionApiException _failureFor(http.Response response) {
+    final status = response.statusCode;
+    if (status == 401) {
+      return NotionApiException(
+        code: NotionApiException.codeUnauthorized,
+        message: 'Notion 令牌无效或已失效',
+        kind: FailureKind.auth,
+        statusCode: status,
+      );
+    }
+    if (status == 403) {
+      return NotionApiException(
+        code: NotionApiException.codeForbidden,
+        message: '这个 Notion 集成没有权限读取该内容',
+        kind: FailureKind.permission,
+        statusCode: status,
+      );
+    }
+    if (status == 404) {
+      return NotionApiException(
+        code: NotionApiException.codeNotFound,
+        message: '找不到这个 Notion 数据源',
+        kind: FailureKind.validation,
+        statusCode: status,
+      );
+    }
+    if (status == 406) {
+      // Notion answers 406 when the query asked for more rows than one
+      // answer may hold. The rows are real, and they are not all of them.
+      return NotionApiException(
+        code: NotionApiException.codeIncomplete,
+        message: '这次查询的结果不完整，Notion 限制了单次返回的条数',
+        kind: FailureKind.validation,
+        statusCode: status,
+      );
+    }
+    if (status == 429 || status == 529) {
+      final retryAfter = _retryAfterOf(response);
+      return NotionApiException(
+        code: NotionApiException.codeRateLimited,
+        message: 'Notion 的请求额度暂时用尽，请稍后再试',
+        kind: FailureKind.server,
+        statusCode: status,
+        retryAfter: retryAfter,
+      );
+    }
+    if (status >= 500) {
+      return NotionApiException(
+        code: NotionApiException.codeServerError,
+        message: 'Notion 服务暂时不可用，请稍后重试',
+        kind: FailureKind.server,
+        statusCode: status,
+      );
+    }
+    return NotionApiException(
+      code: NotionApiException.codeBadRequest,
+      message: 'Notion 拒绝了这次请求',
+      kind: FailureKind.validation,
+      statusCode: status,
+    );
+  }
+
+  /// How long Notion asked the client to wait.
+  ///
+  /// `Retry-After` is either a number of seconds or an HTTP date; the number
+  /// is the one Notion sends for a quota, and a date is parsed as "from
+  /// now" so a clock that disagrees cannot make the wait negative.
+  Duration? _retryAfterOf(http.Response response) {
+    final header = response.headers['retry-after'];
+    if (header == null) return null;
+    final seconds = int.tryParse(header.trim());
+    if (seconds != null) {
+      if (seconds <= 0) return Duration.zero;
+      return Duration(seconds: seconds);
+    }
+    final when = DateTime.tryParse(header.trim());
+    if (when == null) return null;
+    final delta = when.difference(DateTime.now());
+    if (delta.isNegative) return Duration.zero;
+    return delta;
+  }
+}

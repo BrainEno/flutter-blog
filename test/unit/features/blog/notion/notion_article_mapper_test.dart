@@ -1,0 +1,292 @@
+import 'package:belog/core/content_source/content_source.dart';
+import 'package:belog/features/blog/domain/notion/notion_article_mapper.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// A page as Notion writes it: an id, a title property and whatever else the
+/// workspace put in the table.
+Map<String, dynamic> _page({
+  String id = 'page-1',
+  String title = '一篇文章',
+  Map<String, dynamic> properties = const {},
+  String? lastEdited = '2026-12-01T00:00:00.000Z',
+}) {
+  return <String, dynamic>{
+    'id': id,
+    'object': 'page',
+    'created_by': {'id': 'user-1'},
+    'last_edited_time': lastEdited,
+    'properties': <String, dynamic>{
+      'Name': {
+        'id': 'title',
+        'type': 'title',
+        'title': [
+          {'plain_text': title, 'href': null},
+        ],
+      },
+      ...properties,
+    },
+  };
+}
+
+/// A date property.
+Map<String, dynamic> _date(String value) => {
+  'id': 'published',
+  'type': 'date',
+  'date': {'start': value, 'end': null},
+};
+
+/// A multi-select property.
+Map<String, dynamic> _multiSelect(List<String> names) => {
+  'id': 'tags',
+  'type': 'multi_select',
+  'multi_select': [
+    for (final name in names) {'id': name, 'name': name, 'color': 'default'},
+  ],
+};
+
+/// A text property.
+Map<String, dynamic> _richText(String value) => {
+  'id': 'x',
+  'type': 'rich_text',
+  'rich_text': [
+    {'plain_text': value, 'href': null},
+  ],
+};
+
+void main() {
+  group('the title', () {
+    test('comes from the property Notion marks as the title', () {
+      const mapper = NotionArticleMapper();
+      final mapped = mapper.map(page: _page(title: '标题'));
+
+      expect(mapped, isNotNull);
+      expect(mapped!.article.title, '标题');
+    });
+
+    test('is the configured property when the workspace has one', () {
+      const mapper = NotionArticleMapper(
+        properties: NotionPropertyMap(title: '文章标题'),
+      );
+      final mapped = mapper.map(
+        page: _page(
+          properties: {
+            '文章标题': {
+              'id': 't',
+              'type': 'title',
+              'title': [
+                {'plain_text': '从配置来的标题'},
+              ],
+            },
+          },
+        ),
+      );
+
+      expect(mapped!.article.title, '从配置来的标题');
+      expect(mapped.unmappedProperties, isNot(contains('文章标题')));
+    });
+
+    test('says so when the configured property is not there', () {
+      const mapper = NotionArticleMapper(
+        properties: NotionPropertyMap(title: '不存在的列'),
+      );
+      final mapped = mapper.map(page: _page(title: '真正的标题'));
+
+      expect(mapped!.unmappedProperties, contains('不存在的列'));
+      expect(
+        mapped.article.title,
+        '真正的标题',
+        reason: '读不到配置的那一列时，仍然该读 Notion 标出来的那一列',
+      );
+    });
+
+    test('a page with no title is not an article', () {
+      const mapper = NotionArticleMapper();
+      final page = _page();
+      (page['properties'] as Map<String, dynamic>).remove('Name');
+
+      expect(mapper.map(page: page), isNull);
+    });
+  });
+
+  group('the date', () {
+    test('comes from the configured property', () {
+      const mapper = NotionArticleMapper();
+      final mapped = mapper.map(
+        page: _page(properties: {'Published': _date('2026-05-04')}),
+      );
+
+      expect(mapped!.article.updatedAt, DateTime.utc(2026, 5, 4));
+      expect(mapped.unmappedProperties, isNot(contains('Published')));
+    });
+
+    test('falls back to the last edit when the property is missing', () {
+      const mapper = NotionArticleMapper();
+      final mapped = mapper.map(page: _page());
+
+      expect(
+        mapped!.article.updatedAt,
+        DateTime.utc(2026, 12, 1),
+      );
+      expect(
+        mapped.unmappedProperties,
+        contains('Published'),
+        reason: '配了却没有的列要说出来，而不是悄悄用别的值',
+      );
+    });
+
+    test('is not made up from the title', () {
+      const mapper = NotionArticleMapper();
+      final mapped = mapper.map(page: _page(title: '2026年5月4日的一篇'));
+
+      expect(mapped!.article.updatedAt, DateTime.utc(2026, 12, 1));
+    });
+  });
+
+  group('the tags', () {
+    test('come from a multi-select property', () {
+      const mapper = NotionArticleMapper();
+      final mapped = mapper.map(
+        page: _page(properties: {'Tags': _multiSelect(['Flutter', 'Dart'])}),
+      );
+
+      expect(mapped!.article.tags, ['Flutter', 'Dart']);
+    });
+
+    test('come from a select property too', () {
+      const mapper = NotionArticleMapper();
+      final mapped = mapper.map(
+        page: _page(
+          properties: {
+            'Tags': {
+              'id': 'tags',
+              'type': 'select',
+              'select': {'id': 'flutter', 'name': 'Flutter'},
+            },
+          },
+        ),
+      );
+
+      expect(mapped!.article.tags, ['Flutter']);
+    });
+
+    test('come from a text property the workspace wrote by hand', () {
+      const mapper = NotionArticleMapper();
+      final mapped = mapper.map(
+        page: _page(properties: {'Tags': _richText('Flutter, Dart , ')}),
+      );
+
+      expect(mapped!.article.tags, ['Flutter', 'Dart']);
+    });
+
+    test('are empty when the property is not there', () {
+      const mapper = NotionArticleMapper();
+      final mapped = mapper.map(page: _page());
+
+      expect(mapped!.article.tags, isEmpty);
+      expect(mapped.unmappedProperties, contains('Tags'));
+    });
+  });
+
+  group('the summary', () {
+    test('comes from the configured property', () {
+      const mapper = NotionArticleMapper();
+      final mapped = mapper.map(
+        page: _page(properties: {'Summary': _richText('一段摘要')}),
+      );
+
+      expect(mapped!.article.summary, '一段摘要');
+    });
+
+    test('is empty when the property is not there', () {
+      const mapper = NotionArticleMapper();
+      final mapped = mapper.map(page: _page());
+
+      expect(mapped!.article.summary, isEmpty);
+      expect(mapped.unmappedProperties, contains('Summary'));
+    });
+  });
+
+  group('the slug', () {
+    test("is the workspace's own slug when it has one", () {
+      const mapper = NotionArticleMapper(
+        properties: NotionPropertyMap(slug: 'Slug'),
+      );
+      final mapped = mapper.map(
+        page: _page(properties: {'Slug': _richText('my-slug')}),
+      );
+
+      expect(mapped!.slug, 'my-slug');
+    });
+
+    test('is never made up from the title', () {
+      const mapper = NotionArticleMapper();
+      final mapped = mapper.map(page: _page(title: '我的文章标题'));
+
+      expect(mapped!.slug, isNull);
+      expect(
+        mapped.article.id,
+        'page-1',
+        reason: '身份是 page id，不是从标题造出来的',
+      );
+    });
+  });
+
+  group('the article it becomes', () {
+    test('belongs to the Notion source', () {
+      const mapper = NotionArticleMapper();
+      final mapped = mapper.map(page: _page());
+
+      expect(mapped!.article.source, ContentSourceId.notion);
+      expect(mapped.article.ref.source, ContentSourceId.notion);
+      expect(mapped.article.ref.id, 'page-1');
+    });
+
+    test('has no cover, because the Notion link expires', () {
+      const mapper = NotionArticleMapper();
+      final mapped = mapper.map(page: _page());
+
+      expect(mapped!.article.imageUrl, isEmpty);
+    });
+
+    test('is a draft when the status says so', () {
+      const mapper = NotionArticleMapper();
+      final mapped = mapper.map(
+        page: _page(
+          properties: {
+            'Status': {
+              'id': 'status',
+              'type': 'select',
+              'select': {'id': 'draft', 'name': 'Draft'},
+            },
+          },
+        ),
+      );
+
+      expect(mapped!.article.isDraft, isTrue);
+    });
+
+    test('is not a draft when the status says published', () {
+      const mapper = NotionArticleMapper();
+      final mapped = mapper.map(
+        page: _page(
+          properties: {
+            'Status': {
+              'id': 'status',
+              'type': 'select',
+              'select': {'id': 'published', 'name': 'Published'},
+            },
+          },
+        ),
+      );
+
+      expect(mapped!.article.isDraft, isFalse);
+    });
+
+    test('names the editor it can prove', () {
+      const mapper = NotionArticleMapper();
+      final mapped = mapper.map(page: _page());
+
+      expect(mapped!.article.posterId, 'user-1');
+    });
+  });
+}

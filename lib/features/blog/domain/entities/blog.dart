@@ -23,6 +23,15 @@ class Blog {
   /// fetch the exact edition under the current session fence.
   String? get authoringArticleId => null;
 
+  /// Which source this article came from.
+  ///
+  /// The id alone does not answer "which article is this": a Notion page id
+  /// and a no-wave slug are different things, and the cache, the reading
+  /// history and the router all have to be able to tell them apart. The
+  /// no-wave backend is the default because it is what every existing row
+  /// came from.
+  final ContentSourceId source;
+
   /// Server work revision captured from the same response as this article.
   ///
   /// It is deliberately an opaque string value, not a timestamp or a locally
@@ -36,7 +45,7 @@ class Blog {
   /// answers "which article is this" for the cache, the history, the drafts
   /// and the router alike, so no two layers can disagree about it.
   ArticleRef get ref => ArticleRef(
-    source: ContentSourceId.nowave,
+    source: source,
     id: id,
     serverId: authoringArticleId,
     revision: authoringRevision?.value,
@@ -134,6 +143,7 @@ class Blog {
     this.posterAvatar,
     this.isDraft = false,
     this.locale = '',
+    this.source = ContentSourceId.nowave,
     List<String>? categoryIds,
     List<CategoryRef>? categories,
   }) : categories = List.unmodifiable(

@@ -34,6 +34,24 @@ abstract final class AppDurations {
   /// A Notion import copies remote images server-side before it answers.
   static const Duration notionImportTimeout = Duration(minutes: 2);
 
+  /// The longest the client waits when Notion asks it to wait.
+  ///
+  /// `Retry-After` on a rate-limited answer is Notion's own word for how long
+  /// the shared quota needs, and it can be far longer than a minute: a
+  /// workspace whose quota is gone says so for as long as it is gone. A
+  /// reader's screen cannot wait an hour for a list, so the wait is capped
+  /// here - and past the cap the client gives up and says the quota is spent
+  /// rather than holding the screen open.
+  static const Duration notionRetryAfterCap = Duration(seconds: 5);
+
+  /// The client's own backoff when Notion did not say how long to wait.
+  ///
+  /// `Retry-After` is the only thing that knows how long a workspace's shared
+  /// quota needs, but Notion does not always send it. This is what the client
+  /// does instead: short enough that a reader is not kept waiting, long
+  /// enough that the second attempt is not the same one again.
+  static const Duration notionRetryBackoff = Duration(seconds: 1);
+
   /// The longest this client trusts a Notion import preview plan (#308).
   ///
   /// No-wave signs a plan for 15 minutes (`NOTION_IMPORT_PLAN_TTL_MS`). The
