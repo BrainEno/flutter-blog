@@ -1,6 +1,6 @@
 # 架构与约定
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-08 @ f2b0162c
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-09 @ d85f68ba
 
 > 从根 README 移出（#298）。依赖注入按功能拆在 `lib/di/`（#304），组合根是
 > `lib/init_dependencies.dart`。
@@ -257,10 +257,14 @@ cubit 各写了一套账号切换守卫。这些都不是不知道约定，而�
 
 | 能力 | 入口符号 | 文件 | 用法 |
 | --- | --- | --- | --- |
+| Notion API origin | `kNotionApiOrigin` | `lib/core/content_source/content_source.dart` | 所有 Notion 工作区共用的 API origin；它说明请求去哪里，不说明数据是谁的——身份在 data source 里。 |
+| Notion 命名空间派生 | `notionNamespaceFor` | `lib/core/content_source/content_source.dart` | 给定 data source id 得出 Notion 行的命名空间（`notion:<id>`）；不按 origin 派生，因为所有工作区共用同一个 origin。 |
+| Notion 探活路径 | `kNotionMeProbePath` | `lib/core/content_source/content_source.dart` | Notion 没有健康检查端点，探活用「这个 token 是谁的」代替；200 说 origin 通且凭据可用，401 说凭据不可用。 |
+| Notion 来源派生 | `notionContentSource` | `lib/core/content_source/content_source.dart` | Notion 来源的唯一派生点：命名空间、只读能力、origin 与探活路径都出自这里；没有公开页面，所以没有分享链接。 |
 | 上下文取来源 | `ContentSourceContext` | `lib/core/content_source/content_source_scope.dart` | `BuildContext` 上的来源扩展：当前子树的能力、当前来源、以及按 id 问某个来源；先读最近的作用域，再退回启动来源。 |
 | 上次切换结果 | `lastBackendSwitchOutcome` | `lib/core/content_source/backend_switch_service.dart` | 刚那次切换的结果，给替换掉的那棵树之后的新树看；null 表示没有可报告的事。 |
 | 公开链接形状 | `PublicArticleLink` | `lib/core/content_source/public_article_link.dart` | 一个来源的文章在 app 之外怎么寻址：网页 origin、路径段与自定义 scheme；没有公开页面的来源就没有它。 |
-| 内容源标识 | `ContentSourceId` | `lib/core/content_source/content_source.dart` | 来源的稳定标识（nowave / local）；线上字符串由 `wireName` 给出，不写死枚举序号。 |
+| 内容源标识 | `ContentSourceId` | `lib/core/content_source/content_source.dart` | 来源的稳定标识（nowave / notion / local）；线上字符串由 `wireName` 给出，不写死枚举序号。 |
 | 写入作用域 | `WriteScope` | `lib/core/content_source/write_scope.dart` | 写入所代表的「代表谁」的令牌；故意是空标记类型，领域层只传递、不读取，由各来源在自己的边界上认领。 |
 | 切换协调 | `BackendSwitchCoordinator` | `lib/core/content_source/backend_switch_service.dart` | 同一时刻只允许一次换后端；它属于根容器，所以这条规则跨远端作用域依然成立（ADR 0012）。（同文件另有公开名 `BackendSwitchStage`） |
 | 切换结果 | `BackendSwitchOutcome` | `lib/core/content_source/backend_switch_service.dart` | 一次换后端的结果；除 `switched` 外都表示「什么都没变」。 |

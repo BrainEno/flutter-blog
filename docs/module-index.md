@@ -1,6 +1,6 @@
 # 公共模块索引（可检索清单）
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-08 @ f2b0162c
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-09 @ d85f68ba
 
 「这个仓库里已经有什么」以前只有一份手写的表，在
 [架构与约定](architecture.md#公共模块索引) 里。它写对了，但没有挡住它要挡的重复实现：
@@ -109,7 +109,7 @@ python3 tool/module_index.py verify
 | `lib/core/content_source/api_origin_allowlist.dart` | `ApiOriginAllowlist` | 后端白名单 | config |
 | `lib/core/content_source/article_ref.dart` | `ArticleRef` | 文章引用 | contract |
 | `lib/core/content_source/backend_switch_service.dart` | `BackendSwitchCoordinator`、`BackendSwitchOutcome`、`BackendSwitchRecord`、`BackendSwitchService`、`lastBackendSwitchOutcome` | 切换协调；切换结果；切换记录；换后端服务；上次切换结果 | contract |
-| `lib/core/content_source/content_source.dart` | `ContentSource`、`ContentSourceCapabilities`、`ContentSourceId`、`contentSourceIdFromWire`、`contentSourceNamespaceFor`、`kNowaveHealthProbePath`、`localSourceNamespace`、`nowaveContentSource`、`nowaveNamespaceFor` | 来源描述；来源能力声明；内容源标识；来源线名解析；命名空间派生；探活路径；本机命名空间；远端来源派生；远端命名空间派生 | config、contract、helper |
+| `lib/core/content_source/content_source.dart` | `ContentSource`、`ContentSourceCapabilities`、`ContentSourceId`、`contentSourceIdFromWire`、`contentSourceNamespaceFor`、`kNotionApiOrigin`、`kNotionMeProbePath`、`kNowaveHealthProbePath`、`localSourceNamespace`、`notionContentSource`、`notionNamespaceFor`、`nowaveContentSource`、`nowaveNamespaceFor` | 来源描述；来源能力声明；内容源标识；来源线名解析；命名空间派生；Notion API origin；Notion 探活路径；探活路径；本机命名空间；Notion 来源派生；Notion 命名空间派生；远端来源派生；远端命名空间派生 | config、contract、helper |
 | `lib/core/content_source/content_source_registry.dart` | `ContentSourceRegistry` | 来源注册表 | contract |
 | `lib/core/content_source/content_source_scope.dart` | `ContentSourceContext`、`ContentSourceScope`、`activeContentSource`、`activeSourceCapabilities` | 上下文取来源；来源作用域；当前来源；当前来源能力 | helper、widget |
 | `lib/core/content_source/content_source_status.dart` | `ContentSourceStatus` | 来源状态行 | contract |

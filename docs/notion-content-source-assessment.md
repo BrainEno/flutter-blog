@@ -1,9 +1,13 @@
 # Notion 作为第二个内容源：可行性评估与实施方案
 
-> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-04 @ 41a27d8 ｜ 范围：评估稿 + 部分实现——直连 Notion 数据库的运行时内容源**未实现**；编辑器内经 no-wave 后端的 Notion bundle 导入 / 导出**已实现**（#287）
+> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-09 @ d85f68ba ｜ 范围：评估稿 + 第一片实现——直连 Notion 数据库的运行时内容源的**读路径已落地**（源模型、客户端、令牌存储、属性映射、blocks→Markdown、只读仓储；issue #458），**装配未做**（DI、切换目标、设置页）；编辑器内经 no-wave 后端的 Notion bundle 导入 / 导出**已实现**（#287）
 
-> 本文仍是**评估稿**：直接读取 Notion 数据库、将它作为第二个文章内容源的方案尚未
-> 实现（以下各节描述的都是这一部分）。已经落地的是另一件事：编辑器内经 no-wave 后端的
+> 本文仍是**评估稿**，但其中的 P1 第一片已经写成了代码：直接读取 Notion 数据库、
+> 把它当成第二个文章内容源的**读路径**（`lib/core/notion/`、
+> `lib/features/blog/domain/notion/`、`lib/features/blog/data/repositories/notion_blog_repository.dart`）
+> 已落地并有测试。**还没有**的是装配：App 里还切不过去，设置页还没有粘贴令牌的入口，
+> 因此读者看不到这个源。真实工作区**未验证**——没有凭据，所有格子写「未验证」。
+> 已经落地的是另一件事：编辑器内经 no-wave 后端的
 > Notion bundle 导入/导出（`lib/features/blog/data/notion_import/`、
 > `lib/features/blog/data/notion_export/`，入口
 > `lib/features/blog/presentation/editor/editor_notion_coordinator.dart`，用户可见的行为见
@@ -251,22 +255,47 @@ B1/B2/B3 是真正的地基，越晚做越贵。
 
 ### P1 只读 Notion 源 MVP（3 个 PR）
 
+**落地情况（2026-12-09，issue #458）**：第 1–4 项已写成代码并有测试，第 5 项只做了
+**安全存储**那一半（设置页与 OAuth 授权流程不在这一片里）。真实工作区**未验证**。
+
 1. **`NotionClient`**：`Notion-Version: 2026-03-11` 固定；429/529 按 `Retry-After`
    退避重试（上限固定、不无限重试）；游标原样回传；错误映射成现有
    `ServerException` + 稳定 code（`notion.unauthorized` / `notion.not_found` /
    `notion.rate_limited` / `notion.incomplete`）；忽略未知字段。单测用本地 JSON 固定
    样本，不打真网。
+   → `lib/core/notion/notion_client.dart`：code 另加 `notion.forbidden` /
+   `notion.bad_request` / `notion.server_error` / `notion.network` / `notion.timeout` /
+   `notion.parse`；`Retry-After` 的等待上限是 `AppDurations.notionRetryAfterCap`（5 秒），
+   超过就不等、直接说额度用尽；`request_status.incomplete_reason` 与 406 都归到
+   `notion.incomplete`。测试用 `http/testing.dart` 的 `MockClient`（本地 mock transport），
+   不打真网，也不伪造真实调用成功的记录。
 2. **`NotionSchema`（可配置映射）**：property 名 → 字段（标题、Slug、标签、状态、
    发布日、封面、摘要、作者）。默认值给一套约定，但**必须可覆盖**，因为我们还不知道
    你那张表的属性名。多数据源数据库要先 `GET /v1/databases/{id}` 取 data source id。
+   → `lib/features/blog/domain/notion/notion_article_mapper.dart` 的 `NotionPropertyMap`：
+   默认取 Notion 自带的列名（`Published` / `Tags` / `Status` / `Summary`），全部可覆盖；
+   **配了而工作区没有那一列 → 记成「未映射」并报出来**，不用别的列去补，更不用标题去造
+   slug。标题另有一条兜底：Notion 用**类型**标记每个数据库唯一的那一列标题，所以工作区
+   改了标题列的名字也读得到。`GET /v1/databases/{id}` 取 data source id 的那一步在
+   `NotionClient.readDataSources`。
 3. **`notion_blocks_to_markdown`**：paragraph/heading/list/quote/code/callout/toggle/
    divider/image/link_to_page/bookmark/table 的映射；未知类型输出显式占位而不是
    静默丢弃；图片输出占位 + 记录 block id（用于刷新签名 URL）；嵌套深度设上限。
+   → `lib/features/blog/domain/notion/notion_block_markdown.dart`：段落、标题 1–3、
+   两种列表、待办、引用、代码、分割线、图片、书签、公式、toggle、子页面、子数据库；
+   **未知块写出「不支持的块类型：xxx」**。图片分两种：Notion 托管的（签名 URL 一小时过期）
+   出占位，工作区外链的保留地址。嵌套深度的上限在仓储上（`maxBlockDepth`，默认 3 层）。
 4. **`NotionBlogRepository`**：只实现 feed / 详情 / 搜索（可选）；其余方法返回
    `Failure(code: 'source.unsupported')`，并由 B6 的能力声明让 UI 根本不展示。
+   → `lib/features/blog/data/repositories/notion_blog_repository.dart`：列表、详情、
+   搜索三件；其余一律 `source.unsupported`。**列表不读正文**（额度共用，正文只在打开
+   文章时读）。能力声明是 `ContentSourceCapabilities.notionReadOnly`。
 5. **设置页 + 安全存储**：粘贴 token → 校验（`GET /v1/users/me`）→ 存
    `flutter_secure_storage`；显示“当前源 / 可读范围 / 撤销方法”；错误状态明确
    （未授权 / 数据库未连接 integration / 限流）。
+   → **安全存储那一半已做**：`lib/core/notion/notion_credential_store.dart`（key
+   `notion_token_v1`，不进包、不进 `--dart-define`、不进日志）。**设置页未做**，
+   OAuth 授权流程也未做（需要 owner 提供 integration 的 client id 与 redirect URI）。
 
 ### P2 打磨（2–3 个 PR）
 
@@ -288,29 +317,41 @@ B1/B2/B3 是真正的地基，越晚做越贵。
 
 | Notion | 领域字段 | 备注 |
 | --- | --- | --- |
-| `page.id`（UUID） | `Blog.id`（+ `source=notion`） | 稳定标识；深链/缓存/阅读历史都用它 |
-| title property | `title` | 富文本，取 plain text |
-| `Slug`（自定义 property，可选） | 分享用 slug | 没有就用 page id；不要从 title 派生后写回 |
-| `Tags`（multi-select） | `tags`（名称列表） | 无需服务端 slug；标签页在本地聚合 |
-| `Published`（date）或 `last_edited_time` | `updatedAt` / 排序键 | 用哪个要定；两者都存，排序用前者兜底后者 |
-| `Status`（select） | `isDraft` | `draft` 不进公开列表（与 no-wave 语义对齐） |
-| 页面 `cover` / `files` property | `imageUrl` | **1 小时签名 URL**：只作“当次可读地址”，不持久化为唯一真相 |
-| 正文 block 树 | `content`（Markdown） | `document` 留 null，走现有 Markdown 渲染 + 朗读 |
-| `created_by` / 配置常量 | `posterId` / `posterName` | 单作者库可以用固定值；多作者库映射 Notion user |
-| `page.url` | 分享地址 | 只用于展示/分享，不作为身份 |
+| `page.id`（UUID） | `Blog.id`（+ `source=notion`） | 稳定标识；深链/缓存/阅读历史都用它。**已实现** |
+| title property | `title` | 富文本，取 plain text。**已实现**：优先用配置的属性名，没有就用 Notion 用类型标记的那一列 |
+| `Slug`（自定义 property，可选） | 分享用 slug | **已实现**：读出来只用于展示与分享，**永远不是身份**；没有就用 page id，不从 title 派生 |
+| `Tags`（multi-select） | `tags`（名称列表） | **已实现**：multi-select / select / 手写文本三种都读；无需服务端 slug，标签页在本地聚合 |
+| `Published`（date）或 `last_edited_time` | `updatedAt` / 排序键 | **已实现**：有 date 属性就用它，没有就用 `last_edited_time`；两者都存，排序用前者兜底后者 |
+| `Status`（select） | `isDraft` | **已实现**：`draft` 不进公开列表（与 no-wave 语义对齐） |
+| 页面 `cover` / `files` property | `imageUrl` | **这一片刻意不用**：**1 小时签名 URL**，而 `imageUrl` 在现有模型里是要落库的地址；存一个一小时后失效的地址，比没有封面更糟。正文里的 Notion 图片同样出占位（外链图片保留地址）。要做「刷新签名 URL」是 P2 打磨那一格的事 |
+| 正文 block 树 | `content`（Markdown） | **已实现**：`document` 留 null，走现有 Markdown 渲染 + 朗读；未知块出显式占位 |
+| `created_by` / 配置常量 | `posterId` / `posterName` | **已实现**：`posterId` 取 `created_by.id`；`posterName` 取可配置的作者属性，没有就留空 |
+| `page.url` | 分享地址 | 只用于展示/分享，不作为身份。**这一片未实现**：分享能力位是关的（没有公开页面可分享） |
 
 ## 6. 验收方式（沿用仓库现有习惯）
 
 - 单测：`NotionClient` 的重试/错误映射/游标、`NotionSchema` 属性解析（含缺属性、
   类型不符）、`notion_blocks_to_markdown`（固定 JSON 样本 + 未知 block）、
   capability 门控、token store 的读写与清除。
+  → **已落地**（issue #458）：`test/unit/core/notion/notion_client_test.dart`、
+  `test/unit/features/blog/notion/notion_article_mapper_test.dart`、
+  `test/unit/features/blog/notion/notion_block_markdown_test.dart`、
+  `test/unit/features/blog/notion/notion_blog_repository_test.dart`。
+  全部走**本地 mock transport**（`http/testing.dart` 的 `MockClient`），
+  **不伪造任何真实 Notion 调用成功的记录**。
 - widget 测试：Notion 源下首页/详情/分享/设置页；不支持的入口不可见或显示说明；
   图片 URL 过期后的占位与重试。
+  → **未做**：设置页与装配还没有这个源可切，所以现在没有可测的界面。
 - 结构守卫：`test/unit/core/layering_test.dart` 增加“`features/notion` 不得 import
   `core/nowave`”（除非走接口），`service_locator_registration_test.dart` 会强制新
   类型都被注册；再加一条“仓库里没有 Notion token 形态字符串”的扫描。
+  → **已落地**：现有的 `content_source_guard_test.dart` 已经钉住「`domain/` 不得 import
+  任何 `core/nowave/`」，这一片没有新增这种依赖；**新增**了
+  `tool/ci/check_no_secrets.py`（配 `tool/ci/test_check_no_secrets.py`）——
+  仓库里出现 `ntn_` / `secret_` 加一段长尾巴的字符串就让构建红。规则按**形状**而不是
+  按词：散文里提到前缀不算，粘进去的凭据才算。
 - 真实网络验证：**无法在本仓库 CI 里做**（需要真 token 与真库）。这一条只能由所有者
-  在本机跑，需要写进 PR 说明，不能假装验证过。
+  在本机跑，需要写进 PR 说明，不能假装验证过。**本片所有格子都写「未验证」。**
 
 ## 7. 需要你先决定的四件事
 

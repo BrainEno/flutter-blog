@@ -1,6 +1,6 @@
 # 多来源、本地优先：程序评估与分期计划
 
-> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-04 @ 2678b10
+> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-09 @ d85f68ba
 
 本页回答一个问题：**「把本 App 升级成支持 no-wave / Notion / 本地三种独立内容源的统一
 写作客户端」这件事，在当前代码里到底缺什么、什么已经在了、什么必须 owner 先决定**。
@@ -24,9 +24,9 @@
 | 离线可写、可恢复、可续写 | 已成立 | `docs/publish-queue.md`、`docs/unclaimed-drafts.md`、`docs/offline-library.md` 与各自测试 |
 | Markdown 原生编辑 | 已成立 | `lib/features/blog/domain/authoring/article_markdown.dart` 与自研渲染器（`pubspec.yaml` 注释说明了为什么不用第三方 markdown widget） |
 | 正文的无损转换边界 | 已成立，且方向正确 | `lib/features/blog/domain/entities/article_document.dart` + `Blog.editableBody`：**只有**「解析回去得到完全相同的 block 列表」才允许旧编辑器改；否则明确「不可编辑」而不是猜 |
-| 「内容源」这个概念 | **地基已有**（12-01） | `lib/core/content_source/`：`ContentSourceId`（稳定 wire name）、`ContentSourceCapabilities`、`ContentSource.namespace`，以及由组合根派生的 `ContentSourceRegistry`（ADR 0009）。仍**不完整**：只有两个能力位（各有读者，由守卫强制），`BlogRepository` 仍只有一个实现，UI 入口未按能力渲染 |
-| Notion 作为运行时内容源 | 不存在 | 已有的是**文件交换**：`lib/features/blog/data/notion_import/`、`notion_export/`（经 no-wave 后端的 bundle 导入/导出），它不读 Notion API、不存 token |
-| Notion OAuth / token 存储 | 不存在 | `flutter_secure_storage` 已在依赖里（no-wave 会话用它），但没有 Notion 侧的任何东西 |
+| 「内容源」这个概念 | **地基已有**（12-01），**第二个远端源的读路径已落地**（12-09） | `lib/core/content_source/`：`ContentSourceId`（稳定 wire name）、`ContentSourceCapabilities`、`ContentSource.namespace`，以及由组合根派生的 `ContentSourceRegistry`（ADR 0009）。仍**不完整**：能力位只有 no-wave 那一套在读，`BlogRepository` 现在有两个实现但只装配了一个，UI 入口未按能力渲染 |
+| Notion 作为运行时内容源 | **读路径已存在，装配未做**（12-09，issue #458） | 源模型（`ContentSourceId.notion`、`notionNamespaceFor`、只读能力）、客户端（`lib/core/notion/notion_client.dart`）、令牌安全存储、属性映射、blocks→Markdown、只读仓储（`NotionBlogRepository`）都已落地。**还没有**：DI 装配、切换目标、设置页，所以 App 里看不到这个源 |
+| Notion OAuth / token 存储 | **存储已有，授权流程没有** | `NotionCredentialStore` 用 `flutter_secure_storage`（key `notion_token_v1`）；OAuth 授权流程需要 owner 提供 integration 的 client id 与 redirect URI，仍不存在 |
 | DOCX 导入/导出 | 不存在 | 全仓库无 docx 读写代码，也无相关依赖；导出走 JSON/Markdown/TXT，见 `docs/local-library-export.md` |
 | 跨源迁移/发布（Local→no-wave 等） | 不存在 | 发布队列只做「本地草稿 → 当前 no-wave 后端」，且带幂等键（`docs/publish-queue.md`） |
 | 同步冲突（远端也改了） | 半成立，且形状可复用 | 服务端修订号已被建模成不透明值：`ArticleRevision`（`Blog.authoringRevision`）+ 写前校验；「冲突」目前只到「拒绝写并提示」，没有合并 |
@@ -266,6 +266,40 @@ Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
 429/529 按 `Retry-After` 有上限退避、游标原样回传、错误映射成稳定 code）→ 可配置 property
 映射 → blocks→Markdown（未知 block 显式占位，不静默丢）→ `NotionBlogRepository`（只读，
 其余返回 `source.unsupported`）→ 设置页与安全存储 + token 撤销说明。
+
+**P2 的第一片已落地**（2026-12-09，issue #458）。这片的边界是「**内容源这一层**」，
+不是「App 里能切过去」：
+
+- *源模型*：`ContentSourceId.notion`、`ContentSourceCapabilities.notionReadOnly`（无评论、
+  无点赞、无发布、无个人中心、无上传），以及 `notionNamespaceFor`——命名空间按
+  **data source** 派生（`notion:<id>`）而不是按 origin，因为所有 Notion 工作区共用
+  `api.notion.com`，按 origin 分会把两个工作区混成一份数据。`contentSourceNamespaceFor`
+  对 Notion **明确抛错**，不给「按 origin 派生」留后门。
+- *客户端*（`lib/core/notion/notion_client.dart`）：`Notion-Version: 2026-03-11` 钉死；
+  401/403/404/406/429/529/5xx 各有各的稳定 code（`notion.unauthorized` /
+  `notion.forbidden` / `notion.not_found` / `notion.incomplete` / `notion.rate_limited` /
+  `notion.server_error`）；429/529 按 `Retry-After` 退避且**有上限**（超过 5 秒就不等，
+  直接说额度用尽）；游标**原样**回传；单页不超过 100（`AppLimits.notionPageSize`）；
+  `request_status.incomplete_reason` 与 406 会说「这一页可能不全」。
+- *令牌*：`NotionCredentialStore` 存平台安全存储（key `notion_token_v1`），不进包、
+  不进 `--dart-define`、不进日志。
+- *属性映射*（`NotionPropertyMap`）：标题、日期、标签、摘要、状态、slug、作者各自由一个
+  **属性名**决定，默认是 Notion 自带的列名，可改。**配了而工作区没有那一列 → 记成
+  「未映射」并报出来**，不用别的列去补，更不用标题去造一个 slug。标题另有 Notion 自己的
+  类型标记兜底，所以工作区改了标题列的名字也不会读不到文章。
+- *blocks→Markdown*（`notionBlocksToMarkdown`）：段落、标题 1–3、两种列表、待办、引用、
+  代码、分割线、图片、书签、公式、toggle、子页面都转成 Markdown；**不认识的块写出
+  「不支持的块类型：xxx」**而不是静默丢掉。Notion 托管的图片链接一小时过期，所以正文里
+  是占位而不是链接；工作区自己外链的图片保留地址。
+- *只读仓储*（`NotionBlogRepository`）：列表、详情、搜索三件事做得到，其余读写方法一律
+  返回 `source.unsupported` 的失败。**列表不读正文**——工作区的额度是共用的（约 3 次/秒），
+  正文只在打开文章时读，且嵌套深度有上限。
+- *测试*：客户端、映射、转换器、仓储各有用例，全部走**本地 mock transport**，不伪造任何
+  真实 Notion 调用成功的记录。
+
+**P2 剩下的**：DI 装配（让 App 真能切过去）、切换目标泛化、设置页（粘贴令牌 → 校验 →
+ 存安全存储 → 撤销说明）、Notion 写入、OAuth 授权流程。**真实工作区实测仍未验证**——
+没有凭据，所有格子写「未验证」。
 
 **P3 跨源流转（2–3 个 PR）**：`Copy` 与 `Publish`（幂等键、目标失败不动原始文章、成功后记
 目标远程 id、重复操作不产生副本）；`Sync` 只在 §三 B.11 决定要做时才开。

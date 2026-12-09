@@ -680,8 +680,8 @@
       "file": "lib/core/content_source/content_source.dart",
       "group": "内容源与身份",
       "kind": "contract",
-      "usage": "来源的稳定标识（nowave / local）；线上字符串由 `wireName` 给出，不写死枚举序号。",
-      "keywords": ["source", "content source", "来源", "标识", "namespace"],
+      "usage": "来源的稳定标识（nowave / notion / local）；线上字符串由 `wireName` 给出，不写死枚举序号。",
+      "keywords": ["source", "content source", "来源", "标识", "namespace", "notion"],
       "related": []
     },
     {
@@ -752,6 +752,46 @@
       "kind": "helper",
       "usage": "no-wave 来源的唯一派生点：命名空间、能力、origin、公开链接与探活路径都出自这里。",
       "keywords": ["nowave", "source", "来源", "派生", "后端"],
+      "related": []
+    },
+    {
+      "capability": "Notion API origin",
+      "symbol": "kNotionApiOrigin",
+      "file": "lib/core/content_source/content_source.dart",
+      "group": "内容源与身份",
+      "kind": "config",
+      "usage": "所有 Notion 工作区共用的 API origin；它说明请求去哪里，不说明数据是谁的——身份在 data source 里。",
+      "keywords": ["notion", "origin", "api", "notion.com", "来源", "工作区"],
+      "related": []
+    },
+    {
+      "capability": "Notion 探活路径",
+      "symbol": "kNotionMeProbePath",
+      "file": "lib/core/content_source/content_source.dart",
+      "group": "内容源与身份",
+      "kind": "config",
+      "usage": "Notion 没有健康检查端点，探活用「这个 token 是谁的」代替；200 说 origin 通且凭据可用，401 说凭据不可用。",
+      "keywords": ["notion", "probe", "health", "探活", "users me", "凭据"],
+      "related": []
+    },
+    {
+      "capability": "Notion 命名空间派生",
+      "symbol": "notionNamespaceFor",
+      "file": "lib/core/content_source/content_source.dart",
+      "group": "内容源与身份",
+      "kind": "helper",
+      "usage": "给定 data source id 得出 Notion 行的命名空间（`notion:<id>`）；不按 origin 派生，因为所有工作区共用同一个 origin。",
+      "keywords": ["notion", "namespace", "data source", "命名空间", "派生", "工作区"],
+      "related": []
+    },
+    {
+      "capability": "Notion 来源派生",
+      "symbol": "notionContentSource",
+      "file": "lib/core/content_source/content_source.dart",
+      "group": "内容源与身份",
+      "kind": "helper",
+      "usage": "Notion 来源的唯一派生点：命名空间、只读能力、origin 与探活路径都出自这里；没有公开页面，所以没有分享链接。",
+      "keywords": ["notion", "source", "来源", "派生", "只读", "read only"],
       "related": []
     },
     {
