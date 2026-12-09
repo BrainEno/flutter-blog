@@ -87,6 +87,50 @@ void main() {
     });
   });
 
+  group('the remote entry', () {
+    test('a runtime switch replaces it, and the device sources stay', () {
+      // ADR 0012: a switch changes what the app talks to, so the remote
+      // entry has to change with it - and the derivation is the same one the
+      // launch used, so the namespace the source line prints is the
+      // namespace the new stores are filed under.
+      final first = Uri.parse('https://api.example.com');
+      final second = Uri.parse('https://api-staging.example.com');
+      final registry = ContentSourceRegistry.forLaunch(
+        apiOrigin: first,
+        webBaseUrl: Uri.parse('https://blog.example.com'),
+      );
+
+      registry.replaceRemoteOrigin(
+        apiOrigin: second,
+        webBaseUrl: Uri.parse('https://blog.example.com'),
+      );
+
+      final remote = registry.source(ContentSourceId.nowave)!;
+      expect(remote.origin, second);
+      expect(remote.namespace, backendKeyOf(second));
+      expect(
+        remote.namespace,
+        ContentSourceRegistry.forLaunch(
+          apiOrigin: second,
+        ).source(ContentSourceId.nowave)!.namespace,
+      );
+      // The capabilities come from the same declaration, so the routes do
+      // not have to know which origin they are talking to.
+      expect(remote.capabilities, ContentSourceCapabilities.nowave);
+      // The device sources do not move: the Local library holds the same
+      // rows whichever backend the app talks to.
+      expect(registry.source(ContentSourceId.local), isNotNull);
+      expect(registry.namespaces, hasLength(2));
+      expect(registry.activeSource.origin, second);
+    });
+
+    test('the local-only registry has no remote entry to replace', () {
+      final registry = ContentSourceRegistry.localOnlyLaunch;
+      expect(registry.source(ContentSourceId.nowave), isNull);
+      expect(registry.namespaces, [localSourceNamespace]);
+    });
+  });
+
   group('namespaces', () {
     test('a remote source without an origin is refused, not defaulted', () {
       expect(

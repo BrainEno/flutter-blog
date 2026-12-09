@@ -1,4 +1,4 @@
-import 'package:belog/core/secrets/app_secrets.dart';
+import 'package:belog/core/content_source/public_article_link.dart';
 import 'package:belog/core/utils/article_deep_link.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -9,14 +9,22 @@ import 'package:share_plus/share_plus.dart';
 /// comes from the `WEB_BASE_URL` dart-define - never guessed from the API
 /// origin - and the URL is assembled in exactly one place so no page can
 /// invent its own format.
+///
+/// A source with a public page of its own declares that shape in
+/// [PublicArticleLink]; [articleWebUrlFor] reads it from there. This
+/// function stays the no-wave default so the existing call sites keep
+/// working.
 String? articleWebUrl(String slug, {String? webBaseUrl}) {
-  final base = (webBaseUrl ?? AppSecrets.webBaseUrl)?.trim();
-  if (base == null || base.isEmpty || slug.isEmpty) {
-    return null;
-  }
-  return '${base.replaceAll(RegExp(r'/+$'), '')}'
-      '/$kArticleWebPathSegment/$slug';
+  return articleWebUrlFor(nowaveArticleLink(webBaseUrl: webBaseUrl), slug);
 }
+
+/// The canonical public URL of [id] under [link], or null.
+///
+/// Null when the source has no public page at all - the device library, for
+/// one - or when the id is unusable. The share entry hides rather than
+/// handing out a link that leads nowhere.
+String? articleWebUrlFor(PublicArticleLink? link, String id) =>
+    link?.articleUrl(id)?.toString();
 
 /// The share-sheet body: the title, an optional plain-text blurb, then the
 /// canonical URL on its own line so every target can linkify it.
@@ -68,12 +76,16 @@ String shareSummary(String content, {int maxChars = 140}) {
 /// Opens the system share sheet with the article's title, a short excerpt and
 /// its canonical URL. Only public, resolvable links are ever shared - no local
 /// file paths, tokens or short-lived URLs.
+///
+/// [link] is the source's own public shape; without it the no-wave default
+/// applies. A source whose articles have no public page shares nothing.
 Future<void> shareArticle({
   required String title,
   required String slug,
   String? summary,
+  PublicArticleLink? link,
 }) async {
-  final url = articleWebUrl(slug);
+  final url = link != null ? articleWebUrlFor(link, slug) : articleWebUrl(slug);
   if (url == null) return;
   await SharePlus.instance.share(
     ShareParams(

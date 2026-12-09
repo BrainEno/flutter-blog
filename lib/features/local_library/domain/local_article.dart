@@ -1,3 +1,6 @@
+import 'package:belog/core/content_source/article_ref.dart';
+import 'package:belog/core/content_source/content_source.dart';
+
 /// An article that lives only on this device (the Local source).
 ///
 /// Pure Dart: no persistence or UI types. It has no account, backend or
@@ -22,6 +25,17 @@ class LocalArticle {
   /// and the store refuses a write against a newer one (no silent overwrite
   /// between two open editors).
   final int revision;
+
+  /// The article's identity, as the source names it.
+  ///
+  /// The device id is the id; the local revision travels with it, so a
+  /// write can name the revision it read. The server's work id is null:
+  /// there is no server here.
+  ArticleRef get ref => ArticleRef(
+    source: ContentSourceId.local,
+    id: id,
+    revision: revision.toString(),
+  );
 
   const LocalArticle({
     required this.id,

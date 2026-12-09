@@ -1,3 +1,4 @@
+import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/utils/format_date.dart';
 import 'package:belog/features/blog/domain/repositories/reading_history_store.dart';
@@ -33,27 +34,35 @@ class ReadingMarkBuilder extends StatelessWidget {
     required this.blogId,
     required this.builder,
     this.marks,
+    this.source = ContentSourceId.nowave,
   });
 
   final String blogId;
   final Widget Function(BuildContext context, String? label) builder;
   final ReadingMarks? marks;
 
+  /// The source the article belongs to.
+  ///
+  /// The mark belongs to the article, so it belongs to the source too: the
+  /// same id in another source is a different article and has its own mark
+  /// (ADR 0003's identity rule).
+  final ContentSourceId source;
+
   @override
   Widget build(BuildContext context) {
     final locator = GetIt.instance;
-    final source =
+    final marksSource =
         marks ??
         (locator.isRegistered<ReadingMarks>() ? locator<ReadingMarks>() : null);
-    if (source == null) return builder(context, null);
+    if (marksSource == null) return builder(context, null);
     return ListenableBuilder(
-      listenable: source,
+      listenable: marksSource,
       builder: (context, _) => builder(
         context,
         readingMarkLabel(
           context.l10n,
           Localizations.localeOf(context),
-          source.progressFor(blogId),
+          marksSource.progressFor(blogId, source: source),
         ),
       ),
     );

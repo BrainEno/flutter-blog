@@ -94,6 +94,7 @@ python3 tool/module_index.py verify
 | 文件 | 公开名 | 能力 | 类型 |
 | --- | --- | --- | --- |
 | `lib/core/common/cubits/account_scoped_count_cubit.dart` | `AccountScopedCountCubit` | 账号级计数角标 | contract |
+| `lib/core/common/identity/device_identity.dart` | `AccountChangeListener`、`DeviceIdentity` | 账号变化端口；设备身份 | contract |
 | `lib/core/common/widgets/language_menu_button.dart` | `LanguageMenuButton` | 语言菜单按钮 | widget |
 | `lib/core/common/widgets/no_wave_action_row.dart` | `NoWaveActionRow` | 行动行 | widget |
 | `lib/core/common/widgets/no_wave_avatar.dart` | `NoWaveAvatar` | 头像 | widget |
@@ -105,6 +106,16 @@ python3 tool/module_index.py verify
 | `lib/core/common/widgets/theme_toggle_button.dart` | `ThemeToggleButton` | 主题切换按钮 | widget |
 | `lib/core/config/app_durations.dart` | `AppDurations` | 时长 | config |
 | `lib/core/config/app_limits.dart` | `AppLimits` | 分页与上限 | config |
+| `lib/core/content_source/api_origin_allowlist.dart` | `ApiOriginAllowlist` | 后端白名单 | config |
+| `lib/core/content_source/article_ref.dart` | `ArticleRef` | 文章引用 | contract |
+| `lib/core/content_source/backend_switch_service.dart` | `BackendSwitchOutcome`、`BackendSwitchService`、`lastBackendSwitchOutcome` | 切换结果；换后端服务；上次切换结果 | contract |
+| `lib/core/content_source/content_source.dart` | `ContentSource`、`ContentSourceCapabilities`、`ContentSourceId`、`contentSourceIdFromWire`、`contentSourceNamespaceFor`、`kNowaveHealthProbePath`、`localSourceNamespace`、`nowaveContentSource`、`nowaveNamespaceFor` | 来源描述；来源能力声明；内容源标识；来源线名解析；命名空间派生；探活路径；本机命名空间；远端来源派生；远端命名空间派生 | config、contract、helper |
+| `lib/core/content_source/content_source_registry.dart` | `ContentSourceRegistry` | 来源注册表 | contract |
+| `lib/core/content_source/content_source_scope.dart` | `ContentSourceContext`、`ContentSourceScope`、`activeContentSource`、`activeSourceCapabilities` | 上下文取来源；来源作用域；当前来源；当前来源能力 | helper、widget |
+| `lib/core/content_source/content_source_status.dart` | `ContentSourceStatus` | 来源状态行 | contract |
+| `lib/core/content_source/pending_buffer_writer.dart` | `PendingBufferWriter`、`PendingBufferWriters` | 待写缓冲条目；待写缓冲登记 | contract |
+| `lib/core/content_source/public_article_link.dart` | `PublicArticleLink`、`kNowaveArticlePathSegment`、`kNowaveDeepLinkHost`、`kNowaveDeepLinkScheme`、`parseWebBaseUrl` | 公开链接形状；文章页路径段；深链 host 段；自定义 scheme；网页 origin 解析 | config、contract、helper |
+| `lib/core/content_source/write_scope.dart` | `WriteScope` | 写入作用域 | contract |
 | `lib/core/design/components/no_wave_badge.dart` | `NoWaveBadge` | 角标 | widget |
 | `lib/core/design/components/no_wave_busy_mark.dart` | `NoWaveBusyMark` | 忙碌指示 | widget |
 | `lib/core/design/components/no_wave_button.dart` | `NoWaveButton` | 主次按钮 | widget |

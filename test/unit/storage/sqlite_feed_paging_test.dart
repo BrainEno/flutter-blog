@@ -219,7 +219,7 @@ void main() {
         'user_version',
       ),
       // The upgrade runs every later step too, so this is the current schema.
-      23,
+      db.schemaVersion,
     );
 
     await db.close();
@@ -299,7 +299,7 @@ void main() {
       (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
         'user_version',
       ),
-      23,
+      db.schemaVersion,
     );
   });
 }

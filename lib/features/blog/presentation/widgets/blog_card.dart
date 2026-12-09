@@ -173,6 +173,10 @@ class BlogCard extends StatelessWidget {
         Expanded(child: Text(author, style: NoWaveTypography.meta(context))),
         ReadingMarkBuilder(
           blogId: blog.id,
+          // The mark belongs to the article, so it belongs to the source the
+          // article came from: the same id in another source is a different
+          // article and has its own mark.
+          source: blog.ref.source,
           builder: (context, mark) => mark == null
               ? const SizedBox.shrink()
               : Padding(

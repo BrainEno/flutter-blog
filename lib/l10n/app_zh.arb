@@ -1211,5 +1211,31 @@
   "localImportIssueNewerVersion": "这份备份由更新版本的应用写出。",
   "localImportIssueUnknownAlgorithm": "这份备份用了本版本读不懂的校验方式。",
   "localImportIssueMalformed": "文件里有一行读不出来，因此没有导入任何内容。",
-  "localImportIssueTooLarge": "这个文件超过应用愿意读的大小，因此没有打开它。"
+  "localImportIssueTooLarge": "这个文件超过应用愿意读的大小，因此没有打开它。",
+  "backendSwitchTitle": "后端",
+  "backendSwitchHint": "这个版本只能连接发布者列出的后端。切换会退出当前使用的后端。",
+  "backendSwitchCurrentBadge": "使用中",
+  "backendSwitchOriginsLabel": "这个版本可用的后端",
+  "backendSwitchMenuLabel": "切换后端",
+  "backendSwitchMenuHint": "改用这个版本获准连接的另一个后端。",
+  "backendSwitchConfirmTitle": "切换后端？",
+  "backendSwitchConfirmMessage": "你会退出 {current}，应用之后改为连接 {target}。未保存的草稿会先写入这台设备。",
+  "@backendSwitchConfirmMessage": {
+    "placeholders": {
+      "current": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "backendSwitchConfirmAction": "切换",
+  "backendSwitchOutcomeSwitched": "现在连接的是你选择的后端。请重新登录。",
+  "backendSwitchOutcomeApplyFailed": "切换没有发生。你已退出之前使用的后端。",
+  "backendSwitchOutcomeBufferNotSaved": "未保存的内容没能写入这台设备，因此没有任何改变。",
+  "backendSwitchOutcomeSessionNotCleared": "没能退出账号，因此没有任何改变。",
+  "backendSwitchOutcomeNotAllowed": "这个版本不允许连接那个后端。",
+  "backendSwitchUnavailable": "这个版本没有可以切换的后端。",
+  "backendSwitchAlreadyInUse": "这就是当前连接的后端。"
 }

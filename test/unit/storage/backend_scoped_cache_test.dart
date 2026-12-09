@@ -67,8 +67,8 @@ void main() {
       await a.deleteCachedBlog('same');
       expect(await a.loadBlogById('same'), isNull);
       expect((await b.loadBlogById('same'))!.title, 'two');
-      final historyA = SqliteReadingHistoryStore(db, namespace: _one);
-      final historyB = SqliteReadingHistoryStore(db, namespace: _two);
+      final historyA = SqliteReadingHistoryStore(db, namespace: () => _one);
+      final historyB = SqliteReadingHistoryStore(db, namespace: () => _two);
       await historyA.record(
         userId: 'u',
         blog: _blog('same', title: 'one'),
@@ -196,7 +196,7 @@ void main() {
       raw.execute('PRAGMA user_version = 16');
       raw.close();
       db = AppDatabase(NativeDatabase(file));
-      final history = SqliteReadingHistoryStore(db, namespace: _one);
+      final history = SqliteReadingHistoryStore(db, namespace: () => _one);
       expect(await history.list(userId: 'user'), isEmpty);
       expect(
         await SqliteBlogCache(db, namespace: _one).loadBlogById('old'),
@@ -231,7 +231,7 @@ void main() {
             .read<String>('title'),
         'private history',
       );
-      final maintenance = SqliteReadingHistoryStore(db, namespace: _one);
+      final maintenance = SqliteReadingHistoryStore(db, namespace: () => _one);
       expect(await maintenance.hasUnattributedHistory(), isTrue);
       await maintenance.record(userId: 'user', blog: _blog('current'));
       await maintenance.clearUnattributedHistory();

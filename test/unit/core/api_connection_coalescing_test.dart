@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:belog/core/config/app_durations.dart';
 import 'package:belog/core/network/api_connection_checker.dart';
 import 'package:belog/core/nowave/nowave_api_client.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +14,33 @@ final _health = Uri.parse(
 );
 final _business = Uri.parse(
   'https://backend.example.invalid/prefix/api/v1/articles',
+);
+
+/// The health path the no-wave source declares.
+///
+/// The checker layer knows no backend's URL layout any more: the probe's
+/// target belongs to the source, so a test that wants the health probe has to
+/// say which path it is asking for - the way production does, through the
+/// source registry.
+const _probePath = '/api/v1/health';
+
+/// A checker for [base] that probes [_probePath].
+///
+/// The production durations are kept, so the lease the timing cases lean on
+/// is the app's own.
+ApiConnectionChecker _checker(
+  Uri base, {
+  http.Client Function()? clientFactory,
+  Duration? timeout,
+  Duration? successTtl,
+  Duration Function()? elapsed,
+}) => ApiConnectionChecker(
+  base,
+  probePath: _probePath,
+  clientFactory: clientFactory,
+  timeout: timeout ?? AppDurations.healthProbeTimeout,
+  successTtl: successTtl ?? AppDurations.healthProbeSuccessTtl,
+  elapsed: elapsed,
 );
 
 class _Clock {
@@ -54,7 +82,7 @@ void main() {
     setUp(() {
       clock = _Clock();
       probe = _Client((_) async => _response(200));
-      checker = ApiConnectionChecker(
+      checker = _checker(
         _base,
         clientFactory: () => probe,
         elapsed: clock.call,
@@ -65,7 +93,7 @@ void main() {
     test('parallel requests share a single in-flight probe', () async {
       final gate = Completer<http.StreamedResponse>();
       final delayed = _Client((_) => gate.future);
-      final local = ApiConnectionChecker(
+      final local = _checker(
         _base,
         clientFactory: () => delayed,
         elapsed: clock.call,
@@ -95,7 +123,7 @@ void main() {
 
     test('pooled probe client is reused across expired leases', () async {
       var clients = 0;
-      final local = ApiConnectionChecker(
+      final local = _checker(
         _base,
         elapsed: clock.call,
         clientFactory: () {
@@ -169,7 +197,7 @@ void main() {
     );
 
     test('zero TTL disables caching without disabling single flight', () async {
-      final local = ApiConnectionChecker(
+      final local = _checker(
         _base,
         clientFactory: () => probe,
         successTtl: Duration.zero,
@@ -186,7 +214,7 @@ void main() {
         'HTTP $status is reachability, not authentication or health success',
         () async {
           final responseClient = _Client((_) async => _response(status));
-          final local = ApiConnectionChecker(
+          final local = _checker(
             _base,
             clientFactory: () => responseClient,
             elapsed: clock.call,
@@ -207,7 +235,7 @@ void main() {
         final broken = _Client((_) => gate.future);
         final repaired = _Client((_) async => _response(200));
         var created = 0;
-        final local = ApiConnectionChecker(
+        final local = _checker(
           _base,
           clientFactory: () => created++ == 0 ? broken : repaired,
           elapsed: clock.call,
@@ -231,7 +259,7 @@ void main() {
         );
         final repaired = _Client((_) async => _response(200));
         var count = 0;
-        final local = ApiConnectionChecker(
+        final local = _checker(
           _base,
           timeout: const Duration(milliseconds: 5),
           clientFactory: () => count++ == 0 ? hanging : repaired,
@@ -253,7 +281,7 @@ void main() {
         final delayed = _Client(
           (_) async => http.StreamedResponse(body.stream, 200),
         );
-        final local = ApiConnectionChecker(
+        final local = _checker(
           _base,
           timeout: const Duration(milliseconds: 5),
           clientFactory: () => delayed,
@@ -271,7 +299,7 @@ void main() {
     test('newer business success beats older failing probe', () async {
       final gate = Completer<http.StreamedResponse>();
       final delayed = _Client((_) => gate.future);
-      final local = ApiConnectionChecker(
+      final local = _checker(
         _base,
         clientFactory: () => delayed,
         elapsed: clock.call,
@@ -288,7 +316,7 @@ void main() {
     test('newer business failure beats an older successful probe', () async {
       final gate = Completer<http.StreamedResponse>();
       final delayed = _Client((_) => gate.future);
-      final local = ApiConnectionChecker(
+      final local = _checker(
         _base,
         clientFactory: () => delayed,
         elapsed: clock.call,
@@ -306,7 +334,7 @@ void main() {
       () async {
         final gate = Completer<http.StreamedResponse>();
         final delayed = _Client((_) => gate.future);
-        final local = ApiConnectionChecker(
+        final local = _checker(
           _base,
           clientFactory: () => delayed,
           elapsed: clock.call,
@@ -325,7 +353,7 @@ void main() {
 
     test('backend instances do not share leases or clients', () async {
       final otherProbe = _Client((_) async => _response(200));
-      final other = ApiConnectionChecker(
+      final other = _checker(
         Uri.parse('https://other.example.invalid'),
         clientFactory: () => otherProbe,
         elapsed: clock.call,
@@ -360,7 +388,7 @@ void main() {
     setUp(() {
       clock = _Clock();
       probe = _Client((_) async => _response(200));
-      checker = ApiConnectionChecker(
+      checker = _checker(
         _base,
         clientFactory: () => probe,
         elapsed: clock.call,

@@ -153,6 +153,9 @@ class BlogGridItem extends StatelessWidget {
                     // every tile in a row keeps the same height.
                     ReadingMarkBuilder(
                       blogId: blog.id,
+                      // The mark belongs to the article, so it belongs to the
+                      // source the article came from.
+                      source: blog.ref.source,
                       builder: (context, mark) {
                         final date = formatDate(
                           Localizations.localeOf(context),

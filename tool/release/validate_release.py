@@ -22,6 +22,24 @@ def validate_version(tag: str, pubspec: str) -> tuple[str, str]:
     return ".".join(match.group(i) for i in (1, 2, 3)), match[4]
 
 
+def validate_api_origins(value: str, api_base_url: str) -> list[str]:
+    """Validate the runtime switch allowlist (ADR 0012).
+
+    The list names the origins a released build may be pointed at, so it is
+    checked exactly like `API_BASE_URL` - and the origin the build starts
+    with has to be among them. An absent list means one origin, which is
+    always valid.
+    """
+    entries = [entry.strip() for entry in value.split(",") if entry.strip()]
+    if not entries:
+        return []
+    for entry in entries:
+        validate_api_base_url(entry)
+    if api_base_url not in entries:
+        raise ValueError("API_ORIGINS must contain the origin the build starts with.")
+    return entries
+
+
 def validate_api_base_url(url: str) -> None:
     try:
         uri = urlsplit(url)
@@ -61,10 +79,11 @@ def main() -> int:
         validate_android_signing(os.environ)
         url = os.environ.get("API_BASE_URL", "")
         validate_api_base_url(url)
+        origins = validate_api_origins(os.environ.get("API_ORIGINS", ""), url)
         config = Path(os.environ["RUNNER_TEMP"]) / "belog-release-env.json"
         fd = os.open(config, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, "w") as stream:
-            json.dump({"API_BASE_URL": url}, stream)
+            json.dump({"API_BASE_URL": url, "API_ORIGINS": ",".join(origins)}, stream)
         with open(os.environ["GITHUB_OUTPUT"], "a") as stream:
             stream.write(f"build_name={name}\nbuild_number={number}\n")
     except (ValueError, OSError, KeyError) as error:

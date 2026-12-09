@@ -1,3 +1,4 @@
+import 'package:belog/core/content_source/api_origin_allowlist.dart';
 import 'package:belog/core/content_source/content_source_registry.dart';
 import 'package:get_it/get_it.dart';
 
@@ -17,11 +18,31 @@ import 'package:get_it/get_it.dart';
 /// `API_BASE_URL`. Passing the parsed value is what keeps a malformed origin
 /// from becoming a half-registered remote source: it throws in
 /// `parseApiBaseUrlSetting` before this is ever called.
+///
+/// [webBaseUrl] is the parsed origin that serves the source's public article
+/// pages. It is optional: without it the source has no public page, and the
+/// share entry is not offered.
+///
+/// [apiOrigins] is the compiled-in allowlist of origins a runtime switch may
+/// choose from (ADR 0012). It is registered next to the registry, because the
+/// two answer the same question - "which backends does this build talk to" -
+/// and a switch that consulted one and not the other would be a switch to
+/// somewhere the publisher never named.
 ContentSourceRegistry registerContentSources(
   GetIt locator, {
   required Uri? apiOrigin,
+  Uri? webBaseUrl,
+  String? apiOrigins,
 }) {
-  final registry = ContentSourceRegistry.forLaunch(apiOrigin: apiOrigin);
+  final registry = ContentSourceRegistry.forLaunch(
+    apiOrigin: apiOrigin,
+    webBaseUrl: webBaseUrl,
+  );
   locator.registerSingleton<ContentSourceRegistry>(registry);
+  if (apiOrigin != null) {
+    locator.registerSingleton<ApiOriginAllowlist>(
+      ApiOriginAllowlist.parse(raw: apiOrigins, defaultOrigin: apiOrigin),
+    );
+  }
   return registry;
 }

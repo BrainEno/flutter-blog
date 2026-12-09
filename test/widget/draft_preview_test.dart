@@ -1,4 +1,5 @@
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
+import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/design/components/no_wave_end_mark.dart';
 import 'package:belog/core/design/components/no_wave_notice.dart';
 import 'package:belog/features/blog/data/models/blog_model.dart';
@@ -43,16 +44,22 @@ class _History implements ReadingHistoryStore {
     required String userId,
     required String blogId,
     required double progress,
+    ContentSourceId source = ContentSourceId.nowave,
   }) async => saved.add(progress);
 
   @override
   Future<double?> progressOf({
     required String userId,
     required String blogId,
+    ContentSourceId source = ContentSourceId.nowave,
   }) async => null;
 
   @override
-  Future<void> remove({required String userId, required String blogId}) async {}
+  Future<void> remove({
+    required String userId,
+    required String blogId,
+    ContentSourceId source = ContentSourceId.nowave,
+  }) async {}
 
   @override
   Future<void> clear({required String userId}) async {}

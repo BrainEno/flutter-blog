@@ -1,22 +1,31 @@
 import 'dart:async';
 
-import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
-import 'package:belog/core/common/entities/user.dart';
+import 'package:belog/core/common/identity/device_identity.dart';
+import 'package:belog/core/content_source/article_ref.dart';
+import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/repositories/reading_history_store.dart';
 import 'package:belog/features/blog/presentation/viewer/reading_marks.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// One article's identity, as the store files it.
+///
+/// The source is part of the key: a device article and a remote article may
+/// carry the same string, and one reader's position in the first says nothing
+/// about the second (ADR 0003's identity rule).
+ArticleRef _ref(String id, [ContentSourceId source = ContentSourceId.nowave]) =>
+    ArticleRef(source: source, id: id);
+
 /// A history in memory, per account, that can hold back its next `list`.
 class _History implements ReadingHistoryStore, UnattributedHistoryMaintenance {
-  final progress = <String, Map<String, double?>>{};
+  final progress = <String, Map<ArticleRef, double?>>{};
   Completer<void>? gate;
   bool failList = false;
   bool unattributed = true;
 
   @override
   Future<void> record({required String userId, required Blog blog}) async {
-    progress.putIfAbsent(userId, () => {}).putIfAbsent(blog.id, () => null);
+    progress.putIfAbsent(userId, () => {}).putIfAbsent(blog.ref, () => null);
   }
 
   @override
@@ -30,8 +39,9 @@ class _History implements ReadingHistoryStore, UnattributedHistoryMaintenance {
     return [
       for (final MapEntry(:key, :value) in (progress[userId] ?? {}).entries)
         ReadingHistoryEntry(
-          blogId: key,
-          title: key,
+          source: key.source,
+          blogId: key.id,
+          title: key.id,
           posterName: '',
           imageUrl: '',
           readAt: DateTime.utc(2025),
@@ -45,10 +55,12 @@ class _History implements ReadingHistoryStore, UnattributedHistoryMaintenance {
     required String userId,
     required String blogId,
     required double progress,
+    ContentSourceId source = ContentSourceId.nowave,
   }) async {
     final entries = this.progress[userId];
-    if (entries != null && entries.containsKey(blogId)) {
-      entries[blogId] = progress;
+    final ref = _ref(blogId, source);
+    if (entries != null && entries.containsKey(ref)) {
+      entries[ref] = progress;
     }
   }
 
@@ -56,11 +68,16 @@ class _History implements ReadingHistoryStore, UnattributedHistoryMaintenance {
   Future<double?> progressOf({
     required String userId,
     required String blogId,
-  }) async => progress[userId]?[blogId];
+    ContentSourceId source = ContentSourceId.nowave,
+  }) async => progress[userId]?[_ref(blogId, source)];
 
   @override
-  Future<void> remove({required String userId, required String blogId}) async {
-    progress[userId]?.remove(blogId);
+  Future<void> remove({
+    required String userId,
+    required String blogId,
+    ContentSourceId source = ContentSourceId.nowave,
+  }) async {
+    progress[userId]?.remove(_ref(blogId, source));
   }
 
   @override
@@ -77,32 +94,34 @@ class _History implements ReadingHistoryStore, UnattributedHistoryMaintenance {
   }
 }
 
-User _user(String id) =>
-    User(id: id, email: '$id@example.com', name: id, updatedAt: DateTime(2025));
-
 void main() {
   late _History history;
-  late AppUserCubit users;
+  late DeviceIdentity identity;
   late ReadingMarks marks;
   ReadingMarks? started;
   late int notified;
 
   setUp(() {
     history = _History()
-      ..progress['ann'] = {'night-city': 0.42, 'rain': 0.99, 'opened': null}
-      ..progress['bo'] = {'harbour': 0.6};
-    users = AppUserCubit();
+      ..progress['ann'] = {
+        _ref('night-city'): 0.42,
+        _ref('rain'): 0.99,
+        _ref('opened'): null,
+      }
+      ..progress['bo'] = {_ref('harbour'): 0.6};
+    identity = DeviceIdentity();
     notified = 0;
   });
 
   tearDown(() async {
     started?.dispose();
     started = null;
-    await users.close();
+    identity.dispose();
   });
 
   void start() {
-    marks = ReadingMarks(history, users: users)..addListener(() => notified++);
+    marks = ReadingMarks(history, identity: identity)
+      ..addListener(() => notified++);
     started = marks;
   }
 
@@ -113,7 +132,7 @@ void main() {
       await pumpEventQueue();
       expect(marks.progressFor('night-city'), isNull);
 
-      users.updateUser(_user('ann'));
+      identity.publish('ann');
       await pumpEventQueue();
       expect(marks.progressFor('night-city'), 0.42);
       expect(marks.progressFor('rain'), 0.99);
@@ -126,7 +145,7 @@ void main() {
   test(
     'a saved position moves the mark; the same percentage is silent',
     () async {
-      users.updateUser(_user('ann'));
+      identity.publish('ann');
       start();
       await pumpEventQueue();
       notified = 0;
@@ -137,7 +156,7 @@ void main() {
         progress: 0.5,
       );
       expect(marks.progressFor('night-city'), 0.5);
-      expect(history.progress['ann']!['night-city'], 0.5);
+      expect(history.progress['ann']![_ref('night-city')], 0.5);
       expect(notified, 1);
 
       await marks.saveProgress(
@@ -155,7 +174,7 @@ void main() {
   );
 
   test("another account's write never marks this reader's lists", () async {
-    users.updateUser(_user('ann'));
+    identity.publish('ann');
     start();
     await pumpEventQueue();
     notified = 0;
@@ -168,12 +187,12 @@ void main() {
   test(
     'switching accounts drops the marks at once and reads the new ones',
     () async {
-      users.updateUser(_user('ann'));
+      identity.publish('ann');
       start();
       await pumpEventQueue();
 
       history.gate = Completer<void>();
-      users.updateUser(_user('bo'));
+      identity.publish('bo');
       await pumpEventQueue();
       expect(marks.progressFor('night-city'), isNull);
       expect(marks.progressFor('harbour'), isNull);
@@ -183,7 +202,7 @@ void main() {
       await pumpEventQueue();
       expect(marks.progressFor('harbour'), 0.6);
 
-      users.updateUser(null);
+      identity.publish(null);
       await pumpEventQueue();
       expect(marks.progressFor('harbour'), isNull);
     },
@@ -191,11 +210,11 @@ void main() {
 
   test('a slow read for the previous account is thrown away', () async {
     history.gate = Completer<void>();
-    users.updateUser(_user('ann'));
+    identity.publish('ann');
     start();
     await pumpEventQueue();
 
-    users.updateUser(_user('bo'));
+    identity.publish('bo');
     final gate = history.gate!;
     history.gate = null;
     await pumpEventQueue();
@@ -207,12 +226,12 @@ void main() {
   });
 
   test('a profile update for the same reader keeps the marks', () async {
-    users.updateUser(_user('ann'));
+    identity.publish('ann');
     start();
     await pumpEventQueue();
     notified = 0;
 
-    users.updateUser(_user('ann'));
+    identity.publish('ann');
     await pumpEventQueue();
     expect(marks.progressFor('night-city'), 0.42);
     expect(notified, 0);
@@ -220,7 +239,7 @@ void main() {
 
   test('a position saved while the history loads is not overwritten', () async {
     history.gate = Completer<void>();
-    users.updateUser(_user('ann'));
+    identity.publish('ann');
     start();
     await pumpEventQueue();
 
@@ -236,7 +255,7 @@ void main() {
   });
 
   test('removing an entry or clearing the history removes the marks', () async {
-    users.updateUser(_user('ann'));
+    identity.publish('ann');
     start();
     await pumpEventQueue();
 
@@ -251,7 +270,7 @@ void main() {
 
   test('a history that cannot be read leaves the lists unmarked', () async {
     history.failList = true;
-    users.updateUser(_user('ann'));
+    identity.publish('ann');
     start();
     await pumpEventQueue();
 
@@ -260,7 +279,7 @@ void main() {
   });
 
   test('reads and pre-account maintenance pass straight through', () async {
-    users.updateUser(_user('ann'));
+    identity.publish('ann');
     start();
     await pumpEventQueue();
 
@@ -269,6 +288,43 @@ void main() {
     expect(await marks.hasUnattributedHistory(), isTrue);
     await marks.clearUnattributedHistory();
     expect(await marks.hasUnattributedHistory(), isFalse);
+  });
+
+  test('the history holds the two sources apart', () async {
+    // A remote article and a device article with the same id are two rows,
+    // and the marks are two. The store files them under the source as well
+    // as the id, so a position in one does not answer for the other.
+    history.progress['ann'] = {
+      _ref('shared-id'): 0.5,
+      _ref('shared-id', ContentSourceId.local): 0.25,
+    };
+    identity.publish('ann');
+    start();
+    await pumpEventQueue();
+
+    expect(marks.progressFor('shared-id'), 0.5);
+    expect(marks.progressFor('shared-id', source: ContentSourceId.local), 0.25);
+  });
+
+  test('the same id in two sources is two marks', () async {
+    identity.publish('ann');
+    start();
+    await pumpEventQueue();
+
+    await marks.saveProgress(
+      userId: 'ann',
+      blogId: 'shared-id',
+      progress: 0.5,
+      source: ContentSourceId.nowave,
+    );
+
+    // The device library's article with the same id is a different article,
+    // so the remote mark must not answer for it.
+    expect(marks.progressFor('shared-id'), 0.5);
+    expect(
+      marks.progressFor('shared-id', source: ContentSourceId.local),
+      isNull,
+    );
   });
 
   test('the stages a position stands for', () {

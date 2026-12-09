@@ -267,9 +267,9 @@ void main() {
     expect((await reopened.getAutosave('local:keep'))!.body, 'typed');
   });
 
-  test('fresh databases are at schema 23 and carry the Local tables', () async {
+  test('a fresh database has the Local tables at the current schema', () async {
     final version = await db.customSelect('PRAGMA user_version').get();
-    expect(version.single.read<int>('user_version'), 23);
+    expect(version.single.read<int>('user_version'), db.schemaVersion);
     final tables = await db
         .customSelect(
           "SELECT name FROM sqlite_master WHERE type = 'table' "

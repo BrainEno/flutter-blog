@@ -13,6 +13,10 @@ void main() {
     late Map<String, String> headers;
     final checker = ApiConnectionChecker(
       Uri.parse('http://10.0.2.2:3000/prefix/'),
+      // The probe path belongs to the source, not to this layer: the
+      // no-wave source declares `/api/v1/health` and another backend would
+      // declare its own.
+      probePath: '/api/v1/health',
       clientFactory: () => MockClient((request) async {
         requested = request.url;
         headers = request.headers;
@@ -24,6 +28,23 @@ void main() {
     expect(await checker.isConnected, isTrue);
     expect(requested.toString(), 'http://10.0.2.2:3000/prefix/api/v1/health');
     expect(headers.containsKey('authorization'), isFalse);
+  });
+
+  test('without a declared path the probe asks the configured base', () async {
+    // The shape of a backend's URL layout is the source's business. A build
+    // whose source declares no probe path must not be asked at another
+    // backend's path.
+    late Uri requested;
+    final checker = ApiConnectionChecker(
+      Uri.parse('http://10.0.2.2:3000/prefix/'),
+      clientFactory: () => MockClient((request) async {
+        requested = request.url;
+        return http.Response('', 404);
+      }),
+    );
+
+    expect(await checker.isConnected, isTrue);
+    expect(requested.toString(), 'http://10.0.2.2:3000/prefix');
   });
 
   test('a definite connection error reports an unavailable backend', () async {
@@ -41,6 +62,7 @@ void main() {
     addTearDown(AppLogger.clearDiagnostics);
     final delayed = ApiConnectionChecker(
       Uri.parse('http://10.0.2.2:4000'),
+      probePath: '/api/v1/health',
       timeout: const Duration(milliseconds: 1),
       clientFactory: () => MockClient((_) => Completer<http.Response>().future),
     );
@@ -60,6 +82,7 @@ void main() {
     addTearDown(AppLogger.clearDiagnostics);
     final checker = ApiConnectionChecker(
       Uri.parse('http://10.0.2.2:4000'),
+      probePath: '/api/v1/health',
       clientFactory: () =>
           MockClient((_) async => throw const SocketException('refused')),
     );

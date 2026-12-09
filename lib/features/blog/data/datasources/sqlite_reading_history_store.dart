@@ -1,4 +1,5 @@
 import 'package:belog/core/config/app_limits.dart';
+import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/repositories/reading_history_store.dart';
@@ -10,23 +11,34 @@ class SqliteReadingHistoryStore
 
   final AppDatabase database;
 
+  /// The namespace the rows are filed under, asked for on every call.
+  ///
   /// Handed in by the composition root, like every other namespaced store
   /// (ADR 0002): the rows' scope is a value a store is given, not a fact it
   /// re-derives from a URL.
-  final String namespace;
+  ///
+  /// A function rather than a value because this store belongs to the device
+  /// half and the device half outlives the origin (ADR 0012): the database
+  /// stays open across a runtime backend switch, so the rows stay and the
+  /// namespace moves with the origin that is talking now. A store that
+  /// captured the namespace once would keep reading the old origin's rows
+  /// under the new origin - which is what ADR 0002 forbids.
+  final String Function() namespace;
 
   @override
   Future<void> record({required String userId, required Blog blog}) {
+    final ref = blog.ref;
     return database.customStatement(
-      'INSERT INTO reading_history(backend, user_id, blog_id, title, poster_name, image_url, read_at) '
-      'VALUES (?, ?, ?, ?, ?, ?, ?) '
-      'ON CONFLICT(backend, user_id, blog_id) DO UPDATE SET title = excluded.title, '
+      'INSERT INTO reading_history(backend, source, user_id, blog_id, title, poster_name, image_url, read_at) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?) '
+      'ON CONFLICT(backend, source, user_id, blog_id) DO UPDATE SET title = excluded.title, '
       'poster_name = excluded.poster_name, image_url = excluded.image_url, '
       'read_at = excluded.read_at',
       [
-        namespace,
+        namespace(),
+        ref.source.wireName,
         userId,
-        blog.id,
+        ref.id,
         blog.title,
         blog.posterName ?? '',
         blog.imageUrl,
@@ -42,11 +54,11 @@ class SqliteReadingHistoryStore
   }) async {
     final rows = await database
         .customSelect(
-          'SELECT blog_id, title, poster_name, image_url, read_at, progress '
+          'SELECT source, blog_id, title, poster_name, image_url, read_at, progress '
           'FROM reading_history WHERE backend = ? AND user_id = ? '
           'ORDER BY read_at DESC, blog_id ASC LIMIT ?',
           variables: [
-            Variable<String>(namespace),
+            Variable<String>(namespace()),
             Variable<String>(userId),
             Variable<int>(limit),
           ],
@@ -55,6 +67,9 @@ class SqliteReadingHistoryStore
     return rows
         .map(
           (row) => ReadingHistoryEntry(
+            source:
+                contentSourceIdFromWire(row.read<String>('source')) ??
+                ContentSourceId.nowave,
             blogId: row.read<String>('blog_id'),
             title: row.read<String>('title'),
             posterName: row.read<String>('poster_name'),
@@ -73,23 +88,26 @@ class SqliteReadingHistoryStore
     required String userId,
     required String blogId,
     required double progress,
+    ContentSourceId source = ContentSourceId.nowave,
   }) => database.customStatement(
     'UPDATE reading_history SET progress = ? '
-    'WHERE backend = ? AND user_id = ? AND blog_id = ?',
-    [progress.clamp(0.0, 1.0), namespace, userId, blogId],
+    'WHERE backend = ? AND source = ? AND user_id = ? AND blog_id = ?',
+    [progress.clamp(0.0, 1.0), namespace(), source.wireName, userId, blogId],
   );
 
   @override
   Future<double?> progressOf({
     required String userId,
     required String blogId,
+    ContentSourceId source = ContentSourceId.nowave,
   }) async {
     final row = await database
         .customSelect(
           'SELECT progress FROM reading_history '
-          'WHERE backend = ? AND user_id = ? AND blog_id = ?',
+          'WHERE backend = ? AND source = ? AND user_id = ? AND blog_id = ?',
           variables: [
-            Variable<String>(namespace),
+            Variable<String>(namespace()),
+            Variable<String>(source.wireName),
             Variable<String>(userId),
             Variable<String>(blogId),
           ],
@@ -102,15 +120,16 @@ class SqliteReadingHistoryStore
   Future<void> remove({
     required String userId,
     required String blogId,
+    ContentSourceId source = ContentSourceId.nowave,
   }) => database.customStatement(
-    'DELETE FROM reading_history WHERE backend = ? AND user_id = ? AND blog_id = ?',
-    [namespace, userId, blogId],
+    'DELETE FROM reading_history WHERE backend = ? AND source = ? AND user_id = ? AND blog_id = ?',
+    [namespace(), source.wireName, userId, blogId],
   );
 
   @override
   Future<void> clear({required String userId}) => database.customStatement(
     'DELETE FROM reading_history WHERE backend = ? AND user_id = ?',
-    [namespace, userId],
+    [namespace(), userId],
   );
   @override
   Future<bool> hasUnattributedHistory() async =>

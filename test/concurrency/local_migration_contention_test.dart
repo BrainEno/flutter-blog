@@ -130,6 +130,10 @@ void main() {
       migrating.execute(
         'CREATE TABLE local_articles (id TEXT PRIMARY KEY, title TEXT)',
       );
+      // The hand-made migration claims the version that introduced the Local
+      // tables, on a file whose shape is still the v6 one: the number is
+      // behind the shape, which is the whole point of this case. The app
+      // below has to open such a file without breaking it.
       migrating.execute('PRAGMA user_version = 23');
 
       expect(
@@ -208,7 +212,7 @@ void main() {
             '三行都要在。不比顺序：按 id 排会把 held 排在 id0 前面，'
             '按 updated_at 排又只是在猜时间戳',
       );
-      expect(await harness.userVersion(), 23);
+      expect(await harness.userVersion(), db.schemaVersion);
     },
     timeout: const Timeout(Duration(seconds: 90)),
   );
@@ -249,7 +253,9 @@ void main() {
       if (!reports.any((report) => report.startsWith('ok'))) {
         fail('至少一个 opener 要真读到迁移后的内容\n$evidence');
       }
-      expect(await harness.userVersion(), 23, reason: evidence);
+      // The file is at the schema this build writes: the openers migrated it.
+      final db = await harness.open();
+      expect(await harness.userVersion(), db.schemaVersion, reason: evidence);
       expect(
         await harness.objectNames(),
         isNot(contains('blog_cache_v6')),
@@ -397,14 +403,13 @@ void main() {
       // 就能打开并把迁移做完——这才是"失败时先关句柄"那条注释的实际后果。
       holder.execute('COMMIT');
       final launched = await harness.launchLikeTheApp();
-      expect(await harness.userVersion(), 23);
+      expect(await harness.userVersion(), launched.schemaVersion);
       expect(await harness.countRows('blog_cache'), 2);
       expect(
         await harness.objectNames(),
         isNot(contains('blog_cache_v6')),
         reason: '重来的这一次必须干净地收尾，不能带着上一次的残骸',
       );
-      expect(launched.schemaVersion, 23);
     },
     timeout: const Timeout(Duration(seconds: 60)),
   );
@@ -435,7 +440,7 @@ void main() {
       );
       expect(
         await harness.userVersion(),
-        23,
+        launched.schemaVersion,
         reason: '重试把一次暂时的占用变成了没人需要知道的一次等待',
       );
       expect(await harness.countRows('blog_cache'), 3);

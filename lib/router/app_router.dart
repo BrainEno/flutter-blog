@@ -53,6 +53,7 @@ import 'package:belog/features/messages/presentation/pages/message_inbox_page.da
 import 'package:belog/features/messages/presentation/pages/message_thread_page.dart';
 import 'package:belog/features/notifications/presentation/pages/notification_inbox_page.dart';
 import 'package:belog/features/user/presentation/bloc/user_edit/user_edit_bloc.dart';
+import 'package:belog/features/user/presentation/pages/backend_switch_page.dart';
 import 'package:belog/features/user/domain/entities/author_relationship.dart';
 import 'package:belog/features/user/domain/usecases/author.dart';
 import 'package:belog/features/user/domain/usecases/browse_authors.dart';
@@ -205,6 +206,14 @@ AppRouterHandle createAppRouter({
             ? ContentSourceStatus.of(serviceLocator<ContentSourceRegistry>())
             : ContentSourceStatus.deviceOnly,
         parentNavigatorKey: rootNavigatorKey,
+      ),
+      // The runtime backend switch (ADR 0012). Public like the About page:
+      // the switch signs the reader out, and a route behind the auth guard
+      // would redirect them in the middle of it.
+      GoRoute(
+        path: RoutePaths.backendSwitch,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const BackendSwitchPage(),
       ),
       // Public on purpose: the diagnostics report is exactly what a user
       // needs when signing in fails, and `/profile/about` sits behind the

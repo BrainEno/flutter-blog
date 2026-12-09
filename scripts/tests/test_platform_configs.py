@@ -152,23 +152,33 @@ class ArticleDeepLinkSurfaceTests(unittest.TestCase):
         self.assertEqual(sorted(str(p.relative_to(ROOT)) for p in (ROOT / 'ios').rglob('*.entitlements')), [])
 
     def test_platform_configs_match_the_dart_constants(self):
-        source = (ROOT / 'lib/core/utils/article_deep_link.dart').read_text(encoding='utf-8')
-        const = re.compile(r"const String (kArticleDeepLink\w+) = '([^']*)';")
+        # The constants live with the source that declares the public shape
+        # (ADR 0003); article_deep_link.dart only aliases them, so there is
+        # one home for the scheme and the host.
+        source = (ROOT / 'lib/core/content_source/public_article_link.dart').read_text(encoding='utf-8')
+        const = re.compile(r"const String (kNowave\w+) = '([^']*)';")
         found = dict(const.findall(source))
         self.assertEqual(
-            (found.get('kArticleDeepLinkScheme'), found.get('kArticleDeepLinkHost')),
+            (found.get('kNowaveDeepLinkScheme'), found.get('kNowaveDeepLinkHost')),
             ('nowave', 'article'),
-            'article_deep_link.dart no longer defines the constants these configs are read against',
+            'public_article_link.dart no longer defines the constants these configs are read against',
         )
+        aliases = (ROOT / 'lib/core/utils/article_deep_link.dart').read_text(encoding='utf-8')
+        for name in ('kArticleDeepLinkScheme', 'kArticleDeepLinkHost'):
+            self.assertIn(
+                'const String %s = kNowave%s;' % (name, name[len('kArticle'):]),
+                aliases,
+                'the alias in article_deep_link.dart must point at the one home',
+            )
         rows = self._android_view_data()
         self.assertEqual(
             [(row.get('scheme'), row.get('host')) for row in rows],
-            [(found['kArticleDeepLinkScheme'], found['kArticleDeepLinkHost'])],
+            [(found['kNowaveDeepLinkScheme'], found['kNowaveDeepLinkHost'])],
             'renaming the scheme or host in Dart without the manifest leaves deep links dead on arrival',
         )
         with (ROOT / 'ios/Runner/Info.plist').open('rb') as stream:
             schemes = plistlib.load(stream)['CFBundleURLTypes'][0]['CFBundleURLSchemes']
-        self.assertEqual(schemes, [found['kArticleDeepLinkScheme']])
+        self.assertEqual(schemes, [found['kNowaveDeepLinkScheme']])
 
 
 if __name__ == '__main__':

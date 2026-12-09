@@ -118,5 +118,9 @@ void registerAuthModule(GetIt locator, DependencyContext context) {
         currentUser: locator(),
         appUserCubit: locator(),
       ),
+      // The subscription outlives the session manager it listens to, so the
+      // container that replaces it (a runtime backend switch, ADR 0012) has
+      // to cancel it rather than leave it on a closed stream.
+      dispose: (sync) => sync.dispose(),
     );
 }

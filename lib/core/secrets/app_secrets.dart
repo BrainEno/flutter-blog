@@ -10,6 +10,7 @@
 class AppSecrets {
   static const String _apiBaseUrl = String.fromEnvironment('API_BASE_URL');
   static const String _webBaseUrl = String.fromEnvironment('WEB_BASE_URL');
+  static const String _apiOrigins = String.fromEnvironment('API_ORIGINS');
 
   /// Origin of the no-wave `apps/api` backend (e.g. https://api.example.com).
   /// The REST surface lives under `/api/v1`; no client key is needed.
@@ -23,4 +24,16 @@ class AppSecrets {
   /// Empty until the deployment configures it; the share entry stays
   /// hidden rather than sharing a link that cannot open.
   static String? get webBaseUrl => _webBaseUrl.isEmpty ? null : _webBaseUrl;
+
+  /// The origins a runtime backend switch may choose from (ADR 0012), as a
+  /// comma-separated list.
+  ///
+  /// The list is compiled in for the same reason [apiBaseUrl] is: a released
+  /// build may only be pointed at an origin its publisher named. Free text
+  /// at runtime would send the reader's credentials to an address nobody
+  /// reviewed.
+  ///
+  /// Empty means "this build talks to one origin" - the one [apiBaseUrl]
+  /// names - and the switch entry is not offered.
+  static String? get apiOrigins => _apiOrigins.isEmpty ? null : _apiOrigins;
 }

@@ -35,6 +35,10 @@ on:
         description: 'Optional public HTTPS no-wave web origin (or repository variable WEB_BASE_URL)'
         type: string
         required: false
+      api_origins:
+        description: 'Optional comma-separated origins a runtime backend switch may choose from (or repository variable API_ORIGINS)'
+        type: string
+        required: false
       build_number:
         description: 'Optional positive Android/iOS build number; defaults to this workflow run number'
         type: string
@@ -53,6 +57,7 @@ env:
   # Never pass passwords, tokens, API keys or other credentials here.
   PUBLIC_API_ORIGIN: ${{ inputs.api_base_url || vars.API_BASE_URL }}
   PUBLIC_WEB_ORIGIN: ${{ inputs.web_base_url || vars.WEB_BASE_URL }}
+  PUBLIC_API_ORIGINS: ${{ inputs.api_origins || vars.API_ORIGINS }}
   INPUT_TARGET: ${{ inputs.target }}
   INPUT_ANDROID_MODE: ${{ inputs.android_mode }}
   INPUT_BUILD_NUMBER: ${{ inputs.build_number }}
@@ -68,6 +73,7 @@ jobs:
       android_mode: ${{ steps.config.outputs.android_mode }}
       api_origin: ${{ steps.config.outputs.api_origin }}
       web_origin: ${{ steps.config.outputs.web_origin }}
+      api_origins: ${{ steps.config.outputs.api_origins }}
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -93,6 +99,7 @@ jobs:
     env:
       PUBLIC_API_ORIGIN: ${{ needs.prepare.outputs.api_origin }}
       PUBLIC_WEB_ORIGIN: ${{ needs.prepare.outputs.web_origin }}
+      PUBLIC_API_ORIGINS: ${{ needs.prepare.outputs.api_origins }}
     if: ${{ needs.prepare.outputs.target == 'both' || needs.prepare.outputs.target == 'ios' }}
     # `macos-26-intel`, not `macos-latest`: the hosted Apple Silicon macOS
     # pool ran out of capacity on 2026-12-07 and cancelled queued jobs
@@ -158,6 +165,7 @@ jobs:
     env:
       PUBLIC_API_ORIGIN: ${{ needs.prepare.outputs.api_origin }}
       PUBLIC_WEB_ORIGIN: ${{ needs.prepare.outputs.web_origin }}
+      PUBLIC_API_ORIGINS: ${{ needs.prepare.outputs.api_origins }}
     if: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -238,6 +246,7 @@ jobs:
     env:
       PUBLIC_API_ORIGIN: ${{ needs.prepare.outputs.api_origin }}
       PUBLIC_WEB_ORIGIN: ${{ needs.prepare.outputs.web_origin }}
+      PUBLIC_API_ORIGINS: ${{ needs.prepare.outputs.api_origins }}
     if: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -297,6 +306,7 @@ jobs:
     env:
       PUBLIC_API_ORIGIN: ${{ needs.prepare.outputs.api_origin }}
       PUBLIC_WEB_ORIGIN: ${{ needs.prepare.outputs.web_origin }}
+      PUBLIC_API_ORIGINS: ${{ needs.prepare.outputs.api_origins }}
     if: ${{ github.event_name == 'workflow_dispatch' && needs.prepare.outputs.android_mode == 'personal' && (needs.prepare.outputs.target == 'both' || needs.prepare.outputs.target == 'android') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -354,6 +364,7 @@ jobs:
     env:
       PUBLIC_API_ORIGIN: ${{ needs.prepare.outputs.api_origin }}
       PUBLIC_WEB_ORIGIN: ${{ needs.prepare.outputs.web_origin }}
+      PUBLIC_API_ORIGINS: ${{ needs.prepare.outputs.api_origins }}
     if: ${{ github.event_name == 'workflow_dispatch' && needs.prepare.outputs.android_mode == 'debug' && (needs.prepare.outputs.target == 'both' || needs.prepare.outputs.target == 'android') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45

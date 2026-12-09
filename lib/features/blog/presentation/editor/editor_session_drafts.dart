@@ -3,7 +3,13 @@ part of 'editor_session_coordinator.dart';
 /// Local drafts: debounced auto-save, recovery on open, the explicit save,
 /// and the best-effort flush when the page goes away. Drafts are written
 /// only on this device and only for the account that opened the editor.
-mixin _EditorDraftLifecycle on _EditorSessionBase {
+///
+/// The editor is also a [PendingBufferWriter]: a runtime backend switch
+/// (ADR 0012) asks every open editor to write its text down before it
+/// changes what the app is talking to, because a switch that throws the
+/// text away is worse than a switch that does not happen.
+mixin _EditorDraftLifecycle on _EditorSessionBase
+    implements PendingBufferWriter {
   void _dismissRecoveryDialog() {
     final route = _recoveryRoute;
     final navigator = _recoveryNavigator;
@@ -108,6 +114,28 @@ mixin _EditorDraftLifecycle on _EditorSessionBase {
       await _draftStore.discardIfUnchanged(snapshot);
     } catch (_) {
       // Best-effort cleanup: a leftover draft is safer than lost work.
+    }
+  }
+
+  /// Writes the unsaved text to the local draft store, now.
+  ///
+  /// Answers whether the write succeeded: a backend switch waits for this
+  /// and refuses to go on when it failed, rather than dropping the text.
+  @override
+  Future<bool> flushPendingBuffers() async {
+    _autoSaveTimer?.cancel();
+    if (_draftOwnerId == null || !_hasUnsavedEdits || _isBlankDraft()) {
+      return true;
+    }
+    final draft = _currentDraft();
+    try {
+      await _draftStore.save(draft);
+      _hasUnsavedEdits = false;
+      return true;
+    } catch (_) {
+      // The write failed: the text is still only here, and the switch must
+      // not happen.
+      return false;
     }
   }
 

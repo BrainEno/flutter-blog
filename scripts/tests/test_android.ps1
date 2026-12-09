@@ -22,7 +22,10 @@ function Run-Subject([string[]]$ExtraArguments, [string]$ConfigPath = $config) {
     $oldPreference = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
-        $output = (& $engine -NoLogo -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'scripts/run_android.ps1') -Config $ConfigPath -BootTimeoutSeconds 4 @ExtraArguments 2>&1 | Out-String)
+        # -Width 4096 so the captured text is never wrapped: an assertion that
+        # looks for a phrase in the script's own message must not depend on
+        # where the console happened to break the line.
+        $output = (& $engine -NoLogo -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'scripts/run_android.ps1') -Config $ConfigPath -BootTimeoutSeconds 4 @ExtraArguments 2>&1 | Out-String -Width 4096)
         return @{ ExitCode = $LASTEXITCODE; Output = $output }
     } finally { $ErrorActionPreference = $oldPreference }
 }
@@ -178,6 +181,20 @@ public static class FakeEmulator {
     Assert-True ($bad.ExitCode -ne 0) 'Credential-bearing config was accepted.'
     Assert-True (!$bad.Output.Contains('badsecret')) 'The error printed credential-bearing configuration.'
     Assert-True (!(Test-Path $log)) 'Invalid config should fail before invoking adb or flutter pub get.'
+
+    # The runtime switch allowlist (ADR 0012) has to name the origin the build
+    # starts with: a list without it would leave the app on a backend its own
+    # allowlist does not name, and the app refuses to launch in that case.
+    Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
+    '{"API_BASE_URL":"https://api.real-site.dev","API_ORIGINS":"https://other.real-site.dev"}' | Set-Content -LiteralPath $config -Encoding Ascii
+    $notListed = Run-Subject @()
+    Assert-True ($notListed.ExitCode -ne 0 -and $notListed.Output -match 'must contain API_BASE_URL') "An allowlist without the startup origin was accepted: $($notListed.Output)"
+    Assert-True (!(Test-Path $log)) 'An allowlist without the startup origin should fail before invoking adb or flutter pub get.'
+
+    # The same list with the startup origin in it is accepted.
+    '{"API_BASE_URL":"https://api.real-site.dev","API_ORIGINS":"https://api.real-site.dev,https://other.real-site.dev"}' | Set-Content -LiteralPath $config -Encoding Ascii
+    $listed = Run-Subject @()
+    Assert-True ($listed.ExitCode -eq 0) "An allowlist that names the startup origin was refused: $($listed.Output)"
 
     '{"API_BASE_URL":"https://api.real-site.dev","SECRET":"badsecret"}' | Set-Content -LiteralPath $config -Encoding Ascii
     $badKey = Run-Subject @()

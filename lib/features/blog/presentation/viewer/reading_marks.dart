@@ -1,7 +1,8 @@
 import 'dart:async';
 
-import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
+import 'package:belog/core/common/identity/device_identity.dart';
 import 'package:belog/core/config/app_limits.dart';
+import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/repositories/reading_history_store.dart';
 import 'package:flutter/foundation.dart';
@@ -17,19 +18,34 @@ import 'package:flutter/foundation.dart';
 /// old reader's marks at once and reads the new reader's most recent
 /// history (the same bounded page the history page shows).
 ///
+/// The account it follows is the device's own copy of the identity, not the
+/// origin's - see [DeviceIdentity]. The marks are device-local and outlive
+/// the origin they were written against (ADR 0012), so the half that keeps
+/// them cannot be the half a runtime backend switch throws away.
+///
 /// Marks are a courtesy: a failed read leaves the lists unmarked, never
 /// broken. Listeners hear only changes a list would show - a position that
 /// moves within the same whole percentage is silent - so the rows under an
 /// open article do not rebuild on every scroll.
 class ReadingMarks extends ChangeNotifier
     implements ReadingHistoryStore, UnattributedHistoryMaintenance {
-  ReadingMarks(this._history, {required AppUserCubit users}) {
-    _subscription = users.stream.listen(_follow);
-    _follow(users.state);
+  ReadingMarks(this._history, {required DeviceIdentity identity}) {
+    _identity = identity;
+    _identity.addListener(_follow);
+    _follow();
   }
 
   final ReadingHistoryStore _history;
-  late final StreamSubscription<AppUserState> _subscription;
+
+  /// Whose marks this holds, as the *device* knows it.
+  ///
+  /// Not the origin's cubit: the marks are device-local and outlive the
+  /// origin (ADR 0012), and a cubit that a runtime backend switch disposes
+  /// would leave the marks following a closed stream. The device's own copy
+  /// of the account is what survives the switch - and it is cleared when the
+  /// origin goes, so the marks of an account the new origin does not know
+  /// are dropped with it.
+  late final DeviceIdentity _identity;
 
   /// Whose marks [_progress] holds; null for a guest, who has no history.
   String? _userId;
@@ -37,17 +53,28 @@ class ReadingMarks extends ChangeNotifier
   /// Bumped on every account change, so a slow read for the previous
   /// account cannot land in the new one's marks.
   int _generation = 0;
+
+  /// The marks, keyed by the article's identity.
+  ///
+  /// The key is the source and the id, not the bare id: a device article and
+  /// a remote article may carry the same string, and one reader's position in
+  /// the first says nothing about the second (ADR 0003's identity rule).
   final Map<String, double> _progress = {};
   bool _disposed = false;
 
-  /// How far the signed-in reader got with [blogId], from 0 to 1; null
-  /// when they never opened it (or no one is signed in).
-  double? progressFor(String blogId) => _progress[blogId];
+  /// How far the signed-in reader got with [blogId] in [source], from 0 to 1;
+  /// null when they never opened it (or no one is signed in).
+  double? progressFor(
+    String blogId, {
+    ContentSourceId source = ContentSourceId.nowave,
+  }) => _progress[_key(source, blogId)];
 
-  void _follow(AppUserState state) {
-    final userId = state is AppUserLoggedIn && state.user.id.isNotEmpty
-        ? state.user.id
-        : null;
+  /// The storage key of one article's mark.
+  static String _key(ContentSourceId source, String blogId) =>
+      '${source.wireName}:$blogId';
+
+  void _follow() {
+    final userId = _identity.userId;
     if (userId == _userId) return;
     _userId = userId;
     final generation = ++_generation;
@@ -71,21 +98,28 @@ class ReadingMarks extends ChangeNotifier
     var changed = false;
     for (final entry in entries) {
       final progress = entry.progress;
+      final key = _key(entry.source, entry.blogId);
       // A position saved while this read was in flight is newer.
-      if (progress == null || _progress.containsKey(entry.blogId)) continue;
-      _progress[entry.blogId] = progress;
+      if (progress == null || _progress.containsKey(key)) continue;
+      _progress[key] = progress;
       changed = true;
     }
     if (changed) notifyListeners();
   }
 
-  void _mark(String userId, String blogId, double? progress) {
+  void _mark(
+    String userId,
+    String blogId,
+    double? progress,
+    ContentSourceId source,
+  ) {
     if (_disposed || userId != _userId) return;
-    final before = _progress[blogId];
+    final key = _key(source, blogId);
+    final before = _progress[key];
     if (progress == null) {
-      _progress.remove(blogId);
+      _progress.remove(key);
     } else {
-      _progress[blogId] = progress;
+      _progress[key] = progress;
     }
     if (!_sameMark(before, progress)) notifyListeners();
   }
@@ -113,25 +147,32 @@ class ReadingMarks extends ChangeNotifier
     required String userId,
     required String blogId,
     required double progress,
+    ContentSourceId source = ContentSourceId.nowave,
   }) async {
     await _history.saveProgress(
       userId: userId,
       blogId: blogId,
       progress: progress,
+      source: source,
     );
-    _mark(userId, blogId, progress);
+    _mark(userId, blogId, progress, source);
   }
 
   @override
   Future<double?> progressOf({
     required String userId,
     required String blogId,
-  }) => _history.progressOf(userId: userId, blogId: blogId);
+    ContentSourceId source = ContentSourceId.nowave,
+  }) => _history.progressOf(userId: userId, blogId: blogId, source: source);
 
   @override
-  Future<void> remove({required String userId, required String blogId}) async {
-    await _history.remove(userId: userId, blogId: blogId);
-    _mark(userId, blogId, null);
+  Future<void> remove({
+    required String userId,
+    required String blogId,
+    ContentSourceId source = ContentSourceId.nowave,
+  }) async {
+    await _history.remove(userId: userId, blogId: blogId, source: source);
+    _mark(userId, blogId, null, source);
   }
 
   @override
@@ -159,7 +200,7 @@ class ReadingMarks extends ChangeNotifier
   @override
   void dispose() {
     _disposed = true;
-    unawaited(_subscription.cancel());
+    _identity.removeListener(_follow);
     super.dispose();
   }
 }

@@ -1,5 +1,6 @@
-import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
-import 'package:belog/core/common/entities/user.dart';
+import 'package:belog/core/common/identity/device_identity.dart';
+import 'package:belog/core/content_source/article_ref.dart';
+import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/repositories/reading_history_store.dart';
 import 'package:belog/features/blog/presentation/viewer/reading_marks.dart';
@@ -13,15 +14,20 @@ import 'package:get_it/get_it.dart';
 
 import 'no_wave_design_test.dart' show article, testApp;
 
+/// One article's identity, as the store files it: the source and the id, so
+/// a device article and a remote article with the same id are two rows.
+ArticleRef _ref(String id, [ContentSourceId source = ContentSourceId.nowave]) =>
+    ArticleRef(source: source, id: id);
+
 /// One reader's history in memory.
 class _History implements ReadingHistoryStore {
   _History(this.progress);
 
-  final Map<String, double?> progress;
+  final Map<ArticleRef, double?> progress;
 
   @override
   Future<void> record({required String userId, required Blog blog}) async {
-    progress.putIfAbsent(blog.id, () => null);
+    progress.putIfAbsent(blog.ref, () => null);
   }
 
   @override
@@ -31,8 +37,9 @@ class _History implements ReadingHistoryStore {
   }) async => [
     for (final MapEntry(:key, :value) in progress.entries)
       ReadingHistoryEntry(
-        blogId: key,
-        title: key,
+        source: key.source,
+        blogId: key.id,
+        title: key.id,
         posterName: '',
         imageUrl: '',
         readAt: DateTime.utc(2025),
@@ -45,19 +52,25 @@ class _History implements ReadingHistoryStore {
     required String userId,
     required String blogId,
     required double progress,
+    ContentSourceId source = ContentSourceId.nowave,
   }) async {
-    this.progress[blogId] = progress;
+    this.progress[_ref(blogId, source)] = progress;
   }
 
   @override
   Future<double?> progressOf({
     required String userId,
     required String blogId,
-  }) async => progress[blogId];
+    ContentSourceId source = ContentSourceId.nowave,
+  }) async => progress[_ref(blogId, source)];
 
   @override
-  Future<void> remove({required String userId, required String blogId}) async {
-    progress.remove(blogId);
+  Future<void> remove({
+    required String userId,
+    required String blogId,
+    ContentSourceId source = ContentSourceId.nowave,
+  }) async {
+    progress.remove(_ref(blogId, source));
   }
 
   @override
@@ -65,27 +78,22 @@ class _History implements ReadingHistoryStore {
 }
 
 void main() {
-  late AppUserCubit users;
+  late DeviceIdentity identity;
   late ReadingMarks marks;
 
   /// A signed-in reader who got 42% into "an-article"; the marks registered
   /// the way the app registers them.
   Future<void> signIn(WidgetTester tester) async {
-    users = AppUserCubit()
-      ..updateUser(
-        User(
-          id: 'ann',
-          email: 'ann@example.com',
-          name: 'Ann',
-          updatedAt: DateTime.utc(2025),
-        ),
-      );
-    marks = ReadingMarks(_History({'an-article': 0.42}), users: users);
+    identity = DeviceIdentity()..publish('ann');
+    marks = ReadingMarks(
+      _History({_ref('an-article'): 0.42}),
+      identity: identity,
+    );
     GetIt.instance.registerSingleton<ReadingMarks>(marks);
     addTearDown(() async {
       await GetIt.instance.reset();
       marks.dispose();
-      await users.close();
+      identity.dispose();
     });
     await tester.pump();
   }
@@ -133,7 +141,7 @@ void main() {
     // Signing out takes the marks with the account.
     // (The account change arrives through the cubit's stream, a microtask
     // or two after it is emitted.)
-    users.updateUser(null);
+    identity.publish(null);
     await tester.pumpAndSettle();
     expect(find.text('Finished'), findsNothing);
   });

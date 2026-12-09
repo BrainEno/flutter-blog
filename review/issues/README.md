@@ -42,10 +42,11 @@
 
 GitHub 无法用链接预填评论，也无法自动关闭 issue。对仓库里已存在的 6 条 open
 issue，本次评审**只提供「打开链接 + 复制好评论文本」**，不声称能自动关闭或评论。
-见 [../submit.html](../submit.html) 与评审全文的「已有 issues 核查结果」一节。
+核查依据与建议评论文本见 [../existing-issues.md](../existing-issues.md)，
+判断摘要见评审全文的「已有 issue 核查结果」一节。
 
 ## 生成方式
 
 这些文件由 [../issues.py](../issues.py)（唯一事实来源）生成，
-HTML 报告 [../report.html](../report.html) 与本目录共享同一份字段，
-避免三处编号漂移。重新生成：`python3 review/build_report.py`。
+评审全文 [../REVIEW.md](../REVIEW.md) 的 issue 段落与本目录共享同一份字段，
+避免三处编号漂移。重新生成：`python3 review/build_issues.py`。

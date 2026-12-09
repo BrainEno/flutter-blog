@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:belog/core/common/widgets/no_wave_status.dart';
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
+import 'package:belog/core/content_source/content_source.dart';
+import 'package:belog/core/content_source/content_source_scope.dart';
 import 'package:belog/core/design/components/no_wave_loading_label.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/l10n/failure_l10n.dart';
@@ -52,6 +54,15 @@ class BlogViewerPage extends StatefulWidget {
   /// locator when absent.
   final ReaderTextSizeController? textSize;
 
+  /// The source the article being read belongs to.
+  ///
+  /// The reader shows one source's articles, and the reading position belongs
+  /// to that source: the same id in another source is a different article
+  /// (ADR 0003's identity rule). The route that opened the article knows
+  /// which source it is; the default is the no-wave one, which is the only
+  /// remote source today.
+  final ContentSourceId source;
+
   const BlogViewerPage({
     super.key,
     required this.blogId,
@@ -62,6 +73,7 @@ class BlogViewerPage extends StatefulWidget {
     this.readAloudPreferences,
     this.readAloudRouteObserver,
     this.textSize,
+    this.source = ContentSourceId.nowave,
   });
 
   @override
@@ -116,16 +128,31 @@ class _BlogViewerPageState extends State<BlogViewerPage> {
         : null;
   }
 
+  /// Whether this source keeps a reading history for what it was read.
+  ///
+  /// The history is device-local and per account, so a source without an
+  /// account has nothing to attach one to - and asking would only create
+  /// rows nobody can read.
+  bool get _keepsHistory => context.sourceCapabilities.readingHistory;
+
+  /// The source the article being read belongs to.
+  ///
+  /// The reader shows one source's articles, and the history row belongs to
+  /// that source: the same id in another source is a different article
+  /// (ADR 0003's identity rule).
+  ContentSourceId get _articleSource => widget.source;
+
   /// Positions are kept with the reading history, so - like it - only for a
   /// signed-in reader, and a failed read only means opening at the top.
   Future<void> _loadResumePoint() async {
     final userId = _signedInUserId;
     final store = _store;
-    if (userId == null || store == null) return;
+    if (userId == null || store == null || !_keepsHistory) return;
     try {
       final progress = await store.progressOf(
         userId: userId,
         blogId: widget.blogId,
+        source: _articleSource,
       );
       if (!mounted || progress == null) return;
       _savedProgress = progress;
@@ -142,7 +169,7 @@ class _BlogViewerPageState extends State<BlogViewerPage> {
   Future<void> _saveProgress(double progress) async {
     final userId = _signedInUserId;
     final store = _store;
-    if (userId == null || store == null) return;
+    if (userId == null || store == null || !_keepsHistory) return;
     final saved = _savedProgress;
     if (saved != null && (saved - progress).abs() < 0.01) return;
     _savedProgress = progress;
@@ -151,6 +178,7 @@ class _BlogViewerPageState extends State<BlogViewerPage> {
         userId: userId,
         blogId: widget.blogId,
         progress: progress,
+        source: _articleSource,
       );
     } catch (e, stackTrace) {
       AppLogger.error(
@@ -178,7 +206,7 @@ class _BlogViewerPageState extends State<BlogViewerPage> {
   /// A draft is the author's own preview, not reading: it stays out of the
   /// history, as it stays out of the view count.
   Future<void> _recordReadingHistory(String userId, Blog blog) async {
-    if (blog.isDraft) return;
+    if (blog.isDraft || !_keepsHistory) return;
     if (_historyRecordedFor == '${userId}_${blog.id}') return;
     _historyRecordedFor = '${userId}_${blog.id}';
     final store = _store;
@@ -287,7 +315,12 @@ class _BlogViewerPageState extends State<BlogViewerPage> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocConsumer<BlogViewerCubit, BlogViewerState>(
+    // The reader belongs to the source that holds the article, not to
+    // whatever source happens to be active: the two are the same today, and
+    // the difference is what keeps the reader's buttons honest when they are
+    // not (ADR 0003).
+    final source = context.sourceOf(ContentSourceId.nowave);
+    final reader = BlocConsumer<BlogViewerCubit, BlogViewerState>(
       listener: (context, state) {
         if (state is BlogViewerFailure) {
           showSnackBar(context, localizedFailure(context.l10n, state.failure));
@@ -355,5 +388,7 @@ class _BlogViewerPageState extends State<BlogViewerPage> {
         return const Scaffold(body: Center(child: NoWaveLoadingLabel()));
       },
     );
+    if (source == null) return reader;
+    return ContentSourceScope(source: source, child: reader);
   }
 }

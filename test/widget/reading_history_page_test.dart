@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:belog/core/common/widgets/no_wave_status.dart';
+import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/l10n/app_localizations.dart';
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/common/entities/user.dart';
@@ -31,7 +32,11 @@ class _FakeStore implements ReadingHistoryStore {
   }) async => entries;
 
   @override
-  Future<void> remove({required String userId, required String blogId}) async {
+  Future<void> remove({
+    required String userId,
+    required String blogId,
+    ContentSourceId source = ContentSourceId.nowave,
+  }) async {
     removed.add(blogId);
   }
 
@@ -40,12 +45,14 @@ class _FakeStore implements ReadingHistoryStore {
     required String userId,
     required String blogId,
     required double progress,
+    ContentSourceId source = ContentSourceId.nowave,
   }) async {}
 
   @override
   Future<double?> progressOf({
     required String userId,
     required String blogId,
+    ContentSourceId source = ContentSourceId.nowave,
   }) async => null;
 
   @override

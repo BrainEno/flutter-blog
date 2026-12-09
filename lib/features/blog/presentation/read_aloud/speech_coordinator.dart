@@ -77,4 +77,20 @@ class SpeechCoordinator {
     _tail = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     return result;
   }
+
+  /// Releases the coordinator: the engine stops and the owner is dropped.
+  ///
+  /// A container that is replaced (a runtime backend switch, ADR 0012) drops
+  /// this singleton, and a synthesizer that is still speaking would talk over
+  /// the reader of the container that took its place.
+  Future<void> dispose() async {
+    _owner = null;
+    _ownership++;
+    try {
+      await _enqueue(() => engine.stop());
+    } on Object {
+      // An engine that was never initialized cannot stop, and a failure
+      // here must not keep the container from being replaced.
+    }
+  }
 }

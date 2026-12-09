@@ -1,5 +1,4 @@
 import 'package:belog/core/storage/app_database.dart';
-import 'package:belog/di/dependency_context.dart';
 import 'package:belog/features/local_library/data/local_article_repository_impl.dart';
 import 'package:belog/features/local_library/data/local_library_export.dart';
 import 'package:belog/features/local_library/data/local_library_import.dart';
@@ -27,10 +26,3 @@ void registerLocalLibraryModule(GetIt locator, AppDatabase database) {
     ..registerLazySingleton<LocalArticleExporter>(() => LocalLibraryExporter())
     ..registerLazySingleton<LocalArticleImporter>(() => LocalLibraryImporter());
 }
-
-/// The [DependencyModule] form used by `appModules`: the Local source needs
-/// only the database from the shared context.
-void registerLocalLibraryFromContext(
-  GetIt locator,
-  DependencyContext context,
-) => registerLocalLibraryModule(locator, context.database);
