@@ -60,6 +60,12 @@ final ValueNotifier<BackendSwitchOutcome?> lastBackendSwitchOutcome =
 /// - when the new origin could not be applied - the rollback that puts the
 /// old one back.
 ///
+/// [refused] is the one that is not a step: the request never started,
+/// because another switch held the coordinator. It is named anyway, because
+/// a record that says only "the result was switchInProgress" does not say
+/// *why* - and "why" is what a reader who says "the app ignored my tap" is
+/// asking for.
+///
 /// A stage names *where* a switch stopped. It never carries the error's own
 /// text: an error message can embed a token, and a stage ends up in a log a
 /// human reads.
@@ -78,6 +84,12 @@ enum BackendSwitchStage {
 
   /// Putting the previous origin back after a failed apply.
   rollback,
+
+  /// The request was refused: another switch was already running.
+  ///
+  /// Nothing happened - the app is exactly where it was - but the reader who
+  /// says "the app ignored my tap" deserves an answer, and this is it.
+  refused,
 }
 
 /// Thrown when the container could not be rebuilt for a new origin.
@@ -152,6 +164,9 @@ class BackendSwitchRecord {
   final BackendSwitchOutcome result;
 
   /// Which step stopped it; null when the switch went through.
+  ///
+  /// A refused request never started, so it has no step of the contract to
+  /// name: [BackendSwitchStage.refused] says the request was turned away.
   final BackendSwitchStage? failureStage;
 
   /// Whether the previous container was put back.
@@ -290,6 +305,10 @@ class BackendSwitchCoordinator {
   /// queued: the reader asked for one thing, and running two switches would
   /// sign them out twice and leave the app on whichever origin happened to
   /// finish last.
+  ///
+  /// A refused request changes nothing and still leaves a record: it is a
+  /// request that was answered, and a reader who says "the app ignored my
+  /// tap" deserves an answer.
   Future<BackendSwitchOutcome> switchTo({
     required Uri origin,
     required ApiOriginAllowlist allowlist,
@@ -301,6 +320,11 @@ class BackendSwitchCoordinator {
       AppLogger.debug(
         'a backend switch is already running; refusing the second one',
       );
+      // The request is refused, but it is still a request, so it gets its
+      // own record. Nothing else happens here: the running switch keeps
+      // the coordinator to itself, and the unsaved text, the session and
+      // the container are not touched.
+      _write(_refusedRecord(origin));
       return Future.value(BackendSwitchOutcome.switchInProgress);
     }
     _busy = true;
@@ -317,6 +341,26 @@ class BackendSwitchCoordinator {
       _busy = false;
       _runningTo = null;
     });
+  }
+
+  /// The record of a request that was refused because another switch was
+  /// running.
+  ///
+  /// The switch never started, so there is no step it stopped at, nothing
+  /// was put back and it took no time: [BackendSwitchStage.refused] says
+  /// the request was turned away, and the generation stays where it was
+  /// because no container was replaced.
+  BackendSwitchRecord _refusedRecord(Uri origin) {
+    return BackendSwitchRecord(
+      from: _current,
+      to: origin,
+      startedAt: _clock(),
+      elapsedMs: 0,
+      result: BackendSwitchOutcome.switchInProgress,
+      failureStage: BackendSwitchStage.refused,
+      rolledBack: false,
+      generation: _generation,
+    );
   }
 
   /// The switch itself, with the record written when it ends.

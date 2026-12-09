@@ -1,6 +1,6 @@
 # 0012 运行时切换后端：只在编译期白名单内切，切换必须显式、先清会话
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ 2d18aefe
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ 0c6ddb25
 
 本决策：accepted ｜ 日期：2026-12-05 ｜ 相关：[0002 本地存储按「来源」命名空间隔离](0002-source-namespaced-local-storage.md)、
 [0003 内容源用能力声明，不在 UI 里分叉](0003-capability-declared-content-sources.md)、
@@ -138,7 +138,8 @@ PR-C 落地之后，三件事还是开口的：切换没有互斥、作用域释
 协调器因此登记在**根容器**（`lib/di/core_module.dart`），规则是：
 
 - 同一时刻只跑一次切换。第二次请求被**拒绝**（`BackendSwitchOutcome.switchInProgress`），不排队：
-  读者只要求了一件事，而两次切换会登出两次，并让 app 落在最后完成的那个 origin 上。
+  读者只要求了一件事，而两次切换会登出两次，并让 app 落在最后完成的那个 origin 上。被拒绝的
+  那次请求同样留下一条记录（阶段 `refused`，见下）。
 - 失败的步骤只算失败，不算异常：写缓冲、清会话这两步抛出时按「这一步没成功」处理，切换停在那里，
   原因进日志，不进读者眼前。
 - 回滚目标在**应用的那一刻**才从注册表读（`registry.source(ContentSourceId.nowave)?.origin`），
@@ -173,12 +174,17 @@ app 还在原来的后端上」：
 
 每次切换留下一条记录（`BackendSwitchRecord`）：两个 origin、起止与耗时、结果、停在哪个阶段、
 有没有回滚、容器代数。**记录里没有错误原文**——错误消息可能带 token，而这条记录是给人看的。
-origin 只写 scheme、host、port，路径、query、fragment 与凭据都进不来。失败的切换还会进诊断缓冲
+origin 只写 scheme、host、port，路径、query、fragment 与凭据都进不来。没发生的切换还会进诊断缓冲
 （`AppLogger.backendSwitch`），因为那正是读者会报上来的那种失败。
 
-守卫：`test/unit/core/backend_switch_service_test.dart`（顺序、拒绝、记录、脱敏）、
+**被拒绝的那次请求也留记录。** 并发请求被拒绝时，切换根本没开始：没有步骤可以停、没有东西可以回滚、
+容器代数不动、耗时为零。但它仍然是一次请求，仍然得能回答「app 把我那一下吞了」——所以它的结果是
+`switchInProgress`，阶段是 `refused`（它不是流程里的任何一步，只是「这次请求被拒绝了」这句话）。
+拒绝本身依然零副作用：未保存的文字、会话、容器一个都不动。
+
+守卫：`test/unit/core/backend_switch_service_test.dart`（顺序、拒绝、拒绝也留记录、记录、脱敏）、
 `test/unit/di/container_rebuild_test.dart`（三种终态与回滚）、
 `test/unit/di/remote_layer_test.dart`（释放失败不连累）、
 `test/unit/di/remote_scope_test.dart`（根侧协调器、拒绝第二个作用域）、
 `test/integration/multi_source_matrix_test.dart`（真实容器里换一次后端）、
-`test/widget/backend_switch_page_test.dart`（连点只跑一次）。
+`test/widget/backend_switch_page_test.dart`（连点只跑一次、被拒的那次也留记录）。
