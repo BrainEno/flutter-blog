@@ -453,7 +453,9 @@ class NotionClient {
       final streamed = await _httpClient
           .send(_request(method, uri, token, body))
           .timeout(timeout);
-      final response = await http.Response.fromStream(streamed).timeout(timeout);
+      final response = await http.Response.fromStream(
+        streamed,
+      ).timeout(timeout);
       final elapsed = DateTime.now().difference(started).inMilliseconds;
       AppLogger.debug(
         'notion $method ${uri.path} -> ${response.statusCode} (${elapsed}ms)',

@@ -154,35 +154,31 @@ void main() {
       );
     });
 
-    test('the Notion source is addressed by its data source, not an origin',
-        () {
-      // Every Notion workspace answers on the same API origin, so an
-      // origin-shaped namespace would file two workspaces' rows under one
-      // key - and the second workspace would read the first one's articles.
-      expect(
-        () => contentSourceNamespaceFor(
-          id: ContentSourceId.notion,
-          origin: Uri.parse('https://api.notion.com'),
-        ),
-        throwsA(isA<ArgumentError>()),
-        reason: '按 origin 派生会把两个工作区混成一份数据',
-      );
-      expect(
-        notionNamespaceFor('ds-1'),
-        'notion:ds-1',
-        reason: '身份是 data source，前缀让它永远撞不上 origin 形状的命名空间',
-      );
-      expect(
-        notionNamespaceFor('ds-1'),
-        isNot(notionNamespaceFor('ds-2')),
-      );
-    });
+    test(
+      'the Notion source is addressed by its data source, not an origin',
+      () {
+        // Every Notion workspace answers on the same API origin, so an
+        // origin-shaped namespace would file two workspaces' rows under one
+        // key - and the second workspace would read the first one's articles.
+        expect(
+          () => contentSourceNamespaceFor(
+            id: ContentSourceId.notion,
+            origin: Uri.parse('https://api.notion.com'),
+          ),
+          throwsA(isA<ArgumentError>()),
+          reason: '按 origin 派生会把两个工作区混成一份数据',
+        );
+        expect(
+          notionNamespaceFor('ds-1'),
+          'notion:ds-1',
+          reason: '身份是 data source，前缀让它永远撞不上 origin 形状的命名空间',
+        );
+        expect(notionNamespaceFor('ds-1'), isNot(notionNamespaceFor('ds-2')));
+      },
+    );
 
     test('a Notion source needs a data source id', () {
-      expect(
-        () => notionNamespaceFor('  '),
-        throwsA(isA<ArgumentError>()),
-      );
+      expect(() => notionNamespaceFor('  '), throwsA(isA<ArgumentError>()));
     });
 
     test('the Notion source derives its own entry', () {

@@ -123,10 +123,7 @@ void main() {
       const mapper = NotionArticleMapper();
       final mapped = mapper.map(page: _page());
 
-      expect(
-        mapped!.article.updatedAt,
-        DateTime.utc(2026, 12, 1),
-      );
+      expect(mapped!.article.updatedAt, DateTime.utc(2026, 12, 1));
       expect(
         mapped.unmappedProperties,
         contains('Published'),
@@ -146,7 +143,11 @@ void main() {
     test('come from a multi-select property', () {
       const mapper = NotionArticleMapper();
       final mapped = mapper.map(
-        page: _page(properties: {'Tags': _multiSelect(['Flutter', 'Dart'])}),
+        page: _page(
+          properties: {
+            'Tags': _multiSelect(['Flutter', 'Dart']),
+          },
+        ),
       );
 
       expect(mapped!.article.tags, ['Flutter', 'Dart']);
@@ -223,11 +224,7 @@ void main() {
       final mapped = mapper.map(page: _page(title: '我的文章标题'));
 
       expect(mapped!.slug, isNull);
-      expect(
-        mapped.article.id,
-        'page-1',
-        reason: '身份是 page id，不是从标题造出来的',
-      );
+      expect(mapped.article.id, 'page-1', reason: '身份是 page id，不是从标题造出来的');
     });
   });
 

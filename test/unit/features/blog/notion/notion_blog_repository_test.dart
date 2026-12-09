@@ -159,10 +159,7 @@ void main() {
 
       final answer = await repository.getAllBlogs(page: 1);
 
-      expect(
-        _valueOf(answer).blogs.map((b) => b.title),
-        ['公开的'],
-      );
+      expect(_valueOf(answer).blogs.map((b) => b.title), ['公开的']);
     });
 
     test('says so when the answer is not the whole answer', () async {
@@ -205,7 +202,10 @@ void main() {
   group('one article', () {
     test('is the page and its body', () async {
       final repository = _repositoryFor(
-        _transport(page: _page(title: '一篇'), blocks: [_paragraph('正文')]),
+        _transport(
+          page: _page(title: '一篇'),
+          blocks: [_paragraph('正文')],
+        ),
       );
 
       final answer = await repository.getBlogById('page-1');
@@ -283,13 +283,11 @@ void main() {
 
       await repository.searchBlogs('命中');
 
-      expect(
-        (body['filter'] as Map<String, dynamic>)['property'],
-        '文章标题',
-      );
+      expect((body['filter'] as Map<String, dynamic>)['property'], '文章标题');
     });
 
-    test('an empty query asks nothing', () async {      var called = false;
+    test('an empty query asks nothing', () async {
+      var called = false;
       final repository = _repositoryFor(
         MockClient((request) async {
           called = true;

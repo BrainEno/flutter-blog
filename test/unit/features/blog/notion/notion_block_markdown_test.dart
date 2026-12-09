@@ -9,20 +9,16 @@ Map<String, dynamic> _block(
 ]) => <String, dynamic>{'id': 'b1', 'type': type, type: payload};
 
 /// A text-bearing block.
-Map<String, dynamic> _text(String type, String text) =>
-    _block(type, {
-      'rich_text': [
-        {'plain_text': text, 'href': null},
-      ],
-    });
+Map<String, dynamic> _text(String type, String text) => _block(type, {
+  'rich_text': [
+    {'plain_text': text, 'href': null},
+  ],
+});
 
 void main() {
   group('the blocks a reader sees', () {
     test('a paragraph is a paragraph', () {
-      expect(
-        notionBlocksToMarkdown([_text('paragraph', '你好，世界')]),
-        '你好，世界',
-      );
+      expect(notionBlocksToMarkdown([_text('paragraph', '你好，世界')]), '你好，世界');
     });
 
     test('a heading keeps its level', () {
@@ -32,10 +28,7 @@ void main() {
     });
 
     test('a list item is a list item', () {
-      expect(
-        notionBlocksToMarkdown([_text('bulleted_list_item', '一')]),
-        '- 一',
-      );
+      expect(notionBlocksToMarkdown([_text('bulleted_list_item', '一')]), '- 一');
       expect(
         notionBlocksToMarkdown([_text('numbered_list_item', '一')]),
         '1. 一',

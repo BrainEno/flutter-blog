@@ -163,10 +163,7 @@ class NotionBlogRepository implements BlogRepository {
   /// The recursion is bounded by [maxBlockDepth]: past it the children are
   /// not read, and the block says so rather than pretending the page ends
   /// there.
-  Future<List<NotionBlock>> _readBlocks(
-    String blockId, {
-    int depth = 0,
-  }) async {
+  Future<List<NotionBlock>> _readBlocks(String blockId, {int depth = 0}) async {
     if (depth >= maxBlockDepth) return const [];
     final blocks = <NotionBlock>[];
     String? cursor;
@@ -190,8 +187,8 @@ class NotionBlogRepository implements BlogRepository {
 
   /// The children of one block, when it has any.
   Future<List<NotionBlock>> _readChildren(
-    Map<String, dynamic> raw,
-    {required int depth,
+    Map<String, dynamic> raw, {
+    required int depth,
   }) async {
     if (raw['has_children'] != true) return const [];
     final id = raw['id'];
@@ -211,8 +208,7 @@ class NotionBlogRepository implements BlogRepository {
   Future<Either<Failure, String>> uploadCover({
     required ImageUpload image,
     WriteScope? sessionFence,
-  }) async =>
-      left(_unsupported);
+  }) async => left(_unsupported);
 
   @override
   Future<Either<Failure, Blog>> uploadBlog({
@@ -227,8 +223,7 @@ class NotionBlogRepository implements BlogRepository {
     List<String>? categoryIds,
     String? summary,
     bool publish = true,
-  }) async =>
-      left(_unsupported);
+  }) async => left(_unsupported);
 
   @override
   Future<Either<Failure, bool>> deleteBlog(String blogId) async =>
@@ -242,16 +237,14 @@ class NotionBlogRepository implements BlogRepository {
   Future<Either<Failure, Blog>> restoreDeletedBlog(
     String articleId, {
     String? locale,
-  }) async =>
-      left(_unsupported);
+  }) async => left(_unsupported);
 
   @override
   Future<Either<Failure, BlogFeedPage>> getOnlineFeed({
     required int page,
     required BlogFeedKind kind,
     String? expectedViewerId,
-  }) async =>
-      left(_unsupported);
+  }) async => left(_unsupported);
 
   @override
   Future<Either<Failure, TagRef?>> resolveTag(String name) async =>
@@ -261,8 +254,7 @@ class NotionBlogRepository implements BlogRepository {
   Future<Either<Failure, List<Blog>>> getArticlesByTag(
     String slug, {
     required int offset,
-  }) async =>
-      left(_unsupported);
+  }) async => left(_unsupported);
 
   @override
   Future<Either<Failure, OfflineLibrarySnapshot>> getOfflineLibrary() async =>
@@ -281,20 +273,17 @@ class NotionBlogRepository implements BlogRepository {
     String userId, {
     required BlogFeedKind kind,
     required int offset,
-  }) async =>
-      left(_unsupported);
+  }) async => left(_unsupported);
 
   @override
   Future<Either<Failure, List<Blog>>> getMyArticles({
     required String userId,
-  }) async =>
-      left(_unsupported);
+  }) async => left(_unsupported);
 
   @override
   Future<Either<Failure, ArticleEditions>> getMyArticleEditions({
     required String userId,
-  }) async =>
-      left(_unsupported);
+  }) async => left(_unsupported);
 
   @override
   Future<Either<Failure, Blog>> editBlog({
@@ -310,16 +299,19 @@ class NotionBlogRepository implements BlogRepository {
     List<String>? categoryIds,
     String? summary,
     bool publish = true,
-  }) async =>
-      left(_unsupported);
+  }) async => left(_unsupported);
 
   @override
-  Future<Either<Failure, bool>> toggleLikeBlog(String userId, String blogId) async =>
-      left(_unsupported);
+  Future<Either<Failure, bool>> toggleLikeBlog(
+    String userId,
+    String blogId,
+  ) async => left(_unsupported);
 
   @override
-  Future<Either<Failure, bool>> isBlogLiked(String userId, String blogId) async =>
-      left(_unsupported);
+  Future<Either<Failure, bool>> isBlogLiked(
+    String userId,
+    String blogId,
+  ) async => left(_unsupported);
 
   @override
   Future<Either<Failure, List<Blog>>> getUserLikedBlogs(String userId) async =>
