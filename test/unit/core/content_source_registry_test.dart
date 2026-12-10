@@ -321,6 +321,47 @@ void main() {
       expect(registry.source(ContentSourceId.notion)!.namespace, 'notion:ds-2');
     });
 
+    test('a replacement keeps the place of the source it replaces', () {
+      // The order of the list is what the screen prints, so a source that is
+      // reconfigured must not move: the workspace stays where the workspace
+      // was, and the backend stays in front of it.
+      final registry = ContentSourceRegistry.forLaunch(
+        apiOrigin: Uri.parse('https://api.example.com'),
+      );
+      registry.addSource(notionContentSource(dataSourceId: 'ds-1'));
+
+      registry.addSource(notionContentSource(dataSourceId: 'ds-2'));
+
+      expect(registry.sources.map((source) => source.id.wireName).toList(), [
+        'nowave',
+        'notion',
+        'local',
+      ]);
+    });
+
+    test('a new source joins in front of the device library', () {
+      // The Local library is not a peer of the servers the app reads from:
+      // it is the fallback it falls back to, so it is listed last. A launch
+      // that only has the device library and then gains a workspace lists the
+      // workspace first.
+      final localOnly = ContentSourceRegistry.forLaunch(apiOrigin: null);
+      expect(localOnly.sources.map((source) => source.id.wireName).toList(), [
+        'local',
+      ]);
+
+      localOnly.addSource(notionContentSource(dataSourceId: 'ds-1'));
+
+      expect(localOnly.sources.map((source) => source.id.wireName).toList(), [
+        'notion',
+        'local',
+      ]);
+      // The device source is still the device source: the Notion one has an
+      // origin of its own, so "has an origin" cannot be what says "off the
+      // device".
+      expect(localOnly.source(ContentSourceId.local)!.isDevice, isTrue);
+      expect(localOnly.source(ContentSourceId.notion)!.isDevice, isFalse);
+    });
+
     test('the active target names the source and the identity', () {
       final registry = ContentSourceRegistry.forLaunch(
         apiOrigin: Uri.parse('https://api.example.com'),

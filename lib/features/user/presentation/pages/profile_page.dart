@@ -259,7 +259,7 @@ class _ProfileView extends StatelessWidget {
                             expand: true,
                             onPressed: () => _openEditor(context),
                           ),
-                        // Thirteen destinations in four groups, the ones
+                        // Fourteen destinations in four groups, the ones
                         // with news first: a flat list made the reader scan
                         // every row to find the inbox.
                         NoWaveMenuGroup(

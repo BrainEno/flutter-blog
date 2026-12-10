@@ -219,6 +219,20 @@ void main() {
         await openScope(origin);
       },
     );
+    // The expectation is registered *before* the rebuild can fail, not
+    // after: a future that fails with nobody listening is an unhandled
+    // error, and the test would fail on the error itself rather than on
+    // what it is about - the rollback.
+    final rolledBack = expectLater(
+      pending,
+      throwsA(
+        isA<BackendSwitchFailure>().having(
+          (failure) => failure.rolledBack,
+          'rolledBack',
+          isTrue,
+        ),
+      ),
+    );
     await tester.pump();
     expect(
       find.textContaining('session'),
@@ -227,7 +241,7 @@ void main() {
     );
 
     await tester.pump();
-    await expectLater(pending, throwsA(isA<BackendSwitchFailure>()));
+    await rolledBack;
     await tester.pumpAndSettle();
 
     expect(registry.source(ContentSourceId.nowave)!.origin, primary);

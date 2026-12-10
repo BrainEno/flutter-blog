@@ -29,6 +29,11 @@ class ContentSourceRegistry {
 
   /// The sources present on this launch, in a stable order.
   ///
+  /// The servers come first and the device library comes last: the order
+  /// is the order the sources were wired in, and a source that is
+  /// reconfigured keeps the place it had. The device library is the fallback
+  /// the app falls back to, not a peer of the servers it reads from.
+  ///
   /// Local is always listed - a launch that got as far as building its
   /// container has an open database, and if it had not, startup would have
   /// failed with the storage error instead. `AppDatabase.openForLaunch` is what
@@ -166,7 +171,21 @@ class ContentSourceRegistry {
   /// sources.
   void addSource(ContentSource source) => _replace(source);
 
-  /// Replaces the entry with the same id, or appends when there is none.
+  /// Replaces the entry with the same id, or adds one where there is none.
+  ///
+  /// **A replacement keeps its place.** The source being replaced is the
+  /// same source, only reconfigured - a workspace that now reads a different
+  /// data source, or a backend that now answers on a different origin - so
+  /// the list it sits in does not change shape, and the order the screen
+  /// prints is the order the sources were wired in.
+  ///
+  /// **A new source joins the remote group, in front of the device
+  /// sources.** The Local library is not a peer of the servers the app reads
+  /// from: it is the fallback it falls back to, and it is always listed
+  /// last. So a launch that wired the backend and then pointed itself at a
+  /// workspace lists `nowave`, `notion`, `local` - not `nowave`, `local`,
+  /// `notion`, which would put the device library in the middle of the
+  /// servers.
   void _replace(ContentSource source) {
     final next = <ContentSource>[];
     var replaced = false;
@@ -178,7 +197,15 @@ class ContentSourceRegistry {
       }
       next.add(existing);
     }
-    if (!replaced) next.add(source);
+    if (!replaced) {
+      // The device source is the boundary the new source goes in front of.
+      final device = next.indexWhere((existing) => existing.isDevice);
+      if (device < 0) {
+        next.add(source);
+      } else {
+        next.insert(device, source);
+      }
+    }
     _sources = List<ContentSource>.unmodifiable(next);
   }
 

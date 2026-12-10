@@ -374,7 +374,20 @@ class ContentSource {
   /// base itself, which is enough to prove the origin answers.
   final String? probePath;
 
+  /// Whether this source answers over the network.
+  ///
+  /// An origin is the test, because an origin is what the requests go to.
   bool get isRemote => origin != null;
+
+  /// Whether this source is the device's own library.
+  ///
+  /// **Not** the other way round, and that is the whole point of a separate
+  /// question: a Notion source has an origin too - every workspace in the
+  /// world answers on the same API origin - so "has an origin" cannot say "off
+  /// the device". What says it is the source's own identity: the Local
+  /// source is the only one with no server behind it, and it is the one the
+  /// app falls back to.
+  bool get isDevice => id == ContentSourceId.local;
 }
 
 /// The namespace the device library stores under.

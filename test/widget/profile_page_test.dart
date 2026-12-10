@@ -322,13 +322,17 @@ void main() {
             l10n.menuChangePassword,
             l10n.accountSessionsTitle,
             l10n.exportMyData,
+            l10n.notionSourceMenuLabel,
             l10n.menuAbout,
             l10n.logout,
           ]) {
             await tester.scrollUntilVisible(find.text(label), 140);
             expect(find.text(label), findsOneWidget);
           }
-          expect(find.byType(NoWaveActionRow), findsNWidgets(13));
+          // Every row of the page, once: the Notion source is one of them,
+          // and a row that rendered twice would be a page that lies about
+          // what it offers.
+          expect(find.byType(NoWaveActionRow), findsNWidgets(14));
           expect(tester.takeException(), isNull);
         } finally {
           semantics.dispose();
