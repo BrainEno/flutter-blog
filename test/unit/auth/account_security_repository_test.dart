@@ -475,8 +475,10 @@ void main() {
     final session = _Session();
     final repository = _repository(
       session,
-      MockClient((request) async =>
-          request.method == 'GET' ? _ok({'id': 'user-a'}) : _ok({'ok': true})),
+      MockClient(
+        (request) async =>
+            request.method == 'GET' ? _ok({'id': 'user-a'}) : _ok({'ok': true}),
+      ),
       intentGate: gate,
     );
 

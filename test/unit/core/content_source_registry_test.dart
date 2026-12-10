@@ -259,9 +259,10 @@ void main() {
 
       final status = ContentSourceStatus.of(registry);
 
-      expect(status.remoteNamespace, backendKeyOf(
-        Uri.parse('https://api.example.com'),
-      ));
+      expect(
+        status.remoteNamespace,
+        backendKeyOf(Uri.parse('https://api.example.com')),
+      );
       expect(status.activeSourceId, ContentSourceId.notion);
       expect(status.activeNamespace, 'notion:ds-1');
       expect(status.readsNotion, isTrue);
@@ -275,10 +276,10 @@ void main() {
         apiOrigin: Uri.parse('https://api.example.com'),
       );
 
-      expect(
-        registry.sources.map((source) => source.id.wireName).toList(),
-        ['nowave', 'local'],
-      );
+      expect(registry.sources.map((source) => source.id.wireName).toList(), [
+        'nowave',
+        'local',
+      ]);
       // The launch starts on the backend it was built for.
       expect(registry.activeSource.id, ContentSourceId.nowave);
     });
@@ -292,10 +293,11 @@ void main() {
 
       registry.addSource(notionContentSource(dataSourceId: 'ds-1'));
 
-      expect(
-        registry.sources.map((source) => source.id.wireName).toList(),
-        ['nowave', 'notion', 'local'],
-      );
+      expect(registry.sources.map((source) => source.id.wireName).toList(), [
+        'nowave',
+        'notion',
+        'local',
+      ]);
       expect(registry.source(ContentSourceId.nowave), isNotNull);
       expect(registry.source(ContentSourceId.notion), isNotNull);
       // Adding a source is not activating it.
@@ -316,10 +318,7 @@ void main() {
         registry.sources.where((source) => source.id == ContentSourceId.notion),
         hasLength(1),
       );
-      expect(
-        registry.source(ContentSourceId.notion)!.namespace,
-        'notion:ds-2',
-      );
+      expect(registry.source(ContentSourceId.notion)!.namespace, 'notion:ds-2');
     });
 
     test('the active target names the source and the identity', () {

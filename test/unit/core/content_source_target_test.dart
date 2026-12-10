@@ -51,13 +51,11 @@ void main() {
     });
 
     test('the wire name carries the source and the identity', () {
+      expect(ContentSourceTarget.notion('ds-1').wireName, 'notion:ds-1');
       expect(
-        ContentSourceTarget.notion('ds-1').wireName,
-        'notion:ds-1',
-      );
-      expect(
-        ContentSourceTarget.nowave(Uri.parse('https://api.example.com'))
-            .wireName,
+        ContentSourceTarget.nowave(
+          Uri.parse('https://api.example.com'),
+        ).wireName,
         'nowave:https://api.example.com',
       );
     });

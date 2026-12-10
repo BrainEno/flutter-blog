@@ -140,9 +140,7 @@ Future<void> _openNotionFor(
   // it reads from: the reader is told the build has no backend rather than
   // being shown a source that cannot be reached.
   if (registry.source(ContentSourceId.nowave) == null) {
-    throw const SourceSwitchRefusal(
-      SourceSwitchRefusal.codeSourceUnavailable,
-    );
+    throw const SourceSwitchRefusal(SourceSwitchRefusal.codeSourceUnavailable);
   }
   final credentialStore = locator<NotionCredentialStore>();
   final token = await credentialStore.readToken();
@@ -151,9 +149,7 @@ Future<void> _openNotionFor(
   }
   final dataSourceId = target.identity.trim();
   if (dataSourceId.isEmpty) {
-    throw const SourceSwitchRefusal(
-      SourceSwitchRefusal.codeDataSourceMissing,
-    );
+    throw const SourceSwitchRefusal(SourceSwitchRefusal.codeDataSourceMissing);
   }
   // The workspace that was open is closed first: a scope that is already
   // open refuses to open again, and the reader is pointing the app at one

@@ -63,8 +63,7 @@ class ContentSourceStatus {
   ///
   /// False when a workspace is the active source, and false in a launch
   /// without a backend at all.
-  bool get readsBackend =>
-      activeSourceId == ContentSourceId.nowave;
+  bool get readsBackend => activeSourceId == ContentSourceId.nowave;
 
   /// Whether the app is reading a Notion workspace right now.
   bool get readsNotion => activeSourceId == ContentSourceId.notion;

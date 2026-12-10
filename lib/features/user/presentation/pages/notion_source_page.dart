@@ -22,9 +22,7 @@ import 'package:get_it/get_it.dart';
 /// is not the client the app reads with: the checked token is typed into a
 /// field and has not been saved anywhere yet, and the app's own client reads
 /// the token from the platform's secure storage.
-typedef NotionTokenCheck = Future<Map<String, dynamic>> Function(
-  String token,
-);
+typedef NotionTokenCheck = Future<Map<String, dynamic>> Function(String token);
 
 /// The Notion source's settings: the credential, the data source, and the
 /// switch between this workspace and the backend.

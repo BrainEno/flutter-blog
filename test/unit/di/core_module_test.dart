@@ -48,7 +48,7 @@ void main() {
     return [for (final row in rows) row.read<String>('backend')];
   }
 
-  Blog _blog(String id, {ContentSourceId source = ContentSourceId.nowave}) =>
+  Blog blog(String id, {ContentSourceId source = ContentSourceId.nowave}) =>
       Blog(
         id: id,
         title: 'Title',
@@ -65,7 +65,7 @@ void main() {
     () async {
       await locator<ReadingHistoryStore>().record(
         userId: 'u1',
-        blog: _blog('poetry-1a2b'),
+        blog: blog('poetry-1a2b'),
       );
 
       expect(await namespaces(), ['https://api.example.com']);
@@ -80,28 +80,26 @@ void main() {
 
       await locator<ReadingHistoryStore>().record(
         userId: 'u1',
-        blog: _blog('page-1', source: ContentSourceId.notion),
+        blog: blog('page-1', source: ContentSourceId.notion),
       );
 
-      expect(
-        await namespaces(),
-        ['notion:ds-1'],
-        reason: 'two workspaces must never share one key',
-      );
+      expect(await namespaces(), [
+        'notion:ds-1',
+      ], reason: 'two workspaces must never share one key');
     },
   );
 
   test('the two sources keep their own rows', () async {
     await locator<ReadingHistoryStore>().record(
       userId: 'u1',
-      blog: _blog('poetry-1a2b'),
+      blog: blog('poetry-1a2b'),
     );
 
     registry.addSource(notionContentSource(dataSourceId: 'ds-1'));
     registry.activate(ContentSourceTarget.notion('ds-1'));
     await locator<ReadingHistoryStore>().record(
       userId: 'u1',
-      blog: _blog('page-1', source: ContentSourceId.notion),
+      blog: blog('page-1', source: ContentSourceId.notion),
     );
 
     // The reader of the workspace sees the workspace's rows and not the
@@ -115,10 +113,10 @@ void main() {
       userId: 'u1',
     );
     expect(backendEntries.map((entry) => entry.blogId), ['poetry-1a2b']);
-    expect(
-      (await namespaces()).toSet(),
-      {'https://api.example.com', 'notion:ds-1'},
-    );
+    expect((await namespaces()).toSet(), {
+      'https://api.example.com',
+      'notion:ds-1',
+    });
   });
 
   test(
@@ -134,7 +132,7 @@ void main() {
 
       await locator<ReadingHistoryStore>().record(
         userId: 'u1',
-        blog: _blog('poetry-1a2b'),
+        blog: blog('poetry-1a2b'),
       );
 
       expect(await namespaces(), [localSourceNamespace]);

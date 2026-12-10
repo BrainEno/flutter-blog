@@ -84,10 +84,7 @@ class ContentSourceTarget {
     if (id.isEmpty) {
       throw ArgumentError('A Notion target needs a data source id.');
     }
-    return ContentSourceTarget(
-      sourceId: ContentSourceId.notion,
-      identity: id,
-    );
+    return ContentSourceTarget(sourceId: ContentSourceId.notion, identity: id);
   }
 
   /// The device library: one namespace per install, nothing to point at.

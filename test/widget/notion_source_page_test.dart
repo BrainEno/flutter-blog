@@ -47,11 +47,12 @@ void main() {
       () => storage.read(key: any(named: 'key')),
     ).thenAnswer((_) async => null);
     when(
-      () => storage.write(key: any(named: 'key'), value: any(named: 'value')),
+      () => storage.write(
+        key: any(named: 'key'),
+        value: any(named: 'value'),
+      ),
     ).thenAnswer((_) async {});
-    when(
-      () => storage.delete(key: any(named: 'key')),
-    ).thenAnswer((_) async {});
+    when(() => storage.delete(key: any(named: 'key'))).thenAnswer((_) async {});
     credentials = NotionCredentialStore(storage: storage);
     settings = NotionSourceSettings(database);
     registry = ContentSourceRegistry.forLaunch(
@@ -119,10 +120,7 @@ void main() {
   testWidgets('a token that works is checked and named', (tester) async {
     useTallSurface(tester);
     await tester.pumpWidget(
-      app(
-        switcher: switcher(),
-        check: (token) async => {'name': 'Brain Eno'},
-      ),
+      app(switcher: switcher(), check: (token) async => {'name': 'Brain Eno'}),
     );
     await tester.pumpAndSettle();
 
@@ -170,7 +168,10 @@ void main() {
     useTallSurface(tester);
     String? written;
     when(
-      () => storage.write(key: any(named: 'key'), value: any(named: 'value')),
+      () => storage.write(
+        key: any(named: 'key'),
+        value: any(named: 'value'),
+      ),
     ).thenAnswer((_) async {});
 
     await tester.pumpWidget(app(switcher: switcher()));
@@ -184,7 +185,12 @@ void main() {
     await tester.pumpAndSettle();
 
     // The token went to the secure storage, under its own key.
-    final captured = verify(() => storage.write(key: 'notion_token_v1', value: captureAny(named: 'value'))).captured;
+    final captured = verify(
+      () => storage.write(
+        key: 'notion_token_v1',
+        value: captureAny(named: 'value'),
+      ),
+    ).captured;
     written = captured.single as String;
     expect(written, 'secret_abc');
     // And the field is empty again: a credential that stays on the screen
@@ -213,7 +219,12 @@ void main() {
 
     expect(await settings.readDataSourceId(), 'ds-1');
     // The vault was not touched: a table id is not a credential.
-    verifyNever(() => storage.write(key: any(named: 'key'), value: any(named: 'value')));
+    verifyNever(
+      () => storage.write(
+        key: any(named: 'key'),
+        value: any(named: 'value'),
+      ),
+    );
   });
 
   testWidgets('the workspace can be chosen as the source', (tester) async {

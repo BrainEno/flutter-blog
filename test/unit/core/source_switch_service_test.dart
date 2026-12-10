@@ -41,9 +41,7 @@ void main() {
   }) {
     Future<void> openThen(ContentSourceTarget target) async {
       if (target.sourceId == ContentSourceId.notion) {
-        registry.addSource(
-          notionContentSource(dataSourceId: target.identity),
-        );
+        registry.addSource(notionContentSource(dataSourceId: target.identity));
       }
       if (apply != null) await apply(target);
     }
@@ -58,9 +56,7 @@ void main() {
   group('switchTo', () {
     test('a switch that works activates the target and says so', () async {
       final applied = <ContentSourceTarget>[];
-      final switcher = service(
-        apply: (target) async => applied.add(target),
-      );
+      final switcher = service(apply: (target) async => applied.add(target));
 
       final outcome = await switcher.switchTo(workspace);
 
@@ -85,10 +81,9 @@ void main() {
       'a target that cannot be read is a refusal, and nothing changed',
       () async {
         final switcher = service(
-          apply: (target) async =>
-              throw const SourceSwitchRefusal(
-                SourceSwitchRefusal.codeTokenMissing,
-              ),
+          apply: (target) async => throw const SourceSwitchRefusal(
+            SourceSwitchRefusal.codeTokenMissing,
+          ),
         );
 
         final outcome = await switcher.switchTo(workspace);
@@ -191,9 +186,7 @@ void main() {
       // The sentence that reaches the reader is localized, and a sentence
       // written here would be a Chinese string in the English build.
       expect(
-        const SourceSwitchRefusal(
-          SourceSwitchRefusal.codeTokenMissing,
-        ).code,
+        const SourceSwitchRefusal(SourceSwitchRefusal.codeTokenMissing).code,
         'notion.tokenMissing',
       );
       expect(
