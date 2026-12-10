@@ -3,12 +3,10 @@ import 'package:belog/features/blog/domain/notion/notion_block_markdown.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// A block as Notion writes it.
-NotionBlock _block(
-  String type, [
-  Map<String, dynamic> payload = const {},
-]) => NotionBlock(
-  raw: <String, dynamic>{'id': 'b1', 'type': type, type: payload},
-);
+NotionBlock _block(String type, [Map<String, dynamic> payload = const {}]) =>
+    NotionBlock(
+      raw: <String, dynamic>{'id': 'b1', 'type': type, type: payload},
+    );
 
 /// A text-bearing block.
 NotionBlock _text(String type, String text) => _block(type, {
