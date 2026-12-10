@@ -50,6 +50,25 @@ void main() {
       expect(capabilities.likes, isFalse);
       expect(capabilities.share, isFalse);
     });
+
+    test('the Notion source says what it can and cannot do', () {
+      const capabilities = ContentSourceCapabilities.notionReadOnly;
+
+      // A Notion database has pages to read and nothing else the app knows
+      // how to ask it for: no thread, no likes, no account, no publishing.
+      expect(capabilities.search, isTrue);
+      expect(capabilities.comments, isFalse);
+      expect(capabilities.likes, isFalse);
+      expect(capabilities.upload, isFalse);
+      expect(capabilities.share, isFalse);
+      expect(capabilities.relatedArticles, isFalse);
+      expect(capabilities.profile, isFalse);
+      expect(capabilities.publish, isFalse);
+      // An integration token is not an account with a rotating session, so
+      // the boot must not wait for one.
+      expect(capabilities.sessionRestoreAtBoot, isFalse);
+      expect(capabilities.remoteRoutes, isTrue);
+    });
   });
 
   group('the registry', () {

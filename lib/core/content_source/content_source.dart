@@ -11,6 +11,14 @@ enum ContentSourceId {
   /// The no-wave backend: server truth, addressed by an HTTP origin.
   nowave('nowave'),
 
+  /// A Notion workspace, read through the Notion API.
+  ///
+  /// The second remote source. It is addressed by the *data source* it reads -
+  /// a workspace is not an origin, and Notion's API origin is the same for
+  /// every workspace in the world, so the origin cannot be what identifies
+  /// this one (see [notionNamespaceFor]).
+  notion('notion'),
+
   /// The device library. One namespace per install, no account, no network.
   local('local');
 
@@ -162,6 +170,33 @@ class ContentSourceCapabilities {
     profile: true,
     publish: true,
   );
+
+  /// The Notion source as it is wired today: read-only.
+  ///
+  /// A Notion page can be read, listed and searched, so those three entries
+  /// are on. Everything that would *write* - publishing, uploading a cover,
+  /// liking, commenting - is off, because the Notion side of this program
+  /// has not been built and a button that always fails is worse than no
+  /// button (ADR 0003).
+  ///
+  /// There is no session to restore either: a Notion integration token is
+  /// not an account with a rotating session, so the boot must not wait for
+  /// one. The reading history stays on because the history is the device's
+  /// own, not the source's.
+  static const ContentSourceCapabilities notionReadOnly =
+      ContentSourceCapabilities(
+        sessionRestoreAtBoot: false,
+        remoteRoutes: true,
+        comments: false,
+        likes: false,
+        search: true,
+        upload: false,
+        share: false,
+        readingHistory: true,
+        relatedArticles: false,
+        profile: false,
+        publish: false,
+      );
 }
 
 /// A source this launch can use.
@@ -264,11 +299,76 @@ ContentSource nowaveContentSource({required Uri apiOrigin, Uri? webBaseUrl}) =>
       probePath: kNowaveHealthProbePath,
     );
 
+/// The API origin every Notion workspace is reached through.
+///
+/// Not an identity: every workspace in the world answers on this one origin,
+/// so it says where the requests go and nothing about *whose* data they
+/// reach. The identity is the data source (see [notionNamespaceFor]).
+const String kNotionApiOrigin = 'https://api.notion.com';
+
+/// The path the Notion API answers a reachability probe on.
+///
+/// Notion has no health endpoint; the closest honest probe is asking who the
+/// token belongs to, which answers 200 for a token the workspace accepted and
+/// 401 for one it did not - so the probe says both that the origin answers and
+/// that the credential works.
+const String kNotionMeProbePath = '/v1/users/me';
+
+/// The namespace a Notion source stores under, for a data source.
+///
+/// **Not derived from an origin.** Every Notion workspace answers on
+/// [kNotionApiOrigin], so an origin-shaped namespace would file two
+/// workspaces' rows under one key - and the second workspace would read the
+/// first one's articles. The data source id is what identifies the source: it
+/// is unique per workspace, it is not a secret, and it is the thing the reader
+/// named when they pointed the app at this workspace.
+///
+/// The prefix keeps the value from ever colliding with an origin-shaped
+/// namespace: a row filed under `notion:<id>` can never be mistaken for a
+/// backend-scoped row.
+String notionNamespaceFor(String dataSourceId) {
+  final id = dataSourceId.trim();
+  if (id.isEmpty) {
+    throw ArgumentError('A Notion source needs a data source id.');
+  }
+  return 'notion:$id';
+}
+
+/// The Notion source for [dataSourceId].
+///
+/// The same shape as [nowaveContentSource] and for the same reason: one
+/// derivation of the remote entry, so the namespace the source line prints is
+/// the namespace the stores write under.
+///
+/// [apiOrigin] is the origin the requests go to, and it is the same for every
+/// workspace - it is not what identifies this source. The identity is
+/// [dataSourceId], and it is in the namespace.
+///
+/// There is no public link: a Notion page has a web page, but the app does
+/// not yet know its address, so the share entry stays hidden rather than
+/// sharing a link that cannot open.
+ContentSource notionContentSource({
+  required String dataSourceId,
+  Uri? apiOrigin,
+}) => ContentSource(
+  id: ContentSourceId.notion,
+  namespace: notionNamespaceFor(dataSourceId),
+  capabilities: ContentSourceCapabilities.notionReadOnly,
+  origin: apiOrigin ?? Uri.parse(kNotionApiOrigin),
+  publicLink: null,
+  probePath: kNotionMeProbePath,
+);
+
 /// The namespace a source's rows belong to, given its origin.
 ///
 /// A remote source has no namespace without a valid HTTP origin - that is
 /// [backendKeyOf]'s rule and it throws rather than inventing one, which is the
 /// point: an empty namespace is how a row ends up readable by the wrong backend.
+///
+/// A Notion source is **not** addressed by an origin: every workspace answers
+/// on [kNotionApiOrigin], so an origin-shaped namespace would file two
+/// workspaces' rows under one key. It refuses the origin rather than derive
+/// the wrong thing from it; [notionNamespaceFor] is its door.
 String contentSourceNamespaceFor({
   required ContentSourceId id,
   required Uri? origin,
@@ -278,6 +378,12 @@ String contentSourceNamespaceFor({
       throw ArgumentError('The Local source cannot carry an API origin.');
     }
     return localSourceNamespace;
+  }
+  if (id == ContentSourceId.notion) {
+    throw ArgumentError(
+      'A Notion source is addressed by its data source, not by an origin: '
+      'use notionNamespaceFor.',
+    );
   }
   if (origin == null) {
     throw ArgumentError('A remote content source requires an API origin.');

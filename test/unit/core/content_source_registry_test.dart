@@ -153,6 +153,44 @@ void main() {
         localSourceNamespace,
       );
     });
+
+    test(
+      'the Notion source is addressed by its data source, not an origin',
+      () {
+        // Every Notion workspace answers on the same API origin, so an
+        // origin-shaped namespace would file two workspaces' rows under one
+        // key - and the second workspace would read the first one's articles.
+        expect(
+          () => contentSourceNamespaceFor(
+            id: ContentSourceId.notion,
+            origin: Uri.parse('https://api.notion.com'),
+          ),
+          throwsA(isA<ArgumentError>()),
+          reason: '按 origin 派生会把两个工作区混成一份数据',
+        );
+        expect(
+          notionNamespaceFor('ds-1'),
+          'notion:ds-1',
+          reason: '身份是 data source，前缀让它永远撞不上 origin 形状的命名空间',
+        );
+        expect(notionNamespaceFor('ds-1'), isNot(notionNamespaceFor('ds-2')));
+      },
+    );
+
+    test('a Notion source needs a data source id', () {
+      expect(() => notionNamespaceFor('  '), throwsA(isA<ArgumentError>()));
+    });
+
+    test('the Notion source derives its own entry', () {
+      final source = notionContentSource(dataSourceId: 'ds-1');
+
+      expect(source.id, ContentSourceId.notion);
+      expect(source.namespace, 'notion:ds-1');
+      expect(source.capabilities, ContentSourceCapabilities.notionReadOnly);
+      expect(source.probePath, kNotionMeProbePath);
+      // There is no public page to share, so the share entry stays hidden.
+      expect(source.publicLink, isNull);
+    });
   });
 
   group('ContentSourceId wire names', () {
@@ -163,12 +201,19 @@ void main() {
     });
 
     test('an unknown or absent name is null, never a default source', () {
-      // A persisted `notion` from a build that dropped the source, or a typo in
-      // a manifest, must not silently mean "Local".
-      expect(contentSourceIdFromWire('notion'), isNull);
+      // A name from a build that carried a source this one does not, or a
+      // typo in a manifest, must not silently mean "Local".
+      expect(contentSourceIdFromWire('unknown-source'), isNull);
       expect(contentSourceIdFromWire('NOWAVE'), isNull);
       expect(contentSourceIdFromWire(''), isNull);
       expect(contentSourceIdFromWire(null), isNull);
+    });
+
+    test('the Notion source has a wire name of its own', () {
+      // It used to be the example of a name nothing meant. It is a source
+      // now, and the name that used to mean "unknown" means "Notion" - which
+      // is the point of a lookup instead of a default.
+      expect(contentSourceIdFromWire('notion'), ContentSourceId.notion);
     });
   });
   group('ContentSourceStatus', () {

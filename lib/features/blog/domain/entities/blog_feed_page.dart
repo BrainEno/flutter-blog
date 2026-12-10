@@ -18,6 +18,7 @@ class BlogFeedPage {
     required this.blogs,
     required this.source,
     this.nextCursor,
+    this.incompleteReason,
   });
 
   final List<Blog> blogs;
@@ -26,4 +27,13 @@ class BlogFeedPage {
   /// Opaque, in-memory continuation for this network feed session. Null means
   /// this session uses the legacy offset strategy (or has no further page).
   final String? nextCursor;
+
+  /// Why this page may be missing rows, when the source says so.
+  ///
+  /// A Notion query is capped, and Notion says when the answer it gave is
+  /// not the whole answer. The rows are real and the list is usable - but a
+  /// reader who believes they have reached the end of the table would be
+  /// wrong, and the app is the one that knows it. Null means the source said
+  /// the page is complete.
+  final String? incompleteReason;
 }

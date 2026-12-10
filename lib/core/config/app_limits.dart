@@ -55,6 +55,21 @@ abstract final class AppLimits {
   /// no-wave limit of 512 KiB. A longer value is refused, never truncated.
   static const int notionImportPlanMaxTokenBytes = 512 * 1024;
 
+  /// How many rows one Notion query or block listing asks for.
+  ///
+  /// The API's own maximum: a list endpoint answers at most 100 rows per
+  /// page, and asking for more is not an error - it is silently ignored, so
+  /// the app would read a short page and wonder why.
+  static const int notionPageSize = 100;
+
+  /// How many times one Notion request may be sent.
+  ///
+  /// The first attempt plus one more, and the second one only after Notion
+  /// asked the client to wait. Notion's quota is shared by everyone in the
+  /// workspace, so a second try is worth exactly one wait - and no more, or a
+  /// busy workspace would be hammered by every reader in it.
+  static const int notionMaxAttempts = 2;
+
   /// The most entries a Notion export ZIP may list, files and folders
   /// together, before the app refuses to read it. Mirrors the no-wave desk's
   /// own reader, so a ZIP the web refuses is refused here too.

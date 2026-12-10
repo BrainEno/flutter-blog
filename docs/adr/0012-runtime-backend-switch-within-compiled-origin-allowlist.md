@@ -1,6 +1,6 @@
 # 0012 运行时切换后端：只在编译期白名单内切，切换必须显式、先清会话
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ 0c6ddb25
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-09 @ d85f68ba
 
 本决策：accepted ｜ 日期：2026-12-05 ｜ 相关：[0002 本地存储按「来源」命名空间隔离](0002-source-namespaced-local-storage.md)、
 [0003 内容源用能力声明，不在 UI 里分叉](0003-capability-declared-content-sources.md)、
@@ -84,7 +84,12 @@
 2. **PR-B：`API_ORIGINS` 解析与校验。** 扩展 `scripts/validate_config.py` 与 `docs/local-development.md`；
    本地与 CI 的配置契约测试同步更新。
 3. **PR-C：可丢弃的 no-wave 子作用域与切换用例。** 包含缓冲刷新与登出前置条件，以及设置页入口。
-4. **Notion mock 层**（与 PR-B 之后并行，不依赖切换功能）。
+4. **Notion 只读源**（与 PR-B 之后并行，不依赖切换功能）。**它不是「另一个 origin」。**
+   本决策管的是「同一个后端的多个地址」，而 Notion 是**另一种源**：所有工作区共用同一个
+   `api.notion.com`，身份在 data source 里，命名空间因此按 data source 派生而不是按 origin
+   派生（`notionNamespaceFor`）。这条线一旦混淆，两个工作区的文章就会混成一份。
+   它的读路径（客户端、属性映射、blocks→Markdown、只读仓储）已作为独立一片落地，
+   装配（DI、切换目标、设置页）是下一片。
 
 ## 状态说明
 
@@ -97,7 +102,15 @@
 3. **PR-C（可丢弃的 no-wave 子作用域与切换用例）已落地。** 设备半边留在根容器，远端半边（会话、
    HTTP 客户端、连接检查器与所有 no-wave 模块）在一个可丢弃的子作用域里
    （`lib/di/remote_scope.dart`）；切换时释放该作用域并按新 origin 重建。
-4. **Notion mock 层** 与本决策无先后依赖，另行推进。
+4. **Notion 只读源** 与本决策无先后依赖，已作为独立一片落地：**源模型**（`ContentSourceId.notion`、
+   `notionNamespaceFor`、`ContentSourceCapabilities.notionReadOnly`）、**客户端**
+   （`lib/core/notion/notion_client.dart`：钉住 `Notion-Version`、稳定错误码、`Retry-After`
+   有上限退避、游标原样回传、单页不超过 100）、**令牌**（`NotionCredentialStore`，平台安全
+   存储）、**属性映射**（`NotionPropertyMap`，缺映射写「未映射」）、**blocks→Markdown**
+   （未知块显式占位）、**只读仓储**（`NotionBlogRepository`，不支持的读写方法返回
+   `source.unsupported`）。**尚未装配进 App**：DI、切换目标与设置页是下一片，所以读者现在
+   在 App 里还看不到这个源。这一片**没有动本决策的任何一条**：Notion 不是 origin，
+   不进 `API_ORIGINS` 白名单，也不参与换后端的会话清理。
 
 第 5 条决定现在的形状，逐句对照：
 

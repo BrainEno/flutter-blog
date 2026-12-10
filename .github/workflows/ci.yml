@@ -87,6 +87,14 @@ jobs:
         # analyzer found it, but the analyzer only runs in CI, so the
         # mistake cost three native build jobs before anybody saw it.
         run: python3 tool/ci/check_dart_package_types.py --root . --scope all
+      - name: Check credential-shaped strings
+        # A Notion integration token can read a whole workspace. The moment
+        # one of those strings is written into a file it is in the git
+        # history, and a release build carrying it gives every install that
+        # ability. The rule is about the shape - the prefix plus a long
+        # opaque tail - so prose that mentions the prefix is fine and a
+        # pasted credential is not.
+        run: python3 tool/ci/check_no_secrets.py --root .
       - name: Test release validation rules
         run: python3 -m unittest discover -s tool/release -p 'test_*.py' -v
       - name: Report document anchors that disagree with their issue
