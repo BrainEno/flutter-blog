@@ -70,6 +70,9 @@ const _externalReferences = <String, List<String>>{
     // The local configuration file a developer creates before the app can
     // start; CI writes its own copy into the checkout.
     'env.json',
+    // A path inside the `http` package's own source: the mock transport the
+    // Notion tests drive, named the way the package publishes it.
+    'http/testing.dart',
   ],
   // The removed Isar build config, and a file in the `sqlite3` package.
   'docs/sqlite-storage.md': ['build.yaml', 'sqlite3.dart'],

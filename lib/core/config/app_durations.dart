@@ -52,6 +52,19 @@ abstract final class AppDurations {
   /// enough that the second attempt is not the same one again.
   static const Duration notionRetryBackoff = Duration(seconds: 1);
 
+  /// The wait Notion asked for, in the seconds it named.
+  ///
+  /// `Retry-After` arrives as a number of seconds, and the number belongs to
+  /// the server rather than to this app - so this is a conversion, not a
+  /// configured wait. It is here rather than in the client because the wait
+  /// is still one the app sits through, and because
+  /// `test/unit/design/no_magic_durations_test.dart` keeps every duration
+  /// out of the files that merely use one.
+  ///
+  /// [notionRetryAfterCap] is what bounds it: past the cap the client stops
+  /// waiting rather than hold a reader's screen open for a spent quota.
+  static Duration notionRetryAfter(int seconds) => Duration(seconds: seconds);
+
   /// The longest this client trusts a Notion import preview plan (#308).
   ///
   /// No-wave signs a plan for 15 minutes (`NOTION_IMPORT_PLAN_TTL_MS`). The

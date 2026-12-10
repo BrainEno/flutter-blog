@@ -261,7 +261,7 @@ class NotionClient {
     final body = <String, dynamic>{
       'page_size': _pageSize(pageSize),
       if (cursor != null && cursor.isNotEmpty) 'start_cursor': cursor,
-      if (filter != null) 'filter': filter,
+      'filter': ?filter,
     };
     final answer = await _send(
       'POST',
@@ -590,7 +590,7 @@ class NotionClient {
     final seconds = int.tryParse(header.trim());
     if (seconds != null) {
       if (seconds <= 0) return Duration.zero;
-      return Duration(seconds: seconds);
+      return AppDurations.notionRetryAfter(seconds);
     }
     final when = DateTime.tryParse(header.trim());
     if (when == null) return null;

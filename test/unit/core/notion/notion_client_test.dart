@@ -15,7 +15,7 @@ import 'package:http/testing.dart';
 class _Harness {
   _Harness({required this.client, required this.delays, this.token});
 
-  factory _Harness.for(
+  factory _Harness.create(
     http.BaseClient inner, {
     String? token = 'ntn_test_token',
   }) {
@@ -49,7 +49,7 @@ void main() {
   group('the request it sends', () {
     test('carries the pinned version and the bearer token', () async {
       final seen = <http.Request>[];
-      final harness = _Harness.for(
+      final harness = _Harness.create(
         MockClient((request) async {
           seen.add(request);
           return http.Response(jsonEncode({'object': 'user'}), 200);
@@ -66,7 +66,7 @@ void main() {
 
     test('never puts the token in the URL', () async {
       late Uri seen;
-      final harness = _Harness.for(
+      final harness = _Harness.create(
         MockClient((request) async {
           seen = request.url;
           return http.Response(jsonEncode({'object': 'user'}), 200);
@@ -80,7 +80,7 @@ void main() {
 
     test('sends no token at all when there is none', () async {
       var called = false;
-      final harness = _Harness.for(
+      final harness = _Harness.create(
         MockClient((request) async {
           called = true;
           return http.Response('{}', 200);
@@ -104,7 +104,7 @@ void main() {
 
   group('the codes a status answers with', () {
     Future<void> expectCode(int status, String code) async {
-      final harness = _Harness.for(
+      final harness = _Harness.create(
         MockClient((request) async => http.Response('{}', status)),
       );
       await expectLater(
@@ -147,7 +147,7 @@ void main() {
     });
 
     test('the code survives the trip into a failure', () async {
-      final harness = _Harness.for(
+      final harness = _Harness.create(
         MockClient((request) async => http.Response('{}', 401)),
       );
       try {
@@ -164,7 +164,7 @@ void main() {
   group('the wait for a spent quota', () {
     test('waits as long as Notion asked and tries once more', () async {
       var calls = 0;
-      final harness = _Harness.for(
+      final harness = _Harness.create(
         MockClient((request) async {
           calls++;
           if (calls == 1) {
@@ -183,7 +183,7 @@ void main() {
 
     test('does not wait longer than it is willing to', () async {
       var calls = 0;
-      final harness = _Harness.for(
+      final harness = _Harness.create(
         MockClient((request) async {
           calls++;
           return http.Response('{}', 429, headers: {'retry-after': '60'});
@@ -206,7 +206,7 @@ void main() {
 
     test('gives up after the configured number of attempts', () async {
       var calls = 0;
-      final harness = _Harness.for(
+      final harness = _Harness.create(
         MockClient((request) async {
           calls++;
           return http.Response('{}', 429, headers: {'retry-after': '1'});
@@ -223,7 +223,7 @@ void main() {
 
     test('a wrong token is not worth a second try', () async {
       var calls = 0;
-      final harness = _Harness.for(
+      final harness = _Harness.create(
         MockClient((request) async {
           calls++;
           return http.Response('{}', 401);
@@ -241,7 +241,7 @@ void main() {
   group('the cursor', () {
     test('is handed back exactly as Notion wrote it', () async {
       const cursor = 'cur_2024-05:abc==';
-      final harness = _Harness.for(
+      final harness = _Harness.create(
         MockClient(
           (request) async => http.Response(
             jsonEncode({
@@ -265,14 +265,17 @@ void main() {
     test('is sent back unchanged on the next request', () async {
       const cursor = 'cur_2024-05:abc==';
       late http.Request seen;
-      final harness = _Harness.for(
+      final harness = _Harness.create(
         MockClient((request) async {
           seen = request;
           return http.Response(jsonEncode({'results': []}), 200);
         }),
       );
 
-      await harness.client.queryDataSource(dataSourceId: 'ds-1', cursor: cursor);
+      await harness.client.queryDataSource(
+        dataSourceId: 'ds-1',
+        cursor: cursor,
+      );
 
       expect(jsonDecode(seen.body)['start_cursor'], cursor);
     });
@@ -281,21 +284,24 @@ void main() {
   group('the page it asks for', () {
     test('never asks for more than Notion gives in one page', () async {
       late http.Request seen;
-      final harness = _Harness.for(
+      final harness = _Harness.create(
         MockClient((request) async {
           seen = request;
           return http.Response(jsonEncode({'results': []}), 200);
         }),
       );
 
-      await harness.client.queryDataSource(dataSourceId: 'ds-1', pageSize: 5000);
+      await harness.client.queryDataSource(
+        dataSourceId: 'ds-1',
+        pageSize: 5000,
+      );
 
       expect(jsonDecode(seen.body)['page_size'], AppLimits.notionPageSize);
     });
 
     test('asks for less when less was asked for', () async {
       late http.Request seen;
-      final harness = _Harness.for(
+      final harness = _Harness.create(
         MockClient((request) async {
           seen = request;
           return http.Response(jsonEncode({'results': []}), 200);
@@ -310,7 +316,7 @@ void main() {
 
   group('an answer that is not the whole answer', () {
     test('says so when Notion says so', () async {
-      final harness = _Harness.for(
+      final harness = _Harness.create(
         MockClient(
           (request) async => http.Response(
             jsonEncode({
@@ -332,7 +338,7 @@ void main() {
     });
 
     test('says nothing when there is nothing to say', () async {
-      final harness = _Harness.for(
+      final harness = _Harness.create(
         MockClient(
           (request) async => http.Response(
             jsonEncode({'results': [], 'has_more': false}),
@@ -350,7 +356,7 @@ void main() {
 
   group('the data sources of a database', () {
     test('are read from the database, not guessed from its id', () async {
-      final harness = _Harness.for(
+      final harness = _Harness.create(
         MockClient(
           (request) async => http.Response(
             jsonEncode({
@@ -378,7 +384,7 @@ void main() {
 
   group('an answer that is not JSON', () {
     test('is a parse failure, not an empty result', () async {
-      final harness = _Harness.for(
+      final harness = _Harness.create(
         MockClient((request) async => http.Response('<html>nope</html>', 200)),
       );
 

@@ -63,7 +63,7 @@ http.BaseClient _transport({
         jsonEncode({
           'results': rows,
           'has_more': nextCursor != null,
-          if (nextCursor != null) 'next_cursor': nextCursor,
+          'next_cursor': ?nextCursor,
           if (requestStatusIncomplete != null)
             'request_status': {'incomplete_reason': requestStatusIncomplete},
         }),
@@ -104,7 +104,7 @@ Failure? _failureOf(Either<Failure, dynamic> answer) =>
 
 /// The value an answer carries; a failure here fails the test.
 T _valueOf<T>(Either<Failure, T> answer) =>
-    answer.getOrElse(() => throw StateError('这次调用本该成功'));
+    answer.getOrElse((_) => throw StateError('这次调用本该成功'));
 
 void main() {
   group('the list', () {
