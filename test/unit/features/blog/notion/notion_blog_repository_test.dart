@@ -104,9 +104,51 @@ Failure? _failureOf(Either<Failure, dynamic> answer) =>
 
 /// The value an answer carries; a failure here fails the test.
 T _valueOf<T>(Either<Failure, T> answer) =>
-    answer.getOrElse((_) => throw StateError('这次调用本该成功'));
+    answer.getOrElse((f) => throw StateError('本该成功: ${f.code}'));
 
 void main() {
+  test('DIAGNOSTIC', () async {
+    final parts = <String>[];
+    final requests = <String>[];
+    final client = NotionClient(
+      baseUrl: Uri.parse('https://api.notion.com'),
+      readToken: () async => 'ntn_test_token',
+      httpClient: MockClient((request) async {
+        requests.add('${request.method} ${request.url} ${request.body}');
+        final path = request.url.path;
+        if (path.startsWith('/v1/data_sources/') && path.endsWith('/query')) {
+          return http.Response(
+            jsonEncode({
+              'results': [_page(title: 'T')],
+              'has_more': false,
+            }),
+            200,
+          );
+        }
+        return http.Response('{"object":"error"}', 404);
+      }),
+      delay: (_) async {},
+    );
+    try {
+      final answer = await client.queryDataSource(dataSourceId: 'ds-1');
+      parts.add('clientOk=${answer.results.length}');
+    } catch (error) {
+      parts.add('clientErr=${error.runtimeType} $error');
+    }
+    parts.add('requests=$requests');
+    try {
+      final mapped = const NotionArticleMapper().map(page: _page(title: 'T'));
+      parts.add('mapped=${mapped?.article.title}');
+    } catch (error) {
+      parts.add('mapErr=${error.runtimeType} $error');
+    }
+    final repository = _repositoryFor(_transport(rows: [_page(title: 'T')]));
+    final answer = await repository.getAllBlogs(page: 1);
+    parts.add('listCode=${_failureOf(answer)?.code}');
+    parts.add('listMessage=${_failureOf(answer)?.message}');
+    expect(parts.join(' || '), 'DIAGNOSTIC');
+  });
+
   group('the list', () {
     test('is the pages of the data source', () async {
       final repository = _repositoryFor(
