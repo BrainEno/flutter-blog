@@ -397,7 +397,7 @@ class NotionClient {
     for (var attempt = 1; attempt <= AppLimits.notionMaxAttempts; attempt++) {
       final response = await _sendOnce(method, uri, token, body);
       if (response.statusCode >= 200 && response.statusCode < 300) {
-        return _decode(response.body);
+        return _decode(response.bodyBytes);
       }
       final failure = _failureFor(response);
       final isLast = attempt == AppLimits.notionMaxAttempts;
@@ -497,9 +497,16 @@ class NotionClient {
   }
 
   /// The decoded body, or a parse failure.
-  Object? _decode(String raw) {
-    if (raw.trim().isEmpty) return null;
+  ///
+  /// The bytes are read as UTF-8 whatever the content type says. Notion's
+  /// API answers JSON, and JSON is UTF-8 by definition (RFC 8259), so a
+  /// header that says something else - a proxy that rewrote it, a transport
+  /// that did not set one - must not turn a Chinese title into mojibake.
+  Object? _decode(List<int> bytes) {
+    if (bytes.isEmpty) return null;
     try {
+      final raw = utf8.decode(bytes);
+      if (raw.trim().isEmpty) return null;
       return jsonDecode(raw);
     } on FormatException {
       throw const NotionApiException(

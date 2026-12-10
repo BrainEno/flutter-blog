@@ -400,4 +400,34 @@ void main() {
       );
     });
   });
+
+  group('an answer that is not in English', () {
+    test('is read as UTF-8, whatever the content type says', () async {
+      // The content type here says plain text on purpose: a proxy that
+      // rewrites it, or a transport that does not set one, must not turn a
+      // Chinese title into mojibake. Notion's API answers JSON, and JSON is
+      // UTF-8 by definition (RFC 8259).
+      final body = utf8.encode(
+        jsonEncode({
+          'results': [
+            {'id': 'page-1', 'name': '第一篇'},
+          ],
+          'has_more': false,
+        }),
+      );
+      final harness = _Harness.create(
+        MockClient(
+          (request) async => http.Response.bytes(
+            body,
+            200,
+            headers: {'content-type': 'text/plain'},
+          ),
+        ),
+      );
+
+      final page = await harness.client.queryDataSource(dataSourceId: 'ds-1');
+
+      expect(page.results.single['name'], '第一篇');
+    });
+  });
 }
