@@ -7,6 +7,7 @@ import 'package:belog/core/network/connection_checker.dart';
 import 'package:belog/core/nowave/nowave_api_client.dart';
 import 'package:belog/core/utils/app_logger.dart';
 import 'package:belog/features/auth/data/repositories/account_security_repository_impl.dart';
+import 'package:belog/features/auth/domain/auth_intent_gate.dart';
 import 'package:belog/features/auth/domain/email_verification.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
@@ -64,6 +65,7 @@ AccountSecurityRepositoryImpl _repository(
   Duration timeout = const Duration(seconds: 5),
   List<String>? remembered,
   Future<void> Function(String email)? rememberEmail,
+  AuthIntentGate? intentGate,
 }) => AccountSecurityRepositoryImpl(
   client: NowaveApiClient(
     baseUrl: Uri.parse('https://api.example.invalid'),
@@ -80,6 +82,7 @@ AccountSecurityRepositoryImpl _repository(
           : (email) async {
               remembered.add(email);
             }),
+  intentGate: intentGate,
 );
 
 Future<Either<Failure, void>> _change(
@@ -429,6 +432,57 @@ void main() {
       expect(session.refreshCalls, 0);
     },
   );
+
+  test(
+    'a sign-in that starts while the change is in flight stops the write',
+    () async {
+      // The session has not changed yet, so the generation fence alone would
+      // let the write land on the account the reader is already leaving. The
+      // app-wide intent gate is what says the account is gone.
+      final gate = AuthIntentGate();
+      final session = _Session();
+      final started = Completer<void>();
+      final reply = Completer<http.Response>();
+      final methods = <String>[];
+      final repository = _repository(
+        session,
+        MockClient((request) {
+          methods.add(request.method);
+          started.complete();
+          return reply.future;
+        }),
+        intentGate: gate,
+      );
+
+      final pending = _change(repository);
+      await started.future;
+      // A sign-in starts: it takes the next intent on the app's one gate.
+      gate.begin();
+      reply.complete(_ok({'id': 'user-a'}));
+
+      expect(_failure(await pending)?.code, 'auth.sessionChanged');
+      expect(methods, ['GET'], reason: 'the PUT never went out');
+    },
+  );
+
+  test('the change observes the gate instead of taking an intent', () async {
+    // A sign-in is already on its way. The change must not take an intent of
+    // its own: that would cancel the sign-in, and a password change does not
+    // get to decide who is signed in.
+    final gate = AuthIntentGate();
+    gate.begin();
+    final before = gate.current;
+    final session = _Session();
+    final repository = _repository(
+      session,
+      MockClient((request) async =>
+          request.method == 'GET' ? _ok({'id': 'user-a'}) : _ok({'ok': true})),
+      intentGate: gate,
+    );
+
+    expect((await _change(repository)).isRight(), isTrue);
+    expect(gate.current, before);
+  });
 
   test(
     'a second screen cannot start a concurrent change; guard releases',

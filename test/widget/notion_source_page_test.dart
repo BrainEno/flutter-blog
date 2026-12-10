@@ -61,6 +61,19 @@ void main() {
 
   tearDown(() => database.close());
 
+  /// A surface tall enough for the whole page.
+  ///
+  /// The screen is a `ListView`, and a list builds its children lazily: a
+  /// control that was never built cannot be found, let alone tapped. The
+  /// page is longer than a phone, so the test asks for a taller one rather
+  /// than scrolling to each control in turn.
+  void useTallSurface(WidgetTester tester) {
+    tester.view.physicalSize = const Size(1000, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+  }
+
   /// The screen, with the wiring handed in so the test does not need a
   /// container.
   Widget app({
@@ -93,6 +106,7 @@ void main() {
   );
 
   testWidgets('the screen asks for a token and a data source', (tester) async {
+    useTallSurface(tester);
     await tester.pumpWidget(app(switcher: switcher()));
     await tester.pumpAndSettle();
 
@@ -103,6 +117,7 @@ void main() {
   });
 
   testWidgets('a token that works is checked and named', (tester) async {
+    useTallSurface(tester);
     await tester.pumpWidget(
       app(
         switcher: switcher(),
@@ -125,6 +140,7 @@ void main() {
   });
 
   testWidgets('a token Notion refuses says why', (tester) async {
+    useTallSurface(tester);
     await tester.pumpWidget(
       app(
         switcher: switcher(),
@@ -151,6 +167,7 @@ void main() {
   testWidgets('the saved token is never shown and the field is emptied', (
     tester,
   ) async {
+    useTallSurface(tester);
     String? written;
     when(
       () => storage.write(key: any(named: 'key'), value: any(named: 'value')),
@@ -183,6 +200,7 @@ void main() {
   testWidgets('the data source is filed in the metadata, not the vault', (
     tester,
   ) async {
+    useTallSurface(tester);
     await tester.pumpWidget(app(switcher: switcher()));
     await tester.pumpAndSettle();
 
@@ -199,6 +217,7 @@ void main() {
   });
 
   testWidgets('the workspace can be chosen as the source', (tester) async {
+    useTallSurface(tester);
     final applied = <ContentSourceTarget>[];
     final service = switcher(
       applied: applied,
@@ -223,6 +242,7 @@ void main() {
   });
 
   testWidgets('the app can go back to the backend', (tester) async {
+    useTallSurface(tester);
     final applied = <ContentSourceTarget>[];
     final service = switcher(
       applied: applied,
@@ -266,6 +286,7 @@ void main() {
   testWidgets('a switch that did not happen leaves the workspace in use', (
     tester,
   ) async {
+    useTallSurface(tester);
     final service = switcher(
       onApply: (target) async {
         if (target.sourceId == ContentSourceId.notion) {
@@ -302,6 +323,7 @@ void main() {
   });
 
   testWidgets('the token can be forgotten on this device', (tester) async {
+    useTallSurface(tester);
     await tester.pumpWidget(app(switcher: switcher()));
     await tester.pumpAndSettle();
 

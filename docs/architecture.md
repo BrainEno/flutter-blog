@@ -42,6 +42,14 @@ lib/
   检查这条规则。
 - **数据流向**：UI → Bloc → Usecase → Repository（`Either<Failure, T>`）→
   Datasource。Repository 是唯一把异常翻译成 `Failure` 的地方。
+- **认证意图只有一个闸门**（`lib/features/auth/domain/auth_intent_gate.dart`）：
+  登录、注册、退出各自领一个单调递增的 intent，容器里只有一份（数据层、bloc 与
+  账号安全的仓储都从容器取同一个实例）。数据层在采纳会话前后校验，bloc 用同一个
+  id 决定要不要改写 UI 与缓存。**账号绑定的写**（改密码、改邮箱、请求验证邮件）
+  只**观察**这个闸门，不自己领：改密码不决定谁在登录，自己领一个反而会把在途的
+  登录取消掉；观察到已经有更新的 intent 出现就拒绝这次写入——那一刻会话代次还没
+  变，光靠代次拦不住。密码找回是匿名流程（一次性令牌就是凭据，不带会话），没有
+  会话可拦，因此不接这个闸门。
 - **文章后端与 Notion bundle**：文章列表、详情、互动与发布仍由 no-wave `apps/api`
   提供。编辑器已支持用户主动导入或导出经 no-wave 后端处理的 Notion bundle；这不会
   直连 Notion API、读取 Notion 数据库或把 token 写入 App。

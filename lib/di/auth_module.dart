@@ -29,16 +29,31 @@ import 'package:get_it/get_it.dart';
 void registerAuthModule(GetIt locator, DependencyContext context) {
   final apiClient = context.apiClient;
   final sessionManager = context.sessionManager;
-  // One intent gate for the whole app: the data source fences session
-  // adoption with it, and the bloc fences the UI and cache with the same ids.
-  final intentGate = AuthIntentGate();
+  // One intent gate for the whole app.
+  //
+  // The data source fences session adoption with it, the bloc fences the UI
+  // and the cache with the same ids, and the account-security repository
+  // fences its account-bound writes with it: a password change that started
+  // before a sign-in or a sign-out must not land on the account the reader
+  // is already leaving.
+  //
+  // The password *recovery* repository is deliberately not given one. That
+  // flow is anonymous - the one-time token is the credential and no session
+  // rides along with it - so there is no session to fence, and an intent
+  // would have nothing to say about it.
+  //
+  // It is registered rather than kept in a local, so "one gate for the whole
+  // app" is a fact about the container and not a promise in a comment: the
+  // data source, the bloc and the account-security repository all resolve
+  // this one instance, and a test can prove they share it.
+  locator.registerSingleton<AuthIntentGate>(AuthIntentGate());
   // Datasource
   locator
     ..registerFactory<AuthRemoteDataSource>(
       () => AuthRemoteDataSourceImpl(
         apiClient,
         sessionManager,
-        intentGate: intentGate,
+        intentGate: locator<AuthIntentGate>(),
       ),
     )
     // Repository
@@ -54,16 +69,23 @@ void registerAuthModule(GetIt locator, DependencyContext context) {
       ),
     )
     // One guard across all password forms, even in retained tab stacks.
+    //
+    // The same intent gate the sign-in path uses: the writes here are bound
+    // to the account that is signed in, and the gate is what says that
+    // account has not been given up while the write was in flight.
     ..registerLazySingleton<AccountSecurityRepository>(
       () => AccountSecurityRepositoryImpl(
         client: apiClient,
         session: sessionManager,
         connectionChecker: locator(),
+        intentGate: locator<AuthIntentGate>(),
         // A changed address has to survive a restart: the offline start path
         // reads it from the stored session.
         rememberEmail: sessionManager.updateEmail,
       ),
     )
+    // The recovery flow is anonymous, so it has no session to fence and no
+    // gate to take.
     ..registerLazySingleton<PasswordRecoveryRepository>(
       () => PasswordRecoveryRepositoryImpl(
         client: apiClient,
@@ -98,7 +120,7 @@ void registerAuthModule(GetIt locator, DependencyContext context) {
         userSignOut: locator(),
         currentUser: locator(),
         appUserCubit: locator(),
-        intentGate: intentGate,
+        intentGate: locator<AuthIntentGate>(),
         sessionGeneration: () => sessionManager.sessionGeneration,
         hasActiveSession: () => sessionManager.currentSession != null,
         isCurrentSessionUser: (user) {
