@@ -94,6 +94,15 @@ abstract final class RoutePaths {
   /// they are on, so a route behind the auth guard would send them to the
   /// sign-in page in the middle of the action they asked for.
   static const backendSwitch = '/backend-switch';
+
+  /// The Notion source's settings: the integration token, the data source
+  /// and the switch between the workspace and the backend.
+  ///
+  /// A root route, and public like the backend switch: a workspace has no
+  /// account of its own, so a reader without one has to be able to point the
+  /// app at their workspace. The page is about the app's own sources, not
+  /// about the account, so the auth guard has nothing to say about it.
+  static const notionSource = '/notion-source';
   static const signup = '/signup';
   static const forgotPassword = '/forgot-password';
   static const resetPassword = '/reset-password';

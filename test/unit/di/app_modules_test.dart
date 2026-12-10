@@ -4,11 +4,15 @@ import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/common/identity/device_identity.dart';
 import 'package:belog/core/content_source/api_origin_allowlist.dart';
 import 'package:belog/core/content_source/backend_switch_service.dart';
+import 'package:belog/core/content_source/content_source_target_store.dart';
 import 'package:belog/core/content_source/pending_buffer_writer.dart';
+import 'package:belog/core/content_source/source_switch_service.dart';
 import 'package:belog/core/l10n/content_locale.dart';
 import 'package:belog/core/l10n/locale_bloc.dart';
 import 'package:belog/core/l10n/locale_preference_store.dart';
 import 'package:belog/core/network/connection_checker.dart';
+import 'package:belog/core/notion/notion_credential_store.dart';
+import 'package:belog/core/notion/notion_source_settings.dart';
 import 'package:belog/core/nowave/nowave_api_client.dart';
 import 'package:belog/core/nowave/nowave_session.dart';
 import 'package:belog/core/storage/app_database.dart';
@@ -21,7 +25,7 @@ import 'package:belog/di/content_source_modules.dart';
 import 'package:belog/di/dependency_context.dart';
 import 'package:belog/di/device_identity_bridge.dart';
 import 'package:belog/di/launch_storage.dart';
-import 'package:belog/di/remote_scope.dart';
+import 'package:belog/di/scope_names.dart';
 import 'package:belog/features/local_library/data/sqlite_local_article_store.dart';
 import 'package:belog/features/local_library/domain/local_article_export.dart';
 import 'package:belog/features/local_library/domain/local_article_import.dart';
@@ -233,6 +237,19 @@ const Map<String, _Row<Object>> _resolutions = {
   'NotificationRepository': _Row<NotificationRepository>(),
   'NotionExportRepository': _Row<NotionExportRepository>(),
   'NotionImportRepository': _Row<NotionImportRepository>(),
+  // The Notion credential: a token in the platform's secure storage. It
+  // belongs to the device half, because a switch outlives the scopes it
+  // replaces.
+  'NotionCredentialStore': _Row<NotionCredentialStore>(),
+  // The Notion data source id: configuration, not a credential, so it lives
+  // in the app's own metadata.
+  'NotionSourceSettings': _Row<NotionSourceSettings>(),
+  // The name of the source the reader pointed the app at.
+  'ContentSourceTargetStore': _Row<ContentSourceTargetStore>(),
+  // The switch between two sources. It lives in the root container, because
+  // the rule it holds - one switch at a time - has to outlive the scopes a
+  // switch replaces.
+  'SourceSwitchService': _Row<SourceSwitchService>(),
   'NowaveApiClient': _Row<NowaveApiClient>(),
   'NowaveSessionManager': _Row<NowaveSessionManager>(),
   // The interface a route hands to a page-scoped bloc; registered as an alias
@@ -329,11 +346,12 @@ void main() {
   late DependencyContext context;
   late List<GetIt> containers;
   late Uri baseUrl;
+  late http.Client httpClient;
 
   setUp(() {
     database = AppDatabase(NativeDatabase.memory());
     documents = Directory.systemTemp.createTempSync('di_modules_test');
-    final httpClient = MockClient((request) async => http.Response('{}', 503));
+    httpClient = MockClient((request) async => http.Response('{}', 503));
     baseUrl = Uri.parse('https://api.example.invalid');
     final sessionManager = NowaveSessionManager(
       client: NowaveApiClient(baseUrl: baseUrl, httpClient: httpClient),

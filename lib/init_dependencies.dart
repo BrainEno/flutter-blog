@@ -11,6 +11,7 @@ import 'package:belog/di/content_source_modules.dart';
 import 'package:belog/di/launch_storage.dart';
 import 'package:belog/di/local_only_modules.dart';
 import 'package:belog/di/remote_scope.dart';
+import 'package:belog/di/source_switch.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:get_it/get_it.dart';
 
@@ -118,4 +119,9 @@ Future<void> _wireLaunch(LaunchStorage storage, Uri? uri) async {
     registry: sources,
     webBaseUrl: parseWebBaseUrl(AppSecrets.webBaseUrl),
   );
+  // The source the reader left the app on, when it is one this build can
+  // read. A workspace is remembered across launches because nothing else in
+  // the build knows about it; the backend's own origin is compiled in, so it
+  // is never remembered.
+  await restoreConfiguredSource(serviceLocator);
 }

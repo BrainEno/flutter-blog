@@ -109,12 +109,14 @@ python3 tool/module_index.py verify
 | `lib/core/content_source/api_origin_allowlist.dart` | `ApiOriginAllowlist` | 后端白名单 | config |
 | `lib/core/content_source/article_ref.dart` | `ArticleRef` | 文章引用 | contract |
 | `lib/core/content_source/backend_switch_service.dart` | `BackendSwitchCoordinator`、`BackendSwitchOutcome`、`BackendSwitchRecord`、`BackendSwitchService`、`lastBackendSwitchOutcome` | 切换协调；切换结果；切换记录；换后端服务；上次切换结果 | contract |
-| `lib/core/content_source/content_source.dart` | `ContentSource`、`ContentSourceCapabilities`、`ContentSourceId`、`contentSourceIdFromWire`、`contentSourceNamespaceFor`、`kNotionApiOrigin`、`kNotionMeProbePath`、`kNowaveHealthProbePath`、`localSourceNamespace`、`notionContentSource`、`notionNamespaceFor`、`nowaveContentSource`、`nowaveNamespaceFor` | 来源描述；来源能力声明；内容源标识；来源线名解析；命名空间派生；Notion API origin；Notion 探活路径；探活路径；本机命名空间；Notion 来源派生；Notion 命名空间派生；远端来源派生；远端命名空间派生 | config、contract、helper |
+| `lib/core/content_source/content_source.dart` | `ContentSource`、`ContentSourceCapabilities`、`ContentSourceId`、`ContentSourceTarget`、`contentSourceIdFromWire`、`contentSourceNamespaceFor`、`kNotionApiOrigin`、`kNotionMeProbePath`、`kNowaveHealthProbePath`、`localSourceNamespace`、`notionContentSource`、`notionNamespaceFor`、`nowaveContentSource`、`nowaveNamespaceFor` | 来源描述；来源能力声明；内容源标识；来源目标；来源线名解析；命名空间派生；Notion API origin；Notion 探活路径；探活路径；本机命名空间；Notion 来源派生；Notion 命名空间派生；远端来源派生；远端命名空间派生 | config、contract、helper |
 | `lib/core/content_source/content_source_registry.dart` | `ContentSourceRegistry` | 来源注册表 | contract |
 | `lib/core/content_source/content_source_scope.dart` | `ContentSourceContext`、`ContentSourceScope`、`activeContentSource`、`activeSourceCapabilities` | 上下文取来源；来源作用域；当前来源；当前来源能力 | helper、widget |
 | `lib/core/content_source/content_source_status.dart` | `ContentSourceStatus` | 来源状态行 | contract |
+| `lib/core/content_source/content_source_target_store.dart` | `ContentSourceTargetStore` | 来源目标存储 | contract |
 | `lib/core/content_source/pending_buffer_writer.dart` | `PendingBufferWriter`、`PendingBufferWriters` | 待写缓冲条目；待写缓冲登记 | contract |
 | `lib/core/content_source/public_article_link.dart` | `PublicArticleLink`、`kNowaveArticlePathSegment`、`kNowaveDeepLinkHost`、`kNowaveDeepLinkScheme`、`parseWebBaseUrl` | 公开链接形状；文章页路径段；深链 host 段；自定义 scheme；网页 origin 解析 | config、contract、helper |
+| `lib/core/content_source/source_switch_service.dart` | `SourceSwitchOutcome`、`SourceSwitchRefusal`、`SourceSwitchService` | 来源切换结果；来源切换拒绝；来源切换服务 | contract |
 | `lib/core/content_source/write_scope.dart` | `WriteScope` | 写入作用域 | contract |
 | `lib/core/design/components/no_wave_badge.dart` | `NoWaveBadge` | 角标 | widget |
 | `lib/core/design/components/no_wave_busy_mark.dart` | `NoWaveBusyMark` | 忙碌指示 | widget |

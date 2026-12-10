@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 import 'package:belog/core/common/widgets/no_wave_action_row.dart';
 import 'package:belog/core/common/widgets/no_wave_menu_group.dart';
 import 'package:belog/core/config/app_durations.dart';
+import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/content_source/content_source_registry.dart';
 import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/core/design/design_tokens.dart';
@@ -17,9 +18,11 @@ import 'package:belog/core/utils/diagnostics_header.dart';
 import 'package:belog/core/utils/diagnostics_report.dart';
 import 'package:belog/core/utils/show_snackbar.dart';
 import 'package:belog/init_dependencies.dart';
+import 'package:belog/router/route_paths.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -126,6 +129,39 @@ class _AboutPageState extends State<AboutPage> {
     return serviceLocator<ContentSourceRegistry>().describe();
   }
 
+  /// The source the app is reading, in the app's own words.
+  ///
+  /// Read from the container rather than recomputed, because the registry is
+  /// what the rest of the app uses to decide that - and the guard is for a
+  /// report produced before boot completed (or in a widget test that never
+  /// ran it), where throwing would turn a partial page into no page.
+  String _activeSourceLabel(BuildContext context) {
+    final l10n = context.l10n;
+    final registry = _registry;
+    if (registry == null) return l10n.sourceActiveLocal;
+    switch (registry.activeSource.id) {
+      case ContentSourceId.nowave:
+        return l10n.sourceActiveBackend;
+      case ContentSourceId.notion:
+        return l10n.sourceActiveNotion;
+      case ContentSourceId.local:
+        return l10n.sourceActiveLocal;
+    }
+  }
+
+  /// The namespace the active source's rows are filed under.
+  ///
+  /// Null when there is no source to name. It is a namespace and not a
+  /// display name: `notion:<data source id>` says which workspace, and it
+  /// carries no credential.
+  String? _activeSourceNamespace() => _registry?.activeSource.namespace;
+
+  /// The launch's registry, or null when the container has none yet.
+  ContentSourceRegistry? get _registry {
+    if (!serviceLocator.isRegistered<ContentSourceRegistry>()) return null;
+    return serviceLocator<ContentSourceRegistry>();
+  }
+
   Future<void> _openLink(BuildContext context, Uri uri) async {
     try {
       if (await canLaunchUrl(uri) && await launchUrl(uri)) return;
@@ -197,6 +233,51 @@ class _AboutPageState extends State<AboutPage> {
                         label: l10n.githubLabel,
                         description: _github,
                         onTap: () => _openLink(context, Uri.parse(_github)),
+                      ),
+                    ],
+                  ),
+                  NoWaveMenuGroup(
+                    title: l10n.notionSourceMenuHeading,
+                    children: [
+                      // Which source the app is reading right now. The
+                      // namespace is the description because it is the value
+                      // the rows are keyed by, and it says which workspace
+                      // without naming a credential.
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: NoWaveSpacing.medium,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              l10n.sourceActiveHeading,
+                              style: NoWaveTypography.meta(context),
+                            ),
+                            const SizedBox(height: NoWaveSpacing.xs),
+                            Text(
+                              _activeSourceLabel(context),
+                              style: Theme.of(context).textTheme.bodyMedium,
+                            ),
+                            if (_activeSourceNamespace() != null) ...[
+                              const SizedBox(height: NoWaveSpacing.xs),
+                              Text(
+                                _activeSourceNamespace()!,
+                                style: NoWaveTypography.meta(context),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      // The one place a reader without an account can reach
+                      // the source settings: a Notion workspace has no
+                      // account of its own, and the app's shell is the
+                      // backend's.
+                      NoWaveActionRow(
+                        icon: Icons.description_outlined,
+                        label: l10n.notionSourceMenuLabel,
+                        description: l10n.notionSourceMenuHint,
+                        onTap: () => context.push(RoutePaths.notionSource),
                       ),
                     ],
                   ),

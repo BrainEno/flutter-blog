@@ -1,10 +1,14 @@
 import 'package:belog/core/common/identity/device_identity.dart';
 import 'package:belog/core/content_source/backend_switch_service.dart';
-import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/content_source/content_source_registry.dart';
+import 'package:belog/core/content_source/content_source_target_store.dart';
 import 'package:belog/core/content_source/pending_buffer_writer.dart';
+import 'package:belog/core/content_source/source_switch_service.dart';
+import 'package:belog/core/notion/notion_credential_store.dart';
+import 'package:belog/core/notion/notion_source_settings.dart';
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/di/device_identity_bridge.dart';
+import 'package:belog/di/source_switch.dart';
 import 'package:belog/features/blog/data/datasources/sqlite_reading_history_store.dart';
 import 'package:belog/features/blog/data/read_aloud/platform_speech_engine.dart';
 import 'package:belog/features/blog/data/read_aloud/sqlite_read_aloud_preferences.dart';
@@ -37,7 +41,16 @@ import 'package:get_it/get_it.dart';
 /// account across the line is here, with the identity it publishes into:
 /// the port belongs to the device half, and only the account that travels
 /// through it belongs to the origin.
-void registerCoreModule(GetIt locator, AppDatabase database) {
+///
+/// [notionCredentials] is the one registration here that reaches the
+/// platform, so it can be handed in: a test that needs a workspace without
+/// a keychain passes a store of its own, the same way `registerRemoteScope`
+/// takes the layer rather than opening it.
+void registerCoreModule(
+  GetIt locator,
+  AppDatabase database, {
+  NotionCredentialStore? notionCredentials,
+}) {
   // The namespace the device's reading history is filed under, asked for on
   // every call: the history is device-local and outlives the origin it was
   // written against (ADR 0012), so the namespace moves with the origin that
@@ -108,7 +121,34 @@ void registerCoreModule(GetIt locator, AppDatabase database) {
       ),
       dispose: (marks) => marks.dispose(),
     )
-    ..registerLazySingleton<ReadingHistoryStore>(() => locator<ReadingMarks>());
+    ..registerLazySingleton<ReadingHistoryStore>(() => locator<ReadingMarks>())
+    // The source switch and the three stores it needs - the Notion
+    // credential, the Notion data source id and the active target.
+    //
+    // They belong to the device half for the same reason the coordinator
+    // above does: a switch outlives the scopes it replaces, so the thing
+    // that performs it cannot live inside one of them. And what they hold
+    // is the device's own state - a credential in the platform's secure
+    // storage, a table id in the app's metadata, and the name of the source
+    // the reader pointed the app at.
+    ..registerLazySingleton<NotionCredentialStore>(
+      () => notionCredentials ?? const NotionCredentialStore(),
+    )
+    ..registerLazySingleton<NotionSourceSettings>(
+      () => NotionSourceSettings(database),
+    )
+    ..registerLazySingleton<ContentSourceTargetStore>(
+      () => ContentSourceTargetStore(database),
+    )
+    ..registerLazySingleton<SourceSwitchService>(
+      () => SourceSwitchService(
+        registry: locator<ContentSourceRegistry>(),
+        applyTarget: (target) => applySourceTarget(locator, target),
+        persistTarget: (target) async {
+          await locator<ContentSourceTargetStore>().write(target);
+        },
+      ),
+    );
 }
 
 /// The namespace the device's reading history is filed under, asked for on
@@ -122,11 +162,16 @@ void registerCoreModule(GetIt locator, AppDatabase database) {
 /// forbids.
 ///
 /// The registry is the one owner of that answer, so the store is handed the
-/// registry's namespace rather than a copy of it. A launch without a remote
-/// source has no account and therefore no rows to file; the local namespace
-/// is the only one that exists there.
+/// registry's namespace rather than a copy of it. The answer follows the
+/// **active source**, not the backend: a Notion workspace's rows belong to
+/// that workspace's namespace (`notion:<data source id>`), and filing them
+/// under the backend's namespace would put two workspaces' rows under one
+/// key - the second workspace would read the first one's reading history.
+///
+/// A launch without a remote source has no account and therefore no rows to
+/// file; the local namespace is the only one that exists there, and it is
+/// what the registry answers with.
 String Function() _historyNamespace(GetIt locator) => () {
   final registry = locator<ContentSourceRegistry>();
-  return registry.source(ContentSourceId.nowave)?.namespace ??
-      localSourceNamespace;
+  return registry.activeSource.namespace;
 };

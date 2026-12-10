@@ -377,6 +377,16 @@ class _ProfileView extends StatelessWidget {
                         // the way out of it.
                         NoWaveMenuGroup(
                           children: [
+                            // The Notion source: the workspace the app reads
+                            // instead of the backend, with the token and the
+                            // data source that make it possible.
+                            NoWaveActionRow(
+                              icon: Icons.description_outlined,
+                              label: l10n.notionSourceMenuLabel,
+                              description: l10n.notionSourceMenuHint,
+                              onTap: () =>
+                                  context.push(RoutePaths.notionSource),
+                            ),
                             // The backend switch (ADR 0012), offered only by a
                             // build that has more than one origin to choose
                             // from: one origin is not a choice.

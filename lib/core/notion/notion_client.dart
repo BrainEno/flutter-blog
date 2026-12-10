@@ -135,6 +135,7 @@ class NotionClient {
     Future<void> Function(Duration)? delay,
   }) : _readToken = readToken,
        _httpClient = httpClient ?? http.Client(),
+       _ownsHttpClient = httpClient == null,
        _delay = delay ?? Future<void>.delayed;
 
   /// Where the requests go: Notion's API origin.
@@ -143,6 +144,13 @@ class NotionClient {
   /// The client every request goes through.
   final http.Client _httpClient;
 
+  /// Whether this client owns the HTTP client and has to close it.
+  ///
+  /// A client that was handed one does not: the owner of that client closes
+  /// it, and closing it twice is not something a container should have to
+  /// think about.
+  final bool _ownsHttpClient;
+
   /// Reads the integration token at the moment a request is made.
   ///
   /// It is a callback and not a field because the token lives in the
@@ -150,6 +158,17 @@ class NotionClient {
   /// rotates it must be picked up on the next call rather than on the next
   /// launch.
   final Future<String?> Function() _readToken;
+
+  /// Releases the HTTP client, when this client owns it.
+  ///
+  /// The Notion source has its own scope, and a scope that is thrown away
+  /// takes its transport with it: an HTTP client left open keeps its
+  /// connections - and, in a workspace's shared quota, its share of it -
+  /// for a source the app is no longer reading.
+  void close() {
+    if (!_ownsHttpClient) return;
+    _httpClient.close();
+  }
 
   /// How long one request may take.
   final Duration timeout;
