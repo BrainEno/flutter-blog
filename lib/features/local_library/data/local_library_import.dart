@@ -63,8 +63,8 @@ class LocalLibraryImporter implements LocalArticleImporter {
         issue: LocalArticleFormatIssue.tooLarge,
       );
     }
-    final bytes = await _read(file);
-    if (looksLikeLocalDocx(bytes)) {
+    final contents = await _read(file);
+    if (looksLikeLocalDocx(contents)) {
       // Recognized by what the container holds, not by the extension the author
       // kept: this build writes Word files and cannot yet read one, and saying
       // which half is missing beats a decode error about text.
@@ -76,7 +76,7 @@ class LocalLibraryImporter implements LocalArticleImporter {
     }
     String text;
     try {
-      text = utf8.decode(bytes);
+      text = utf8.decode(contents);
     } on FormatException {
       // Not text, so not a backup either: `decodeBackup` reads JSON.
       throw LocalArticleFormatException(

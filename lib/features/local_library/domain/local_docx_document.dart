@@ -89,13 +89,7 @@ LocalDocxExport buildLocalLibraryDocx(
     }
     final counters = _Counters();
     body.write(
-      _blocks(
-        _parse(article.body),
-        links,
-        counters,
-        indent: 0,
-        numberId: null,
-      ),
+      _blocks(_parse(article.body), links, counters, indent: 0, numberId: null),
     );
     final tags = [
       for (final tag in article.tags)
@@ -202,7 +196,7 @@ String _blocks(
   final out = StringBuffer();
   for (final node in nodes) {
     if (node is! md.Element) {
-      final text = node.text.trim();
+      final text = node.textContent.trim();
       if (text.isNotEmpty) {
         counters.flattened++;
         out.write(_paragraph(null, [_inlineText(text)]));
@@ -217,7 +211,12 @@ String _blocks(
       case 'h5':
       case 'h6':
         final level = node.tag!.substring(1);
-        out.write(_paragraph('Heading$level', _inline(node, links, counters)));
+        out.write(
+          _paragraph(
+            'Heading$level',
+            _inline(node.children ?? const [], links, counters),
+          ),
+        );
       case 'p':
         out.write(
           _paragraph(null, _inline(node.children ?? [], links, counters)),
@@ -237,10 +236,7 @@ String _blocks(
         out.write(_listItem(node, links, counters, indent, numberId));
       case 'blockquote':
         out.write(
-          _paragraph(
-            'Quote',
-            _inline(node.children ?? [], links, counters),
-          ),
+          _paragraph('Quote', _inline(node.children ?? [], links, counters)),
         );
       case 'pre':
         out.write(_codeBlock(node, counters));
@@ -275,7 +271,7 @@ String _listItem(
 ) {
   final children = item.children ?? const <md.Node>[];
   final level = indent.clamp(0, 8);
-  var runs = <String>[];
+  final runs = <String>[];
   var checkbox = '';
   for (final child in children) {
     if (child is md.Element && (child.tag == 'ul' || child.tag == 'ol')) {
@@ -316,8 +312,8 @@ String _listItem(
 String _codeBlock(md.Element block, _Counters counters) {
   final children = block.children;
   final code = children == null || children.isEmpty
-      ? block.text
-      : children.first.text;
+      ? block.textContent
+      : children.first.textContent;
   final lines = code.replaceAll('\r\n', '\n').split('\n');
   while (lines.isNotEmpty && lines.last.isEmpty) {
     lines.removeLast();
@@ -369,7 +365,7 @@ String _table(md.Element table, _ExternalLinks links, _Counters counters) {
   }
   return '<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/>'
       '<w:tblW w:type="dxa" w:w="9350"/></w:tblPr><w:tblGrid>$grid</w:tblGrid>'
-      '${body}</w:tbl>';
+      '$body</w:tbl>';
 }
 
 /// The table rows under a `tr`, or under the `thead`/`tbody` that holds them.
@@ -413,14 +409,16 @@ List<String> _inline(
       continue;
     }
     if (node is! md.Element) {
-      out.add(_markedRun(node.text, bold, italic, strike, mono, style));
+      out.add(
+        _markedRun(node.textContent, bold, italic, strike, mono, style),
+      );
       continue;
     }
     switch (node.tag) {
       case 'strong':
       case 'b':
         out.addAll(
-          _marked(node, links, counters, bold, italic, strike, mono, style),
+          _marked(node, links, counters, true, italic, strike, mono, style),
         );
       case 'em':
       case 'i':
@@ -433,7 +431,9 @@ List<String> _inline(
           _marked(node, links, counters, bold, italic, true, mono, style),
         );
       case 'code':
-        out.add(_markedRun(node.text, bold, italic, strike, true, style));
+        out.add(
+          _markedRun(node.textContent, bold, italic, strike, true, style),
+        );
       case 'br':
         out.add('<w:r><w:br/></w:r>');
       case 'a':
@@ -695,6 +695,7 @@ String _styles() {
     return '<w:style w:type="$kind" w:styleId="$id"><w:name w:val="$name"/>'
         '$properties</w:style>';
   }
+
   return _xmlFile(
     '<w:styles xmlns:w="$_wNamespace">'
     '${style('Normal', 'Normal', '<w:qFormat/>')}'
@@ -735,9 +736,7 @@ String _numbering() {
       '${text == '•' ? '<w:rPr><w:rFonts w:ascii="Symbol" w:hAnsi="Symbol"/></w:rPr>' : ''}'
       '</w:lvl>';
   String abstract(String id) =>
-      '<w:abstractNum w:abstractNumId="$id">${[
-        for (var i = 0; i < 9; i++) level(id == '0' ? '•' : '1', '$i'),
-      ].join()}</w:abstractNum>';
+      '<w:abstractNum w:abstractNumId="$id">${[for (var i = 0; i < 9; i++) level(id == '0' ? '•' : '1', '$i')].join()}</w:abstractNum>';
   return _xmlFile(
     '<w:numbering xmlns:w="$_wNamespace">'
     '${abstract('0')}${abstract('1')}'

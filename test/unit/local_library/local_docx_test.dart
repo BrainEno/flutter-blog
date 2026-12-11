@@ -65,15 +65,18 @@ void main() {
       final docx = buildLocalLibraryDocx([article()], now: t0);
       final parts = unpack(docx.bytes);
 
-      expect(parts.keys, containsAll(<String>[
-        kLocalDocxContentTypesPart,
-        kLocalDocxRelsPart,
-        kLocalDocxDocumentRelPart,
-        kLocalDocxDocumentPart,
-        kLocalDocxStylesPart,
-        kLocalDocxNumberingPart,
-        kLocalDocxCorePropertiesPart,
-      ]));
+      expect(
+        parts.keys,
+        containsAll(<String>[
+          kLocalDocxContentTypesPart,
+          kLocalDocxRelsPart,
+          kLocalDocxDocumentRelPart,
+          kLocalDocxDocumentPart,
+          kLocalDocxStylesPart,
+          kLocalDocxNumberingPart,
+          kLocalDocxCorePropertiesPart,
+        ]),
+      );
     });
 
     test('the content types come first, and name every part written', () {
@@ -90,25 +93,20 @@ void main() {
     });
 
     test('the directory agrees with the data', () {
-      final docx = buildLocalLibraryDocx(
-        [article(body: '# 标题\n\n很长的一段正文。' * 40)],
-        now: t0,
-      );
+      final docx = buildLocalLibraryDocx([
+        article(body: '# 标题\n\n很长的一段正文。' * 40),
+      ], now: t0);
 
       // `_readPackage` recomputes each entry's CRC-32 and refuses a mismatch, so
       // a passing unpack is the assertion: sizes, offsets and checksums line up.
       expect(() => _readPackage(docx.bytes), returnsNormally);
-      expect(
-        unpack(docx.bytes)[kLocalDocxDocumentPart],
-        contains('很长的一段正文'),
-      );
+      expect(unpack(docx.bytes)[kLocalDocxDocumentPart], contains('很长的一段正文'));
     });
 
     test('deflated parts are marked as deflated, and inflate back', () {
-      final docx = buildLocalLibraryDocx(
-        [article(body: '重复重复重复重复重复重复重复重复\n' * 60)],
-        now: t0,
-      );
+      final docx = buildLocalLibraryDocx([
+        article(body: '重复重复重复重复重复重复重复重复\n' * 60),
+      ], now: t0);
       final entries = _readPackage(docx.bytes);
       final document = entries[kLocalDocxDocumentPart]!;
 
@@ -141,10 +139,9 @@ void main() {
 
     test('headings become the matching Word outline levels', () {
       final parts = unpack(
-        buildLocalLibraryDocx(
-          [article(body: '# 一级\n\n## 二级\n\n###### 六级')],
-          now: t0,
-        ).bytes,
+        buildLocalLibraryDocx([
+          article(body: '# 一级\n\n## 二级\n\n###### 六级'),
+        ], now: t0).bytes,
       );
       final document = parts[kLocalDocxDocumentPart]!;
 
@@ -156,10 +153,9 @@ void main() {
 
     test('emphasis survives as run properties', () {
       final parts = unpack(
-        buildLocalLibraryDocx(
-          [article(body: '普通 **粗** _斜_ ~~删~~ `码`')],
-          now: t0,
-        ).bytes,
+        buildLocalLibraryDocx([
+          article(body: '普通 **粗** _斜_ ~~删~~ `码`'),
+        ], now: t0).bytes,
       );
       final document = parts[kLocalDocxDocumentPart]!;
 
@@ -172,10 +168,9 @@ void main() {
 
     test('lists carry a numbering reference, both kinds', () {
       final parts = unpack(
-        buildLocalLibraryDocx(
-          [article(body: '- 甲\n- 乙\n\n1. 第一\n2. 第二')],
-          now: t0,
-        ).bytes,
+        buildLocalLibraryDocx([
+          article(body: '- 甲\n- 乙\n\n1. 第一\n2. 第二'),
+        ], now: t0).bytes,
       );
       final document = parts[kLocalDocxDocumentPart]!;
 
@@ -189,10 +184,9 @@ void main() {
     });
 
     test('a task list keeps its marks as text and says so', () {
-      final docx = buildLocalLibraryDocx(
-        [article(body: '- [ ] 未做\n- [x] 已做')],
-        now: t0,
-      );
+      final docx = buildLocalLibraryDocx([
+        article(body: '- [ ] 未做\n- [x] 已做'),
+      ], now: t0);
       final document = unpack(docx.bytes)[kLocalDocxDocumentPart]!;
 
       expect(document, contains('[x]'));
@@ -204,14 +198,11 @@ void main() {
     });
 
     test('a link becomes a relationship, and the same target is reused', () {
-      final docx = buildLocalLibraryDocx(
-        [
-          article(
-            body: '[一次](https://example.com/a) 与 [两次](https://example.com/a)',
-          ),
-        ],
-        now: t0,
-      );
+      final docx = buildLocalLibraryDocx([
+        article(
+          body: '[一次](https://example.com/a) 与 [两次](https://example.com/a)',
+        ),
+      ], now: t0);
       final parts = unpack(docx.bytes);
       final document = parts[kLocalDocxDocumentPart]!;
       final rels = parts[kLocalDocxDocumentRelPart]!;
@@ -228,12 +219,9 @@ void main() {
 
     test('a table is written as a table', () {
       final parts = unpack(
-        buildLocalLibraryDocx(
-          [
+        buildLocalLibraryDocx([
           article(body: '| 甲 | 乙 |\n| --- | --- |\n| 1 | 2 |'),
-        ],
-          now: t0,
-        ).bytes,
+        ], now: t0).bytes,
       );
       final document = parts[kLocalDocxDocumentPart]!;
 
@@ -245,10 +233,9 @@ void main() {
 
     test('a code block keeps its line breaks and its monospace runs', () {
       final parts = unpack(
-        buildLocalLibraryDocx(
-          [article(body: '```dart\nvoid main() {}\nif (x) {}\n```')],
-          now: t0,
-        ).bytes,
+        buildLocalLibraryDocx([
+          article(body: '```dart\nvoid main() {}\nif (x) {}\n```'),
+        ], now: t0).bytes,
       );
       final document = parts[kLocalDocxDocumentPart]!;
 
@@ -259,13 +246,10 @@ void main() {
 
     test('a rule and a page break are real paragraphs', () {
       final parts = unpack(
-        buildLocalLibraryDocx(
-          [
+        buildLocalLibraryDocx([
           article(body: '上\n\n---\n\n下'),
           article(title: '第二篇'),
-        ],
-          now: t0,
-        ).bytes,
+        ], now: t0).bytes,
       );
       final document = parts[kLocalDocxDocumentPart]!;
 
@@ -279,10 +263,9 @@ void main() {
 
     test('characters XML cannot carry are escaped', () {
       final parts = unpack(
-        buildLocalLibraryDocx(
-          [article(title: 'A & B <标签> "引号"', body: '用 x < y 且 a & b')],
-          now: t0,
-        ).bytes,
+        buildLocalLibraryDocx([
+          article(title: 'A & B <标签> "引号"', body: '用 x < y 且 a & b'),
+        ], now: t0).bytes,
       );
       final document = parts[kLocalDocxDocumentPart]!;
 
@@ -292,17 +275,15 @@ void main() {
     });
 
     test('every part is well-formed XML', () {
-      final docx = buildLocalLibraryDocx(
-        [
-          article(
-            title: 'A & B <标签>',
-            body: '# 头\n\n- 一\n- 二\n\n> 引用\n\n| 甲 |\n| --- |\n| 1 |\n\n'
-                '[链接](https://example.com/?a=1&b=2)',
-          ),
-          article(id: 'local:bbbb', title: '第二篇', body: '正文'),
-        ],
-        now: t0,
-      );
+      final docx = buildLocalLibraryDocx([
+        article(
+          title: 'A & B <标签>',
+          body:
+              '# 头\n\n- 一\n- 二\n\n> 引用\n\n| 甲 |\n| --- |\n| 1 |\n\n'
+              '[链接](https://example.com/?a=1&b=2)',
+        ),
+        article(id: 'local:bbbb', title: '第二篇', body: '正文'),
+      ], now: t0);
 
       // The parts are built by concatenating strings, so the cheapest real
       // mistake is an unbalanced tag - and a Word document that will not parse
@@ -314,10 +295,9 @@ void main() {
 
     test('no stray ampersand survives into any part', () {
       final parts = unpack(
-        buildLocalLibraryDocx(
-          [article(body: 'AT&T & Co. <br> [链接](https://example.com/?a=1&b=2)')],
-          now: t0,
-        ).bytes,
+        buildLocalLibraryDocx([
+          article(body: 'AT&T & Co. <br> [链接](https://example.com/?a=1&b=2)'),
+        ], now: t0).bytes,
       );
 
       for (final entry in parts.entries) {
@@ -331,10 +311,9 @@ void main() {
     });
 
     test('control characters are not written into the XML', () {
-      final docx = buildLocalLibraryDocx(
-        [article(body: '甲\u0000乙\u0007丙')],
-        now: t0,
-      );
+      final docx = buildLocalLibraryDocx([
+        article(body: '甲\u0000乙\u0007丙'),
+      ], now: t0);
       final parts = unpack(docx.bytes);
       final document = parts[kLocalDocxDocumentPart]!;
 
@@ -345,10 +324,9 @@ void main() {
 
     test('the tags line is written, since Word has no place for them', () {
       final parts = unpack(
-        buildLocalLibraryDocx(
-          [article(tags: const ['随笔', '2026'])],
-          now: t0,
-        ).bytes,
+        buildLocalLibraryDocx([
+          article(tags: const ['随笔', '2026']),
+        ], now: t0).bytes,
       );
       final document = parts[kLocalDocxDocumentPart]!;
 
@@ -359,19 +337,15 @@ void main() {
 
   group('what the file cannot hold is reported', () {
     test('a plain library reports nothing', () {
-      final docx = buildLocalLibraryDocx(
-        [article(body: '只有一段正文。')],
-        now: t0,
-      );
+      final docx = buildLocalLibraryDocx([article(body: '只有一段正文。')], now: t0);
 
       expect(docx.notes, isEmpty);
     });
 
     test('an image reference is counted, not fetched', () {
-      final docx = buildLocalLibraryDocx(
-        [article(body: '前\n\n![封面](https://example.com/a.png)\n\n后')],
-        now: t0,
-      );
+      final docx = buildLocalLibraryDocx([
+        article(body: '前\n\n![封面](https://example.com/a.png)\n\n后'),
+      ], now: t0);
       final document = unpack(docx.bytes)[kLocalDocxDocumentPart]!;
       final note = docx.notes
           .where((n) => n.code == ConversionNoteCode.mediaDropped)
@@ -383,10 +357,9 @@ void main() {
     });
 
     test('the folder is reported as lost and the tags are not', () {
-      final docx = buildLocalLibraryDocx(
-        [article(folder: 'essays', tags: const ['随笔'])],
-        now: t0,
-      );
+      final docx = buildLocalLibraryDocx([
+        article(folder: 'essays', tags: const ['随笔']),
+      ], now: t0);
       final note = docx.notes
           .where((n) => n.code == ConversionNoteCode.metadataDropped)
           .single;
@@ -396,13 +369,10 @@ void main() {
     });
 
     test('two articles report one loss each, not one per article', () {
-      final docx = buildLocalLibraryDocx(
-        [
-          article(id: 'local:aaaa', folder: 'essays', tags: const ['甲']),
-          article(id: 'local:bbbb', folder: 'essays', tags: const ['乙']),
-        ],
-        now: t0,
-      );
+      final docx = buildLocalLibraryDocx([
+        article(id: 'local:aaaa', folder: 'essays', tags: const ['甲']),
+        article(id: 'local:bbbb', folder: 'essays', tags: const ['乙']),
+      ], now: t0);
 
       expect(
         docx.notes.where((n) => n.code == ConversionNoteCode.metadataDropped),
@@ -431,10 +401,7 @@ void main() {
       expect(file.fileName, endsWith('.docx'));
       expect(file.fileName, startsWith('belog-local-docx-'));
       expect(file.text, isNot(isEmpty));
-      expect(
-        unpack(file.contents)[kLocalDocxDocumentPart],
-        contains('山城的季节'),
-      );
+      expect(unpack(file.contents)[kLocalDocxDocumentPart], contains('山城的季节'));
     });
 
     test('a package is recognized as a Word file by its contents', () {
@@ -482,7 +449,8 @@ void _checkWellFormed(String name, String xml) {
       expect(
         open.removeLast(),
         label,
-        reason: '$name: </$label> closes <${open.isEmpty ? 'nothing' : open.last}>',
+        reason:
+            '$name: </$label> closes <${open.isEmpty ? 'nothing' : open.last}>',
       );
     } else if (match.group(4) != '/') {
       open.add(label);
@@ -575,11 +543,7 @@ Map<String, _PackageEntry> _readPackage(Uint8List bytes) {
     final commentLength = u16(at + 32);
     final localStart = u32(at + 42);
     final name = utf8.decode(bytes.sublist(at + 46, at + 46 + nameLength));
-    expect(
-      flags & 0x800,
-      0x800,
-      reason: 'entry names are UTF-8 and say so',
-    );
+    expect(flags & 0x800, 0x800, reason: 'entry names are UTF-8 and say so');
 
     expect(u32(localStart), 0x04034b50, reason: 'local header of $name');
     final dataStart =
