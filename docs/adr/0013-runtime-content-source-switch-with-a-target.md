@@ -1,6 +1,6 @@
 # 0013 运行时切换内容源：目标由「来源 + 身份」组成，换源不是登出
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-10 @ 0c235b99
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-11 @ 322324c4
 
 本决策：accepted ｜ 日期：2026-12-10 ｜ 相关：[0002 本地存储按「来源」命名空间隔离](0002-source-namespaced-local-storage.md)、
 [0003 内容源用能力声明，不在 UI 里分叉](0003-capability-declared-content-sources.md)、
@@ -115,3 +115,23 @@ Notion 只读源是**另一种源**。三个前提有两个不再成立：
    `restoreConfiguredSource` 在启动时把上次的工作区放回来——放不回来就退回后端，app 仍然可用。
 4. **文档已落地。** 模块索引新增五行（目标、目标存储、切换服务、切换结果、切换拒绝）；
    `docs/multi-source-program.md` 记录这一片的边界。
+
+## 补记：能力位真的被读，摘树那一帧是硬前提（2026-12-11）
+
+上面第 3 步落地之后又补了两件事。它们都不是新功能，而是「顺序」与「显示层的诚实」：
+
+- **点名目标的是接线，不是服务。** `lib/di/source_switch.dart` 在抬起重建 generation 之前
+  `registry.activate(target)`，所以重建出来的 router 拿到的是**新**源的能力；
+  `SourceSwitchService` 不再自己激活，只**检查**接线有没有点名，没点名就算失败——那时应用读的
+  还是原来那个源。注册表只在「活动目标真的动了」时广播，`activate` 同一个目标不再播第二次，
+  于是一次切换只播一次（`lib/core/content_source/content_source_registry.dart`）。
+- **摘掉那一帧不是风格问题。** 底栏四个 tab 的 navigator 各持一个顶层 `GlobalKey<NavigatorState>`
+  （feed / search / saved / profile，根导航另有 `rootNavigatorKey`，见
+  `lib/router/app_router.dart`），而一个 GlobalKey 同一时刻只能属于一棵树。
+  `lib/boot/no_wave_boot_app.dart` 在容器重建期间渲染空白，正是这件事把键放开；少了这一帧，
+  新 router 会与还攥着键的旧壳层相撞，报的是收树时的 Duplicate GlobalKey。
+- **阅读标记逐行筛来源。** 同一个人的历史行来自所有源，所以 `ReadingMarks` 装载时只保留活动源
+  自己写的行，保存位置也只有落在活动源上时才更新列表——「不混源」不再依赖两个源的 id 恰好
+  不撞（`lib/features/blog/presentation/viewer/reading_marks.dart`）。
+- **测试：** `test/widget/source_capability_routes_test.dart`（按能力注册的路由、换源后回来的树）
+  与 `test/unit/features/blog/reading_marks_test.dart`（逐行筛来源）。
