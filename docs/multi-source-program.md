@@ -1,6 +1,6 @@
 # 多来源、本地优先：程序评估与分期计划
 
-> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-06 @ bbeed9c6
+> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-06 @ 42cf6a30
 
 本页回答一个问题：**「把本 App 升级成支持 no-wave / Notion / 本地三种独立内容源的统一
 写作客户端」这件事，在当前代码里到底缺什么、什么已经在了、什么必须 owner 先决定**。
@@ -27,7 +27,7 @@
 | 「内容源」这个概念 | **地基已有**（12-01），**第二个远端源的读路径已落地**（12-09），**能力位开始真的在读**（12-11） | `lib/core/content_source/`：`ContentSourceId`（稳定 wire name）、`ContentSourceCapabilities`、`ContentSource.namespace`，以及由组合根派生的 `ContentSourceRegistry`（ADR 0009）。12-11 起能力位不再是摆设：路由按能力注册（不支持的路径注册成「这个源没有这一页」而不是 404）、viewer 按文章所属源的能力决定**要不要建** like/comment 的 provider、Profile 与底栏按能力隐藏条目、阅读标记跟着活动源走。仍**不完整**：能力位只覆盖共享入口点，源自己的入口点还没有自己的位 |
 | Notion 作为运行时内容源 | **装配已落地**（12-10，issue #458） | 读路径（源模型、客户端、令牌安全存储、属性映射、blocks→Markdown、只读仓储）在 12-09 落地；12-10 补上装配：目标由「来源 + 身份」组成（`ContentSourceTarget`）、多来源注册表与活动目标、`notion` 作用域（`lib/di/notion_scope.dart`）、令牌校验与 data source 设置页（`lib/features/user/presentation/pages/notion_source_page.dart`）、换源服务与启动恢复。**还没有**：Notion 写入、OAuth 授权流程、真实工作区实测 |
 | Notion OAuth / token 存储 | **存储已有，授权流程没有** | `NotionCredentialStore` 用 `flutter_secure_storage`（key `notion_token_v1`）；OAuth 授权流程需要 owner 提供 integration 的 client id 与 redirect URI，仍不存在 |
-| DOCX 导入/导出 | 不存在 | 全仓库无 docx 读写代码，也无相关依赖；导出走 JSON/Markdown/TXT，见 `docs/local-library-export.md` |
+| DOCX 导出 / 导入 | **写侧已落地，读侧按内容拒绝**（12-06，ADR 0015） | `domain/local_docx_package.dart` 手写 OPC 容器、`domain/local_docx_document.dart` 做 Markdown→WordprocessingML 映射，**`pubspec.yaml` 未增依赖**（deflate 来自 `dart:io`）；四个导出形状 `backup`/`markdown`/`text`/`docx`，`LocalExportFile.contents` 因此是 `Uint8List`。导入选到 Word 文件时给的是「这是 Word 文件，还读不回来」（`looksLikeLocalDocx` 看内容不看扩展名）。**未在真实 Word/LibreOffice 里打开过**，见下面 §三 C.16 |
 | 跨源迁移/发布（Local→no-wave 等） | 不存在 | 发布队列只做「本地草稿 → 当前 no-wave 后端」，且带幂等键（`docs/publish-queue.md`） |
 | 同步冲突（远端也改了） | 半成立，且形状可复用 | 服务端修订号已被建模成不透明值：`ArticleRevision`（`Blog.authoringRevision`）+ 写前校验；「冲突」目前只到「拒绝写并提示」，没有合并 |
 

@@ -1,6 +1,6 @@
 # 架构与约定
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ bbeed9c6
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ 42cf6a30
 
 > 从根 README 移出（#298）。依赖注入按功能拆在 `lib/di/`（#304），组合根是
 > `lib/init_dependencies.dart`。

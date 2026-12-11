@@ -1,6 +1,6 @@
 # 0015 写 Word 文档，但拒绝读它：导出侧自建 OPC 包，导入侧等下一片
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ bbeed9c6
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ 42cf6a30
 
 本决策：proposed ｜ 日期：2026-12-06 ｜ 相关：[0008 本机库导出：整库一个文件，损失必须由文件自己说出来](0008-local-library-export-shape-and-loss-reporting.md)、
 [0014 跨源复制：副本是本机的一篇普通文章](0014-copying-across-sources-into-the-device-library.md)、[本机库导出](../local-library-export.md)、
@@ -43,6 +43,9 @@ XML 当成可以信任的输入。
      5 处 `flutter pub get` 的 CI 作业与所有平台插件都可能受影响；
    - 包的条目在写出第一个字节之前就已全部已知（我们只打包自己生成的 XML），
      所以不需要流式写入、不需要 ZIP64、不需要 data descriptor。
+   格式自己的数字（版本号、压缩方法、头长度）与「可调的策略」是两类东西：前者住在 writer 里的
+   `_ZipField`，后者（读多少陌生文件）进 `AppLimits.localLibrarySniffBytes`——把 ZIP 的字段值
+   写进 `AppLimits` 会说出一句假话，好像客户端可以调它。
    代价：正确性归本仓库负责。因此 `test/unit/local_library/local_docx_test.dart` 里带一个**测试侧的包读取器**，
    按中央目录逐条回读：校验 CRC、比对本地头与目录字段、把 deflated 的流真的 inflate 回来。
    它只认本片 writer 会发出的那几种形态，不做通用归档读取器——通用归档读取器的位置在下一片的
