@@ -351,6 +351,10 @@ void main() {
     // A remote article and a device article with the same id are two rows,
     // and the marks are two. The store files them under the source as well
     // as the id, so a position in one does not answer for the other.
+    //
+    // ReadingMarks keeps only the active source's marks in memory: while
+    // the backend is active, only its mark is loaded, and the device
+    // library's mark for the same id stays apart.
     history.progress['ann'] = {
       _ref('shared-id'): 0.5,
       _ref('shared-id', ContentSourceId.local): 0.25,
@@ -360,7 +364,10 @@ void main() {
     await pumpEventQueue();
 
     expect(marks.progressFor('shared-id'), 0.5);
-    expect(marks.progressFor('shared-id', source: ContentSourceId.local), 0.25);
+    expect(
+      marks.progressFor('shared-id', source: ContentSourceId.local),
+      isNull,
+    );
   });
 
   test('the same id in two sources is two marks', () async {

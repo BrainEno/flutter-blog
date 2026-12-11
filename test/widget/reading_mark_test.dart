@@ -25,35 +25,41 @@ ArticleRef _ref(String id, [ContentSourceId source = ContentSourceId.nowave]) =>
     ArticleRef(source: source, id: id);
 
 /// One reader's history in memory.
+///
+/// Keyed by the audience key, then by the article's identity: the account's
+/// rows and the device's rows never share a map, so signing out does not
+/// resurface the account's rows under the device audience.
 class _History implements ReadingHistoryStore {
   _History(this.progress);
 
-  final Map<ArticleRef, double?> progress;
+  final Map<String, Map<ArticleRef, double?>> progress;
 
   @override
   Future<void> record({
     required ReadingAudience audience,
     required Blog blog,
   }) async {
-    progress.putIfAbsent(blog.ref, () => null);
+    progress.putIfAbsent(audience.key, () => {}).putIfAbsent(blog.ref, () => null);
   }
 
   @override
   Future<List<ReadingHistoryEntry>> list({
     required ReadingAudience audience,
     int limit = 200,
-  }) async => [
-    for (final MapEntry(:key, :value) in progress.entries)
-      ReadingHistoryEntry(
-        source: key.source,
-        blogId: key.id,
-        title: key.id,
-        posterName: '',
-        imageUrl: '',
-        readAt: DateTime.utc(2025),
-        progress: value,
-      ),
-  ];
+  }) async =>
+      [
+        for (final MapEntry(:key, :value)
+            in (progress[audience.key] ?? {}).entries)
+          ReadingHistoryEntry(
+            source: key.source,
+            blogId: key.id,
+            title: key.id,
+            posterName: '',
+            imageUrl: '',
+            readAt: DateTime.utc(2025),
+            progress: value,
+          ),
+      ];
 
   @override
   Future<void> saveProgress({
@@ -62,7 +68,8 @@ class _History implements ReadingHistoryStore {
     required double progress,
     ContentSourceId source = ContentSourceId.nowave,
   }) async {
-    this.progress[_ref(blogId, source)] = progress;
+    final entries = this.progress[audience.key];
+    if (entries != null) entries[_ref(blogId, source)] = progress;
   }
 
   @override
@@ -70,7 +77,8 @@ class _History implements ReadingHistoryStore {
     required ReadingAudience audience,
     required String blogId,
     ContentSourceId source = ContentSourceId.nowave,
-  }) async => progress[_ref(blogId, source)];
+  }) async =>
+      this.progress[audience.key]?[_ref(blogId, source)];
 
   @override
   Future<void> remove({
@@ -78,12 +86,12 @@ class _History implements ReadingHistoryStore {
     required String blogId,
     ContentSourceId source = ContentSourceId.nowave,
   }) async {
-    progress.remove(_ref(blogId, source));
+    progress[audience.key]?.remove(_ref(blogId, source));
   }
 
   @override
   Future<void> clear({required ReadingAudience audience}) async =>
-      progress.clear();
+      progress.remove(audience.key);
 }
 
 void main() {
@@ -95,7 +103,7 @@ void main() {
   Future<void> signIn(WidgetTester tester) async {
     identity = DeviceIdentity()..publish('ann');
     marks = ReadingMarks(
-      _History({_ref('an-article'): 0.42}),
+      _History({'ann': {_ref('an-article'): 0.42}}),
       identity: identity,
       // The backend, which keeps a history for the account that is signed in.
       sources: ContentSourceRegistry.forLaunch(

@@ -532,13 +532,15 @@ def render_catalogue_section(index: Index) -> str:
     lines.append("| --- | --- | --- | --- |")
     for file in sorted(by_file):
         entries = sorted(by_file[file], key=lambda item: item.symbol)
-        names = "、".join(
-            f"`{entry.symbol}`" for entry in entries
-        )
+        names: list[str] = []
+        for entry in entries:
+            names.append(f"`{entry.symbol}`")
+            names.extend(f"`{name}`" for name in entry.related)
         capabilities = "；".join(entry.capability for entry in entries)
         kinds = "、".join(sorted({entry.kind for entry in entries}))
+        name_cell = "、".join(names)
         lines.append(
-            f"| `{file}` | {names} | {_cell(capabilities)} | {kinds} |"
+            f"| `{file}` | {name_cell} | {_cell(capabilities)} | {kinds} |"
         )
     lines.append("")
     return "\n".join(lines).rstrip() + "\n"

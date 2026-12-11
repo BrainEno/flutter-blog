@@ -61,6 +61,8 @@ void main() {
     // not lose its pages.
     harness.buildRouter(initialLocation: '/author/author-1');
     await harness.pump(tester, locale: const Locale('en'));
+    // The page loads its profile, so the name arrives a frame later.
+    await tester.pumpAndSettle();
 
     expect(find.text('Not available'), findsNothing);
     expect(find.text('深链作者'), findsOneWidget);
@@ -145,6 +147,8 @@ void main() {
     GetIt.instance.registerSingleton<ContentSourceRegistry>(notionLaunch());
     harness.buildRouter(initialLocation: '/view/abc');
     await harness.pump(tester, locale: const Locale('en'));
+    // The reader loads the article, so its title arrives a frame later.
+    await tester.pumpAndSettle();
 
     // Every source has articles to read; the reader is not gated.
     expect(find.text('Not available'), findsNothing);
@@ -189,6 +193,8 @@ void main() {
     // The backend is the source, and the author page is one of its own.
     harness.buildRouter(initialLocation: '/author/author-1');
     await harness.pump(tester, locale: const Locale('en'));
+    // The page loads its profile, so the name arrives a frame later.
+    await tester.pumpAndSettle();
     expect(find.text('深链作者'), findsOneWidget);
 
     // The workspace becomes the source, and the tree comes back with a
@@ -198,6 +204,7 @@ void main() {
     harness.router!.dispose();
     harness.buildRouter(initialLocation: '/author/author-1');
     await harness.pump(tester, locale: const Locale('en'));
+    await tester.pumpAndSettle();
 
     expect(find.text('深链作者'), findsNothing);
     expect(find.text('Not available'), findsOneWidget);

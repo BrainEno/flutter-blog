@@ -131,7 +131,7 @@ class ReadingMarks extends ChangeNotifier
     // the lists stay unmarked, which is the honest answer rather than rows
     // nobody can be shown again.
     if (audience == null) return;
-    unawaited(_load(audience, generation));
+    unawaited(_load(audience, source.id, generation));
   }
 
   /// The audience the device's own copy of the account names.
@@ -155,7 +155,11 @@ class ReadingMarks extends ChangeNotifier
     return ReadingAudience.account(userId);
   }
 
-  Future<void> _load(ReadingAudience audience, int generation) async {
+  Future<void> _load(
+    ReadingAudience audience,
+    ContentSourceId source,
+    int generation,
+  ) async {
     final List<ReadingHistoryEntry> entries;
     try {
       entries = await _history.list(audience: audience);
@@ -167,6 +171,11 @@ class ReadingMarks extends ChangeNotifier
     if (_disposed || generation != _generation) return;
     var changed = false;
     for (final entry in entries) {
+      // The history holds every source's rows for the audience; keep only
+      // the ones the source that is being read actually owns (ADR 0003's
+      // identity rule). A row written for another source must not mark this
+      // source's lists.
+      if (entry.source != source) continue;
       final progress = entry.progress;
       final key = _key(entry.source, entry.blogId);
       // A position saved while this read was in flight is newer.
@@ -184,6 +193,10 @@ class ReadingMarks extends ChangeNotifier
     ContentSourceId source,
   ) {
     if (_disposed || audience != _audience) return;
+    // Only the source that is being read marks the lists the reader sees:
+    // a position saved for another source belongs to that source's rows,
+    // and must not surface here just because the same id is shared.
+    if (source != _sources.activeSource.id) return;
     final key = _key(source, blogId);
     final before = _progress[key];
     if (progress == null) {
