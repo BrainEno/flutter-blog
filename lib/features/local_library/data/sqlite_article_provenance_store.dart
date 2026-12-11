@@ -113,9 +113,7 @@ class SqliteArticleProvenanceStore implements ArticleProvenanceStore {
           variables: [Variable<String>(originNamespace)],
         )
         .get();
-    return [
-      for (final row in rows) ?_fromRow(row),
-    ];
+    return [for (final row in rows) ?_fromRow(row)];
   }
 
   /// Drops the record naming [localArticleId].
