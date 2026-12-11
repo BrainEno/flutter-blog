@@ -204,7 +204,7 @@ void main() {
       expect(plan.proposed?.body, '上游改了');
     });
 
-    test('a folder given at the prompt wins over the row's own', () {
+    test('a folder given at the prompt beats the stored one', () {
       final kept = planFor(
         draft: draftOf(body: '新'),
         provenance: recordOf(),

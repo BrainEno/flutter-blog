@@ -343,34 +343,34 @@ class ContentSourceCapabilities {
   /// capabilities existed, instead of silently losing its buttons. A wired
   /// launch always answers from the registry, so this is a fallback and not a
   /// second opinion: it is reached only when nothing has been decided.
-  static const ContentSourceCapabilities unrestricted =
-      ContentSourceCapabilities(
-        sessionRestoreAtBoot: true,
-        remoteRoutes: true,
-        comments: true,
-        likes: true,
-        search: true,
-        upload: true,
-        share: true,
-        readingHistory: true,
-        relatedArticles: true,
-        profile: true,
-        publish: true,
-        authors: true,
-        tags: true,
-        categories: true,
-        notifications: true,
-        messages: true,
-        guestReadingHistory: true,
-        // The one bit `unrestricted` says no to. The value's contract is "behave
-        // the way this tree did before capabilities existed", and a container
-        // with no registry never had a copy-to-library entry - it had no copy
-        // feature at all. Every other bit here is an existing affordance that
-        // must not disappear; switching a *new* one on by default would hand it
-        // to half-built launches, including the structural goldens.
-        copyToLocalLibrary: false,
-        feedKinds: allBlogFeedKinds,
-      );
+  static const ContentSourceCapabilities
+  unrestricted = ContentSourceCapabilities(
+    sessionRestoreAtBoot: true,
+    remoteRoutes: true,
+    comments: true,
+    likes: true,
+    search: true,
+    upload: true,
+    share: true,
+    readingHistory: true,
+    relatedArticles: true,
+    profile: true,
+    publish: true,
+    authors: true,
+    tags: true,
+    categories: true,
+    notifications: true,
+    messages: true,
+    guestReadingHistory: true,
+    // The one bit `unrestricted` says no to. The value's contract is "behave
+    // the way this tree did before capabilities existed", and a container
+    // with no registry never had a copy-to-library entry - it had no copy
+    // feature at all. Every other bit here is an existing affordance that
+    // must not disappear; switching a *new* one on by default would hand it
+    // to half-built launches, including the structural goldens.
+    copyToLocalLibrary: false,
+    feedKinds: allBlogFeedKinds,
+  );
 
   /// The no-wave source as it is wired today: a session, a full route tree
   /// and every shared entry point the server can answer.

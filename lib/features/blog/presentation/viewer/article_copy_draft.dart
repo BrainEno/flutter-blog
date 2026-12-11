@@ -51,12 +51,13 @@ List<String> localCopyLossLines(
     switch (code) {
       LocalArticleCopyLossCodes.author => l10n.localCopyLossAuthor,
       LocalArticleCopyLossCodes.cover => l10n.localCopyLossCover,
-      LocalArticleCopyLossCodes.placeholders =>
-        l10n.localCopyLossPlaceholders(plan.placeholderCount),
-      LocalArticleCopyLossCodes.categories =>
-        l10n.localCopyLossCategories(plan.categoryCount),
-      LocalArticleCopyLossCodes.structuredBody =>
-        l10n.localCopyLossStructured,
+      LocalArticleCopyLossCodes.placeholders => l10n.localCopyLossPlaceholders(
+        plan.placeholderCount,
+      ),
+      LocalArticleCopyLossCodes.categories => l10n.localCopyLossCategories(
+        plan.categoryCount,
+      ),
+      LocalArticleCopyLossCodes.structuredBody => l10n.localCopyLossStructured,
       _ => l10n.localCopyUnknowable,
     },
 ];

@@ -73,10 +73,7 @@ class LocalLibraryCopier implements LocalArticleCopier {
 
   Future<LocalArticle?> _rowNamed(ArticleProvenance record) async {
     final found = await _repository.get(record.localArticleId);
-    return found.fold<LocalArticle?>(
-      (failure) => null,
-      (article) => article,
-    );
+    return found.fold<LocalArticle?>((failure) => null, (article) => article);
   }
 
   static String _deviceArticleId() =>

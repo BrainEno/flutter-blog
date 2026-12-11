@@ -70,8 +70,7 @@ class ArticleProvenance {
 
   /// Whether this row names the same article in the same workspace as [other].
   bool sameOrigin(ArticleProvenance other) =>
-      other.originNamespace == originNamespace &&
-      other.origin.matches(origin);
+      other.originNamespace == originNamespace && other.origin.matches(origin);
 
   @override
   bool operator ==(Object other) =>

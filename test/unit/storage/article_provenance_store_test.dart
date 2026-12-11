@@ -5,7 +5,6 @@ import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/features/local_library/data/sqlite_article_provenance_store.dart';
 import 'package:belog/features/local_library/data/sqlite_local_article_store.dart';
 import 'package:belog/features/local_library/domain/local_article.dart';
-import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/local_test_database.dart';
@@ -101,7 +100,11 @@ void main() {
         "VALUES ('local:bbbb', 'notion', 'page-1', 'notion:ds-1', "
         "'', 1, 1, 0)",
       ),
-      throwsA(isA<DatabaseException>()),
+      throwsA(
+        predicate<Object>(
+          (error) => '$error'.contains('UNIQUE constraint failed'),
+        ),
+      ),
     );
     await database.close();
   });
@@ -136,9 +139,7 @@ void main() {
     final store = SqliteArticleProvenanceStore(database);
     await addRow(database, 'local:aaaa');
     await addRow(database, 'local:bbbb');
-    await store.record(
-      recordOf(row: 'local:aaaa', originId: 'page-1'),
-    );
+    await store.record(recordOf(row: 'local:aaaa', originId: 'page-1'));
     await store.record(
       recordOf(
         row: 'local:bbbb',
@@ -177,11 +178,7 @@ void main() {
       origin: ref('page-1'),
       originNamespace: workspace,
     );
-    expect(
-      stale,
-      isNull,
-      reason: '留着它就会说「已经复制过了」，而那篇文章是读者自己删掉的',
-    );
+    expect(stale, isNull, reason: '留着它就会说「已经复制过了」，而那篇文章是读者自己删掉的');
     expect(await harness.countRows('article_provenance'), 0);
     await database.close();
   });

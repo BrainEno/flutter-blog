@@ -378,8 +378,7 @@ Future<LocalArticleCopyReport> applyLocalArticleCopy({
       expectedRevision: proposed.revision,
       absorbsAutosaveSavedAtOrBefore: plan.provenance?.copiedAt,
     ),
-    LocalArticleCopyKind.unchanged ||
-    LocalArticleCopyKind.conflict =>
+    LocalArticleCopyKind.unchanged || LocalArticleCopyKind.conflict =>
       // `writesAnything` is false for these, and the writer says so without
       // touching the store. Reached only by a caller that built a plan with a
       // row and a no-write kind, which `buildLocalArticleCopyPlan` never does.
@@ -403,9 +402,7 @@ Future<LocalArticleCopyReport> applyLocalArticleCopy({
           origin: draft.origin,
           originNamespace: draft.originNamespace,
           originTitle: draft.title,
-          copiedAt: keepsOriginalDate
-              ? plan.provenance?.copiedAt ?? now
-              : now,
+          copiedAt: keepsOriginalDate ? plan.provenance?.copiedAt ?? now : now,
           originUpdatedAt: draft.originUpdatedAt,
           localRevision: row.revision,
         ),
@@ -441,10 +438,7 @@ LocalArticleCopyReport _report(
 /// whatever source happens to be active rather than the article on screen.
 abstract interface class LocalArticleCopier {
   /// What copying [draft] would do.
-  Future<LocalArticleCopyPlan> plan(
-    ArticleCopyDraft draft, {
-    String? folder,
-  });
+  Future<LocalArticleCopyPlan> plan(ArticleCopyDraft draft, {String? folder});
 
   /// Applies [plan] and reports what happened.
   Future<LocalArticleCopyReport> apply({

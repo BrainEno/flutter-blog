@@ -43,10 +43,7 @@ void main() {
         child: testApp(
           Scaffold(
             body: const SizedBox(height: 240),
-            appBar: ReaderAppBar(
-              blog: article(),
-              onRequestLogin: () {},
-            ),
+            appBar: ReaderAppBar(blog: article(), onRequestLogin: () {}),
           ),
         ),
       ),
@@ -74,10 +71,7 @@ void main() {
 
     expect(find.text('Copy this article into your library?'), findsOneWidget);
     // The fixture article has an author, and a device row has no such field.
-    expect(
-      find.textContaining('The author is not copied'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('The author is not copied'), findsOneWidget);
     // No cover on the fixture: a fixed disclaimer would train the reader to
     // skim the block that needs reading.
     expect(find.textContaining('The cover image is not copied'), findsNothing);
