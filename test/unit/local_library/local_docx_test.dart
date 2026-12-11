@@ -404,7 +404,7 @@ void main() {
 
       expect(file.fileName, endsWith('.docx'));
       expect(file.fileName, startsWith('belog-local-docx-'));
-      expect(file.text, isNot(isEmpty));
+      expect(file.contents, isNotEmpty);
       expect(unpack(file.contents)[kLocalDocxDocumentPart], contains('山城的季节'));
     });
 

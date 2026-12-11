@@ -105,6 +105,12 @@ abstract final class AppLimits {
   /// gets near it: 32 MiB of Markdown is hundreds of long articles.
   static const int localLibraryImportMaxBytes = 32 * 1024 * 1024;
 
+  /// How far into a chosen file the importer looks when deciding what kind of
+  /// file it is. A Word package names its parts at the front of the archive, so
+  /// this only bounds how much of a stranger's file is read before the answer is
+  /// given - it is not a size cap on anything that is kept.
+  static const int localLibrarySniffBytes = 8 * 1024;
+
   // --- Display ------------------------------------------------------------
 
   /// Characters (code points) of body text a list row shows under a title

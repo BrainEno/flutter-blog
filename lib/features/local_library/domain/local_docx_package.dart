@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io' show ZLibCodec;
 import 'dart:typed_data';
 
+import 'package:belog/core/config/app_limits.dart';
+
 /// Writing an Open Packaging Convention (OPC) container: what a `.docx` is.
 ///
 /// An OPC package is an ordinary ZIP holding a fixed set of parts, and the one
@@ -51,8 +53,11 @@ Uint8List buildLocalDocxPackage(
   final entries = <_Packed>[];
   for (final part in ordered) {
     final entry = _Packed.entry(part);
+    // Where this entry's data starts is decided here, in one pass, before any
+    // byte exists: the central directory has to carry the same number.
+    final headerAndName = _ZipField.localHeaderLength + entry.nameBytes.length;
     entries.add(entry.atOffset(cursor));
-    cursor += _localHeaderLength + entry.nameBytes.length + entry.packed.length;
+    cursor += headerAndName + entry.packed.length;
   }
 
   final sink = BytesBuilder(copy: false);
@@ -60,9 +65,9 @@ Uint8List buildLocalDocxPackage(
   for (var i = 0; i < entries.length; i++) {
     final entry = entries[i];
     final name = entry.nameBytes;
-    sink.add(_u32(_localHeaderSignature));
-    sink.add(_u16(_versionNeeded));
-    sink.add(_u16(_utf8NameFlag));
+    sink.add(_u32(_ZipField.localHeaderSignature));
+    sink.add(_u16(_ZipField.version));
+    sink.add(_u16(_ZipField.utf8NameFlag));
     sink.add(_u16(entry.method));
     sink.add(_u16(_dosTime(modified)));
     sink.add(_u16(_dosDate(modified)));
@@ -77,10 +82,10 @@ Uint8List buildLocalDocxPackage(
     sink.add(name);
     sink.add(entry.packed);
 
-    directory.add(_u32(_centralEntrySignature));
-    directory.add(_u16(_versionMadeBy));
-    directory.add(_u16(_versionNeeded));
-    directory.add(_u16(_utf8NameFlag));
+    directory.add(_u32(_ZipField.centralEntrySignature));
+    directory.add(_u16(_ZipField.version));
+    directory.add(_u16(_ZipField.versionMadeBy));
+    directory.add(_u16(_ZipField.utf8NameFlag));
     directory.add(_u16(entry.method));
     directory.add(_u16(_dosTime(modified)));
     directory.add(_u16(_dosDate(modified)));
@@ -92,7 +97,7 @@ Uint8List buildLocalDocxPackage(
     directory.add(_u16(0)); // file comment length
     directory.add(_u16(0)); // disk number start
     directory.add(_u16(0)); // internal attributes
-    directory.add(_u32(_archiveAttribute)); // external attributes
+    directory.add(_u32(_ZipField.archiveAttribute)); // external attributes
     directory.add(_u32(entry.offset));
     directory.add(name);
   }
@@ -101,7 +106,7 @@ Uint8List buildLocalDocxPackage(
   final directoryStart = sink.length;
   sink.add(directoryBytes);
 
-  sink.add(_u32(_endOfDirectorySignature));
+  sink.add(_u32(_ZipField.endOfDirectorySignature));
   sink.add(_u16(0)); // this disk
   sink.add(_u16(0)); // disk the directory starts on
   sink.add(_u16(entries.length));
@@ -124,8 +129,8 @@ Uint8List buildLocalDocxPackage(
 /// and the sentence stays true.
 bool looksLikeLocalDocx(List<int> bytes) {
   if (bytes.length < 4) return false;
-  if (_le32(bytes) != _localHeaderSignature) return false;
-  final window = bytes.take(_sniffWindow);
+  if (_le32(bytes) != _ZipField.localHeaderSignature) return false;
+  final window = bytes.take(AppLimits.localLibrarySniffBytes);
   final printable = StringBuffer();
   for (final byte in window) {
     final visible = byte >= 0x20 && byte <= 0x7e;
@@ -135,26 +140,43 @@ bool looksLikeLocalDocx(List<int> bytes) {
   return text.contains(_documentPartName) || text.contains(_contentTypesName);
 }
 
-/// How far [looksLikeLocalDocx] reads. A package written by Word lists its parts
-/// at the front, so a small document's central directory is inside this window
-/// too; the number only bounds how much of a stranger's file is looked at.
-const int _sniffWindow = 8 * 1024;
+/// The numbers the ZIP format itself fixes.
+///
+/// These are not configuration: the writer has to agree with what every reader
+/// expects, so changing one produces a corrupt package rather than a different
+/// policy. That is why they live here instead of in `AppLimits`, which is where
+/// the client's own page sizes and caps belong (`localLibrarySniffBytes` below is
+/// such a choice, and sits there).
+abstract final class _ZipField {
+  /// Both records carry the format version this layout was written for: 20 means
+  /// "the fields used here are the original ones".
+  static const int version = 20;
+
+  /// The directory's "written by" version. It is the same number, kept apart
+  /// because the two fields answer different questions.
+  static const int versionMadeBy = version;
+
+  /// General-purpose bit 11: the entry names that follow are UTF-8.
+  static const int utf8NameFlag = 0x0800;
+
+  /// The only attribute set here: "this is a file", with no permissions to say.
+  static const int archiveAttribute = 0x20;
+
+  static const int methodStored = 0;
+  static const int methodDeflated = 8;
+
+  /// A local header is this long because nothing here writes an extra field.
+  static const int localHeaderLength = 30;
+
+  static const int localHeaderSignature = 0x04034b50;
+  static const int centralEntrySignature = 0x02014b50;
+  static const int endOfDirectorySignature = 0x06054b50;
+}
 
 /// The part every Word document has, and the name a `.docx` is recognized by.
 const String _documentPartName = 'word/document.xml';
 
 const String _contentTypesName = '[Content_Types].xml';
-
-const int _localHeaderSignature = 0x04034b50;
-const int _centralEntrySignature = 0x02014b50;
-const int _endOfDirectorySignature = 0x06054b50;
-const int _versionNeeded = 20;
-const int _versionMadeBy = 20;
-const int _utf8NameFlag = 0x0800;
-const int _archiveAttribute = 0x20;
-const int _methodStored = 0;
-const int _methodDeflated = 8;
-const int _localHeaderLength = 30;
 
 /// One entry, ready to be written twice: once as data, once as a directory row.
 class _Packed {
@@ -177,7 +199,7 @@ class _Packed {
       nameBytes: Uint8List.fromList(utf8.encode(part.name)),
       raw: raw,
       packed: stored ? raw : Uint8List.fromList(deflated),
-      method: stored ? _methodStored : _methodDeflated,
+      method: stored ? _ZipField.methodStored : _ZipField.methodDeflated,
       crc: _crc32(raw),
       offset: 0,
     );

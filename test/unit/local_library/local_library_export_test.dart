@@ -330,6 +330,7 @@ void main() {
         'belog-local-backup-20261130-070502.json',
         'belog-local-markdown-20261130-070502.md',
         'belog-local-text-20261130-070502.txt',
+        'belog-local-docx-20261130-070502.docx',
       ]) {
         expect(
           LocalLibraryExporter.isExportFileName(name),
@@ -343,8 +344,10 @@ void main() {
         'belog-export-20261130-070502.json',
         // Our prefix, an unknown format: not ours to delete.
         'belog-local-notes-20261130-070502.md',
-        // Right prefix, wrong shape.
+        // Right prefix, wrong shape: a name and an extension that this feature
+        // never pairs together were not written here.
         'belog-local-backup-20261130-070502.docx',
+        'belog-local-docx-20261130-070502.json',
         'notes.md',
       ]) {
         expect(

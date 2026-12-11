@@ -53,24 +53,22 @@ class LocalLibraryExporter implements LocalArticleExporter {
   final LocalExportSharer _share;
   final DateTime Function() _clock;
 
-  /// True for a file name this exporter wrote: the prefix, one of the three
-  /// formats, and one of the extensions it uses. Scoped to its own names
+  /// True for a file name this exporter wrote: the prefix, then one format's own
+  /// name, then that same format's own extension. Scoped to its own names
   /// because the temporary directory is shared with the other exporters -
   /// their scratch files are theirs to remove.
   static bool isExportFileName(String name) {
     if (!name.startsWith(localExportFilePrefix)) return false;
     final stem = name.substring(localExportFilePrefix.length);
-    // Both halves come from the same enum, so a fourth format cannot be added
-    // to the sheet without also becoming a file this class will clean up.
-    final dash = stem.indexOf('-');
-    if (dash < 0) return false;
-    final isOurs = LocalLibraryExportFormat.values
-        .map((format) => format.name)
-        .contains(stem.substring(0, dash));
-    if (!isOurs) return false;
-    return LocalLibraryExportFormat.values
-        .map((format) => '.${localExportExtension(format)}')
-        .any(stem.endsWith);
+    // One enum decides both halves, so a format added to the sheet cannot become
+    // a file this class writes without also becoming one it cleans up. The pair
+    // has to be exact rather than "any name, any extension": a file that mixes
+    // them was not written here, and this directory is not this class's to empty.
+    return LocalLibraryExportFormat.values.any(
+      (format) =>
+          stem.startsWith('${format.name}-') &&
+          stem.endsWith('.${localExportExtension(format)}'),
+    );
   }
 
   @override

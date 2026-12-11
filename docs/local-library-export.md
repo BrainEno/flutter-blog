@@ -110,7 +110,10 @@ switch 保持穷尽，所以哪天真读 `markdown`，编译器会逼着补文�
   **处置**不同（换一个文件 / 重新导出一次 / 升级应用）。`wordDocument` 那句是这一节唯一由
   **内容**触发的拒绝：`looksLikeLocalDocx(bytes)` 看的是 ZIP 签名与包里的 part 名，不是文件名——
   应用现在自己能写出 `.docx`，作者拿刚导出的文件去喂导入是最先会发生的误用，而改扩展名拦不住它。
-  非文本的字节 `utf8.decode` 失败也归到 `notABackup`，不再抛成界面读不懂的异常。它们各自的
+  非文本的字节 `utf8.decode` 失败也归到 `notABackup`，不再抛成界面读不懂的异常。
+  嗅探只读文件开头 `AppLimits.localLibrarySniffBytes`（8 KiB）——这个数字是**看多少别人的文件**
+  的策略，所以进 `AppLimits`；而 ZIP 里那些字段值（版本号、压缩方法、头长度）是格式的硬性规定，
+  写在与格式同处的一节里，进 `AppLimits` 反而会把「客户端可调」这件假话说出口。它们各自的
   **处置**不同（换一个文件 / 重新导出一次 / 升级应用）。文案侧由
   `local_import_copy_test.dart` 要求「每个理由一句、且句句不同」，不许挤成一句。
 - **决定**（`buildLocalArticleImportPlan` + `showLocalLibraryImportSheet`）在写之前把三类数量报出来：
