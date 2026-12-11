@@ -945,6 +945,36 @@
       "related": []
     },
     {
+      "capability": "跨源副本溯源",
+      "symbol": "ArticleProvenance",
+      "file": "lib/core/content_source/article_provenance.dart",
+      "group": "内容源与身份",
+      "kind": "contract",
+      "usage": "「这一行是从哪儿抄来的」的唯一答案：来源 + 身份 + namespace + 抄的那一瞬间两侧的版本号。不存正文——正文永远只在本机库那一行里。",
+      "keywords": ["provenance", "copy", "origin", "溯源", "副本", "复制来源"],
+      "related": []
+    },
+    {
+      "capability": "溯源存储端口",
+      "symbol": "ArticleProvenanceStore",
+      "file": "lib/features/local_library/domain/article_provenance_store.dart",
+      "group": "内容源与身份",
+      "kind": "contract",
+      "usage": "读 / 记一篇本机文章的抄录来源。没有 delete：删记录是「删那一行」里的一个动作，由删行的事务连带做掉，端口里不放第二个删除入口。",
+      "keywords": ["provenance store", "copy record", "溯源表", "记录来源"],
+      "related": []
+    },
+    {
+      "capability": "抄进本机库",
+      "symbol": "LocalArticleCopier",
+      "file": "lib/features/local_library/domain/local_article_copy.dart",
+      "group": "内容源与身份",
+      "kind": "contract",
+      "usage": "把别的来源的一篇文章变成本机的一篇普通文章：先 `buildLocalArticleCopyPlan` 问「会不会写、写什么、丢了什么」，再 `applyLocalArticleCopy` 落笔。入口只看 `copyToLocalLibrary`，不看是哪个源。",
+      "keywords": ["copy to local", "library copy", "复制", "抄一份", "本机副本"],
+      "related": []
+    },
+    {
       "capability": "写入作用域",
       "symbol": "WriteScope",
       "file": "lib/core/content_source/write_scope.dart",

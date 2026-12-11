@@ -34,3 +34,4 @@
 | [0011](0011-new-draft-slot-a-buffer-without-a-row.md) | 新稿槽：一行还不存在时，未保存的文本放哪 | accepted |
 | [0012](0012-runtime-backend-switch-within-compiled-origin-allowlist.md) | 运行时切换后端：只在编译期白名单内切，切换必须显式、先清会话 | accepted |
 | [0013](0013-runtime-content-source-switch-with-a-target.md) | 运行时切换内容源：目标由「来源 + 身份」组成，换源不是登出 | accepted |
+| [0014](0014-copying-across-sources-into-the-device-library.md) | 跨源复制：副本是本机的一篇普通文章，溯源只记「从哪来」 | proposed |

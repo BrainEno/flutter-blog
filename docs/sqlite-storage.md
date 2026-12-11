@@ -17,7 +17,7 @@ session copy, profile cache and app metadata all live in `belog.sqlite`.
 
 ## Schema versions
 
-`schemaVersion` is 24. The v17 migration rebuilds cache and history tables to
+`schemaVersion` is 25. The v17 migration rebuilds cache and history tables to
 add backend keys while retaining all old row values in an unattributed
 namespace. It does not assign these rows to the currently configured server.
 The v18 migration adds nullable TEXT `article_revision` / `expected_revision`
@@ -71,6 +71,7 @@ document one version and migrate another.
 | 22 | Drops `structured_body_drafts`: the removed local block editor's recovery store |
 | 23 | `local_articles` and `local_article_autosaves`: the Local source's own tables, with no account column（见 [多来源程序评估](multi-source-program.md)） |
 | 24 | `reading_history.source`: the source an article came from, so a device article and a remote article are never one entry（见 [多来源程序评估](multi-source-program.md)） |
+| 25 | `article_provenance`: which device row came from copying which article in which source, with a unique index so one source article has one copy（见 [ADR 0014](adr/0014-copying-across-sources-into-the-device-library.md)） |
 
 ### 草稿的跨 namespace 恢复：没有新表、没有新列
 
@@ -120,6 +121,29 @@ SQLite 会拒绝第二条，`saveIfAbsent` 返回 false，界面只说「草稿�
 而第一次建行只允许站在 `right` 上。细则与被否决的方案见
 [ADR 0011](adr/0011-new-draft-slot-a-buffer-without-a-row.md)。
 
+### 跨源副本：正文只有一份，第二次复制要么不动、要么拒绝
+
+`article_provenance` 回答的是「这一行是从哪儿抄来的」，正文仍只在 `local_articles` 里有一份——表里没有
+`body_md`，正是为了让「编辑写哪一份」这个问题根本没有第二个答案（[ADR 0014](adr/0014-copying-across-sources-into-the-device-library.md)）。
+
+约束由两个唯一性表达，方向各锁一半：
+
+- `local_article_id` 是主键 ⇒ 一行最多来自一个来源；
+- `(origin_namespace, origin_source, origin_id)` 唯一 ⇒ 一篇文章在这台设备上最多一个副本。
+
+namespace 必须在键里：所有 Notion 工作区共用 `api.notion.com`，只按 `(origin, id)` 匹配会让 B 工作区的页面
+冒充 A 工作区那篇的副本，从而**覆盖**掉 A 的副本行。
+
+删除与写入都靠事务把两张表对齐：`SqliteLocalArticleStore.delete` 在删行的同一个事务里 `DELETE` 溯源行
+（留着的记录会对一篇读者自己删掉的文章说「已经复制过了」，于是下一次复制走「刷新」去写一行已经不存在的
+东西）；`applyLocalArticleCopy` 先写行、行落地后才记溯源，写失败就一条记录都不留。
+
+`local_revision` 是编辑判据：复制发生时记下行当时的 revision，下一次复制若 `revision` 已经不是那个数字，就说明
+有人在设备上编辑过，于是**拒绝覆盖**（[ADR 0005](adr/0005-local-write-atomicity-and-conflict-reporting.md) 的最小冲突形状）。
+用 revision 而不是 `updated_at`，因为后者会被导入、恢复一类的写动到，而这里要问的是「有人编辑过这篇吗」。
+刷新走 `commit(expectedRevision: 预览时的 revision, absorbsAutosaveSavedAtOrBefore: copiedAt)` ——
+「谁改过」的判断只能来自被写那一侧，而只有比原副本更旧的缓冲才是这份副本自己攒下的未保存文字。
+
 ### 迁移是一个事务，而且必须能重跑
 
 `AppDatabase` 手写每条 `customStatement`，`onCreate` 与 `onUpgrade` 整体包在
@@ -167,7 +191,7 @@ AppDatabase.open(file)` 返回的是一个还没打开任何东西的句柄—�
 
 **并发把一件被当成已解决的事问了出来。** 排队等锁那一方手里的 `from` 是抢锁*之前*读到的旧号码；号码
 落后不会让整段阶梯重跑，只会让它**之上**的步骤跑一遍，所以杀伤面随号码而变。停在 v6 的文件（本轮 CI 上
-真实出现的形态）走 v7..v24：v7 把已经带 `backend`/`summary`/`accessed_at`/`article_revision` 的表改名、
+真实出现的形态）走 v7..v25：v7 把已经带 `backend`/`summary`/`accessed_at`/`article_revision` 的表改名、
 按 v7 之前的 12 列清单重建、复制、删掉源表——不报错，只是把 v17..v21 加过的列值抹掉；紧接着 v8 的裸
 `CREATE TABLE publish_queue` 抛 `table publish_queue already exists`，整个打开失败（CI 红的就是它）。
 顺序要反过来读一遍：是后面那步的抛错回滚了前面那步的破坏，数据还在纯属侥幸。第 10 轮说的「每一步都能

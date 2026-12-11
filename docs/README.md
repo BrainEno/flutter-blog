@@ -1,6 +1,6 @@
 # 文档索引
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-08 @ f2b0162c
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-11 @ 39b510d6
 
 以当前源码和 GitHub issue/PR 状态为准。审计文件固定在所列快照，不是自动更新
 的部署或生产验收报告；未合并 PR 不代表主线功能。根 [README](../README.md)
@@ -8,7 +8,7 @@
 
 ## 入门与本地开发
 
-- [功能清单（详细版）](features.md)（contract，最后核对 2026-12-06）：根 README 功能表每一行的完整边界说明。
+- [功能清单（详细版）](features.md)（contract，最后核对 2026-12-11）：根 README 功能表每一行的完整边界说明。
 - [本地开发](local-development.md)（contract，最后核对 2026-12-01）：初始配置、Windows/macOS 一键脚本、明文 HTTP、
   手动命令与依赖升级。
 - [本地启动排障](troubleshooting.md)（contract，最后核对 2026-12-07）：版本不符、Pub 哈希错误、白屏、「无法连接到网络」
@@ -27,7 +27,7 @@
 
 ## 架构决策与多来源
 
-- [架构决策记录索引](adr/README.md)（contract，最后核对 2026-12-10）：客户端为什么开始记 ADR、约定是什么、现有十三条。
+- [架构决策记录索引](adr/README.md)（contract，最后核对 2026-12-10）：客户端为什么开始记 ADR、约定是什么、现有十四条。
 - [0001 引入 ADR](adr/0001-record-architecture-decisions.md)（contract，最后核对 2026-11-29）
   [0002 本地存储按来源命名空间](adr/0002-source-namespaced-local-storage.md)（contract，最后核对 2026-11-29）、
   [0003 内容源用能力声明](adr/0003-capability-declared-content-sources.md)（draft，最后核对 2026-11-29）（proposed）。
@@ -41,7 +41,8 @@
 - [0011 新稿槽：一行还不存在时文本放哪](adr/0011-new-draft-slot-a-buffer-without-a-row.md)（contract，最后核对 2026-12-04）（accepted）。
 - [0012 运行时切换后端：只在编译期白名单内切](adr/0012-runtime-backend-switch-within-compiled-origin-allowlist.md)（contract，最后核对 2026-12-09）（accepted）。
 - [0013 运行时切换内容源：目标由「来源 + 身份」组成](adr/0013-runtime-content-source-switch-with-a-target.md)（contract，最后核对 2026-12-10）（accepted）。
-- [多来源、本地优先：程序评估与分期计划](multi-source-program.md)（draft，最后核对 2026-12-04）：23 条验收按「谁能做」
+- [0014 跨源复制：副本是本机的一篇普通文章](adr/0014-copying-across-sources-into-the-device-library.md)（contract，最后核对 2026-12-11）（proposed，代码已落地、待 owner 认可）。
+- [多来源、本地优先：程序评估与分期计划](multi-source-program.md)（draft，最后核对 2026-12-11）：23 条验收按「谁能做」
   分堆、旧评估 8 个前置的复核结果、P0–P4 分期，以及需要 owner 提供的五项外部输入。
 - [朗读功能](read-aloud.md)（contract，最后核对 2026-11-16）：操作、平台语音和设备/隐私边界。
 - [密码恢复](password-recovery.md)（contract，最后核对 2026-11-16）：匿名恢复接口、邮件链接及客户端处理范围。
@@ -62,11 +63,11 @@
   一页的目录、一个布尔收据给措辞划的上限，以及不给服务端替它补理由的界面。
 - [离线书库](offline-library.md)（contract，最后核对 2026-11-16）：有界本地全文搜索、backend/语言隔离、清空范围与
   存储估算。
-- [本机文章库的导出与导入](local-library-export.md)（contract，最后核对 2026-12-04）：整库一个文件的三种格式、有损转换怎么把丢
+- [本机文章库的导出与导入](local-library-export.md)（contract，最后核对 2026-12-11）：整库一个文件的三种格式、有损转换怎么把丢
   了什么说出来、以及导入这一侧只认 backup、整库进整库出的边界。
 - [发布队列](publish-queue.md)（contract，最后核对 2026-11-19）：离线/失败后的安全重试、幂等键、账号与后端隔离和
   已知限制。
-- [SQLite 存储](sqlite-storage.md)（contract，最后核对 2026-12-04）：schema 版本、迁移、Isar 移除与降级限制。
+- [SQLite 存储](sqlite-storage.md)（contract，最后核对 2026-12-11）：schema 版本（当前 25）、迁移、Isar 移除与降级限制。
 - [未归属旧草稿](unclaimed-drafts.md)（contract，最后核对 2026-12-04）：保留、只读导出范围和降级风险。
 - [分享与深链](deep-links.md)（contract，最后核对 2026-11-25）：出站分享 payload、`nowave://` 入站与通用链接的验收边界。
 - [会话生命周期](session-lifecycle.md)（contract，最后核对 2026-11-16）：refresh 单飞、账号 fence、花费策略与改动守则。
@@ -91,7 +92,7 @@
 - [API 重定向策略](api-redirect-policy.md)（contract，最后核对 2026-11-16）：HTTP 重定向的安全边界与客户端行为。
 - [Supabase 到 no-wave 的迁移](supabase-to-nowave-migration.md)（contract，最后核对 2026-11-16）：历史迁移背景；
   旧快照的接口结论以较新的 API 差距审计和当前源码为准。
-- [Notion 内容源评估](notion-content-source-assessment.md)（draft，最后核对 2026-12-04）：直接 Notion 数据库内容源
+- [Notion 内容源评估](notion-content-source-assessment.md)（draft，最后核对 2026-12-11）：直接 Notion 数据库内容源
   的未实现评估；编辑器的 Notion bundle 导入/导出属于已接入的独立能力，行为说明见
   [功能清单](features.md)「Notion 导入 / 导出」，范围摘要见根 README「Notion 的范围」。
 
