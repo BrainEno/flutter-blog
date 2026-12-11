@@ -28,6 +28,44 @@ String notionBlocksToMarkdown(List<NotionBlock> blocks) {
   return buffer.toString().trimRight();
 }
 
+/// The markers this converter writes when a block had no Markdown shape.
+///
+/// Exported because another feature has to answer "what did not come over"
+/// without re-deriving the strings: taking a workspace article into the device
+/// library counts these and says so in its report (ADR 0014). A placeholder
+/// added here without being named below loses that count, which is why the
+/// list lives beside the code that writes the markers and not in the file that
+/// reads them.
+///
+/// `[链接](url)` is deliberately **not** in the list: a link whose target
+/// survived is not a hole in the article, only a lost anchor word.
+const List<String> kNotionMarkdownPlaceholders = <String>[
+  '[图片]',
+  '[公式]',
+  '[子数据库]',
+  '[不支持的块类型：',
+  '[子页面：',
+];
+
+/// How many spots in [markdown] the converter could not express.
+///
+/// A count, not a list: the report says "N 处占位" and the reader who wants the
+/// detail scrolls to them - they are visible in the body by design.
+int notionPlaceholderCount(String markdown) {
+  if (markdown.isEmpty) return 0;
+  var total = 0;
+  for (final marker in kNotionMarkdownPlaceholders) {
+    // Counted by hand rather than with a RegExp: every marker here opens with
+    // `[`, which a pattern would read as a character class.
+    var at = markdown.indexOf(marker);
+    while (at >= 0) {
+      total++;
+      at = markdown.indexOf(marker, at + marker.length);
+    }
+  }
+  return total;
+}
+
 /// The Markdown of one block, with the blank line that ends a paragraph.
 String _blockToMarkdown(NotionBlock block) {
   final type = block.type;

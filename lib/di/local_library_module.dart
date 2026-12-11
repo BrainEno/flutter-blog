@@ -1,8 +1,12 @@
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/features/local_library/data/local_article_repository_impl.dart';
+import 'package:belog/features/local_library/data/local_library_copy.dart';
+import 'package:belog/features/local_library/data/sqlite_article_provenance_store.dart';
 import 'package:belog/features/local_library/data/local_library_export.dart';
 import 'package:belog/features/local_library/data/local_library_import.dart';
 import 'package:belog/features/local_library/data/sqlite_local_article_store.dart';
+import 'package:belog/features/local_library/domain/article_provenance_store.dart';
+import 'package:belog/features/local_library/domain/local_article_copy.dart';
 import 'package:belog/features/local_library/domain/local_article_export.dart';
 import 'package:belog/features/local_library/domain/local_article_import.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
@@ -24,5 +28,18 @@ void registerLocalLibraryModule(GetIt locator, AppDatabase database) {
     // container has both. This module is the `local` row of `sourceModules`,
     // which is what puts them in *both* launch shapes from one line here.
     ..registerLazySingleton<LocalArticleExporter>(() => LocalLibraryExporter())
-    ..registerLazySingleton<LocalArticleImporter>(() => LocalLibraryImporter());
+    ..registerLazySingleton<LocalArticleImporter>(() => LocalLibraryImporter())
+    // The records of articles copied out of another source, and the copier that
+    // writes one (ADR 0014). Both belong to the device half of the table for the
+    // same reason the library does: copying *into* the library needs no backend -
+    // the article arrives as a draft the reader of that source already resolved.
+    ..registerLazySingleton<ArticleProvenanceStore>(
+      () => SqliteArticleProvenanceStore(database),
+    )
+    ..registerLazySingleton<LocalArticleCopier>(
+      () => LocalLibraryCopier(
+        repository: locator<LocalArticleRepository>(),
+        provenance: locator<ArticleProvenanceStore>(),
+      ),
+    );
 }

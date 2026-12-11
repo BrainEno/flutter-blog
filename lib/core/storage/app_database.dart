@@ -102,7 +102,7 @@ class AppDatabase extends GeneratedDatabase {
   }
 
   @override
-  int get schemaVersion => 24;
+  int get schemaVersion => 25;
 
   @override
   Iterable<TableInfo<Table, Object?>> get allTables => const [];
@@ -176,6 +176,7 @@ class AppDatabase extends GeneratedDatabase {
       await _createScopedReadingHistory();
       await _createPublishQueue();
       await _createLocalArticles();
+      await _createArticleProvenance();
       await _stampUserVersion();
     }),
     onUpgrade: (m, from, to) => transaction(() async {
@@ -490,6 +491,13 @@ class AppDatabase extends GeneratedDatabase {
           await _createScopedReadingHistory();
         }
       }
+      if (from < 25) {
+        // v25 adds the records of cross-source copies (ADR 0014): which device
+        // row came from which article in which source. Pure addition - no
+        // existing table is touched, and no existing row needs a value, because
+        // nothing on the device was copied from anywhere before this existed.
+        await _createArticleProvenance();
+      }
       await _stampUserVersion();
     }),
   );
@@ -567,6 +575,37 @@ class AppDatabase extends GeneratedDatabase {
   /// crash between the two cannot lose the text. A delete removes the buffer and
   /// the row in the same transaction, which is what stops a deleted article from
   /// growing back out of its own buffer.
+  /// The records of articles copied out of another source (ADR 0014).
+  ///
+  /// `local_article_id` is the primary key and the origin triple is a unique
+  /// index, so the relation is one-to-one in both directions: a device row came
+  /// from at most one article, and an article in a given workspace has at most
+  /// one copy on this device. The second half of that is what makes "copy this"
+  /// idempotent - a second tap finds this row instead of making another one.
+  ///
+  /// No body text lives here. The copy is a row in `local_articles` like any
+  /// other; this table only says where it came from and what the source had
+  /// said at the time, which is everything a later copy needs to decide whether
+  /// refreshing could destroy an edit.
+  ///
+  /// `origin_namespace` is part of both keys because two Notion workspaces are
+  /// two sources sharing one API origin (ADR 0013): without it, a page id that
+  /// happened to appear in both would claim to be the same article.
+  Future<void> _createArticleProvenance() async {
+    await customStatement(
+      'CREATE TABLE IF NOT EXISTS article_provenance ('
+      'local_article_id TEXT PRIMARY KEY, origin_source TEXT NOT NULL, '
+      'origin_id TEXT NOT NULL, origin_namespace TEXT NOT NULL, '
+      'origin_title TEXT NOT NULL DEFAULT \'\', copied_at INTEGER NOT NULL, '
+      'origin_updated_at INTEGER NOT NULL, local_revision INTEGER NOT NULL '
+      'DEFAULT 0)',
+    );
+    await customStatement(
+      'CREATE UNIQUE INDEX article_provenance_origin '
+      'ON article_provenance(origin_namespace, origin_source, origin_id)',
+    );
+  }
+
   Future<void> _createLocalArticles() async {
     await customStatement(
       'CREATE TABLE IF NOT EXISTS local_articles ('
