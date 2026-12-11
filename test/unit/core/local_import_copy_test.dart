@@ -75,7 +75,7 @@ void main() {
     }
   });
 
-  test('the six reasons are six different sentences', () {
+  test('every reason gets its own sentence', () {
     // Each one has a different remedy - another file, a fresh export, a newer
     // app - so sharing a sentence would be the screen throwing that away.
     for (final l10n in [_zh, _en]) {

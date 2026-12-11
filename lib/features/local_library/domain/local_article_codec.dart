@@ -37,6 +37,12 @@ enum LocalArticleFormatIssue {
   /// Refused before it was read: no file of this size is one author's library
   /// export, and reading it into memory is the failure being prevented.
   tooLarge,
+
+  /// A Word document, recognized by the parts inside it rather than by its
+  /// extension. This build writes those files and cannot yet read them, so the
+  /// author is told which of the two directions is missing instead of being
+  /// shown a decode error for bytes that are not text at all.
+  wordDocument,
 }
 
 class LocalArticleFormatException implements Exception {
@@ -70,6 +76,10 @@ enum ConversionNoteCode {
 
   /// A front-matter key this app does not know was ignored.
   unknownKey,
+
+  /// An image referenced from the body was left out, because writing a file is
+  /// not a licence to fetch someone else's bytes.
+  mediaDropped,
 }
 
 class ConversionNote {
@@ -120,9 +130,11 @@ enum LocalArticleBackupChecksum {
 
 /// Conversions between [LocalArticle] and the four supported file formats.
 ///
-/// DOCX is intentionally absent: it is a zip of WordprocessingML and needs
-/// its own writer/reader with a loss report of its own (ADR 0001 P2). This
-/// codec does not pretend that a renamed file is a conversion.
+/// DOCX is deliberately not in this codec: it is a zip of WordprocessingML, so
+/// it needs its own writer and its own loss report, which live in
+/// `local_docx_document.dart` (ADR 0001 P2, ADR 0015). Keeping it out of a text
+/// codec is also how this file refuses to pretend a renamed file is a
+/// conversion.
 abstract final class LocalArticleCodec {
   static const String backupFormat = 'belog-local-library';
 

@@ -31,9 +31,11 @@ Future<void> _shareWithSystemSheet(List<XFile> files, String title) async {
 /// * failures **propagate** to the caller. Nothing is retried behind the
 ///   author's back, and what they are told is what the file system said.
 ///
-/// DOCX is not offered, and `LocalArticleCodec` says why: a WordprocessingML
-/// zip needs its own writer and its own loss report - renaming a Markdown file
-/// is not a conversion (ADR 0001 P2).
+/// DOCX is offered for **writing** and refused for reading: `LocalDocxDocument`
+/// builds a real OPC package with its own loss report, because renaming a
+/// Markdown file is not a conversion (ADR 0001 P2, ADR 0015). Reading one back
+/// needs the hardened archive reader `notion_zip.dart` already is, generalized
+/// out of Notion's policy, and that is its own slice.
 ///
 /// The pages hold the [LocalArticleExporter] port, not this class: the Local
 /// library has to work signed out and offline, so nothing here may reach a
@@ -88,7 +90,7 @@ class LocalLibraryExporter implements LocalArticleExporter {
     }
     await _removeStaleExports(directory);
     final path = '${directory.path}${Platform.pathSeparator}${file.fileName}';
-    await File(path).writeAsString(file.contents, flush: true);
+    await File(path).writeAsBytes(file.contents, flush: true);
     await _share([
       XFile(path, mimeType: localExportMimeType(file.fileName)),
     ], shareTitle);

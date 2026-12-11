@@ -1,6 +1,10 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:belog/core/config/app_limits.dart';
 import 'package:belog/features/local_library/domain/local_article_codec.dart';
 import 'package:belog/features/local_library/domain/local_article_import.dart';
+import 'package:belog/features/local_library/domain/local_docx_package.dart';
 import 'package:file_selector/file_selector.dart';
 
 /// The picker seam: ask for one file, or answer `null` when the author cancels.
@@ -9,8 +13,13 @@ typedef LocalBackupPicker = Future<XFile?> Function();
 /// The size seam, checked before the file's text exists anywhere.
 typedef LocalBackupSizer = Future<int> Function(XFile file);
 
-/// The read seam: turn the chosen file into text.
-typedef LocalBackupReader = Future<String> Function(XFile file);
+/// The read seam: hand over the chosen file's bytes.
+///
+/// Bytes rather than text, because the author is allowed to pick anything and a
+/// Word document is not decodable as text - the failure this seam's `String`
+/// signature used to produce, where picking a `.docx` ended in a decoder error
+/// instead of a sentence about the format.
+typedef LocalBackupReader = Future<Uint8List> Function(XFile file);
 
 /// Reads a backup file the author picked.
 ///
@@ -36,7 +45,7 @@ class LocalLibraryImporter implements LocalArticleImporter {
     LocalBackupReader? read,
   }) : _pick = pick ?? _openOneFile,
        _size = size ?? _lengthOf,
-       _read = read ?? _readAsText;
+       _read = read ?? _readAsBytes;
 
   final LocalBackupPicker _pick;
   final LocalBackupSizer _size;
@@ -54,7 +63,28 @@ class LocalLibraryImporter implements LocalArticleImporter {
         issue: LocalArticleFormatIssue.tooLarge,
       );
     }
-    return LocalArticleCodec.decodeBackup(await _read(file));
+    final bytes = await _read(file);
+    if (looksLikeLocalDocx(bytes)) {
+      // Recognized by what the container holds, not by the extension the author
+      // kept: this build writes Word files and cannot yet read one, and saying
+      // which half is missing beats a decode error about text.
+      throw LocalArticleFormatException(
+        'the chosen file is a Word document (an OPC package holding '
+        '\'word/document.xml\'), which this build writes but cannot read back',
+        issue: LocalArticleFormatIssue.wordDocument,
+      );
+    }
+    String text;
+    try {
+      text = utf8.decode(bytes);
+    } on FormatException {
+      // Not text, so not a backup either: `decodeBackup` reads JSON.
+      throw LocalArticleFormatException(
+        'the chosen file is not UTF-8 text, so it is not a Local backup',
+        issue: LocalArticleFormatIssue.notABackup,
+      );
+    }
+    return LocalArticleCodec.decodeBackup(text);
   }
 }
 
@@ -62,4 +92,4 @@ Future<XFile?> _openOneFile() async => openFile();
 
 Future<int> _lengthOf(XFile file) => file.length();
 
-Future<String> _readAsText(XFile file) => file.readAsString();
+Future<Uint8List> _readAsBytes(XFile file) => file.readAsBytes();

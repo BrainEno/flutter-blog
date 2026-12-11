@@ -1,7 +1,11 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:belog/core/config/app_limits.dart';
 import 'package:belog/features/local_library/data/local_library_import.dart';
 import 'package:belog/features/local_library/domain/local_article.dart';
 import 'package:belog/features/local_library/domain/local_article_codec.dart';
+import 'package:belog/features/local_library/domain/local_docx_document.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:file_selector/file_selector.dart';
 
@@ -22,10 +26,14 @@ LocalArticle _article({
 /// A file that exists only as answers from the three seams: no path is touched,
 /// so no disk is involved and a size can be whatever the test needs.
 class _FakeFile {
-  _FakeFile({this.bytes = 1024, this.text = '{}'});
+  _FakeFile({this.bytes = 1024, this.text = '{}', this.raw});
 
   int bytes;
   String text;
+
+  /// Set to hand the seam bytes that are not text at all - a Word file, or a
+  /// binary the author picked by mistake.
+  Uint8List? raw;
   int reads = 0;
   int sizes = 0;
 
@@ -39,7 +47,7 @@ class _FakeFile {
 
   LocalBackupReader get read => (file) async {
     reads++;
-    return text;
+    return raw ?? Uint8List.fromList(utf8.encode(text));
   };
 }
 
@@ -85,6 +93,56 @@ void main() {
       // not reach either of them.
       expect(file.sizes, 0);
       expect(file.reads, 0);
+    });
+
+    test('a Word file is refused by what it holds, not by its name', () async {
+      final written = buildLocalLibraryDocx([_article()], now: _t0);
+      final file = _FakeFile(bytes: written.bytes.length, raw: written.bytes);
+      await expectLater(
+        read(file),
+        throwsA(
+          predicate<LocalArticleFormatException>(
+            (error) => error.issue == LocalArticleFormatIssue.wordDocument,
+          ),
+        ),
+      );
+    });
+
+    test('a renamed Word file is still refused as a Word file', () async {
+      final written = buildLocalLibraryDocx([_article()], now: _t0);
+      final file = _FakeFile(bytes: written.bytes.length, raw: written.bytes);
+      await expectLater(
+        read(file),
+        throwsA(
+          predicate<LocalArticleFormatException>(
+            (error) => error.issue == LocalArticleFormatIssue.wordDocument,
+          ),
+        ),
+      );
+    });
+
+    test('bytes that are not text are refused as not a backup', () async {
+      final file = _FakeFile(
+        bytes: 8,
+        raw: Uint8List.fromList([
+          0xff,
+          0xfe,
+          0x00,
+          0x01,
+          0x02,
+          0x03,
+          0x04,
+          0x05,
+        ]),
+      );
+      await expectLater(
+        read(file),
+        throwsA(
+          predicate<LocalArticleFormatException>(
+            (error) => error.issue == LocalArticleFormatIssue.notABackup,
+          ),
+        ),
+      );
     });
 
     test('a valid backup arrives proved, and the file was read once', () async {

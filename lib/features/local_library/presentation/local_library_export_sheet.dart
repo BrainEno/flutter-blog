@@ -17,6 +17,7 @@ String localLibraryExportName(
   LocalLibraryExportFormat.backup => l10n.localExportBackupName,
   LocalLibraryExportFormat.markdown => l10n.localExportMarkdownName,
   LocalLibraryExportFormat.text => l10n.localExportTextName,
+  LocalLibraryExportFormat.docx => l10n.localExportDocxName,
 };
 
 /// What one format does not carry, said before the author picks it.
@@ -27,6 +28,7 @@ String localLibraryExportShape(
   LocalLibraryExportFormat.backup => l10n.localExportBackupShape,
   LocalLibraryExportFormat.markdown => l10n.localExportMarkdownShape,
   LocalLibraryExportFormat.text => l10n.localExportTextShape,
+  LocalLibraryExportFormat.docx => l10n.localExportDocxShape,
 };
 
 /// A loss the written file reported, in the author's language.
@@ -40,6 +42,7 @@ String? localLibraryExportNote(
 ) => switch (code) {
   ConversionNoteCode.metadataDropped => l10n.localExportNoteMetadataDropped,
   ConversionNoteCode.formatFlattened => l10n.localExportNoteFormatFlattened,
+  ConversionNoteCode.mediaDropped => l10n.localExportNoteMediaDropped,
   // The two below come from *reading* a Markdown or text file. The importer
   // that exists reads backups, whose codec reports no notes at all, so there
   // is still no screen for these; the switch stays exhaustive so the day that
