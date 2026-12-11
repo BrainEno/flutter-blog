@@ -7,6 +7,7 @@ import 'package:belog/features/blog/data/datasources/sqlite_blog_cache.dart';
 import 'package:belog/features/blog/data/datasources/sqlite_reading_history_store.dart';
 import 'package:belog/features/blog/data/models/blog_model.dart';
 import 'package:belog/features/blog/domain/entities/article_revision.dart';
+import 'package:belog/features/blog/domain/entities/reading_audience.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
@@ -14,6 +15,12 @@ import 'package:sqlite3/sqlite3.dart' as sqlite;
 final _one = 'https://one.example.invalid/v1';
 final _two = 'https://two.example.invalid/v1';
 final _revision = ArticleRevision.parse('9223372036854775807')!;
+
+/// The audience of the account with [userId].
+///
+/// The rows are filed per audience now, and the account is one of the two
+/// audiences the device keeps.
+ReadingAudience _account(String userId) => ReadingAudience.account(userId);
 
 BlogModel _blog(String id, {String title = 'title'}) => BlogModel(
   id: id,
@@ -70,22 +77,28 @@ void main() {
       final historyA = SqliteReadingHistoryStore(db, namespace: () => _one);
       final historyB = SqliteReadingHistoryStore(db, namespace: () => _two);
       await historyA.record(
-        userId: 'u',
+        audience: _account('u'),
         blog: _blog('same', title: 'one'),
       );
       await historyB.record(
-        userId: 'u',
+        audience: _account('u'),
         blog: _blog('same', title: 'two'),
       );
       await historyA.record(
-        userId: 'v',
+        audience: _account('v'),
         blog: _blog('same', title: 'other account'),
       );
-      await historyA.remove(userId: 'u', blogId: 'same');
-      expect(await historyA.list(userId: 'u'), isEmpty);
-      expect((await historyB.list(userId: 'u')).single.title, 'two');
-      await historyA.clear(userId: 'v');
-      expect((await historyB.list(userId: 'u')).single.title, 'two');
+      await historyA.remove(audience: _account('u'), blogId: 'same');
+      expect(await historyA.list(audience: _account('u')), isEmpty);
+      expect(
+        (await historyB.list(audience: _account('u'))).single.title,
+        'two',
+      );
+      await historyA.clear(audience: _account('v'));
+      expect(
+        (await historyB.list(audience: _account('u'))).single.title,
+        'two',
+      );
     },
   );
 
@@ -197,7 +210,7 @@ void main() {
       raw.close();
       db = AppDatabase(NativeDatabase(file));
       final history = SqliteReadingHistoryStore(db, namespace: () => _one);
-      expect(await history.list(userId: 'user'), isEmpty);
+      expect(await history.list(audience: _account('user')), isEmpty);
       expect(
         await SqliteBlogCache(db, namespace: _one).loadBlogById('old'),
         isNull,
@@ -219,7 +232,7 @@ void main() {
             .read<String>('title'),
         'private history',
       );
-      await history.clear(userId: 'user');
+      await history.clear(audience: _account('user'));
       await db.close();
       db = AppDatabase(NativeDatabase(file));
       expect(
@@ -233,10 +246,16 @@ void main() {
       );
       final maintenance = SqliteReadingHistoryStore(db, namespace: () => _one);
       expect(await maintenance.hasUnattributedHistory(), isTrue);
-      await maintenance.record(userId: 'user', blog: _blog('current'));
+      await maintenance.record(
+        audience: _account('user'),
+        blog: _blog('current'),
+      );
       await maintenance.clearUnattributedHistory();
       expect(await maintenance.hasUnattributedHistory(), isFalse);
-      expect((await maintenance.list(userId: 'user')).single.blogId, 'current');
+      expect(
+        (await maintenance.list(audience: _account('user'))).single.blogId,
+        'current',
+      );
       await db.close();
     },
   );

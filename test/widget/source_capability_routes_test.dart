@@ -136,10 +136,7 @@ void main() {
     await harness.pump(tester, locale: const Locale('en'));
 
     expect(find.text('Not available'), findsOneWidget);
-    expect(
-      find.text('Search — not available in this source.'),
-      findsOneWidget,
-    );
+    expect(find.text('Search — not available in this source.'), findsOneWidget);
   });
 
   testWidgets('the reader itself is always there', (tester) async {
