@@ -68,7 +68,7 @@ class _History implements ReadingHistoryStore {
     required double progress,
     ContentSourceId source = ContentSourceId.nowave,
   }) async {
-    final entries = progress[audience.key];
+    final entries = this.progress[audience.key];
     if (entries != null) entries[_ref(blogId, source)] = progress;
   }
 
