@@ -1,6 +1,6 @@
 # 多来源、本地优先：程序评估与分期计划
 
-> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-09 @ d85f68ba
+> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-10 @ 0c235b99
 
 本页回答一个问题：**「把本 App 升级成支持 no-wave / Notion / 本地三种独立内容源的统一
 写作客户端」这件事，在当前代码里到底缺什么、什么已经在了、什么必须 owner 先决定**。
@@ -25,7 +25,7 @@
 | Markdown 原生编辑 | 已成立 | `lib/features/blog/domain/authoring/article_markdown.dart` 与自研渲染器（`pubspec.yaml` 注释说明了为什么不用第三方 markdown widget） |
 | 正文的无损转换边界 | 已成立，且方向正确 | `lib/features/blog/domain/entities/article_document.dart` + `Blog.editableBody`：**只有**「解析回去得到完全相同的 block 列表」才允许旧编辑器改；否则明确「不可编辑」而不是猜 |
 | 「内容源」这个概念 | **地基已有**（12-01），**第二个远端源的读路径已落地**（12-09） | `lib/core/content_source/`：`ContentSourceId`（稳定 wire name）、`ContentSourceCapabilities`、`ContentSource.namespace`，以及由组合根派生的 `ContentSourceRegistry`（ADR 0009）。仍**不完整**：能力位只有 no-wave 那一套在读，`BlogRepository` 现在有两个实现但只装配了一个，UI 入口未按能力渲染 |
-| Notion 作为运行时内容源 | **读路径已存在，装配未做**（12-09，issue #458） | 源模型（`ContentSourceId.notion`、`notionNamespaceFor`、只读能力）、客户端（`lib/core/notion/notion_client.dart`）、令牌安全存储、属性映射、blocks→Markdown、只读仓储（`NotionBlogRepository`）都已落地。**还没有**：DI 装配、切换目标、设置页，所以 App 里看不到这个源 |
+| Notion 作为运行时内容源 | **装配已落地**（12-10，issue #458） | 读路径（源模型、客户端、令牌安全存储、属性映射、blocks→Markdown、只读仓储）在 12-09 落地；12-10 补上装配：目标由「来源 + 身份」组成（`ContentSourceTarget`）、多来源注册表与活动目标、`notion` 作用域（`lib/di/notion_scope.dart`）、令牌校验与 data source 设置页（`lib/features/user/presentation/pages/notion_source_page.dart`）、换源服务与启动恢复。**还没有**：Notion 写入、OAuth 授权流程、真实工作区实测 |
 | Notion OAuth / token 存储 | **存储已有，授权流程没有** | `NotionCredentialStore` 用 `flutter_secure_storage`（key `notion_token_v1`）；OAuth 授权流程需要 owner 提供 integration 的 client id 与 redirect URI，仍不存在 |
 | DOCX 导入/导出 | 不存在 | 全仓库无 docx 读写代码，也无相关依赖；导出走 JSON/Markdown/TXT，见 `docs/local-library-export.md` |
 | 跨源迁移/发布（Local→no-wave 等） | 不存在 | 发布队列只做「本地草稿 → 当前 no-wave 后端」，且带幂等键（`docs/publish-queue.md`） |

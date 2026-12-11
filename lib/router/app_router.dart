@@ -54,6 +54,7 @@ import 'package:belog/features/messages/presentation/pages/message_thread_page.d
 import 'package:belog/features/notifications/presentation/pages/notification_inbox_page.dart';
 import 'package:belog/features/user/presentation/bloc/user_edit/user_edit_bloc.dart';
 import 'package:belog/features/user/presentation/pages/backend_switch_page.dart';
+import 'package:belog/features/user/presentation/pages/notion_source_page.dart';
 import 'package:belog/features/user/domain/entities/author_relationship.dart';
 import 'package:belog/features/user/domain/usecases/author.dart';
 import 'package:belog/features/user/domain/usecases/browse_authors.dart';
@@ -214,6 +215,15 @@ AppRouterHandle createAppRouter({
         path: RoutePaths.backendSwitch,
         parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => const BackendSwitchPage(),
+      ),
+      // The Notion source's settings. Public for the same reason the
+      // backend switch is: a workspace has no account of its own, and a
+      // reader who has not signed in to the backend still has to be able to
+      // point the app at their workspace.
+      GoRoute(
+        path: RoutePaths.notionSource,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const NotionSourcePage(),
       ),
       // Public on purpose: the diagnostics report is exactly what a user
       // needs when signing in fails, and `/profile/about` sits behind the

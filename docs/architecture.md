@@ -1,6 +1,6 @@
 # 架构与约定
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-09 @ d85f68ba
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-10 @ 0c235b99
 
 > 从根 README 移出（#298）。依赖注入按功能拆在 `lib/di/`（#304），组合根是
 > `lib/init_dependencies.dart`。
@@ -42,12 +42,27 @@ lib/
   检查这条规则。
 - **数据流向**：UI → Bloc → Usecase → Repository（`Either<Failure, T>`）→
   Datasource。Repository 是唯一把异常翻译成 `Failure` 的地方。
+- **认证意图只有一个闸门**（`lib/features/auth/domain/auth_intent_gate.dart`）：
+  登录、注册、退出各自领一个单调递增的 intent，容器里只有一份（数据层、bloc 与
+  账号安全的仓储都从容器取同一个实例）。数据层在采纳会话前后校验，bloc 用同一个
+  id 决定要不要改写 UI 与缓存。**账号绑定的写**（改密码、改邮箱、请求验证邮件）
+  只**观察**这个闸门，不自己领：改密码不决定谁在登录，自己领一个反而会把在途的
+  登录取消掉；观察到已经有更新的 intent 出现就拒绝这次写入——那一刻会话代次还没
+  变，光靠代次拦不住。密码找回是匿名流程（一次性令牌就是凭据，不带会话），没有
+  会话可拦，因此不接这个闸门。
 - **文章后端与 Notion bundle**：文章列表、详情、互动与发布仍由 no-wave `apps/api`
   提供。编辑器已支持用户主动导入或导出经 no-wave 后端处理的 Notion bundle；这不会
-  直连 Notion API、读取 Notion 数据库或把 token 写入 App。把 Notion 数据库作为第二个
-  运行时文章内容源仍处于评估阶段，所需抽象、风险与分期见
-  [Notion 内容源评估](notion-content-source-assessment.md)，现有 no-wave 行为
-  不受影响。
+  直连 Notion API、读取 Notion 数据库或把 token 写入 App。
+- **Notion 作为第二个运行时内容源**：读路径与装配都已落地，读者可以在设置里填一个
+  Notion 集成令牌与一个 data source id，把 App 指向那个工作区。工作区是**只读**的：
+  列表、详情与搜索做得到，其余读写方法回答 `source.unsupported`。工作区有自己的
+  GetIt 作用域（`lib/di/notion_scope.dart`），压在远端作用域**之上**——GetIt 从最内层
+  往外解析，压在上面的赢，关掉它后端的注册连同会话原样回来。**换源不是登出**：
+  两台服务器、两份凭据，读者指着工作区看文章时仍然登录着后端。令牌只进平台安全存储，
+  data source id 与活动目标进 app 自己的 metadata，都不进包、不进日志。所需抽象、风险
+  与分期见 [Notion 内容源评估](notion-content-source-assessment.md)、
+  [ADR-0013](adr/0013-runtime-content-source-switch-with-a-target.md) 与
+  [多来源程序评估](multi-source-program.md)。
 - **分层方向**：依赖只能从 feature 指向 `lib/core`，不能反向；`lib/core/storage`
   不得导入 Flutter UI 类型。规则由 `tool/ci/check_core_dependencies.py` 在 CI 中
   强制（`--root` 可对任意目录跑，unittest 也在真实仓库上验证）。
@@ -83,7 +98,9 @@ lib/
   账号与文章隔离；旧版无归属草稿保留但不自动展示或分配，导出与降级限制见
   [旧草稿说明](unclaimed-drafts.md)。阅读历史按后端、账号与文章去重
   （`reading_history` 的主键含 `backend` 与 `source`），它本身是设备本地的，
-  但换后端后新后端名下看不到旧后端写的行；退出时尽力清理。
+  但换后端后新后端名下看不到旧后端写的行；退出时尽力清理。它归属的命名空间
+  跟着**当前活动的来源**走：把 App 指向一个 Notion 工作区后，读进度记在该工作区
+  自己的 `notion:<data source id>` 命名空间下，两个工作区不会共用一把键。
   离线资料按后端和账号隔离；旧版没有归属信息的资料缓存保留但不再展示，
   联网后重新获取。存储失败、已在途写入或系统备份可能使退出清理不完整，
   不承诺物理擦除。
@@ -281,9 +298,14 @@ cubit 各写了一套账号切换守卫。这些都不是不知道约定，而�
 | 文章页路径段 | `kNowaveArticlePathSegment` | `lib/core/content_source/public_article_link.dart` | 公开网页应用放文章页的路径段。 |
 | 本机命名空间 | `localSourceNamespace` | `lib/core/content_source/content_source.dart` | 本机库的行所归属的命名空间；固定值，不随 origin 变化。 |
 | 来源作用域 | `ContentSourceScope` | `lib/core/content_source/content_source_scope.dart` | 把一个来源包在子树外，让 widget 问「我能做什么」而不点名来源。 |
+| 来源切换拒绝 | `SourceSwitchRefusal` | `lib/core/content_source/source_switch_service.dart` | 目标没配置好时抛出的拒绝，带稳定 code 而不是句子；界面按 code 给出本地化文案。 |
+| 来源切换服务 | `SourceSwitchService` | `lib/core/content_source/source_switch_service.dart` | 在两个内容源之间切换：换源不是登出，no-wave 会话保持不变；一次只允许一次切换。 |
+| 来源切换结果 | `SourceSwitchOutcome` | `lib/core/content_source/source_switch_service.dart` | 一次来源切换的结果；除 switched 外都表示「什么都没变」。 |
 | 来源描述 | `ContentSource` | `lib/core/content_source/content_source.dart` | 一个来源的完整描述：命名空间、能力、origin、公开链接与探活路径。 |
 | 来源注册表 | `ContentSourceRegistry` | `lib/core/content_source/content_source_registry.dart` | 本次启动有哪些来源的唯一答案；远端条目由 `replaceRemoteOrigin` 替换，来源行与存储层因此不会各说各话。 |
 | 来源状态行 | `ContentSourceStatus` | `lib/core/content_source/content_source_status.dart` | 屏幕上的「内容存在哪里」：哪个来源、有没有远端、远端是谁；只认命名空间，不做可达性判断。 |
+| 来源目标 | `ContentSourceTarget` | `lib/core/content_source/content_source.dart` | 「哪个来源 + 哪一个」的组合：no-wave 用 origin，Notion 用 data source id；命名空间由它派生，持久化时只写它不含凭据。 |
+| 来源目标存储 | `ContentSourceTargetStore` | `lib/core/content_source/content_source_target_store.dart` | 把「当前读哪个来源」写进 AppDatabase.metadata；只有目标，没有令牌，所以备份里没有凭据。 |
 | 来源线名解析 | `contentSourceIdFromWire` | `lib/core/content_source/content_source.dart` | 把线上字符串解析成 `ContentSourceId`；未知名字返回 null，不静默落成第一个枚举值。 |
 | 来源能力声明 | `ContentSourceCapabilities` | `lib/core/content_source/content_source.dart` | 一个来源「能做什么」的声明；UI 按能力渲染，不按来源分支。未被读取的位由守卫测试拦住。 |
 | 深链 host 段 | `kNowaveDeepLinkHost` | `lib/core/content_source/public_article_link.dart` | 自定义 scheme 形式的 host 段：`nowave://article/<id>`。 |

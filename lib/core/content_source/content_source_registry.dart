@@ -1,6 +1,6 @@
 import 'package:belog/core/content_source/content_source.dart';
 
-/// The sources this launch can use, and what each one can do.
+/// The sources this launch can use, and which one it is talking to.
 ///
 /// This is the layer the app was missing: `StartupMode` answered "was an
 /// `API_BASE_URL` compiled in", and every consumer then re-derived what it
@@ -13,45 +13,52 @@ import 'package:belog/core/content_source/content_source.dart';
 /// It is derived, never configured: [forLaunch] takes the parsed API origin and
 /// the rest follows, so the registry and the storage layer cannot disagree about
 /// which namespaces exist.
+///
+/// **Several sources, one of them active.** A launch can hold more than one
+/// remote source - the no-wave backend and a Notion workspace both answer
+/// "where does this app read from" - and only one of them is the one the app
+/// is reading *now*. That is what [activeTarget] names, and it is a target
+/// (a source *and* an identity inside it) rather than an origin, because an
+/// origin cannot tell two Notion workspaces apart.
 class ContentSourceRegistry {
-  ContentSourceRegistry({required List<ContentSource> sources})
-    : _remote = _remoteOf(sources),
-      _device = List<ContentSource>.unmodifiable(
-        sources.where((source) => !source.isRemote),
-      );
-
-  /// The one remote source this launch talks to, or null for a launch
-  /// without a backend.
-  ///
-  /// This is the one part of the registry that moves during a launch. A
-  /// runtime backend switch (ADR 0012) changes what the app talks to, and
-  /// the remote entry has to change with it: the namespace the source line
-  /// prints is the namespace the new stores write under, and the
-  /// capabilities the routes read have to come from the same derivation
-  /// that built the first entry.
-  ///
-  /// It is a field rather than a constant so the replacement is one explicit
-  /// call ([replaceRemoteOrigin]) instead of a second registry instance
-  /// replacing the first one in the container - two instances would be two
-  /// answers to "which sources does this launch have", and only one of them
-  /// would be the one the container hands out.
-  ContentSource? _remote;
-
-  /// The device sources, in a stable order.
-  ///
-  /// They never move: the Local library holds the same rows whichever
-  /// backend the app talks to, and the launch's own storage does not belong
-  /// to an origin.
-  final List<ContentSource> _device;
+  ContentSourceRegistry({
+    required List<ContentSource> sources,
+    ContentSourceTarget? activeTarget,
+  }) : _sources = List<ContentSource>.unmodifiable(sources),
+       _activeTarget = activeTarget;
 
   /// The sources present on this launch, in a stable order.
+  ///
+  /// The servers come first and the device library comes last: the order
+  /// is the order the sources were wired in, and a source that is
+  /// reconfigured keeps the place it had. The device library is the fallback
+  /// the app falls back to, not a peer of the servers it reads from.
   ///
   /// Local is always listed - a launch that got as far as building its
   /// container has an open database, and if it had not, startup would have
   /// failed with the storage error instead. `AppDatabase.openForLaunch` is what
   /// upholds that, and `docs/sqlite-storage.md` records why the boot path
   /// probes rather than defers.
-  List<ContentSource> get sources => [?_remote, ..._device];
+  List<ContentSource> get sources => _sources;
+
+  /// Every source this launch holds, in a stable order.
+  ///
+  /// A launch can hold two remote sources at once: the no-wave backend stays
+  /// wired while the reader reads a Notion workspace, because switching to
+  /// Notion must not sign the reader out of the backend (ADR 0012's rule,
+  /// applied to a second source). The *active* one is [activeSource]; the
+  /// other one is still there, still signed in, and still holding its rows.
+  List<ContentSource> _sources;
+
+  /// Which source the app is talking to, and which one of it.
+  ///
+  /// Null when the launch has not decided - a registry that was built
+  /// without a target answers [activeSource] by falling back to the first
+  /// remote source, and then to the first source of all.
+  ContentSourceTarget? _activeTarget;
+
+  /// The target the app is talking to, or null when it has not decided.
+  ContentSourceTarget? get activeTarget => _activeTarget;
 
   /// The remote source of [sources], or null when there is none.
   static ContentSource? _remoteOf(List<ContentSource> sources) {
@@ -67,8 +74,7 @@ class ContentSourceRegistry {
   /// second construction of the same facts - and so a test can name the
   /// registry it is wiring without inventing an origin.
   static const ContentSource localSource = ContentSource(
-    id: ContentSourceId.local,
-    namespace: localSourceNamespace,
+    target: ContentSourceTarget.local,
     capabilities: ContentSourceCapabilities.none,
   );
 
@@ -79,8 +85,8 @@ class ContentSourceRegistry {
   ///
   /// A shared value, so a test can name the shape it is wiring without
   /// inventing an origin. A *launch* builds its own registry through
-  /// [forLaunch] instead of taking this one, because a registry's remote
-  /// entry can be replaced (ADR 0012) and a shared value must not be one
+  /// [forLaunch] instead of taking this one, because a registry's active
+  /// target can be replaced and a shared value must not be one
   /// launch's switch away from changing under another.
   static final ContentSourceRegistry localOnlyLaunch = ContentSourceRegistry(
     sources: [localSource],
@@ -106,15 +112,20 @@ class ContentSourceRegistry {
     const local = localSource;
     if (apiOrigin == null) {
       // A fresh value, not the shared [localOnlyLaunch]: this registry's
-      // remote entry can be replaced, and a shared one would let one
+      // active target can be replaced, and a shared one would let one
       // launch's switch change another's.
       return ContentSourceRegistry(sources: [local]);
     }
+    final nowave = nowaveContentSource(
+      apiOrigin: apiOrigin,
+      webBaseUrl: webBaseUrl,
+    );
     return ContentSourceRegistry(
-      sources: [
-        nowaveContentSource(apiOrigin: apiOrigin, webBaseUrl: webBaseUrl),
-        local,
-      ],
+      sources: [nowave, local],
+      // The launch starts on the backend it was built for: the target is
+      // named from the start, so "which source is active" has one answer
+      // rather than "the first remote one, unless something changed".
+      activeTarget: nowave.target,
     );
   }
 
@@ -132,16 +143,94 @@ class ContentSourceRegistry {
   /// [webBaseUrl] is the origin that serves the source's public article
   /// pages. It is a separate deployment from the API origin, so it is passed
   /// in rather than taken from the entry being replaced.
+  ///
+  /// The *other* remote sources do not move either: a Notion workspace stays
+  /// wired while the backend behind it changes, which is the whole point of
+  /// keeping the sources apart.
   void replaceRemoteOrigin({required Uri apiOrigin, Uri? webBaseUrl}) {
-    _remote = nowaveContentSource(apiOrigin: apiOrigin, webBaseUrl: webBaseUrl);
+    final replacement = nowaveContentSource(
+      apiOrigin: apiOrigin,
+      webBaseUrl: webBaseUrl,
+    );
+    _replace(replacement);
+    // The active target follows the origin it names: after the switch the
+    // app is on the new backend, and a target that still named the old one
+    // would point at a source this registry no longer holds.
+    final active = _activeTarget;
+    if (active != null && active.sourceId == ContentSourceId.nowave) {
+      _activeTarget = replacement.target;
+    }
+  }
+
+  /// Adds a source, or replaces the one with the same id.
+  ///
+  /// The Notion source arrives this way: the reader points the app at a
+  /// workspace, and the workspace becomes a source this launch holds. A
+  /// second source with the same id replaces the first - a workspace that is
+  /// reconfigured is the same source with a new data source, not two
+  /// sources.
+  void addSource(ContentSource source) => _replace(source);
+
+  /// Replaces the entry with the same id, or adds one where there is none.
+  ///
+  /// **A replacement keeps its place.** The source being replaced is the
+  /// same source, only reconfigured - a workspace that now reads a different
+  /// data source, or a backend that now answers on a different origin - so
+  /// the list it sits in does not change shape, and the order the screen
+  /// prints is the order the sources were wired in.
+  ///
+  /// **A new source joins the remote group, in front of the device
+  /// sources.** The Local library is not a peer of the servers the app reads
+  /// from: it is the fallback it falls back to, and it is always listed
+  /// last. So a launch that wired the backend and then pointed itself at a
+  /// workspace lists `nowave`, `notion`, `local` - not `nowave`, `local`,
+  /// `notion`, which would put the device library in the middle of the
+  /// servers.
+  void _replace(ContentSource source) {
+    final next = <ContentSource>[];
+    var replaced = false;
+    for (final existing in _sources) {
+      if (existing.id == source.id) {
+        next.add(source);
+        replaced = true;
+        continue;
+      }
+      next.add(existing);
+    }
+    if (!replaced) {
+      // The device source is the boundary the new source goes in front of.
+      final device = next.indexWhere((existing) => existing.isDevice);
+      if (device < 0) {
+        next.add(source);
+      } else {
+        next.insert(device, source);
+      }
+    }
+    _sources = List<ContentSource>.unmodifiable(next);
+  }
+
+  /// Points the launch at [target].
+  ///
+  /// The target has to name a source this registry holds: activating a
+  /// source that is not there would leave the app reading from one place
+  /// while believing it reads from another, and the two answers would reach
+  /// the screen separately.
+  void activate(ContentSourceTarget target) {
+    if (sourceForTarget(target) == null) {
+      throw StateError(
+        'cannot activate ${target.wireName}: this launch does not hold that '
+        'source.',
+      );
+    }
+    _activeTarget = target;
   }
 
   /// Whether this launch can use [id].
   ///
   /// The question the assembly asks: a source's modules exist because the
   /// source does, and nothing else (P0-2's second half). Written as `source(id)
-  /// != null` rather than a parallel field, so the answer cannot drift from the
-  /// list it is derived from.
+  /// != null` rather than a parallel field, so the answer cannot drift from
+  /// the list it is derived from.
   bool isActivated(ContentSourceId id) => source(id) != null;
 
   /// The source with [id], or `null` when this launch cannot use it.
@@ -151,24 +240,36 @@ class ContentSourceRegistry {
   /// different states, and conflating them is how a button that always fails
   /// gets shipped.
   ContentSource? source(ContentSourceId id) {
-    for (final source in sources) {
+    for (final source in _sources) {
       if (source.id == id) return source;
+    }
+    return null;
+  }
+
+  /// The source [target] names, or null when this launch does not hold it.
+  ContentSource? sourceForTarget(ContentSourceTarget target) {
+    for (final source in _sources) {
+      if (source.target == target) return source;
     }
     return null;
   }
 
   /// The source this launch is talking to.
   ///
-  /// The remote one when the launch has one, the device one otherwise: a
-  /// launch without a backend can only read its own rows. This is the source
-  /// the app-level entry points (the search tab, the profile) belong to; a
-  /// screen showing one article's content asks that article's source
-  /// instead.
+  /// The one the active target names. A registry that has not decided yet
+  /// answers with the first remote source, and a launch without one answers
+  /// with the first source of all: this is the source the app-level entry
+  /// points (the search tab, the profile) belong to; a screen showing one
+  /// article's content asks that article's source instead.
   ContentSource get activeSource {
-    for (final source in sources) {
-      if (source.isRemote) return source;
+    final target = _activeTarget;
+    if (target != null) {
+      final source = sourceForTarget(target);
+      if (source != null) return source;
     }
-    return sources.first;
+    final remote = _remoteOf(_sources);
+    if (remote != null) return remote;
+    return _sources.first;
   }
 
   /// What [id] can do, or nothing at all when this launch cannot use it.

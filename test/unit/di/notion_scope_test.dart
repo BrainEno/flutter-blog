@@ -1,0 +1,106 @@
+import 'package:belog/core/content_source/content_source.dart';
+import 'package:belog/core/content_source/content_source_registry.dart';
+import 'package:belog/core/notion/notion_credential_store.dart';
+import 'package:belog/di/notion_scope.dart';
+import 'package:belog/di/scope_names.dart';
+import 'package:belog/features/blog/data/repositories/notion_blog_repository.dart';
+import 'package:belog/features/blog/domain/repositories/blog_repository.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get_it/get_it.dart';
+import 'package:mocktail/mocktail.dart';
+
+class _MockSecureStorage extends Mock implements FlutterSecureStorage {}
+
+class _MockBlogRepository extends Mock implements BlogRepository {}
+
+/// The Notion scope: one workspace's registrations, on top of the backend's.
+///
+/// The mechanism is GetIt's: a scope pushed last is the one whose
+/// registrations win, and closing it brings the ones underneath back. That
+/// is the whole reason a source switch does not have to sign the reader out
+/// of the backend - the backend's registrations are still there, underneath,
+/// with their session.
+void main() {
+  late GetIt locator;
+  late ContentSourceRegistry registry;
+  late NotionCredentialStore credentials;
+  late _MockBlogRepository backendRepository;
+
+  setUp(() {
+    locator = GetIt.asNewInstance();
+    registry = ContentSourceRegistry.forLaunch(
+      apiOrigin: Uri.parse('https://api.example.com'),
+    );
+    final storage = _MockSecureStorage();
+    when(
+      () => storage.read(key: any(named: 'key')),
+    ).thenAnswer((_) async => null);
+    credentials = NotionCredentialStore(storage: storage);
+    backendRepository = _MockBlogRepository();
+    // The remote scope, which is what the workspace scope has to sit on.
+    // The backend's own repository is registered in it, the way the remote
+    // module registers it.
+    locator.pushNewScope(scopeName: kRemoteScopeName);
+    locator.registerFactory<BlogRepository>(() => backendRepository);
+  });
+
+  tearDown(() async => locator.reset());
+
+  void openWorkspace({String dataSourceId = 'ds-1'}) {
+    openNotionScope(
+      locator: locator,
+      registry: registry,
+      dataSourceId: dataSourceId,
+      credentialStore: credentials,
+    );
+  }
+
+  test('the scope holds the workspace source', () async {
+    openWorkspace();
+
+    expect(locator.hasScope(kNotionScopeName), isTrue);
+    final source = registry.source(ContentSourceId.notion);
+    expect(source, isNotNull);
+    expect(source!.namespace, 'notion:ds-1');
+  });
+
+  test('the workspace registrations win over the ones underneath', () async {
+    // Before: the backend's own repository.
+    expect(locator<BlogRepository>(), same(backendRepository));
+
+    openWorkspace();
+
+    expect(locator<BlogRepository>(), isA<NotionBlogRepository>());
+  });
+
+  test('closing the scope brings the backend back', () async {
+    openWorkspace();
+    expect(locator<BlogRepository>(), isA<NotionBlogRepository>());
+
+    await dropNotionScope(locator);
+
+    expect(locator.hasScope(kNotionScopeName), isFalse);
+    // The backend's registrations were never touched: they are still there,
+    // with their session, under the workspace that was.
+    expect(locator<BlogRepository>(), same(backendRepository));
+  });
+
+  test('a second workspace scope is refused', () async {
+    openWorkspace();
+
+    expect(openWorkspace, throwsA(isA<StateError>()));
+  });
+
+  test('the scope has to sit on top of the remote scope', () async {
+    // The order is a contract, not a detail: a workspace scope underneath
+    // the remote scope would be shadowed by the backend's registrations.
+    await locator.dropScope(kRemoteScopeName);
+
+    expect(openWorkspace, throwsA(isA<StateError>()));
+  });
+
+  test('closing a scope that is not there is not an error', () async {
+    await expectLater(dropNotionScope(locator), completes);
+  });
+}

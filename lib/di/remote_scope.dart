@@ -12,10 +12,12 @@ import 'package:belog/di/content_source_modules.dart';
 import 'package:belog/di/dependency_context.dart';
 import 'package:belog/di/remote_layer.dart';
 import 'package:belog/di/safe_dispose.dart';
+import 'package:belog/di/scope_names.dart';
 import 'package:get_it/get_it.dart';
 
-/// The name of the disposable scope that holds one origin's remote layer.
-const String kRemoteScopeName = 'remote';
+import 'notion_scope.dart';
+
+export 'scope_names.dart' show kRemoteScopeName;
 
 /// Opens the remote scope for [apiOrigin]: the layer, and the scope around it.
 ///
@@ -138,14 +140,21 @@ Future<void> registerRemoteScope({
           // already left.
           previousOrigin: registry.source(ContentSourceId.nowave)?.origin,
           drop: () => dropRemoteScope(locator),
-          build: (next) => openRemoteScope(
-            locator: locator,
-            apiOrigin: next,
-            database: database,
-            documentsDirectory: documentsDirectory,
-            registry: registry,
-            webBaseUrl: webBaseUrl,
-          ),
+          build: (next) async {
+            await openRemoteScope(
+              locator: locator,
+              apiOrigin: next,
+              database: database,
+              documentsDirectory: documentsDirectory,
+              registry: registry,
+              webBaseUrl: webBaseUrl,
+            );
+            // The workspace scope went with the old remote scope, because it
+            // sits on top of it. It is opened again here, on top of the new
+            // one, so the container agrees with the registry about which
+            // source the app is reading.
+            await restoreWorkspaceScope(locator);
+          },
         ),
       );
     },
@@ -165,10 +174,19 @@ Future<void> registerRemoteScope({
 /// are filed under the namespace of the origin that wrote them, so the file
 /// does not have to be reopened to change which rows are visible.
 ///
+/// The workspace scope goes **first**, and that is not tidiness. GetIt keeps
+/// its scopes in a stack and resolves a type from the innermost one
+/// outwards, so the scope pushed last wins. A workspace scope left
+/// underneath a rebuilt remote scope would be shadowed by the backend's own
+/// registrations: the app would read the backend while the registry still
+/// said it was reading a workspace. Dropping it together with the scope it
+/// sits on keeps the order the two of them need.
+///
 /// A scope that is not there is not an error: a launch without a backend has
 /// no remote scope, and a rollback that has already dropped it must not
 /// fail on the second drop.
 Future<void> dropRemoteScope(GetIt locator) async {
+  await dropNotionScope(locator);
   if (!locator.hasScope(kRemoteScopeName)) return;
   await locator.dropScope(kRemoteScopeName);
 }

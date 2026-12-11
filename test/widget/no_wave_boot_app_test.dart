@@ -5,6 +5,7 @@ import 'package:belog/boot/no_wave_splash_screen.dart';
 import 'package:belog/boot/startup_failure_app.dart';
 import 'package:belog/boot/startup_failure_cause.dart';
 import 'package:belog/di/api_base_url_setting.dart';
+import 'package:belog/di/backend_switch.dart';
 import 'package:belog/core/theme/app_palette.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,7 +20,20 @@ Widget _stubApp() => MaterialApp(
 );
 
 void main() {
-  setUp(NoWaveSplashScreen.resetForTest);
+  setUp(() {
+    NoWaveSplashScreen.resetForTest();
+    containerStatus.value = const ContainerStatus(
+      generation: 0,
+      rebuilding: false,
+    );
+  });
+
+  tearDown(() {
+    containerStatus.value = const ContainerStatus(
+      generation: 0,
+      rebuilding: false,
+    );
+  });
 
   testWidgets('the curtain is up before boot reports, and the app is not', (
     tester,
@@ -166,6 +180,66 @@ void main() {
       scheme.primary,
       AppPalette.orange,
       reason: 'the old purple seed is what this screen is being rescued from',
+    );
+  });
+
+  testWidgets('the tree is taken away while the container is rebuilt', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      NoWaveBootApp(boot: () async {}, appBuilder: _stubApp),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('app'), findsOneWidget);
+
+    // A runtime switch replaces every registration the widgets below hold,
+    // so the tree goes away before the container changes and comes back
+    // after it.
+    containerStatus.value = const ContainerStatus(
+      generation: 1,
+      rebuilding: true,
+    );
+    await tester.pump();
+
+    expect(
+      find.text('app'),
+      findsNothing,
+      reason: 'a widget must never hold a registration that is about to go',
+    );
+
+    containerStatus.value = const ContainerStatus(
+      generation: 2,
+      rebuilding: false,
+    );
+    await tester.pump();
+
+    expect(find.text('app'), findsOneWidget);
+  });
+
+  testWidgets('a container that could not be put back shows the failure', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      NoWaveBootApp(boot: () async {}, appBuilder: _stubApp),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('app'), findsOneWidget);
+
+    // The rebuild failed and the previous container could not be restored,
+    // so there is nothing to render: the app says so instead of building a
+    // tree out of registrations that are not there.
+    containerStatus.value = const ContainerStatus(
+      generation: 1,
+      rebuilding: false,
+      failure: 'the container could not be restored',
+    );
+    await tester.pump();
+
+    expect(find.byType(StartupFailureApp), findsOneWidget);
+    expect(find.text('app'), findsNothing);
+    expect(
+      find.textContaining('the container could not be restored'),
+      findsOneWidget,
     );
   });
 

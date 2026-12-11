@@ -246,5 +246,199 @@ void main() {
         ContentSourceStatus.deviceOnly.remoteNamespace,
       );
     });
+
+    test('the active source is named apart from the backend', () {
+      // The backend is wired and signed in whether or not it is what the app
+      // is reading, so "which backend is this" and "what is the app reading"
+      // are two questions with two answers.
+      final registry = ContentSourceRegistry.forLaunch(
+        apiOrigin: Uri.parse('https://api.example.com'),
+      );
+      registry.addSource(notionContentSource(dataSourceId: 'ds-1'));
+      registry.activate(ContentSourceTarget.notion('ds-1'));
+
+      final status = ContentSourceStatus.of(registry);
+
+      expect(
+        status.remoteNamespace,
+        backendKeyOf(Uri.parse('https://api.example.com')),
+      );
+      expect(status.activeSourceId, ContentSourceId.notion);
+      expect(status.activeNamespace, 'notion:ds-1');
+      expect(status.readsNotion, isTrue);
+      expect(status.readsBackend, isFalse);
+    });
+  });
+
+  group('several sources, one of them active', () {
+    test('a launch holds the backend and the device library', () {
+      final registry = ContentSourceRegistry.forLaunch(
+        apiOrigin: Uri.parse('https://api.example.com'),
+      );
+
+      expect(registry.sources.map((source) => source.id.wireName).toList(), [
+        'nowave',
+        'local',
+      ]);
+      // The launch starts on the backend it was built for.
+      expect(registry.activeSource.id, ContentSourceId.nowave);
+    });
+
+    test('a workspace joins the launch without moving the backend', () {
+      // Two servers, two credentials: the backend stays wired and stays
+      // signed in while a workspace is the source the app reads.
+      final registry = ContentSourceRegistry.forLaunch(
+        apiOrigin: Uri.parse('https://api.example.com'),
+      );
+
+      registry.addSource(notionContentSource(dataSourceId: 'ds-1'));
+
+      expect(registry.sources.map((source) => source.id.wireName).toList(), [
+        'nowave',
+        'notion',
+        'local',
+      ]);
+      expect(registry.source(ContentSourceId.nowave), isNotNull);
+      expect(registry.source(ContentSourceId.notion), isNotNull);
+      // Adding a source is not activating it.
+      expect(registry.activeSource.id, ContentSourceId.nowave);
+    });
+
+    test('a second workspace replaces the first', () {
+      // A reconfigured workspace is the same source with a new data source,
+      // not two sources - and the old one must not keep its rows' namespace.
+      final registry = ContentSourceRegistry.forLaunch(
+        apiOrigin: Uri.parse('https://api.example.com'),
+      );
+      registry.addSource(notionContentSource(dataSourceId: 'ds-1'));
+
+      registry.addSource(notionContentSource(dataSourceId: 'ds-2'));
+
+      expect(
+        registry.sources.where((source) => source.id == ContentSourceId.notion),
+        hasLength(1),
+      );
+      expect(registry.source(ContentSourceId.notion)!.namespace, 'notion:ds-2');
+    });
+
+    test('a replacement keeps the place of the source it replaces', () {
+      // The order of the list is what the screen prints, so a source that is
+      // reconfigured must not move: the workspace stays where the workspace
+      // was, and the backend stays in front of it.
+      final registry = ContentSourceRegistry.forLaunch(
+        apiOrigin: Uri.parse('https://api.example.com'),
+      );
+      registry.addSource(notionContentSource(dataSourceId: 'ds-1'));
+
+      registry.addSource(notionContentSource(dataSourceId: 'ds-2'));
+
+      expect(registry.sources.map((source) => source.id.wireName).toList(), [
+        'nowave',
+        'notion',
+        'local',
+      ]);
+    });
+
+    test('a new source joins in front of the device library', () {
+      // The Local library is not a peer of the servers the app reads from:
+      // it is the fallback it falls back to, so it is listed last. A launch
+      // that only has the device library and then gains a workspace lists the
+      // workspace first.
+      final localOnly = ContentSourceRegistry.forLaunch(apiOrigin: null);
+      expect(localOnly.sources.map((source) => source.id.wireName).toList(), [
+        'local',
+      ]);
+
+      localOnly.addSource(notionContentSource(dataSourceId: 'ds-1'));
+
+      expect(localOnly.sources.map((source) => source.id.wireName).toList(), [
+        'notion',
+        'local',
+      ]);
+      // The device source is still the device source: the Notion one has an
+      // origin of its own, so "has an origin" cannot be what says "off the
+      // device".
+      expect(localOnly.source(ContentSourceId.local)!.isDevice, isTrue);
+      expect(localOnly.source(ContentSourceId.notion)!.isDevice, isFalse);
+    });
+
+    test('the active target names the source and the identity', () {
+      final registry = ContentSourceRegistry.forLaunch(
+        apiOrigin: Uri.parse('https://api.example.com'),
+      );
+      registry.addSource(notionContentSource(dataSourceId: 'ds-1'));
+
+      registry.activate(ContentSourceTarget.notion('ds-1'));
+
+      expect(registry.activeTarget, ContentSourceTarget.notion('ds-1'));
+      expect(registry.activeSource.id, ContentSourceId.notion);
+      expect(registry.activeSource.namespace, 'notion:ds-1');
+    });
+
+    test('a target this launch does not hold is refused', () {
+      // Activating a source that is not there would leave the app reading
+      // from one place while believing it reads from another.
+      final registry = ContentSourceRegistry.forLaunch(
+        apiOrigin: Uri.parse('https://api.example.com'),
+      );
+
+      expect(
+        () => registry.activate(ContentSourceTarget.notion('ds-1')),
+        throwsA(isA<StateError>()),
+      );
+      expect(registry.activeSource.id, ContentSourceId.nowave);
+    });
+
+    test('the namespaces of two sources never collide', () {
+      final registry = ContentSourceRegistry.forLaunch(
+        apiOrigin: Uri.parse('https://api.example.com'),
+      );
+      registry.addSource(notionContentSource(dataSourceId: 'ds-1'));
+
+      expect(registry.namespaces.toSet(), hasLength(3));
+      expect(registry.namespaces, contains('notion:ds-1'));
+      // The workspace's namespace is not origin-shaped, so it can never be
+      // mistaken for a backend's rows.
+      expect(Uri.parse('notion:ds-1').hasAuthority, isFalse);
+    });
+
+    test('a backend switch moves the active target with the origin', () {
+      // After a switch the app is on the new backend, and a target that
+      // still named the old one would point at a source this registry no
+      // longer holds.
+      final registry = ContentSourceRegistry.forLaunch(
+        apiOrigin: Uri.parse('https://api.example.com'),
+      );
+
+      registry.replaceRemoteOrigin(
+        apiOrigin: Uri.parse('https://api-staging.example.com'),
+      );
+
+      expect(
+        registry.activeTarget,
+        ContentSourceTarget.nowave(
+          Uri.parse('https://api-staging.example.com'),
+        ),
+      );
+      expect(registry.activeSource.id, ContentSourceId.nowave);
+    });
+
+    test('a workspace stays the active source across a backend switch', () {
+      // The backend changing is not the workspace changing: the reader is
+      // still reading the workspace, and the workspace's rows are still
+      // filed under the workspace's namespace.
+      final registry = ContentSourceRegistry.forLaunch(
+        apiOrigin: Uri.parse('https://api.example.com'),
+      );
+      registry.addSource(notionContentSource(dataSourceId: 'ds-1'));
+      registry.activate(ContentSourceTarget.notion('ds-1'));
+
+      registry.replaceRemoteOrigin(
+        apiOrigin: Uri.parse('https://api-staging.example.com'),
+      );
+
+      expect(registry.activeSource.id, ContentSourceId.notion);
+      expect(registry.activeSource.namespace, 'notion:ds-1');
+    });
   });
 }

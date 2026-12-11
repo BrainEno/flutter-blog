@@ -1,0 +1,77 @@
+import 'package:belog/core/notion/notion_client.dart';
+import 'package:belog/features/blog/data/repositories/notion_blog_repository.dart';
+import 'package:belog/features/blog/domain/repositories/blog_repository.dart';
+import 'package:belog/features/blog/domain/usecases/get_all_blogs.dart';
+import 'package:belog/features/blog/domain/usecases/get_blog_by_id.dart';
+import 'package:belog/features/blog/domain/usecases/search_blogs.dart';
+import 'package:belog/features/blog/presentation/bloc/blog/blog_bloc.dart';
+import 'package:belog/features/blog/presentation/bloc/blog_search/blog_search_bloc.dart';
+import 'package:get_it/get_it.dart';
+
+/// What the Notion source's own scope needs.
+///
+/// The Notion scope is not the no-wave scope with different values: it is a
+/// separate container for a separate server, with its own client and its own
+/// credential. The context carries the two things the registrations below
+/// need and nothing else - the transport, and the table the transport reads.
+class NotionScopeContext {
+  const NotionScopeContext({required this.client, required this.dataSourceId});
+
+  /// The client every Notion request goes through.
+  ///
+  /// It reads the token from the platform's secure storage at the moment a
+  /// request is made, so a token that is revoked on this device takes effect
+  /// on the next call rather than on the next launch.
+  final NotionClient client;
+
+  /// The data source the pages are read from.
+  ///
+  /// The identity of the source, and the reason two workspaces cannot read
+  /// each other's rows.
+  final String dataSourceId;
+}
+
+/// Registers the Notion source's own registrations.
+///
+/// The registrations here **shadow** the no-wave ones while this scope is
+/// open, and the no-wave ones come back when it is closed. That is the
+/// whole mechanism: GetIt resolves a type from the innermost scope outwards,
+/// so the source the reader pointed the app at is the one whose
+/// registrations win - and the other source's registrations are still there,
+/// untouched, underneath.
+///
+/// Only the *reading* half is registered. The Notion repository answers
+/// `source.unsupported` for everything the no-wave backend can do and Notion
+/// cannot (publishing, liking, commenting), so the usecases that wrap it
+/// need no Notion-specific versions: they ask the repository and get the
+/// answer the capability declaration already promised.
+void registerNotionModule(GetIt locator, NotionScopeContext context) {
+  locator
+    // The repository the app reads from while this scope is open. A factory,
+    // like the no-wave one: the repository is a thin wrapper and holds no
+    // state of its own.
+    //
+    // The transport itself is not registered here: the *scope* owns it. The
+    // client is made before the scope is opened and released when the scope
+    // is dropped, so its connections never outlive the source the app is
+    // reading - and a second registration of it would be a second owner.
+    ..registerFactory<BlogRepository>(
+      () => NotionBlogRepository(
+        client: context.client,
+        dataSourceId: context.dataSourceId,
+      ),
+    )
+    // The three reads the app can do here: the list, one article, and the
+    // search. They are the same usecases the no-wave module registers, built
+    // on the repository this scope holds.
+    ..registerFactory(() => GetAllBlogs(locator<BlogRepository>()))
+    ..registerFactory(() => GetBlogById(locator<BlogRepository>()))
+    ..registerFactory(() => SearchBlogs(locator<BlogRepository>()))
+    // The feed and the search tab ask the container for their bloc, so the
+    // bloc has to come from the scope that is active - otherwise the feed
+    // would keep showing the other source's articles.
+    ..registerFactory(() => BlogBloc(getAllBlogs: locator<GetAllBlogs>()))
+    ..registerFactory(
+      () => BlogSearchBloc(searchBlogs: locator<SearchBlogs>()),
+    );
+}

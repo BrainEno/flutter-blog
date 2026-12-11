@@ -4,6 +4,7 @@ import 'package:belog/core/error/error_mapper.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/network/connection_checker.dart';
 import 'package:belog/core/nowave/nowave_api_client.dart';
+import 'package:belog/features/auth/domain/auth_intent_gate.dart';
 import 'package:belog/features/auth/domain/email_rules.dart';
 import 'package:belog/features/auth/domain/email_verification.dart';
 import 'package:belog/features/auth/domain/password_rules.dart';
@@ -18,10 +19,12 @@ class AccountSecurityRepositoryImpl implements AccountSecurityRepository {
     required NowaveViewerAuthenticator session,
     required ConnectionChecker connectionChecker,
     Future<void> Function(String email)? rememberEmail,
+    AuthIntentGate? intentGate,
   }) : _client = client,
        _session = session,
        _connectionChecker = connectionChecker,
-       _rememberEmailAddress = rememberEmail;
+       _rememberEmailAddress = rememberEmail,
+       _intentGate = intentGate ?? AuthIntentGate();
 
   final NowaveApiClient _client;
   final NowaveViewerAuthenticator _session;
@@ -30,7 +33,46 @@ class AccountSecurityRepositoryImpl implements AccountSecurityRepository {
   /// How a changed address reaches local storage; see [rememberEmail].
   final Future<void> Function(String email)? _rememberEmailAddress;
 
+  /// The app-wide order of authentication intents.
+  ///
+  /// The account-bound writes here are fenced by it, and it is the same gate
+  /// the sign-in path uses - one gate for the whole app, so a password
+  /// change and a sign-in cannot both believe they own the account.
+  ///
+  /// It is **observed**, never taken. A password change does not decide who
+  /// is signed in, so it must not cancel a sign-in that is already on its
+  /// way; it only refuses to write once a *newer* intent has started, which
+  /// means the account it was started for may no longer be the account the
+  /// app is on.
+  final AuthIntentGate _intentGate;
+
   bool _inFlight = false;
+
+  /// Whether the account this write was started for is still the account the
+  /// app is on.
+  ///
+  /// Two fences answer that, and both are needed:
+  ///
+  /// * the session generation says whether the *session* changed. It reacts
+  ///   to a change that has already happened.
+  /// * the intent gate says whether a *newer authentication intent* started.
+  ///   It reacts to a change that is on its way - a sign-in or a sign-out the
+  ///   reader asked for while this write was in flight. The session has not
+  ///   changed yet at that point, so the generation alone would let the
+  ///   write land on the account the reader is already leaving.
+  ///
+  /// The write must not land on an account the reader has moved away from,
+  /// so the second fence is checked at every step, exactly like the first.
+  bool _sameAccount({
+    required String expectedUserId,
+    required int expectedSessionGeneration,
+    required int intent,
+  }) =>
+      expectedUserId.isNotEmpty &&
+      _session.activeUserId == expectedUserId &&
+      _session.sessionGeneration == expectedSessionGeneration &&
+      (_session.accessToken?.isNotEmpty ?? false) &&
+      _intentGate.current == intent;
 
   @override
   Future<Either<Failure, String>> changeEmail({
@@ -45,13 +87,16 @@ class AccountSecurityRepositoryImpl implements AccountSecurityRepository {
       return left(_emailInvalidInput);
     }
     final email = normalizeEmailAddress(newEmail);
+    // The authentication intent this write is made under. Observed, not
+    // taken: a change of address does not decide who is signed in.
+    final intent = _intentGate.current;
     _inFlight = true;
     try {
-      bool sameSession() =>
-          expectedUserId.isNotEmpty &&
-          _session.activeUserId == expectedUserId &&
-          _session.sessionGeneration == expectedSessionGeneration &&
-          (_session.accessToken?.isNotEmpty ?? false);
+      bool sameSession() => _sameAccount(
+        expectedUserId: expectedUserId,
+        expectedSessionGeneration: expectedSessionGeneration,
+        intent: intent,
+      );
 
       if (!sameSession()) return left(_sessionChanged);
 
@@ -154,13 +199,16 @@ class AccountSecurityRepositoryImpl implements AccountSecurityRepository {
         validateNewPassword(newPassword) != null) {
       return left(_invalidInput);
     }
+    // The authentication intent this write is made under. Observed, not
+    // taken: a password change does not decide who is signed in.
+    final intent = _intentGate.current;
     _inFlight = true;
     try {
-      bool sameSession() =>
-          expectedUserId.isNotEmpty &&
-          _session.activeUserId == expectedUserId &&
-          _session.sessionGeneration == expectedSessionGeneration &&
-          (_session.accessToken?.isNotEmpty ?? false);
+      bool sameSession() => _sameAccount(
+        expectedUserId: expectedUserId,
+        expectedSessionGeneration: expectedSessionGeneration,
+        intent: intent,
+      );
 
       if (!sameSession()) return left(_sessionChanged);
       try {
@@ -233,11 +281,14 @@ class AccountSecurityRepositoryImpl implements AccountSecurityRepository {
     required String expectedUserId,
     required int expectedSessionGeneration,
   }) async {
-    bool sameSession() =>
-        expectedUserId.isNotEmpty &&
-        _session.activeUserId == expectedUserId &&
-        _session.sessionGeneration == expectedSessionGeneration &&
-        (_session.accessToken?.isNotEmpty ?? false);
+    // The authentication intent this read is made under. Observed, not
+    // taken: reading the address does not decide who is signed in.
+    final intent = _intentGate.current;
+    bool sameSession() => _sameAccount(
+      expectedUserId: expectedUserId,
+      expectedSessionGeneration: expectedSessionGeneration,
+      intent: intent,
+    );
 
     if (!sameSession()) return left(_sessionChanged);
     try {
@@ -276,13 +327,17 @@ class AccountSecurityRepositoryImpl implements AccountSecurityRepository {
     required int expectedSessionGeneration,
   }) async {
     if (_inFlight) return left(_emailInProgress);
+    // The authentication intent this request is made under. Observed, not
+    // taken: asking for a verification mail does not decide who is signed
+    // in.
+    final intent = _intentGate.current;
     _inFlight = true;
     try {
-      bool sameSession() =>
-          expectedUserId.isNotEmpty &&
-          _session.activeUserId == expectedUserId &&
-          _session.sessionGeneration == expectedSessionGeneration &&
-          (_session.accessToken?.isNotEmpty ?? false);
+      bool sameSession() => _sameAccount(
+        expectedUserId: expectedUserId,
+        expectedSessionGeneration: expectedSessionGeneration,
+        intent: intent,
+      );
 
       if (!sameSession()) return left(_sessionChanged);
       try {

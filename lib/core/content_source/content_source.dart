@@ -37,6 +37,123 @@ ContentSourceId? contentSourceIdFromWire(String? value) {
   return null;
 }
 
+/// A source this app can point at: **which** source, and **which one of it**.
+///
+/// The second half is what a single origin could not say. A backend switch
+/// (ADR 0012) only ever moved between origins of the *same* source, so an
+/// origin was enough to name the target - and the moment a second source
+/// arrived, an origin stopped being an identity: every Notion workspace in
+/// the world answers on `api.notion.com`, so an origin cannot say whose
+/// rows these are.
+///
+/// So a target is two things: the source, and the identifier *inside* that
+/// source:
+///
+/// * the no-wave source is named by its API origin - the same string its
+///   rows are filed under, so "which backend" and "which rows" cannot
+///   disagree;
+/// * the Notion source is named by its **data source id**, which is unique
+///   per workspace, is not a secret, and is the thing the reader pointed the
+///   app at.
+///
+/// The identity is the stable string: a persisted preference, a log line and
+/// an export manifest all carry it, and none of them carries a token.
+class ContentSourceTarget {
+  const ContentSourceTarget({required this.sourceId, required this.identity});
+
+  /// The no-wave backend at [origin].
+  ///
+  /// The identity is the origin's own namespace - the scheme, host, port and
+  /// path, exactly as [backendKeyOf] writes it - so the target and the rows
+  /// it owns are the same string and cannot drift apart.
+  factory ContentSourceTarget.nowave(Uri origin) => ContentSourceTarget(
+    sourceId: ContentSourceId.nowave,
+    identity: contentSourceNamespaceFor(
+      id: ContentSourceId.nowave,
+      origin: origin,
+    ),
+  );
+
+  /// The Notion workspace's data source [dataSourceId].
+  ///
+  /// The id is the identity, and it is stored as it is: it is not a secret,
+  /// it is what the workspace's own URLs carry, and it is what the reader
+  /// named when they pointed the app at this workspace.
+  factory ContentSourceTarget.notion(String dataSourceId) {
+    final id = dataSourceId.trim();
+    if (id.isEmpty) {
+      throw ArgumentError('A Notion target needs a data source id.');
+    }
+    return ContentSourceTarget(sourceId: ContentSourceId.notion, identity: id);
+  }
+
+  /// The device library: one namespace per install, nothing to point at.
+  static const ContentSourceTarget local = ContentSourceTarget(
+    sourceId: ContentSourceId.local,
+    identity: localSourceNamespace,
+  );
+
+  /// Which source this target names.
+  final ContentSourceId sourceId;
+
+  /// Which one of that source this target names.
+  ///
+  /// The no-wave source's identity is its origin-shaped namespace; the
+  /// Notion source's is the data source id. Both are stable strings, and
+  /// neither is a credential.
+  final String identity;
+
+  /// The namespace the rows of this source are filed under.
+  ///
+  /// One derivation for the target and for the source it names, so the
+  /// namespace the source line prints and the namespace the stores write
+  /// under cannot be two answers (ADR 0002).
+  String get namespace {
+    switch (sourceId) {
+      case ContentSourceId.local:
+        return localSourceNamespace;
+      case ContentSourceId.nowave:
+        // The identity of the no-wave source *is* its namespace.
+        return identity;
+      case ContentSourceId.notion:
+        return notionNamespaceFor(identity);
+    }
+  }
+
+  /// The stable string for logs, preferences and file manifests.
+  ///
+  /// `<source>:<identity>`, split on the *first* colon - the identity of the
+  /// no-wave source is itself a URL and carries colons of its own.
+  String get wireName => '${sourceId.wireName}:$identity';
+
+  /// The target a wire name names, or null when it names nothing.
+  ///
+  /// A lookup, not a default: a name from a build that carried a source this
+  /// one does not must not silently become the first source in the list.
+  static ContentSourceTarget? fromWire(String? value) {
+    if (value == null || value.isEmpty) return null;
+    final separator = value.indexOf(':');
+    if (separator <= 0 || separator == value.length - 1) return null;
+    final id = contentSourceIdFromWire(value.substring(0, separator));
+    if (id == null) return null;
+    final identity = value.substring(separator + 1).trim();
+    if (identity.isEmpty) return null;
+    return ContentSourceTarget(sourceId: id, identity: identity);
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ContentSourceTarget &&
+      other.sourceId == sourceId &&
+      other.identity == identity;
+
+  @override
+  int get hashCode => Object.hash(sourceId, identity);
+
+  @override
+  String toString() => 'ContentSourceTarget($wireName)';
+}
+
 /// What a source can do, as data.
 ///
 /// One boolean per behaviour that an entry point might want to offer, declared
@@ -202,15 +319,24 @@ class ContentSourceCapabilities {
 /// A source this launch can use.
 class ContentSource {
   const ContentSource({
-    required this.id,
-    required this.namespace,
+    required this.target,
     required this.capabilities,
     this.origin,
     this.publicLink,
     this.probePath,
   });
 
-  final ContentSourceId id;
+  /// Which source this is, and which one of it.
+  ///
+  /// The source *is* a target: a source is not a kind of backend but one
+  /// particular place the app reads from, and the identity it carries is what
+  /// says which place. That is why there is no separate `id` field - two
+  /// names for one fact is how "the source line says X and the rows say Y"
+  /// starts.
+  final ContentSourceTarget target;
+
+  /// Which source this is.
+  ContentSourceId get id => target.sourceId;
 
   /// The value local rows are scoped by, so one source can never read or
   /// overwrite another's.
@@ -224,7 +350,10 @@ class ContentSource {
   /// For the Local source it is a fixed non-origin-shaped token: it cannot
   /// collide with an origin, and a row carrying it can never be mistaken for
   /// backend-scoped data.
-  final String namespace;
+  /// For the Notion source it is `notion:<data source id>`, because every
+  /// Notion workspace answers on the same origin and an origin-shaped
+  /// namespace would file two workspaces' rows under one key.
+  String get namespace => target.namespace;
 
   final ContentSourceCapabilities capabilities;
 
@@ -245,7 +374,20 @@ class ContentSource {
   /// base itself, which is enough to prove the origin answers.
   final String? probePath;
 
+  /// Whether this source answers over the network.
+  ///
+  /// An origin is the test, because an origin is what the requests go to.
   bool get isRemote => origin != null;
+
+  /// Whether this source is the device's own library.
+  ///
+  /// **Not** the other way round, and that is the whole point of a separate
+  /// question: a Notion source has an origin too - every workspace in the
+  /// world answers on the same API origin - so "has an origin" cannot say "off
+  /// the device". What says it is the source's own identity: the Local
+  /// source is the only one with no server behind it, and it is the one the
+  /// app falls back to.
+  bool get isDevice => id == ContentSourceId.local;
 }
 
 /// The namespace the device library stores under.
@@ -288,11 +430,7 @@ String nowaveNamespaceFor(Uri origin) =>
 /// answer that matters is the one the rows are filed under.
 ContentSource nowaveContentSource({required Uri apiOrigin, Uri? webBaseUrl}) =>
     ContentSource(
-      id: ContentSourceId.nowave,
-      namespace: contentSourceNamespaceFor(
-        id: ContentSourceId.nowave,
-        origin: apiOrigin,
-      ),
+      target: ContentSourceTarget.nowave(apiOrigin),
       capabilities: ContentSourceCapabilities.nowave,
       origin: apiOrigin,
       publicLink: PublicArticleLink.nowave(webBaseUrl),
@@ -351,8 +489,7 @@ ContentSource notionContentSource({
   required String dataSourceId,
   Uri? apiOrigin,
 }) => ContentSource(
-  id: ContentSourceId.notion,
-  namespace: notionNamespaceFor(dataSourceId),
+  target: ContentSourceTarget.notion(dataSourceId),
   capabilities: ContentSourceCapabilities.notionReadOnly,
   origin: apiOrigin ?? Uri.parse(kNotionApiOrigin),
   publicLink: null,

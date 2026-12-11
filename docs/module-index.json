@@ -805,6 +805,56 @@
       "related": []
     },
     {
+      "capability": "来源目标",
+      "symbol": "ContentSourceTarget",
+      "file": "lib/core/content_source/content_source.dart",
+      "group": "内容源与身份",
+      "kind": "contract",
+      "usage": "「哪个来源 + 哪一个」的组合：no-wave 用 origin，Notion 用 data source id；命名空间由它派生，持久化时只写它不含凭据。",
+      "keywords": ["target", "source target", "目标", "来源", "identity", "身份"],
+      "related": []
+    },
+    {
+      "capability": "来源目标存储",
+      "symbol": "ContentSourceTargetStore",
+      "file": "lib/core/content_source/content_source_target_store.dart",
+      "group": "内容源与身份",
+      "kind": "contract",
+      "usage": "把「当前读哪个来源」写进 AppDatabase.metadata；只有目标，没有令牌，所以备份里没有凭据。",
+      "keywords": ["active target", "target store", "当前来源", "目标", "metadata", "持久化"],
+      "related": []
+    },
+    {
+      "capability": "来源切换服务",
+      "symbol": "SourceSwitchService",
+      "file": "lib/core/content_source/source_switch_service.dart",
+      "group": "内容源与身份",
+      "kind": "contract",
+      "usage": "在两个内容源之间切换：换源不是登出，no-wave 会话保持不变；一次只允许一次切换。",
+      "keywords": ["source switch", "switch source", "换源", "切换", "来源"],
+      "related": []
+    },
+    {
+      "capability": "来源切换结果",
+      "symbol": "SourceSwitchOutcome",
+      "file": "lib/core/content_source/source_switch_service.dart",
+      "group": "内容源与身份",
+      "kind": "contract",
+      "usage": "一次来源切换的结果；除 switched 外都表示「什么都没变」。",
+      "keywords": ["switch outcome", "outcome", "切换结果", "来源"],
+      "related": []
+    },
+    {
+      "capability": "来源切换拒绝",
+      "symbol": "SourceSwitchRefusal",
+      "file": "lib/core/content_source/source_switch_service.dart",
+      "group": "内容源与身份",
+      "kind": "contract",
+      "usage": "目标没配置好时抛出的拒绝，带稳定 code 而不是句子；界面按 code 给出本地化文案。",
+      "keywords": ["refusal", "refuse", "拒绝", "未配置", "来源"],
+      "related": []
+    },
+    {
       "capability": "来源注册表",
       "symbol": "ContentSourceRegistry",
       "file": "lib/core/content_source/content_source_registry.dart",

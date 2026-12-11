@@ -11,7 +11,9 @@ import 'package:belog/core/content_source/backend_switch_service.dart';
 import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/content_source/content_source_registry.dart';
 import 'package:belog/core/content_source/pending_buffer_writer.dart';
+import 'package:belog/core/content_source/source_switch_service.dart';
 import 'package:belog/core/network/api_connection_checker.dart';
+import 'package:belog/core/notion/notion_credential_store.dart';
 import 'package:belog/core/nowave/nowave_api_client.dart';
 import 'package:belog/core/nowave/nowave_session.dart';
 import 'package:belog/core/nowave/resilient_nowave_session_store.dart';
@@ -23,15 +25,19 @@ import 'package:belog/di/device_identity_bridge.dart';
 import 'package:belog/di/launch_storage.dart';
 import 'package:belog/di/remote_layer.dart';
 import 'package:belog/di/remote_scope.dart';
+import 'package:belog/di/scope_names.dart';
+import 'package:belog/di/source_switch.dart';
 import 'package:belog/features/blog/data/datasources/sqlite_reading_history_store.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/repositories/reading_history_store.dart';
 import 'package:belog/features/local_library/domain/local_article.dart';
 import 'package:drift/native.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:mocktail/mocktail.dart';
 
 import '../support/local_test_database.dart';
 
@@ -48,6 +54,8 @@ Blog _blog(String id, {String title = 'Title'}) => Blog(
   tags: const [],
   updatedAt: DateTime.utc(2026, 12, 6),
 );
+
+class _MockSecureStorage extends Mock implements FlutterSecureStorage {}
 
 class _MemorySessionStore implements NowaveSessionStore {
   NowaveSessionData? stored;
@@ -454,6 +462,141 @@ void main() {
       expect(identical(locator<DeviceIdentityBridge>(), bridge), isTrue);
       // The origin's half is new: the session belongs to the new origin.
       expect(locator.isRegistered<NowaveSessionManager>(), isTrue);
+    });
+  });
+
+  group('the source switch, for real', () {
+    late AppDatabase database;
+    late Directory documents;
+    late GetIt locator;
+    late ContentSourceRegistry registry;
+    late _MockSecureStorage secureStorage;
+
+    setUp(() {
+      database = AppDatabase(NativeDatabase.memory());
+      documents = Directory.systemTemp.createTempSync('multi_source_switch');
+      locator = GetIt.asNewInstance();
+      registry = ContentSourceRegistry.forLaunch(apiOrigin: _primary);
+      secureStorage = _MockSecureStorage();
+      when(
+        () => secureStorage.read(key: any(named: 'key')),
+      ).thenAnswer((_) async => 'notion-token');
+      registerLaunchStorage(locator, database);
+      locator.registerSingleton<ContentSourceRegistry>(registry);
+      // The credential store is handed in, the way the composition root
+      // hands the remote layer in: the platform's keychain is not something
+      // a test can open.
+      registerCoreModule(
+        locator,
+        database,
+        notionCredentials: NotionCredentialStore(storage: secureStorage),
+      );
+    });
+
+    tearDown(() async {
+      await locator.reset();
+      await database.close();
+      documents.deleteSync(recursive: true);
+    });
+
+    Future<void> openScope(Uri apiOrigin) => registerRemoteScope(
+      locator: locator,
+      remote: _layerFor(apiOrigin),
+      apiOrigin: apiOrigin,
+      database: database,
+      documentsDirectory: documents,
+      registry: registry,
+      webBaseUrl: null,
+    );
+
+    /// The switcher the app wires, with the frame the tree needs replaced:
+    /// the frame is not what this test is about.
+    SourceSwitchService switcher() => SourceSwitchService(
+      registry: registry,
+      applyTarget: (target) =>
+          applySourceTarget(locator, target, awaitFrame: () async {}),
+      persistTarget: (target) async {},
+    );
+
+    test('a switch to a workspace leaves the backend signed in', () async {
+      await openScope(_primary);
+      final manager = locator<NowaveSessionManager>();
+      await manager.adoptSession(
+        NowaveTokenPair(
+          accessToken: 'access-1',
+          refreshToken: 'refresh-1',
+          accessExpiresAt: DateTime.utc(2031),
+          refreshExpiresAt: DateTime.utc(2031),
+        ),
+        email: 'user@example.invalid',
+      );
+
+      final outcome = await switcher().switchTo(
+        ContentSourceTarget.notion('ds-1'),
+      );
+
+      expect(outcome, SourceSwitchOutcome.switched);
+      expect(locator.hasScope(kNotionScopeName), isTrue);
+      expect(registry.activeSource.id, ContentSourceId.notion);
+      expect(registry.activeSource.namespace, 'notion:ds-1');
+      // The backend's session is untouched: two servers, two credentials,
+      // and a source switch is not a sign-out.
+      expect(manager.currentSession, isNotNull);
+      expect(locator.isRegistered<NowaveSessionManager>(), isTrue);
+    });
+
+    test('switching back brings the backend back', () async {
+      await openScope(_primary);
+      await switcher().switchTo(ContentSourceTarget.notion('ds-1'));
+
+      final backend = registry.source(ContentSourceId.nowave)!;
+      final outcome = await switcher().switchTo(backend.target);
+
+      expect(outcome, SourceSwitchOutcome.switched);
+      expect(locator.hasScope(kNotionScopeName), isFalse);
+      expect(registry.activeSource.id, ContentSourceId.nowave);
+      // The workspace is still a source this launch holds: the reader comes
+      // back to it without setting it up again.
+      expect(registry.source(ContentSourceId.notion), isNotNull);
+    });
+
+    test('the reading history follows the source the app reads from', () async {
+      await openScope(_primary);
+      final history = locator<ReadingHistoryStore>();
+      await history.record(userId: 'u1', blog: _blog('poetry-1a2b'));
+      expect((await history.list(userId: 'u1')).single.blogId, 'poetry-1a2b');
+
+      // The workspace becomes the source the app reads from, and the
+      // namespace the history is filed under follows it: the backend's rows
+      // are not the workspace's rows, and two workspaces would not share one
+      // key either.
+      await switcher().switchTo(ContentSourceTarget.notion('ds-1'));
+      expect(registry.activeSource.namespace, 'notion:ds-1');
+      expect(await history.list(userId: 'u1'), isEmpty);
+
+      // And back to the backend, where its own rows still are.
+      final backend = registry.source(ContentSourceId.nowave)!;
+      await switcher().switchTo(backend.target);
+      expect((await history.list(userId: 'u1')).single.blogId, 'poetry-1a2b');
+    });
+
+    test('a workspace this device cannot read changes nothing', () async {
+      await openScope(_primary);
+      // The token is gone: the workspace was revoked on this device.
+      when(
+        () => secureStorage.read(key: any(named: 'key')),
+      ).thenAnswer((_) async => null);
+      final registryBefore = registry.activeTarget;
+
+      final outcome = await switcher().switchTo(
+        ContentSourceTarget.notion('ds-1'),
+      );
+
+      // A refusal, not a failure: the reader is told what is missing.
+      expect(outcome, SourceSwitchOutcome.notConfigured);
+      expect(locator.hasScope(kNotionScopeName), isFalse);
+      expect(registry.activeTarget, registryBefore);
+      expect(registry.activeSource.id, ContentSourceId.nowave);
     });
   });
 }

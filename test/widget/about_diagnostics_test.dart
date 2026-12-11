@@ -26,7 +26,27 @@ class _BoobyTrappedError implements Exception {
 void main() {
   setUp(AppLogger.clearDiagnostics);
 
+  /// A surface tall enough for the whole page.
+  ///
+  /// The page is one scrolling column, and the version row and the
+  /// diagnostics entry sit below the fold of the default 800x600 surface:
+  /// they are built, but they are outside the root's bounds, so a tap on
+  /// them lands on nothing - which is what a reader on a short screen would
+  /// get if the entry were not reachable by scrolling. The test asks for a
+  /// taller surface instead of scrolling, because what it is about is the
+  /// diagnostics and not where on the page the entry sits.
+  ///
+  /// The width is the default one, so the layout - and every position in
+  /// it - is the layout the reader sees.
+  void useTallSurface(WidgetTester tester) {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+  }
+
   Future<void> pumpAbout(WidgetTester tester) async {
+    useTallSurface(tester);
     // The header reports the device's preferred locale (the app has no
     // localization delegates yet, so Localizations would misreport it).
     tester.platformDispatcher.localeTestValue = const Locale('zh');
@@ -45,6 +65,7 @@ void main() {
   testWidgets('about page follows the selected theme and no-wave brand', (
     tester,
   ) async {
+    useTallSurface(tester);
     for (final mode in [ThemeMode.light, ThemeMode.dark]) {
       await tester.pumpWidget(
         MaterialApp(
@@ -125,7 +146,44 @@ void main() {
     expect(reportText.data, contains('GET /api/v1/articles -> 503'));
   });
 
+  testWidgets('the diagnostics entry is reachable by scrolling', (
+    tester,
+  ) async {
+    // The default surface, where the About page is longer than the screen:
+    // the entry is below the fold, and a reader who scrolls finds it. The
+    // support feature is a labelled row, not a gesture nobody knows about
+    // (issue #49) - and the page it lives on is a scrolling page, so
+    // scrolling is how the page is read.
+    tester.platformDispatcher.localeTestValue = const Locale('zh');
+    addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: AboutPage(packageInfoLoader: _fakePackageInfo),
+      ),
+    );
+    await tester.pumpAndSettle();
+    AppLogger.request('GET', '/api/v1/articles', 503, 1203);
+
+    final entry = find.text('查看诊断信息');
+    expect(entry, findsOneWidget);
+    await tester.ensureVisible(entry);
+    await tester.pumpAndSettle();
+
+    await tester.tap(entry);
+    await tester.pumpAndSettle();
+
+    expect(find.text('诊断信息'), findsOneWidget);
+    final reportText = tester.widget<SelectableText>(
+      find.byType(SelectableText).first,
+    );
+    expect(reportText.data, contains('GET /api/v1/articles -> 503'));
+  });
+
   testWidgets('openDiagnostics lands on the report directly', (tester) async {
+    useTallSurface(tester);
     tester.platformDispatcher.localeTestValue = const Locale('zh');
     addTearDown(tester.platformDispatcher.clearLocaleTestValue);
     AppLogger.request('GET', '/api/v1/articles', 503, 1203);
@@ -210,6 +268,7 @@ void main() {
   ) async {
     final exported = <String>[];
     final titles = <String>[];
+    useTallSurface(tester);
     tester.platformDispatcher.localeTestValue = const Locale('zh');
     addTearDown(tester.platformDispatcher.clearLocaleTestValue);
     await tester.pumpWidget(
@@ -266,6 +325,7 @@ void main() {
   testWidgets('a failed export tells the user and suggests copying', (
     tester,
   ) async {
+    useTallSurface(tester);
     tester.platformDispatcher.localeTestValue = const Locale('zh');
     addTearDown(tester.platformDispatcher.clearLocaleTestValue);
     await tester.pumpWidget(
