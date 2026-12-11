@@ -48,20 +48,18 @@ class _History implements ReadingHistoryStore {
   Future<List<ReadingHistoryEntry>> list({
     required ReadingAudience audience,
     int limit = 200,
-  }) async =>
-      [
-        for (final MapEntry(:key, :value)
-            in (progress[audience.key] ?? {}).entries)
-          ReadingHistoryEntry(
-            source: key.source,
-            blogId: key.id,
-            title: key.id,
-            posterName: '',
-            imageUrl: '',
-            readAt: DateTime.utc(2025),
-            progress: value,
-          ),
-      ];
+  }) async => [
+    for (final MapEntry(:key, :value) in (progress[audience.key] ?? {}).entries)
+      ReadingHistoryEntry(
+        source: key.source,
+        blogId: key.id,
+        title: key.id,
+        posterName: '',
+        imageUrl: '',
+        readAt: DateTime.utc(2025),
+        progress: value,
+      ),
+  ];
 
   @override
   Future<void> saveProgress({
@@ -70,7 +68,7 @@ class _History implements ReadingHistoryStore {
     required double progress,
     ContentSourceId source = ContentSourceId.nowave,
   }) async {
-    final entries = this.progress[audience.key];
+    final entries = progress[audience.key];
     if (entries != null) entries[_ref(blogId, source)] = progress;
   }
 
@@ -79,8 +77,7 @@ class _History implements ReadingHistoryStore {
     required ReadingAudience audience,
     required String blogId,
     ContentSourceId source = ContentSourceId.nowave,
-  }) async =>
-      this.progress[audience.key]?[_ref(blogId, source)];
+  }) async => progress[audience.key]?[_ref(blogId, source)];
 
   @override
   Future<void> remove({
@@ -105,7 +102,9 @@ void main() {
   Future<void> signIn(WidgetTester tester) async {
     identity = DeviceIdentity()..publish('ann');
     marks = ReadingMarks(
-      _History({'ann': {_ref('an-article'): 0.42}}),
+      _History({
+        'ann': {_ref('an-article'): 0.42},
+      }),
       identity: identity,
       // The backend, which keeps a history for the account that is signed in.
       sources: ContentSourceRegistry.forLaunch(
