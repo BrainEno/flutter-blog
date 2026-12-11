@@ -201,6 +201,12 @@ void main() {
     // router built around it - the way the app rebuilds the whole tree
     // after a switch.
     registry.activate(ContentSourceTarget.notion('ds-1'));
+    // The rebuild really takes the tree away for a frame (ADR 0012), which is
+    // what frees the shell's navigator keys for the router that follows.
+    // Pumping the new router straight over the old one would leave both trees
+    // claiming them, and that collision is the test's, not the app's.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
     harness.router!.dispose();
     harness.buildRouter(initialLocation: '/author/author-1');
     await harness.pump(tester, locale: const Locale('en'));
