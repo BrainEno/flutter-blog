@@ -114,8 +114,7 @@ class SqliteArticleProvenanceStore implements ArticleProvenanceStore {
         )
         .get();
     return [
-      for (final row in rows)
-        if (_fromRow(row) case final found?) found,
+      for (final row in rows) ?_fromRow(row),
     ];
   }
 

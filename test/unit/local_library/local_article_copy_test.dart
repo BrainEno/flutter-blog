@@ -178,10 +178,7 @@ void main() {
     });
 
     test('an untouched copy of the same text writes nothing', () {
-      final plan = planFor(
-        provenance: recordOf(),
-        existing: rowOf(),
-      );
+      final plan = planFor(provenance: recordOf(), existing: rowOf());
 
       expect(plan.kind, LocalArticleCopyKind.unchanged);
       expect(plan.proposed, isNull);
@@ -337,8 +334,7 @@ void main() {
       expect(provenance.recorded.single.copiedAt, earlier);
     });
 
-    test('a refresh that lost the race says so and keeps its record',
-        () async {
+    test('a refresh that lost the race says so and keeps its record', () async {
       final repository = _FakeRepository(refuseCommitWith: 'local.conflict');
       final provenance = _FakeProvenanceStore();
       final draft = draftOf(body: '上游改了');
