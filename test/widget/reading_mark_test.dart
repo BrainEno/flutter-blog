@@ -39,7 +39,9 @@ class _History implements ReadingHistoryStore {
     required ReadingAudience audience,
     required Blog blog,
   }) async {
-    progress.putIfAbsent(audience.key, () => {}).putIfAbsent(blog.ref, () => null);
+    progress
+        .putIfAbsent(audience.key, () => {})
+        .putIfAbsent(blog.ref, () => null);
   }
 
   @override
