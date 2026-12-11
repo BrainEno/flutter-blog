@@ -345,7 +345,7 @@ class ContentSourceCapabilities {
         notifications: true,
         messages: true,
         guestReadingHistory: true,
-        feedKinds: BlogFeedKind.values.toSet(),
+        feedKinds: allBlogFeedKinds,
       );
 
   /// The no-wave source as it is wired today: a session, a full route tree
@@ -368,7 +368,7 @@ class ContentSourceCapabilities {
     notifications: true,
     messages: true,
     guestReadingHistory: true,
-    feedKinds: BlogFeedKind.values.toSet(),
+    feedKinds: allBlogFeedKinds,
   );
 
   /// The Notion source as it is wired today: read-only.
@@ -404,7 +404,7 @@ class ContentSourceCapabilities {
         // A workspace has no account, so the only history it can keep is the
         // device's own.
         guestReadingHistory: true,
-        feedKinds: const <BlogFeedKind>{BlogFeedKind.latest},
+        feedKinds: <BlogFeedKind>{BlogFeedKind.latest},
       );
 }
 
