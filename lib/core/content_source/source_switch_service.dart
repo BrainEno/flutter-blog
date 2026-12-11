@@ -77,6 +77,15 @@ class SourceSwitchRefusal implements Exception {
 /// The service owns the order and the one-at-a-time rule; the wiring owns
 /// what "make this target live" means, because that is a question about the
 /// container and not about the sources.
+///
+/// **The wiring names the target; the coordinator checks.** The registry
+/// has to name the target before the tree is rebuilt, because the rebuilt
+/// router has to capture the *new* source's capabilities - so that is the
+/// wiring's job, and it happens inside the switch. The coordinator does not
+/// activate anything itself: it checks that the wiring did, and reports a
+/// switch that did not happen as a failure. Two owners would mean two
+/// announcements of one switch, and the readers that follow the active
+/// source - the reading marks - would clear themselves twice for one switch.
 class SourceSwitchService {
   SourceSwitchService({
     required this.registry,
@@ -93,6 +102,11 @@ class SourceSwitchService {
   /// Throwing means the target was not applied, and the app stays where it
   /// was. A [SourceSwitchRefusal] is a refusal rather than a failure: the
   /// target is not configured, so nothing was attempted.
+  ///
+  /// **When it returns without throwing, the target is the active source.**
+  /// That is the wiring's part of the job, and it happens inside the switch:
+  /// the registry has to name the target before the tree comes back, or the
+  /// tree is built around the source that was just left.
   final Future<void> Function(ContentSourceTarget target) applyTarget;
 
   /// Files [target] as the active one, so the next launch comes up there.
@@ -120,7 +134,16 @@ class SourceSwitchService {
     _busy = true;
     try {
       await applyTarget(target);
-      registry.activate(target);
+      // The wiring activated the target before the tree came back. If it did
+      // not, the app is still reading the source it was reading - whatever
+      // the scope work says - so the switch did not happen, and saying so is
+      // the honest answer.
+      if (registry.activeTarget != target) {
+        AppLogger.error(
+          'the content source switch did not activate ${target.wireName}',
+        );
+        return SourceSwitchOutcome.failed;
+      }
       try {
         await persistTarget(target);
       } on Object catch (error, stackTrace) {

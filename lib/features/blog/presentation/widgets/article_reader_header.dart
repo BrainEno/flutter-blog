@@ -23,7 +23,7 @@ class ArticleReaderHeader extends StatelessWidget {
   const ArticleReaderHeader({
     super.key,
     required this.blog,
-    required this.onAuthorTap,
+    this.onAuthorTap,
     this.onTagTap,
     this.onCategoryTap,
     this.titleHighlight,
@@ -36,7 +36,12 @@ class ArticleReaderHeader extends StatelessWidget {
   final double bleed;
 
   final Blog blog;
-  final VoidCallback onAuthorTap;
+
+  /// Opens the author's page. Null keeps the byline a name: a source
+  /// without a directory of authors has no page to open, and a line that
+  /// looks tappable but does nothing is worse than a name that does not
+  /// look tappable.
+  final VoidCallback? onAuthorTap;
 
   /// Opens a tag's article list; null keeps the labels read-only.
   final ValueChanged<String>? onTagTap;
@@ -136,10 +141,12 @@ class ArticleReaderHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(height: NoWaveSpacing.medium),
-        // The byline: who, and when. The whole line opens the author.
+        // The byline: who, and when. The whole line opens the author when
+        // the source has a directory of authors; a source that does not
+        // shows the same line as a name, because there is no page to open.
         Semantics(
-          button: true,
-          label: l10n.authorPageSemantic(name),
+          button: onAuthorTap != null,
+          label: onAuthorTap == null ? null : l10n.authorPageSemantic(name),
           child: Material(
             color: Colors.transparent,
             child: InkWell(

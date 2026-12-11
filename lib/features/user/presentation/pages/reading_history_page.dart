@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/common/widgets/no_wave_status.dart';
+import 'package:belog/core/content_source/content_source_scope.dart';
 import 'package:belog/core/design/components/no_wave_confirm_dialog.dart';
 import 'package:belog/core/design/components/no_wave_entrance.dart';
 import 'package:belog/core/design/components/no_wave_pressable.dart';
@@ -11,6 +12,7 @@ import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/theme/no_wave_typography.dart';
 import 'package:belog/core/utils/format_date.dart';
 import 'package:belog/router/route_observers.dart';
+import 'package:belog/features/blog/domain/entities/reading_audience.dart';
 import 'package:belog/features/blog/domain/entities/reading_stats.dart';
 import 'package:belog/features/blog/domain/repositories/reading_history_store.dart';
 import 'package:belog/features/blog/presentation/widgets/reading_mark.dart';
@@ -51,7 +53,7 @@ class _ReadingHistoryPageState extends State<ReadingHistoryPage>
     with RouteAware {
   late final ReadingHistoryStore _store;
   List<ReadingHistoryEntry> _entries = [];
-  String? _entriesUserId;
+  ReadingAudience? _entriesAudience;
   int _loadVersion = 0;
   int _accountVersion = 0;
   bool _loading = true;
@@ -63,8 +65,8 @@ class _ReadingHistoryPageState extends State<ReadingHistoryPage>
   void initState() {
     super.initState();
     _store = widget.store ?? GetIt.instance<ReadingHistoryStore>();
-    _entriesUserId = _userId;
-    if (_entriesUserId == null) {
+    _entriesAudience = _audience;
+    if (_entriesAudience == null) {
       _loading = false;
     } else {
       unawaited(_reload());
@@ -100,19 +102,31 @@ class _ReadingHistoryPageState extends State<ReadingHistoryPage>
 
   String? get _userId => _idFor(context.read<AppUserCubit>().state);
 
+  /// Whose history this page shows.
+  ///
+  /// The account that is signed in, or the device when nobody is. The
+  /// device's own reads are the ones a reader made without an account, and
+  /// a source that keeps no history for such a reader has none of them.
+  ReadingAudience? get _audience {
+    final userId = _userId;
+    if (userId != null) return ReadingAudience.account(userId);
+    if (!context.sourceCapabilities.guestReadingHistory) return null;
+    return ReadingAudience.device;
+  }
+
   void _onAccountChanged(BuildContext _, AppUserState state) {
-    final userId = _idFor(state);
-    if (userId == _entriesUserId) return;
+    final audience = _audience;
+    if (audience == _entriesAudience) return;
     _loadVersion++;
     _accountVersion++;
     _legacyLoadVersion++;
     setState(() {
       _legacyAvailable = false;
-      _entriesUserId = userId;
+      _entriesAudience = audience;
       _entries = [];
-      _loading = userId != null;
+      _loading = audience != null;
     });
-    if (userId != null) {
+    if (audience != null) {
       unawaited(_reload());
       unawaited(_loadLegacyStatus());
     }
@@ -120,15 +134,15 @@ class _ReadingHistoryPageState extends State<ReadingHistoryPage>
 
   Future<void> _loadLegacyStatus() async {
     final store = _store;
-    final userId = _userId;
+    final audience = _audience;
     final version = ++_legacyLoadVersion;
     final accountVersion = _accountVersion;
-    if (store is! UnattributedHistoryMaintenance || userId == null) return;
+    if (store is! UnattributedHistoryMaintenance || audience == null) return;
     try {
       final available = await (store as UnattributedHistoryMaintenance)
           .hasUnattributedHistory();
       if (!mounted ||
-          _userId != userId ||
+          _audience != audience ||
           version != _legacyLoadVersion ||
           accountVersion != _accountVersion) {
         return;
@@ -141,10 +155,10 @@ class _ReadingHistoryPageState extends State<ReadingHistoryPage>
 
   Future<void> _confirmClearLegacy() async {
     final store = _store;
-    final userId = _userId;
+    final audience = _audience;
     if (store is! UnattributedHistoryMaintenance ||
-        userId == null ||
-        userId != _entriesUserId ||
+        audience == null ||
+        audience != _entriesAudience ||
         !_legacyAvailable ||
         _clearingLegacy) {
       return;
@@ -160,7 +174,7 @@ class _ReadingHistoryPageState extends State<ReadingHistoryPage>
     );
     if (!mounted ||
         !confirmed ||
-        _userId != userId ||
+        _audience != audience ||
         _accountVersion != accountVersion ||
         _clearingLegacy) {
       return;
@@ -169,13 +183,17 @@ class _ReadingHistoryPageState extends State<ReadingHistoryPage>
     try {
       await (store as UnattributedHistoryMaintenance)
           .clearUnattributedHistory();
-      if (!mounted || _userId != userId || _accountVersion != accountVersion) {
+      if (!mounted ||
+          _audience != audience ||
+          _accountVersion != accountVersion) {
         return;
       }
       _legacyLoadVersion++;
       setState(() => _legacyAvailable = false);
     } catch (_) {
-      if (mounted && _userId == userId && _accountVersion == accountVersion) {
+      if (mounted &&
+          _audience == audience &&
+          _accountVersion == accountVersion) {
         showSnackBar(context, context.l10n.errorStorage);
       }
     } finally {
@@ -184,33 +202,33 @@ class _ReadingHistoryPageState extends State<ReadingHistoryPage>
   }
 
   Future<void> _reload() async {
-    final userId = _userId;
+    final audience = _audience;
     final version = ++_loadVersion;
-    if (userId == null) return;
-    if (_entriesUserId != userId) {
+    if (audience == null) return;
+    if (_entriesAudience != audience) {
       setState(() {
-        _entriesUserId = userId;
+        _entriesAudience = audience;
         _entries = [];
         _loading = true;
       });
     }
     try {
-      final entries = await _store.list(userId: userId);
-      if (!mounted || _userId != userId || version != _loadVersion) return;
+      final entries = await _store.list(audience: audience);
+      if (!mounted || _audience != audience || version != _loadVersion) return;
       setState(() {
         _entries = entries;
         _loading = false;
       });
     } catch (_) {
-      // Local bookkeeping: never display another account's stale result.
-      if (!mounted || _userId != userId || version != _loadVersion) return;
+      // Local bookkeeping: never display another audience's stale result.
+      if (!mounted || _audience != audience || version != _loadVersion) return;
       setState(() => _loading = false);
     }
   }
 
   Future<void> _remove(ReadingHistoryEntry entry) async {
-    final userId = _userId;
-    if (userId == null || userId != _entriesUserId) return;
+    final audience = _audience;
+    if (audience == null || audience != _entriesAudience) return;
     // The entry names its source, so the removal does too: the same id in
     // another source is a different entry (ADR 0003's identity rule).
     setState(
@@ -220,18 +238,18 @@ class _ReadingHistoryPageState extends State<ReadingHistoryPage>
     );
     try {
       await _store.remove(
-        userId: userId,
+        audience: audience,
         blogId: entry.blogId,
         source: entry.source,
       );
     } catch (_) {
-      if (mounted && _userId == userId) await _reload();
+      if (mounted && _audience == audience) await _reload();
     }
   }
 
   Future<void> _confirmClearAll() async {
-    final userId = _userId;
-    if (userId == null || userId != _entriesUserId) return;
+    final audience = _audience;
+    if (audience == null || audience != _entriesAudience) return;
     final version = _accountVersion;
     final l10n = context.l10n;
     final confirmed = await showNoWaveConfirmDialog(
@@ -243,13 +261,13 @@ class _ReadingHistoryPageState extends State<ReadingHistoryPage>
     );
     if (!confirmed ||
         !mounted ||
-        _userId != userId ||
+        _audience != audience ||
         version != _accountVersion) {
       return;
     }
     try {
-      await _store.clear(userId: userId);
-      if (mounted && _userId == userId && version == _accountVersion) {
+      await _store.clear(audience: audience);
+      if (mounted && _audience == audience && version == _accountVersion) {
         // Ignore any list load that began before the clear completed.
         _loadVersion++;
         setState(() {
@@ -258,7 +276,7 @@ class _ReadingHistoryPageState extends State<ReadingHistoryPage>
         });
       }
     } catch (_) {
-      if (mounted && _userId == userId && version == _accountVersion) {
+      if (mounted && _audience == audience && version == _accountVersion) {
         await _reload();
       }
     }
@@ -272,10 +290,10 @@ class _ReadingHistoryPageState extends State<ReadingHistoryPage>
       );
 
   Widget _buildScaffold(BuildContext context) {
-    final userId = _userId;
-    final ownerMatches = userId != null && userId == _entriesUserId;
+    final audience = _audience;
+    final ownerMatches = audience != null && audience == _entriesAudience;
     final entries = ownerMatches ? _entries : <ReadingHistoryEntry>[];
-    final loading = userId != null && (!ownerMatches || _loading);
+    final loading = audience != null && (!ownerMatches || _loading);
     return Scaffold(
       appBar: AppBar(
         title: Text(context.l10n.historyTitle),
@@ -307,9 +325,9 @@ class _ReadingHistoryPageState extends State<ReadingHistoryPage>
               ),
             )
           : NoWaveEntranceScope(
-              // Another account's history is a new list; a re-read that moves
-              // a row to the top is not.
-              generation: _entriesUserId,
+              // Another audience's history is a new list; a re-read that
+              // moves a row to the top is not.
+              generation: _entriesAudience?.key,
               child: ListView.builder(
                 padding: const EdgeInsets.only(bottom: NoWaveSpacing.section),
                 // Row 0 is the reading summary; history rows follow it.

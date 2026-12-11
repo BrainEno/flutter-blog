@@ -2,6 +2,7 @@ import 'package:belog/core/config/app_limits.dart';
 import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
+import 'package:belog/features/blog/domain/entities/reading_audience.dart';
 import 'package:belog/features/blog/domain/repositories/reading_history_store.dart';
 import 'package:drift/drift.dart';
 
@@ -26,7 +27,7 @@ class SqliteReadingHistoryStore
   final String Function() namespace;
 
   @override
-  Future<void> record({required String userId, required Blog blog}) {
+  Future<void> record({required ReadingAudience audience, required Blog blog}) {
     final ref = blog.ref;
     return database.customStatement(
       'INSERT INTO reading_history(backend, source, user_id, blog_id, title, poster_name, image_url, read_at) '
@@ -37,7 +38,7 @@ class SqliteReadingHistoryStore
       [
         namespace(),
         ref.source.wireName,
-        userId,
+        audience.key,
         ref.id,
         blog.title,
         blog.posterName ?? '',
@@ -49,7 +50,7 @@ class SqliteReadingHistoryStore
 
   @override
   Future<List<ReadingHistoryEntry>> list({
-    required String userId,
+    required ReadingAudience audience,
     int limit = AppLimits.readingHistoryPageSize,
   }) async {
     final rows = await database
@@ -59,7 +60,7 @@ class SqliteReadingHistoryStore
           'ORDER BY read_at DESC, blog_id ASC LIMIT ?',
           variables: [
             Variable<String>(namespace()),
-            Variable<String>(userId),
+            Variable<String>(audience.key),
             Variable<int>(limit),
           ],
         )
@@ -85,19 +86,25 @@ class SqliteReadingHistoryStore
 
   @override
   Future<void> saveProgress({
-    required String userId,
+    required ReadingAudience audience,
     required String blogId,
     required double progress,
     ContentSourceId source = ContentSourceId.nowave,
   }) => database.customStatement(
     'UPDATE reading_history SET progress = ? '
     'WHERE backend = ? AND source = ? AND user_id = ? AND blog_id = ?',
-    [progress.clamp(0.0, 1.0), namespace(), source.wireName, userId, blogId],
+    [
+      progress.clamp(0.0, 1.0),
+      namespace(),
+      source.wireName,
+      audience.key,
+      blogId,
+    ],
   );
 
   @override
   Future<double?> progressOf({
-    required String userId,
+    required ReadingAudience audience,
     required String blogId,
     ContentSourceId source = ContentSourceId.nowave,
   }) async {
@@ -108,7 +115,7 @@ class SqliteReadingHistoryStore
           variables: [
             Variable<String>(namespace()),
             Variable<String>(source.wireName),
-            Variable<String>(userId),
+            Variable<String>(audience.key),
             Variable<String>(blogId),
           ],
         )
@@ -118,19 +125,20 @@ class SqliteReadingHistoryStore
 
   @override
   Future<void> remove({
-    required String userId,
+    required ReadingAudience audience,
     required String blogId,
     ContentSourceId source = ContentSourceId.nowave,
   }) => database.customStatement(
     'DELETE FROM reading_history WHERE backend = ? AND source = ? AND user_id = ? AND blog_id = ?',
-    [namespace(), source.wireName, userId, blogId],
+    [namespace(), source.wireName, audience.key, blogId],
   );
 
   @override
-  Future<void> clear({required String userId}) => database.customStatement(
-    'DELETE FROM reading_history WHERE backend = ? AND user_id = ?',
-    [namespace(), userId],
-  );
+  Future<void> clear({required ReadingAudience audience}) =>
+      database.customStatement(
+        'DELETE FROM reading_history WHERE backend = ? AND user_id = ?',
+        [namespace(), audience.key],
+      );
   @override
   Future<bool> hasUnattributedHistory() async =>
       (await database

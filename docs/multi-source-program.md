@@ -1,6 +1,6 @@
 # 多来源、本地优先：程序评估与分期计划
 
-> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-10 @ 0c235b99
+> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-11 @ 7270a9eb
 
 本页回答一个问题：**「把本 App 升级成支持 no-wave / Notion / 本地三种独立内容源的统一
 写作客户端」这件事，在当前代码里到底缺什么、什么已经在了、什么必须 owner 先决定**。
@@ -18,13 +18,13 @@
 | 需求点 | 现状 | 证据 |
 | --- | --- | --- |
 | 没有 no-wave **账户**也能启动并使用 | 已成立 | `lib/boot/boot_sequence.dart` 的会话恢复有超时兜底，超时只写一行 debug 日志；`article (guest)` 是 persona sweep 的常规一屏 |
-| 没有配置 no-wave **后端**也能启动 | **不成立** | `runBootSequence()` 的第一句就是 `initDependencies()`，而它缺 `API_BASE_URL` 会抛错，由 `lib/boot/startup_failure_app.dart` 渲染成整屏失败 |
+| 没有配置 no-wave **后端**也能启动 | **已成立** | 缺 `API_BASE_URL` 是 `localOnly` 模式而不是故障（ADR 0004）：`initDependencies()` 走 `registerLocalOnlyModules`，只装设备侧的模块（`lib/di/local_only_modules.dart`），Local 库照常可用；**配了但地址格式坏**才抛错，由 `lib/boot/startup_failure_app.dart` 渲染成整屏失败 |
 | 本地数据不依赖 no-wave token | 已成立 | 草稿/发布队列/离线库/缓存/阅读历史全部落在 SQLite（`lib/core/storage/app_database.dart`，`schemaVersion` 23；v22 删除了结构化草稿表），读写不经过 token |
 | 本地行不会被另一个后端串读 | 已成立，且比旧评估更完整；命名空间也成了「源」的数据 | `blog_cache` 与 `reading_history` 的主键已含 `backend`；每个写入方在构造时 `_backend = nowaveNamespaceFor(apiBaseUrl)`，而 `backendKeyOf` 对非 HTTP(S) 直接抛错，所以没有 `''` 命名空间可漏；2026-12-01 起这条推导**只有 `lib/core/content_source/` 一个入口**（守卫：`test/unit/core/content_source_guard_test.dart`） |
 | 离线可写、可恢复、可续写 | 已成立 | `docs/publish-queue.md`、`docs/unclaimed-drafts.md`、`docs/offline-library.md` 与各自测试 |
 | Markdown 原生编辑 | 已成立 | `lib/features/blog/domain/authoring/article_markdown.dart` 与自研渲染器（`pubspec.yaml` 注释说明了为什么不用第三方 markdown widget） |
 | 正文的无损转换边界 | 已成立，且方向正确 | `lib/features/blog/domain/entities/article_document.dart` + `Blog.editableBody`：**只有**「解析回去得到完全相同的 block 列表」才允许旧编辑器改；否则明确「不可编辑」而不是猜 |
-| 「内容源」这个概念 | **地基已有**（12-01），**第二个远端源的读路径已落地**（12-09） | `lib/core/content_source/`：`ContentSourceId`（稳定 wire name）、`ContentSourceCapabilities`、`ContentSource.namespace`，以及由组合根派生的 `ContentSourceRegistry`（ADR 0009）。仍**不完整**：能力位只有 no-wave 那一套在读，`BlogRepository` 现在有两个实现但只装配了一个，UI 入口未按能力渲染 |
+| 「内容源」这个概念 | **地基已有**（12-01），**第二个远端源的读路径已落地**（12-09），**能力位开始真的在读**（12-11） | `lib/core/content_source/`：`ContentSourceId`（稳定 wire name）、`ContentSourceCapabilities`、`ContentSource.namespace`，以及由组合根派生的 `ContentSourceRegistry`（ADR 0009）。12-11 起能力位不再是摆设：路由按能力注册（不支持的路径注册成「这个源没有这一页」而不是 404）、viewer 按文章所属源的能力决定**要不要建** like/comment 的 provider、Profile 与底栏按能力隐藏条目、阅读标记跟着活动源走。仍**不完整**：能力位只覆盖共享入口点，源自己的入口点还没有自己的位 |
 | Notion 作为运行时内容源 | **装配已落地**（12-10，issue #458） | 读路径（源模型、客户端、令牌安全存储、属性映射、blocks→Markdown、只读仓储）在 12-09 落地；12-10 补上装配：目标由「来源 + 身份」组成（`ContentSourceTarget`）、多来源注册表与活动目标、`notion` 作用域（`lib/di/notion_scope.dart`）、令牌校验与 data source 设置页（`lib/features/user/presentation/pages/notion_source_page.dart`）、换源服务与启动恢复。**还没有**：Notion 写入、OAuth 授权流程、真实工作区实测 |
 | Notion OAuth / token 存储 | **存储已有，授权流程没有** | `NotionCredentialStore` 用 `flutter_secure_storage`（key `notion_token_v1`）；OAuth 授权流程需要 owner 提供 integration 的 client id 与 redirect URI，仍不存在 |
 | DOCX 导入/导出 | 不存在 | 全仓库无 docx 读写代码，也无相关依赖；导出走 JSON/Markdown/TXT，见 `docs/local-library-export.md` |
@@ -43,7 +43,7 @@ Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
 | B3 | 本地缓存身份里没有「源」 | **已做**（`backend` 进主键，v17 原子重建；现为 v23）。要做的只是把「backend = API origin」泛化成「namespace = 每个源自己给」 |
 | B4 | 文章 id 同时是三样东西 | 部分改善：`Blog.id`（slug 寻址）与 `authoringArticleId`（服务端 UUID）已经分开，且注释写明各自用途；仍没有 `source` 维度，深链/分享仍只认 no-wave 形状 |
 | B5 | 正文模型是 no-wave 的 block 版本 | 仍成立，但性质是**好消息**：`document == null` 时回退 Markdown 渲染，所以「Notion → Markdown」这条路本来就有落点 |
-| B6 | UI 假设所有能力都存在 | 仍在：没有能力声明，`评论/点赞/关注/回收站/服务端搜索/媒体上传` 都是直接接的 |
+| B6 | UI 假设所有能力都存在 | **大部分已落地**（12-11）：`ContentSourceCapabilities` 现在有 `comments/likes/search/share/upload/publish/profile/authors/tags/categories/notifications/messages/readingHistory/guestReadingHistory` 这些位，路由、viewer、Profile、底栏都按它决定「有没有这一项」。仍**没有**的位：关注、媒体上传的独立入口、服务端搜索自己的页面 |
 | B7 | 探针/诊断/分享写死 no-wave 形状 | 仍在（`api_connection_checker.dart` 打 `/api/v1/health`，分享用 `WEB_BASE_URL`） |
 | B8 | token 绝不能进 bundle | 方向已有一半：`AppSecrets` 是编译期常量，所以 Notion token **不能**走这条路；`config-contract / no bundled secrets` 这道 CI 关在，但没有专门针对 `ntn_`/`secret_` 形态的扫描 |
 
@@ -80,7 +80,11 @@ Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
    已在 codec 里并带测试），是撞库策略与冲突 UI。校验和这一项也没做：备份文件里没有 checksum，
    损坏由 JSON 解析失败与 `format`/`version` 检查兜。
 4. 能力声明 + 路由/入口按能力渲染；「当前源不支持」必须有说法而不是一个会失败的按钮。
-   **声明这半边已做**（且守卫要求每位都有读者，防止先建矩阵）；入口渲染未做。
+   **两端都做了**（2026-12-11）：声明这半边早就有（且守卫要求每位都有读者，防止先建矩阵），
+   入口渲染这半边也落地了——路由按能力注册，当前源没有的路径注册成「这个源没有这一页」
+   （`lib/router/source_unsupported_page.dart`）而不是 404，Profile 与底栏按能力隐藏条目，
+   viewer 按文章所属源的能力决定**要不要建** like/comment 的 provider。仍**没做**的：
+   源自己的入口点（本地库的文件夹树之类）还没有自己的能力位。
 5. `source` 维度的身份（`ArticleRef {source, id}`）与缓存/阅读历史命名空间打通。
 6. 认证隔离的可测部分：一个源的 401/离线不影响另一个源与本地；切源不清另一个源的数据。
 7. 回归网：§9 列的场景中不依赖真机的部分（A、B、E、J 及「401 不变成写」一类）。
@@ -301,9 +305,40 @@ Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
 - *测试*：客户端、映射、转换器、仓储各有用例，全部走**本地 mock transport**，不伪造任何
   真实 Notion 调用成功的记录。
 
-**P2 剩下的**：DI 装配（让 App 真能切过去）、切换目标泛化、设置页（粘贴令牌 → 校验 →
- 存安全存储 → 撤销说明）、Notion 写入、OAuth 授权流程。**真实工作区实测仍未验证**——
-没有凭据，所有格子写「未验证」。
+**P2 的第二片已落地**（2026-12-11）。这片的边界是「**活动源说了算**」：能力位不再只是
+声明，路由、provider、阅读历史与运行时切换都按活动源走。
+
+- *能力位真的在读*：`ContentSourceCapabilities` 多了 `comments/likes/search/share/
+  upload/publish/profile/authors/tags/categories/notifications/messages/readingHistory/
+  guestReadingHistory`。读取点在四处：`lib/router/app_router.dart`（按能力注册路由）、
+  `lib/features/blog/presentation/viewer/viewer_article_body.dart` 与
+  `reader_app_bar.dart`（按能力隐藏入口）、`lib/features/user/presentation/pages/
+  profile_page.dart`（按能力隐藏账号类条目）、`lib/router/home_shell.dart`（底栏：
+  不能搜的源没有搜索页，不能收藏的源没有收藏页）。
+- *不支持的路由仍然注册*：路径在当前源没有对应能力时注册成
+  `lib/router/source_unsupported_page.dart`——它说「作者主页——当前来源不提供」，
+  而不是 404。404 会把责任推给链接，而链接在它自己的源里是对的（ADR 0003）。
+  搜索与收藏两条路径也按能力走：不能搜的源不提供搜索页，不能收藏的源不提供收藏页——
+  否则它们会**穿过**工作区作用域去问底下的后端，列出另一个服务器的行。
+- *provider 也不建*：viewer 路由按**文章所属源**（不是活动源）的能力决定要不要建
+  `BlogLikedBloc` 与 `CommentBloc`。这是 Notion 隔离的关键：GetIt 的作用域是向外解析的，
+  工作区作用域底下压着 no-wave 作用域，只隐藏按钮不够——provider 会被解析到**底下那个
+  源**的注册上，读者会看到另一个服务器的评论。
+- *阅读历史分两份*：`ReadingAudience` 把「谁的行」分成账号与设备两半
+  （`lib/features/blog/domain/entities/reading_audience.dart`）。签到的人读的行属于
+  账号，没签到的人读的行属于设备；`guestReadingHistory` 这一位由源决定「没签到的人
+  算不算有历史」。Notion 没有账号，所以它只有设备这一半。
+- *阅读标记跟着活动源*：`ReadingMarks` 现在持有 `ContentSourceRegistry`，订阅
+  `activeSourceChanges`；活动源一变，标记就清空并按新源的命名空间重读。注册表还多
+  了一条规则：`activate` 同一个目标**不**再报一次变化（一次切换只播一次）。
+- *切换的顺序*：`lib/di/source_switch.dart` 在重建 generation 之前**点名**目标，
+  所以重建出来的 router 拿到的是**新**源的能力。点名的**只有接线一处**：
+  `SourceSwitchService` 不再自己激活，只**检查**接线有没有点名——没点名就报失败，
+  因为那时的应用读的还是原来那个源。注册表在「活动目标真的动了」时才广播，
+  所以一次切换只广播一次，阅读标记不会清两遍。
+
+**P2 剩下的**：Notion 写入、OAuth 授权流程。DI 装配、切换目标泛化与设置页已随第一片
+落地。**真实工作区实测仍未验证**——没有凭据，所有格子写「未验证」。
 
 **P3 跨源流转（2–3 个 PR）**：`Copy` 与 `Publish`（幂等键、目标失败不动原始文章、成功后记
 目标远程 id、重复操作不产生副本）；`Sync` 只在 §三 B.11 决定要做时才开。

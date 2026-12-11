@@ -1,7 +1,9 @@
 import 'package:belog/core/common/identity/device_identity.dart';
 import 'package:belog/core/content_source/article_ref.dart';
 import 'package:belog/core/content_source/content_source.dart';
+import 'package:belog/core/content_source/content_source_registry.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
+import 'package:belog/features/blog/domain/entities/reading_audience.dart';
 import 'package:belog/features/blog/domain/repositories/reading_history_store.dart';
 import 'package:belog/features/blog/presentation/viewer/reading_marks.dart';
 import 'package:belog/features/blog/presentation/widgets/blog_card.dart';
@@ -13,6 +15,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 
 import 'no_wave_design_test.dart' show article, testApp;
+
+/// The account audiences these tests file their rows under.
+final _ann = ReadingAudience.account('ann');
 
 /// One article's identity, as the store files it: the source and the id, so
 /// a device article and a remote article with the same id are two rows.
@@ -26,13 +31,16 @@ class _History implements ReadingHistoryStore {
   final Map<ArticleRef, double?> progress;
 
   @override
-  Future<void> record({required String userId, required Blog blog}) async {
+  Future<void> record({
+    required ReadingAudience audience,
+    required Blog blog,
+  }) async {
     progress.putIfAbsent(blog.ref, () => null);
   }
 
   @override
   Future<List<ReadingHistoryEntry>> list({
-    required String userId,
+    required ReadingAudience audience,
     int limit = 200,
   }) async => [
     for (final MapEntry(:key, :value) in progress.entries)
@@ -49,7 +57,7 @@ class _History implements ReadingHistoryStore {
 
   @override
   Future<void> saveProgress({
-    required String userId,
+    required ReadingAudience audience,
     required String blogId,
     required double progress,
     ContentSourceId source = ContentSourceId.nowave,
@@ -59,14 +67,14 @@ class _History implements ReadingHistoryStore {
 
   @override
   Future<double?> progressOf({
-    required String userId,
+    required ReadingAudience audience,
     required String blogId,
     ContentSourceId source = ContentSourceId.nowave,
   }) async => progress[_ref(blogId, source)];
 
   @override
   Future<void> remove({
-    required String userId,
+    required ReadingAudience audience,
     required String blogId,
     ContentSourceId source = ContentSourceId.nowave,
   }) async {
@@ -74,7 +82,8 @@ class _History implements ReadingHistoryStore {
   }
 
   @override
-  Future<void> clear({required String userId}) async => progress.clear();
+  Future<void> clear({required ReadingAudience audience}) async =>
+      progress.clear();
 }
 
 void main() {
@@ -88,6 +97,10 @@ void main() {
     marks = ReadingMarks(
       _History({_ref('an-article'): 0.42}),
       identity: identity,
+      // The backend, which keeps a history for the account that is signed in.
+      sources: ContentSourceRegistry.forLaunch(
+        apiOrigin: Uri.parse('https://api.example.com'),
+      ),
     );
     GetIt.instance.registerSingleton<ReadingMarks>(marks);
     addTearDown(() async {
@@ -130,7 +143,7 @@ void main() {
     // Reading on (the reader saves through the same history) updates the
     // list underneath without a reload.
     await marks.saveProgress(
-      userId: 'ann',
+      audience: _ann,
       blogId: 'an-article',
       progress: 0.97,
     );

@@ -3,13 +3,15 @@ import 'dart:async';
 import 'package:belog/core/common/identity/device_identity.dart';
 import 'package:belog/core/config/app_limits.dart';
 import 'package:belog/core/content_source/content_source.dart';
+import 'package:belog/core/content_source/content_source_registry.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
+import 'package:belog/features/blog/domain/entities/reading_audience.dart';
 import 'package:belog/features/blog/domain/repositories/reading_history_store.dart';
 import 'package:flutter/foundation.dart';
 
-/// The reading history as the article lists see it: how far the signed-in
-/// reader got with each article they opened, so a row in the feed, a search
-/// result or a saved article can say "42% read" or "Finished".
+/// The reading history as the article lists see it: how far the reader got
+/// with each article they opened, so a row in the feed, a search result or a
+/// saved article can say "42% read" or "Finished".
 ///
 /// It is the app's [ReadingHistoryStore]: every write the reader, the
 /// history page and sign-out make passes through here on its way to
@@ -18,10 +20,21 @@ import 'package:flutter/foundation.dart';
 /// old reader's marks at once and reads the new reader's most recent
 /// history (the same bounded page the history page shows).
 ///
-/// The account it follows is the device's own copy of the identity, not the
+/// The audience it follows is the device's own copy of the identity, not the
 /// origin's - see [DeviceIdentity]. The marks are device-local and outlive
 /// the origin they were written against (ADR 0012), so the half that keeps
 /// them cannot be the half a runtime backend switch throws away.
+///
+/// The audience is the account when one is signed in and the device when
+/// none is (see [ReadingAudience]): a reader who is not signed in still
+/// read something, and the marks of those reads are the device's. Which
+/// rows exist is the source's decision - it says so with its
+/// `guestReadingHistory` capability.
+///
+/// The marks follow the *source* as well as the account: a switch to
+/// another source files the rows under another namespace, so the marks of
+/// the source that was left must not answer for the source that is now
+/// being read.
 ///
 /// Marks are a courtesy: a failed read leaves the lists unmarked, never
 /// broken. Listeners hear only changes a list would show - a position that
@@ -29,13 +42,26 @@ import 'package:flutter/foundation.dart';
 /// open article do not rebuild on every scroll.
 class ReadingMarks extends ChangeNotifier
     implements ReadingHistoryStore, UnattributedHistoryMaintenance {
-  ReadingMarks(this._history, {required DeviceIdentity identity}) {
+  ReadingMarks(
+    this._history, {
+    required DeviceIdentity identity,
+    required ContentSourceRegistry sources,
+  }) {
     _identity = identity;
     _identity.addListener(_follow);
+    _sources = sources;
+    _sources.activeSourceChanges.addListener(_follow);
     _follow();
   }
 
   final ReadingHistoryStore _history;
+
+  /// The sources this launch holds, and which one is active.
+  ///
+  /// The registry is the app's answer to "which source is this", and it is
+  /// the only one: the marks belong to the source that is being read, and a
+  /// source that keeps no history for this reader has no marks at all.
+  late final ContentSourceRegistry _sources;
 
   /// Whose marks this holds, as the *device* knows it.
   ///
@@ -47,8 +73,24 @@ class ReadingMarks extends ChangeNotifier
   /// are dropped with it.
   late final DeviceIdentity _identity;
 
-  /// Whose marks [_progress] holds; null for a guest, who has no history.
-  String? _userId;
+  /// Whose marks [_progress] holds.
+  ///
+  /// The account that is signed in, or the device itself when nobody is.
+  /// A guest has no account, but a guest's reads are still the device's -
+  /// and a source that keeps a history for readers who are not signed in
+  /// files them under the device's audience.
+  ///
+  /// Null means there is no history to hold: the source keeps none, or it
+  /// keeps none for a reader who is not signed in.
+  ReadingAudience? _audience;
+
+  /// The namespace the rows below were read from.
+  ///
+  /// The namespace, not the source id: a backend switch changes the origin
+  /// the rows are filed under without changing which source they belong to,
+  /// and the marks of the old origin's rows must not answer for the new
+  /// one's.
+  String? _namespace;
 
   /// Bumped on every account change, so a slow read for the previous
   /// account cannot land in the new one's marks.
@@ -74,21 +116,49 @@ class ReadingMarks extends ChangeNotifier
       '${source.wireName}:$blogId';
 
   void _follow() {
-    final userId = _identity.userId;
-    if (userId == _userId) return;
-    _userId = userId;
+    final source = _sources.activeSource;
+    final namespace = source.namespace;
+    final audience = _audienceFor(_identity.userId, source.capabilities);
+    if (audience == _audience && namespace == _namespace) return;
+    _audience = audience;
+    _namespace = namespace;
     final generation = ++_generation;
     if (_progress.isNotEmpty) {
       _progress.clear();
       notifyListeners();
     }
-    if (userId != null) unawaited(_load(userId, generation));
+    // A source that keeps no history for this reader has no rows to read:
+    // the lists stay unmarked, which is the honest answer rather than rows
+    // nobody can be shown again.
+    if (audience == null) return;
+    unawaited(_load(audience, generation));
   }
 
-  Future<void> _load(String userId, int generation) async {
+  /// The audience the device's own copy of the account names.
+  ///
+  /// The account when one is signed in, the device otherwise. The device's
+  /// audience is not empty - it is where the reads of a reader who is not
+  /// signed in go - but it is only *written* by a source that says it keeps
+  /// a history for such a reader.
+  ///
+  /// Null means "no history at all": the source keeps none, or it keeps
+  /// none for a reader who is not signed in. A guest's read then belongs
+  /// nowhere, and the marks stay empty.
+  static ReadingAudience? _audienceFor(
+    String? userId,
+    ContentSourceCapabilities capabilities,
+  ) {
+    if (!capabilities.readingHistory) return null;
+    if (userId == null || userId.isEmpty) {
+      return capabilities.guestReadingHistory ? ReadingAudience.device : null;
+    }
+    return ReadingAudience.account(userId);
+  }
+
+  Future<void> _load(ReadingAudience audience, int generation) async {
     final List<ReadingHistoryEntry> entries;
     try {
-      entries = await _history.list(userId: userId);
+      entries = await _history.list(audience: audience);
     } catch (_) {
       // The history page reports its own failures; here the lists simply
       // stay unmarked.
@@ -108,12 +178,12 @@ class ReadingMarks extends ChangeNotifier
   }
 
   void _mark(
-    String userId,
+    ReadingAudience audience,
     String blogId,
     double? progress,
     ContentSourceId source,
   ) {
-    if (_disposed || userId != _userId) return;
+    if (_disposed || audience != _audience) return;
     final key = _key(source, blogId);
     final before = _progress[key];
     if (progress == null) {
@@ -133,52 +203,54 @@ class ReadingMarks extends ChangeNotifier
   }
 
   @override
-  Future<void> record({required String userId, required Blog blog}) =>
-      _history.record(userId: userId, blog: blog);
+  Future<void> record({
+    required ReadingAudience audience,
+    required Blog blog,
+  }) => _history.record(audience: audience, blog: blog);
 
   @override
   Future<List<ReadingHistoryEntry>> list({
-    required String userId,
+    required ReadingAudience audience,
     int limit = AppLimits.readingHistoryPageSize,
-  }) => _history.list(userId: userId, limit: limit);
+  }) => _history.list(audience: audience, limit: limit);
 
   @override
   Future<void> saveProgress({
-    required String userId,
+    required ReadingAudience audience,
     required String blogId,
     required double progress,
     ContentSourceId source = ContentSourceId.nowave,
   }) async {
     await _history.saveProgress(
-      userId: userId,
+      audience: audience,
       blogId: blogId,
       progress: progress,
       source: source,
     );
-    _mark(userId, blogId, progress, source);
+    _mark(audience, blogId, progress, source);
   }
 
   @override
   Future<double?> progressOf({
-    required String userId,
+    required ReadingAudience audience,
     required String blogId,
     ContentSourceId source = ContentSourceId.nowave,
-  }) => _history.progressOf(userId: userId, blogId: blogId, source: source);
+  }) => _history.progressOf(audience: audience, blogId: blogId, source: source);
 
   @override
   Future<void> remove({
-    required String userId,
+    required ReadingAudience audience,
     required String blogId,
     ContentSourceId source = ContentSourceId.nowave,
   }) async {
-    await _history.remove(userId: userId, blogId: blogId, source: source);
-    _mark(userId, blogId, null, source);
+    await _history.remove(audience: audience, blogId: blogId, source: source);
+    _mark(audience, blogId, null, source);
   }
 
   @override
-  Future<void> clear({required String userId}) async {
-    await _history.clear(userId: userId);
-    if (_disposed || userId != _userId || _progress.isEmpty) return;
+  Future<void> clear({required ReadingAudience audience}) async {
+    await _history.clear(audience: audience);
+    if (_disposed || audience != _audience || _progress.isEmpty) return;
     _progress.clear();
     notifyListeners();
   }
@@ -201,6 +273,7 @@ class ReadingMarks extends ChangeNotifier
   void dispose() {
     _disposed = true;
     _identity.removeListener(_follow);
+    _sources.activeSourceChanges.removeListener(_follow);
     super.dispose();
   }
 }

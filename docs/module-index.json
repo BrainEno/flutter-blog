@@ -705,6 +705,16 @@
       "related": []
     },
     {
+      "capability": "信息流顺序",
+      "symbol": "BlogFeedKind",
+      "file": "lib/core/content_source/feed_kind.dart",
+      "group": "内容源与身份",
+      "kind": "contract",
+      "usage": "一个来源的信息流可以按哪几种顺序读；能力声明里按集合给出，界面只渲染来源真正支持的那几个标签页。",
+      "keywords": ["feed", "feed kind", "信息流", "顺序", "latest", "popular"],
+      "related": []
+    },
+    {
       "capability": "来源描述",
       "symbol": "ContentSource",
       "file": "lib/core/content_source/content_source.dart",

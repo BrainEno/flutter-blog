@@ -2,6 +2,7 @@ import 'package:belog/core/config/app_limits.dart';
 import 'package:belog/core/content_source/article_ref.dart';
 import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
+import 'package:belog/features/blog/domain/entities/reading_audience.dart';
 
 /// One entry of the device-local reading history (issue #22).
 ///
@@ -75,52 +76,59 @@ abstract final class ReadingProgress {
   };
 }
 
-/// Device-local reading history, scoped per signed-in account.
+/// Device-local reading history, scoped per audience.
 ///
-/// The history is never synced anywhere; signing out clears it (see
-/// `AuthRepositoryImpl.logout`), and the user can delete single entries or
-/// the whole list from the history page.
+/// The audience is the account that was signed in when the article was read,
+/// or the device itself when nobody was signed in - see [ReadingAudience].
+/// Which one applies is the source's decision, and the source says so with
+/// its `guestReadingHistory` capability.
+///
+/// The history is never synced anywhere; signing out clears the *account's*
+/// rows (see `AuthRepositoryImpl.logout`) and leaves the device's own rows
+/// alone - the reads happened on this device and no account owned them. The
+/// user can delete single entries or the whole list from the history page.
 abstract class ReadingHistoryStore {
-  /// Records (or re-records) [blog] as just read by [userId]: the composite
-  /// primary key deduplicates re-reads and bumps [ReadingHistoryEntry.readAt].
+  /// Records (or re-records) [blog] as just read by [audience]: the
+  /// composite primary key deduplicates re-reads and bumps
+  /// [ReadingHistoryEntry.readAt].
   ///
   /// The row is filed under the article's own source, so a device article
   /// and a remote article are two entries even when their ids look alike.
-  Future<void> record({required String userId, required Blog blog});
+  Future<void> record({required ReadingAudience audience, required Blog blog});
 
-  /// The user's most recent reads, newest first.
+  /// The audience's most recent reads, newest first.
   Future<List<ReadingHistoryEntry>> list({
-    required String userId,
+    required ReadingAudience audience,
     int limit = AppLimits.readingHistoryPageSize,
   });
 
-  /// Remembers where [userId] left the article, as a share of the article's
-  /// text from 0 to 1, so the reader can pick up there next time. Only an
-  /// article already in the history is updated: the position belongs to its
-  /// entry and goes when the entry does.
+  /// Remembers where [audience] left the article, as a share of the
+  /// article's text from 0 to 1, so the reader can pick up there next time.
+  /// Only an article already in the history is updated: the position belongs
+  /// to its entry and goes when the entry does.
   Future<void> saveProgress({
-    required String userId,
+    required ReadingAudience audience,
     required String blogId,
     required double progress,
     ContentSourceId source = ContentSourceId.nowave,
   });
 
-  /// Where [userId] last left the article, or null when unknown.
+  /// Where [audience] last left the article, or null when unknown.
   Future<double?> progressOf({
-    required String userId,
+    required ReadingAudience audience,
     required String blogId,
     ContentSourceId source = ContentSourceId.nowave,
   });
 
   /// Deletes one entry.
   Future<void> remove({
-    required String userId,
+    required ReadingAudience audience,
     required String blogId,
     ContentSourceId source = ContentSourceId.nowave,
   });
 
-  /// Deletes every entry of [userId].
-  Future<void> clear({required String userId});
+  /// Deletes every entry of [audience].
+  Future<void> clear({required ReadingAudience audience});
 }
 
 /// Optional device-wide maintenance for pre-backend history. These rows cannot

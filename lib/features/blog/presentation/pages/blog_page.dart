@@ -190,7 +190,15 @@ class _BlogPageState extends State<BlogPage> with WidgetsBindingObserver {
 
   Widget _feedSelector(BlogState state) {
     final l10n = context.l10n;
-    const kinds = BlogFeedKind.values;
+    // The orders this source can be read in. A source without a server has
+    // only its own list; asking it for "popular" would be a request it
+    // cannot answer, so the tab is not offered at all.
+    final kinds = _feedKinds;
+    if (kinds.isEmpty) return const SizedBox.shrink();
+    // The order the feed is showing, as a place in the tabs above. A feed
+    // whose order the source does not offer - a reader who switched source
+    // while "popular" was open - shows the first tab instead.
+    final selected = kinds.indexOf(state.kind);
     // The words start where the column below starts (the inset is the page
     // gutter), and the hairline under them runs a gutter wider on each side.
     return NoWaveColumn(
@@ -207,11 +215,26 @@ class _BlogPageState extends State<BlogPage> with WidgetsBindingObserver {
                 BlogFeedKind.following => l10n.feedTabFollowing,
               },
           ],
-          selected: kinds.indexOf(state.kind),
+          selected: selected < 0 ? 0 : selected,
           onSelected: (index) => _selectFeed(kinds[index], state),
         ),
       ),
     );
+  }
+
+  /// The orders the source of this feed can be read in.
+  ///
+  /// Asked of the source the feed belongs to, and answered by its
+  /// capabilities. A launch without a registry answers with every order,
+  /// because a container that has not decided anything must not lose its
+  /// tabs.
+  List<BlogFeedKind> get _feedKinds {
+    final kinds = context.sourceCapabilities.feedKinds;
+    if (kinds.isEmpty) return const <BlogFeedKind>[];
+    // The order of the tabs is the order of the enum, whatever the source
+    // allows: a source that allows "latest" and "popular" shows them in
+    // that order, not in the order of its set.
+    return BlogFeedKind.values.where(kinds.contains).toList();
   }
 
   DateTime _clock() => widget.clock();

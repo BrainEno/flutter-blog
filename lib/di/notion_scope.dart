@@ -59,9 +59,14 @@ void openNotionScope({
     throw ArgumentError('A Notion scope needs a data source id.');
   }
   // The source joins the registry before the scope is opened, so the source
-  // line and the scope agree about which workspace this is. The *active*
-  // target is not changed here: opening a scope makes a source available,
-  // and pointing the app at it is the switch's business.
+  // line and the scope agree about which workspace this is.
+  //
+  // Opening a scope makes a source *available*; pointing the app at it is
+  // the switch's business. The one thing that happens here is a consequence
+  // of the registry holding one workspace at a time: if the workspace the
+  // app was reading is the one being replaced, the active target follows
+  // the replacement - a target that names a workspace the registry no
+  // longer holds is not a target the app can read from.
   registry.addSource(notionContentSource(dataSourceId: id));
   final client = NotionClient(
     baseUrl: Uri.parse(kNotionApiOrigin),

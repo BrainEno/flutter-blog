@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
+import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/content_source/content_source_registry.dart';
+import 'package:belog/core/content_source/content_source_scope.dart';
 import 'package:belog/core/content_source/content_source_status.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/l10n/l10n.dart';
@@ -77,11 +79,13 @@ import 'package:belog/features/local_library/domain/local_article_export.dart';
 import 'package:belog/features/local_library/domain/local_article_import.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
 import 'package:belog/init_dependencies.dart';
+import 'package:belog/l10n/app_localizations.dart';
 import 'package:belog/router/home_shell.dart';
 import 'package:belog/router/local_library_routes.dart';
 import 'package:belog/router/read_aloud_route_observers.dart';
 import 'package:belog/router/route_observers.dart';
 import 'package:belog/router/route_paths.dart';
+import 'package:belog/router/source_unsupported_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -145,6 +149,10 @@ AppRouterHandle createAppRouter({
   final refresh = _StreamListenable(
     refreshStreamForTesting ?? appUserCubit.stream,
   );
+  // What the current source can do. The routes below are built against it:
+  // a path the source cannot serve is still registered, but it answers with
+  // an explanation instead of the page (ADR 0003).
+  final capabilities = activeSourceCapabilities();
   final router = GoRouter(
     navigatorKey: rootNavigatorKey,
     observers: [rootReadAloudRouteObserver],
@@ -295,9 +303,27 @@ AppRouterHandle createAppRouter({
                 ),
                 routes: [
                   viewerRoute(),
-                  editorRoute(),
-                  authorRoute(),
-                  tagRoute(),
+                  if (capabilities.publish)
+                    editorRoute()
+                  else
+                    unsupportedRoute(
+                      RouteSegments.editor,
+                      (l10n) => l10n.sourceFeatureEditor,
+                    ),
+                  if (capabilities.authors)
+                    authorRoute()
+                  else
+                    unsupportedRoute(
+                      RouteSegments.author,
+                      (l10n) => l10n.sourceFeatureAuthors,
+                    ),
+                  if (capabilities.tags)
+                    tagRoute()
+                  else
+                    unsupportedRoute(
+                      RouteSegments.tag,
+                      (l10n) => l10n.sourceFeatureTags,
+                    ),
                 ],
               ),
             ],
@@ -308,16 +334,52 @@ AppRouterHandle createAppRouter({
             routes: [
               GoRoute(
                 path: RoutePaths.search,
-                builder: (context, state) => BlocProvider(
-                  create: (_) => serviceLocator<BlogSearchBloc>(),
-                  child: const SearchBlogPage(),
-                ),
+                // A source that cannot search has no search page. The path
+                // says so instead of reaching through the workspace scope to
+                // the backend underneath: the search would answer with
+                // another server's articles, and every one of them would
+                // open in a reader that cannot fetch them (ADR 0003).
+                builder: (context, state) {
+                  if (!capabilities.search) {
+                    return SourceUnsupportedPage(
+                      feature: context.l10n.sourceFeatureSearch,
+                    );
+                  }
+                  return BlocProvider(
+                    create: (_) => serviceLocator<BlogSearchBloc>(),
+                    child: const SearchBlogPage(),
+                  );
+                },
                 routes: [
                   viewerRoute(),
-                  authorRoute(),
-                  tagRoute(),
-                  categoriesRoute(),
-                  categoryRoute(),
+                  if (capabilities.authors)
+                    authorRoute()
+                  else
+                    unsupportedRoute(
+                      RouteSegments.author,
+                      (l10n) => l10n.sourceFeatureAuthors,
+                    ),
+                  if (capabilities.tags)
+                    tagRoute()
+                  else
+                    unsupportedRoute(
+                      RouteSegments.tag,
+                      (l10n) => l10n.sourceFeatureTags,
+                    ),
+                  if (capabilities.categories)
+                    categoriesRoute()
+                  else
+                    unsupportedRoute(
+                      RouteSegments.categories,
+                      (l10n) => l10n.sourceFeatureCategories,
+                    ),
+                  if (capabilities.categories)
+                    categoryRoute()
+                  else
+                    unsupportedRoute(
+                      RouteSegments.category,
+                      (l10n) => l10n.sourceFeatureCategories,
+                    ),
                   GoRoute(
                     path: RouteSegments.offlineLibrary,
                     builder: (context, state) => BlocProvider(
@@ -326,16 +388,22 @@ AppRouterHandle createAppRouter({
                     ),
                     routes: [viewerRoute()],
                   ),
-                  GoRoute(
-                    path: RouteSegments.authors,
-                    builder: (context, state) => BlocProvider(
-                      create: (_) => AuthorSearchCubit(
-                        searchAuthors: serviceLocator<SearchAuthors>(),
-                        browseAuthors: serviceLocator<BrowseAuthors>(),
+                  if (capabilities.authors)
+                    GoRoute(
+                      path: RouteSegments.authors,
+                      builder: (context, state) => BlocProvider(
+                        create: (_) => AuthorSearchCubit(
+                          searchAuthors: serviceLocator<SearchAuthors>(),
+                          browseAuthors: serviceLocator<BrowseAuthors>(),
+                        ),
+                        child: const AuthorSearchPage(),
                       ),
-                      child: const AuthorSearchPage(),
+                    )
+                  else
+                    unsupportedRoute(
+                      RouteSegments.authors,
+                      (l10n) => l10n.sourceFeatureAuthorDirectory,
                     ),
-                  ),
                 ],
               ),
             ],
@@ -346,11 +414,39 @@ AppRouterHandle createAppRouter({
             routes: [
               GoRoute(
                 path: RoutePaths.saved,
-                builder: (context, state) => BlocProvider(
-                  create: (_) => serviceLocator<BlogLikedBloc>(),
-                  child: const SavedBlogsPage(),
-                ),
-                routes: [viewerRoute(), authorRoute(), tagRoute()],
+                // A source that keeps no articles kept has no saved list.
+                // The path says so instead of reaching through the workspace
+                // scope to the backend underneath, which would list another
+                // server's rows - and open them in a reader that cannot
+                // fetch them (ADR 0003).
+                builder: (context, state) {
+                  if (!capabilities.likes) {
+                    return SourceUnsupportedPage(
+                      feature: context.l10n.sourceFeatureSaved,
+                    );
+                  }
+                  return BlocProvider(
+                    create: (_) => serviceLocator<BlogLikedBloc>(),
+                    child: const SavedBlogsPage(),
+                  );
+                },
+                routes: [
+                  viewerRoute(),
+                  if (capabilities.authors)
+                    authorRoute()
+                  else
+                    unsupportedRoute(
+                      RouteSegments.author,
+                      (l10n) => l10n.sourceFeatureAuthors,
+                    ),
+                  if (capabilities.tags)
+                    tagRoute()
+                  else
+                    unsupportedRoute(
+                      RouteSegments.tag,
+                      (l10n) => l10n.sourceFeatureTags,
+                    ),
+                ],
               ),
             ],
           ),
@@ -363,104 +459,189 @@ AppRouterHandle createAppRouter({
                 builder: (context, state) => const ProfilePage(),
                 routes: [
                   viewerRoute(),
-                  editorRoute(),
-                  authorRoute(),
-                  tagRoute(),
-                  GoRoute(
-                    path: RouteSegments.myArticles,
-                    builder: (context, state) => MultiBlocProvider(
-                      providers: [
-                        BlocProvider(
-                          create: (_) => serviceLocator<BlogByBloc>(),
-                        ),
-                        BlocProvider(
-                          create: (_) => serviceLocator<BlogUploadBloc>(),
-                        ),
-                      ],
-                      child: const UserBlogsPage(),
+                  if (capabilities.publish)
+                    editorRoute()
+                  else
+                    unsupportedRoute(
+                      RouteSegments.editor,
+                      (l10n) => l10n.sourceFeatureEditor,
                     ),
-                    routes: [
-                      GoRoute(
-                        path: RouteSegments.recycleBin,
-                        builder: (context, state) => BlocProvider(
-                          create: (_) => serviceLocator<RecycleBinBloc>(),
-                          child: const RecycleBinPage(),
-                        ),
+                  if (capabilities.authors)
+                    authorRoute()
+                  else
+                    unsupportedRoute(
+                      RouteSegments.author,
+                      (l10n) => l10n.sourceFeatureAuthors,
+                    ),
+                  if (capabilities.tags)
+                    tagRoute()
+                  else
+                    unsupportedRoute(
+                      RouteSegments.tag,
+                      (l10n) => l10n.sourceFeatureTags,
+                    ),
+                  if (capabilities.publish)
+                    GoRoute(
+                      path: RouteSegments.myArticles,
+                      builder: (context, state) => MultiBlocProvider(
+                        providers: [
+                          BlocProvider(
+                            create: (_) => serviceLocator<BlogByBloc>(),
+                          ),
+                          BlocProvider(
+                            create: (_) => serviceLocator<BlogUploadBloc>(),
+                          ),
+                        ],
+                        child: const UserBlogsPage(),
                       ),
-                    ],
-                  ),
-                  GoRoute(
-                    path: RouteSegments.editProfile,
-                    builder: (context, state) => BlocProvider(
-                      create: (_) => serviceLocator<UserEditBloc>(),
-                      child: const EditUserInfoPage(),
+                      routes: [
+                        if (capabilities.publish)
+                          GoRoute(
+                            path: RouteSegments.recycleBin,
+                            builder: (context, state) => BlocProvider(
+                              create: (_) => serviceLocator<RecycleBinBloc>(),
+                              child: const RecycleBinPage(),
+                            ),
+                          )
+                        else
+                          unsupportedRoute(
+                            RouteSegments.recycleBin,
+                            (l10n) => l10n.sourceFeatureEditor,
+                          ),
+                      ],
+                    )
+                  else
+                    unsupportedRoute(
+                      RouteSegments.myArticles,
+                      (l10n) => l10n.sourceFeatureEditor,
                     ),
-                  ),
-                  GoRoute(
-                    path: RouteSegments.changePassword,
-                    builder: (context, state) => ChangePasswordPage(
-                      repository: serviceLocator<AccountSecurityRepository>(),
-                      session: serviceLocator<NowaveSessionManager>(),
+                  if (capabilities.profile)
+                    GoRoute(
+                      path: RouteSegments.editProfile,
+                      builder: (context, state) => BlocProvider(
+                        create: (_) => serviceLocator<UserEditBloc>(),
+                        child: const EditUserInfoPage(),
+                      ),
+                    )
+                  else
+                    unsupportedRoute(
+                      RouteSegments.editProfile,
+                      (l10n) => l10n.sourceFeatureAccount,
                     ),
-                  ),
-                  GoRoute(
-                    path: RouteSegments.changeEmail,
-                    builder: (context, state) => ChangeEmailPage(
-                      repository: serviceLocator<AccountSecurityRepository>(),
-                      session: serviceLocator<NowaveSessionManager>(),
+                  if (capabilities.profile)
+                    GoRoute(
+                      path: RouteSegments.changePassword,
+                      builder: (context, state) => ChangePasswordPage(
+                        repository: serviceLocator<AccountSecurityRepository>(),
+                        session: serviceLocator<NowaveSessionManager>(),
+                      ),
+                    )
+                  else
+                    unsupportedRoute(
+                      RouteSegments.changePassword,
+                      (l10n) => l10n.sourceFeatureAccount,
                     ),
-                  ),
-                  GoRoute(
-                    path: RouteSegments.emailVerification,
-                    builder: (context, state) => EmailVerificationPage(
-                      repository: serviceLocator<AccountSecurityRepository>(),
-                      session: serviceLocator<NowaveSessionManager>(),
+                  if (capabilities.profile)
+                    GoRoute(
+                      path: RouteSegments.changeEmail,
+                      builder: (context, state) => ChangeEmailPage(
+                        repository: serviceLocator<AccountSecurityRepository>(),
+                        session: serviceLocator<NowaveSessionManager>(),
+                      ),
+                    )
+                  else
+                    unsupportedRoute(
+                      RouteSegments.changeEmail,
+                      (l10n) => l10n.sourceFeatureAccount,
                     ),
-                  ),
+                  if (capabilities.profile)
+                    GoRoute(
+                      path: RouteSegments.emailVerification,
+                      builder: (context, state) => EmailVerificationPage(
+                        repository: serviceLocator<AccountSecurityRepository>(),
+                        session: serviceLocator<NowaveSessionManager>(),
+                      ),
+                    )
+                  else
+                    unsupportedRoute(
+                      RouteSegments.emailVerification,
+                      (l10n) => l10n.sourceFeatureAccount,
+                    ),
                   GoRoute(
                     path: RouteSegments.about,
                     builder: (context, state) => const AboutPage(),
                   ),
-                  GoRoute(
-                    path: RouteSegments.notifications,
-                    builder: (context, state) => const NotificationInboxPage(),
-                  ),
+                  if (capabilities.notifications)
+                    GoRoute(
+                      path: RouteSegments.notifications,
+                      builder: (context, state) =>
+                          const NotificationInboxPage(),
+                    )
+                  else
+                    unsupportedRoute(
+                      RouteSegments.notifications,
+                      (l10n) => l10n.notificationsTitle,
+                    ),
                   // Private conversations. `?to=<userId>` comes from an
                   // author page's "发私信": the inbox opens the conversation
                   // that already exists with that person, or offers to create
                   // one, instead of creating a duplicate.
-                  GoRoute(
-                    path: RouteSegments.messages,
-                    builder: (context, state) => MessageInboxPage(
-                      startWith: state
-                          .uri
-                          .queryParameters[RoutePaths.messageRecipientQuery],
-                    ),
-                    routes: [
-                      GoRoute(
-                        path: RouteSegments.messageThread,
-                        builder: (context, state) => MessageThreadPage(
-                          conversationId:
-                              state.pathParameters[RouteSegments.idParam]!,
-                          participantSearch: (query) =>
-                              serviceLocator<SearchAuthors>()(query),
-                        ),
+                  if (capabilities.messages)
+                    GoRoute(
+                      path: RouteSegments.messages,
+                      builder: (context, state) => MessageInboxPage(
+                        startWith: state
+                            .uri
+                            .queryParameters[RoutePaths.messageRecipientQuery],
                       ),
-                    ],
-                  ),
-                  GoRoute(
-                    path: RouteSegments.history,
-                    builder: (context, state) => const ReadingHistoryPage(),
-                  ),
+                      routes: [
+                        GoRoute(
+                          path: RouteSegments.messageThread,
+                          builder: (context, state) => MessageThreadPage(
+                            conversationId:
+                                state.pathParameters[RouteSegments.idParam]!,
+                            participantSearch: (query) =>
+                                serviceLocator<SearchAuthors>()(query),
+                          ),
+                        ),
+                      ],
+                    )
+                  else
+                    unsupportedRoute(
+                      RouteSegments.messages,
+                      (l10n) => l10n.messagesTitle,
+                    ),
+                  if (capabilities.readingHistory)
+                    GoRoute(
+                      path: RouteSegments.history,
+                      builder: (context, state) => const ReadingHistoryPage(),
+                    )
+                  else
+                    unsupportedRoute(
+                      RouteSegments.history,
+                      (l10n) => l10n.historyTitle,
+                    ),
                   // What this device still owes the server (issue #23).
-                  GoRoute(
-                    path: RouteSegments.publishQueue,
-                    builder: (context, state) => const PublishQueuePage(),
-                  ),
-                  GoRoute(
-                    path: RouteSegments.sessions,
-                    builder: (context, state) => const AccountSessionsPage(),
-                  ),
+                  if (capabilities.publish)
+                    GoRoute(
+                      path: RouteSegments.publishQueue,
+                      builder: (context, state) => const PublishQueuePage(),
+                    )
+                  else
+                    unsupportedRoute(
+                      RouteSegments.publishQueue,
+                      (l10n) => l10n.sourceFeatureEditor,
+                    ),
+                  if (capabilities.profile)
+                    GoRoute(
+                      path: RouteSegments.sessions,
+                      builder: (context, state) => const AccountSessionsPage(),
+                    )
+                  else
+                    unsupportedRoute(
+                      RouteSegments.sessions,
+                      (l10n) => l10n.sourceFeatureAccount,
+                    ),
                   // The editorial shelf (#377): the menu row that opens this
                   // is itself only offered to an account the server named.
                   GoRoute(
@@ -484,6 +665,25 @@ AppRouterHandle createAppRouter({
   return AppRouterHandle._(router, refresh);
 }
 
+/// The route that says the current source cannot serve [path].
+///
+/// The alternative - not registering the path at all - turns a link from
+/// another source into a 404, which says the *link* is wrong. It is not: the
+/// link was right for the source that made it, and the reader who follows it
+/// has to be told which part is missing (ADR 0003).
+///
+/// [feature] names what the path was for, in the reader's own words, so the
+/// sentence is about the thing they asked for and not about the source in
+/// the abstract.
+GoRoute unsupportedRoute(
+  String path,
+  String Function(AppLocalizations l10n) feature,
+) => GoRoute(
+  path: path,
+  builder: (context, state) =>
+      SourceUnsupportedPage(feature: feature(context.l10n)),
+);
+
 /// The viewer route, nested inside every tab branch so it pushes onto that
 /// tab's own navigator and keeps the bottom bar plus the tab's back stack.
 /// `/view/:id` (the copy in the feed branch) is the in-app deep-link path,
@@ -498,9 +698,24 @@ GoRoute viewerRoute() {
     builder: (context, state) {
       final blogId = state.pathParameters[RouteSegments.idParam]!;
       final extra = state.extra;
+      // Which source the article belongs to. The card that was tapped
+      // carries the article, and the article carries its source; a deep
+      // link carries no article, so the answer is the source the launch is
+      // reading - the only one it could be about.
+      final source = extra is Blog ? extra.source : activeContentSourceId();
+      // What that source can do, asked as data. The providers below are the
+      // source's own: a source that keeps no likes has no like state to
+      // ask about, and a source with no thread has no comment bloc to
+      // build.
+      //
+      // Asking the container for one anyway would reach *through* the
+      // workspace scope to the backend underneath, and the backend is a
+      // different server: the reader of a workspace would be shown another
+      // one's thread. Hiding the button is not enough on its own - the
+      // provider has to not be built either (ADR 0003).
+      final capabilities = capabilitiesOfSource(source);
       return MultiBlocProvider(
         providers: [
-          BlocProvider(create: (_) => serviceLocator<BlogLikedBloc>()),
           BlocProvider(
             create: (_) => BlogViewerCubit(
               getBlogById: serviceLocator<GetBlogById>(),
@@ -508,26 +723,65 @@ GoRoute viewerRoute() {
               initialBlog: extra is Blog ? extra : null,
             ),
           ),
+          if (capabilities.likes)
+            BlocProvider(create: (_) => serviceLocator<BlogLikedBloc>()),
           // The slug doubles as the comments key (issue #19); the bloc is
           // page-scoped and disposed with the viewer.
-          BlocProvider(
-            create: (_) => CommentBloc(
-              getComments: serviceLocator<GetComments>(),
-              createComment: serviceLocator<CreateComment>(),
-              deleteComment: serviceLocator<DeleteComment>(),
-              slug: blogId,
-              // Resolved hard, like the three usecases above: this route exists
-              // only in the no-wave container (`registerLocalOnlyModules` wires a
-              // separate router, and it registers neither comments nor a
-              // session), so a missing registration here is a wiring bug.
-              sessionIdentity: serviceLocator<NowaveSessionIdentity>(),
+          //
+          // Resolved hard, like the usecases above: this route exists only
+          // in the no-wave container (`registerLocalOnlyModules` wires a
+          // separate router, and it registers neither comments nor a
+          // session), so a missing registration here is a wiring bug.
+          if (capabilities.comments)
+            BlocProvider(
+              create: (_) => CommentBloc(
+                getComments: serviceLocator<GetComments>(),
+                createComment: serviceLocator<CreateComment>(),
+                deleteComment: serviceLocator<DeleteComment>(),
+                slug: blogId,
+                sessionIdentity: serviceLocator<NowaveSessionIdentity>(),
+              ),
             ),
-          ),
         ],
-        child: BlogViewerPage(blogId: blogId),
+        child: BlogViewerPage(blogId: blogId, source: source),
       );
     },
   );
+}
+
+/// The source the launch is reading, for a route that was opened without an
+/// article.
+///
+/// A deep link names an article, not a source, so the answer is the source
+/// the app is on: it is the only one the link could be about, because the
+/// other sources' articles are not addressable by this app's links.
+///
+/// The fallback is the no-wave source, which is what a launch without a
+/// registry has - a container that has not decided anything must not lose
+/// its entries.
+ContentSourceId activeContentSourceId() {
+  if (!serviceLocator.isRegistered<ContentSourceRegistry>()) {
+    return ContentSourceId.nowave;
+  }
+  return serviceLocator<ContentSourceRegistry>().activeSource.id;
+}
+
+/// What the source with [id] can do.
+///
+/// The reader shows one source's articles, and everything it offers belongs
+/// to that source: the like state, the comments and the share link all
+/// belong to the article's own source, because the same id in another source
+/// is a different article (ADR 0003's identity rule).
+///
+/// The fallback is the launch's active source, which is what a container
+/// without a registry answers - the same answer the page below gives, so
+/// the two cannot disagree about what the reader may show.
+ContentSourceCapabilities capabilitiesOfSource(ContentSourceId id) {
+  if (!serviceLocator.isRegistered<ContentSourceRegistry>()) {
+    return activeSourceCapabilities();
+  }
+  final registry = serviceLocator<ContentSourceRegistry>();
+  return registry.source(id)?.capabilities ?? activeSourceCapabilities();
 }
 
 /// The public author profile page (issue #20), nested inside every tab

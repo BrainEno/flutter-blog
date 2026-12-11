@@ -11,6 +11,7 @@ import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/utils/app_logger.dart';
 import 'package:belog/core/utils/show_snackbar.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
+import 'package:belog/features/blog/domain/entities/reading_audience.dart';
 import 'package:belog/features/blog/domain/views/article_view_recorder.dart';
 import 'package:belog/features/blog/domain/read_aloud/read_aloud_settings.dart';
 import 'package:belog/features/blog/domain/repositories/reading_history_store.dart';
@@ -56,11 +57,15 @@ class BlogViewerPage extends StatefulWidget {
 
   /// The source the article being read belongs to.
   ///
-  /// The reader shows one source's articles, and the reading position belongs
-  /// to that source: the same id in another source is a different article
-  /// (ADR 0003's identity rule). The route that opened the article knows
-  /// which source it is; the default is the no-wave one, which is the only
-  /// remote source today.
+  /// The reader shows one source's articles, and everything it offers belongs
+  /// to that source: the reading position, the like state, the comments and
+  /// the share link all belong to the article's own source, because the same
+  /// id in another source is a different article (ADR 0003's identity rule).
+  ///
+  /// The route that opened the article knows which source it is - the card
+  /// that was tapped carries the article, and a deep link carries the
+  /// source the app is reading. The default is the no-wave one, which is what
+  /// a launch without a remote source has.
   final ContentSourceId source;
 
   const BlogViewerPage({
@@ -107,9 +112,9 @@ class _BlogViewerPageState extends State<BlogViewerPage> {
     // toggle to fill in (see ReaderAppBar), so it is never asked.
     if (state is BlogViewerLoaded && !state.blog.isDraft) _checkIfIsLiked();
     unawaited(_loadResumePoint());
-    final userId = _signedInUserId;
-    if (state is BlogViewerLoaded && userId != null) {
-      unawaited(_recordReadingHistory(userId, state.blog));
+    final audience = _audience;
+    if (state is BlogViewerLoaded && audience != null) {
+      unawaited(_recordReadingHistory(audience, state.blog));
     }
   }
 
@@ -128,12 +133,44 @@ class _BlogViewerPageState extends State<BlogViewerPage> {
         : null;
   }
 
+  /// Whose reading history this read belongs to.
+  ///
+  /// The account that is signed in, when there is one. Otherwise the
+  /// device - but only for a source that keeps a history for a reader who is
+  /// not signed in. A source whose history belongs to an account records
+  /// nothing for a guest, because a row nobody can be shown again is a row
+  /// that only takes space.
+  ///
+  /// Null means there is no history to write: the source keeps none, or the
+  /// reader is a guest of a source whose history follows the account.
+  ReadingAudience? get _audience {
+    if (!_keepsHistory) return null;
+    final userId = _signedInUserId;
+    if (userId != null) return ReadingAudience.account(userId);
+    if (!_capabilities.guestReadingHistory) return null;
+    return ReadingAudience.device;
+  }
+
   /// Whether this source keeps a reading history for what it was read.
   ///
   /// The history is device-local and per account, so a source without an
   /// account has nothing to attach one to - and asking would only create
   /// rows nobody can read.
-  bool get _keepsHistory => context.sourceCapabilities.readingHistory;
+  bool get _keepsHistory => _capabilities.readingHistory;
+
+  /// What the source of the article being read can do.
+  ///
+  /// Read from the registry rather than from the scope below, because the
+  /// scope is established by the build and `initState` runs before it. The
+  /// two answers agree: the scope wraps the reader in *this* source, so a
+  /// widget under it asks the same question and gets the same answer.
+  ///
+  /// The fallback is the launch's active source, which is what a reader
+  /// without a registry of its own gets - a container that has not decided
+  /// anything yet must not lose its buttons.
+  ContentSourceCapabilities get _capabilities =>
+      context.sourceOf(widget.source)?.capabilities ??
+      activeSourceCapabilities();
 
   /// The source the article being read belongs to.
   ///
@@ -145,12 +182,12 @@ class _BlogViewerPageState extends State<BlogViewerPage> {
   /// Positions are kept with the reading history, so - like it - only for a
   /// signed-in reader, and a failed read only means opening at the top.
   Future<void> _loadResumePoint() async {
-    final userId = _signedInUserId;
+    final audience = _audience;
     final store = _store;
-    if (userId == null || store == null || !_keepsHistory) return;
+    if (audience == null || store == null) return;
     try {
       final progress = await store.progressOf(
-        userId: userId,
+        audience: audience,
         blogId: widget.blogId,
         source: _articleSource,
       );
@@ -167,15 +204,15 @@ class _BlogViewerPageState extends State<BlogViewerPage> {
   }
 
   Future<void> _saveProgress(double progress) async {
-    final userId = _signedInUserId;
+    final audience = _audience;
     final store = _store;
-    if (userId == null || store == null || !_keepsHistory) return;
+    if (audience == null || store == null) return;
     final saved = _savedProgress;
     if (saved != null && (saved - progress).abs() < 0.01) return;
     _savedProgress = progress;
     try {
       await store.saveProgress(
-        userId: userId,
+        audience: audience,
         blogId: widget.blogId,
         progress: progress,
         source: _articleSource,
@@ -192,6 +229,12 @@ class _BlogViewerPageState extends State<BlogViewerPage> {
   void _checkIfIsLiked() {
     final appUserState = context.read<AppUserCubit>().state;
 
+    // A source that keeps no likes has no like state to ask about, and the
+    // question would be sent to a server that never heard of this article:
+    // the answer would be a failure, and the reader would see a like button
+    // that is not there.
+    if (!_capabilities.likes) return;
+
     if (appUserState is AppUserLoggedIn) {
       context.read<BlogLikedBloc>().add(
         GetIsBlogLiked(userId: appUserState.user.id, blogId: widget.blogId),
@@ -199,20 +242,25 @@ class _BlogViewerPageState extends State<BlogViewerPage> {
     }
   }
 
-  /// Reading history is device-local and per account (issue #22): only
-  /// signed-in users are recorded, failures are swallowed (the reader must
-  /// never break because a bookkeeping write failed).
+  /// Reading history is device-local (issue #22): it belongs to an account,
+  /// or to the device when the source keeps a history for a reader who is
+  /// not signed in. Failures are swallowed - the reader must never break
+  /// because a bookkeeping write failed.
   ///
   /// A draft is the author's own preview, not reading: it stays out of the
   /// history, as it stays out of the view count.
-  Future<void> _recordReadingHistory(String userId, Blog blog) async {
+  Future<void> _recordReadingHistory(
+    ReadingAudience audience,
+    Blog blog,
+  ) async {
     if (blog.isDraft || !_keepsHistory) return;
-    if (_historyRecordedFor == '${userId}_${blog.id}') return;
-    _historyRecordedFor = '${userId}_${blog.id}';
+    final key = '${audience.key}_${blog.id}';
+    if (_historyRecordedFor == key) return;
+    _historyRecordedFor = key;
     final store = _store;
     if (store == null) return;
     try {
-      await store.record(userId: userId, blog: blog);
+      await store.record(audience: audience, blog: blog);
     } catch (e, stackTrace) {
       AppLogger.error(
         'recording the reading history failed',
@@ -316,10 +364,14 @@ class _BlogViewerPageState extends State<BlogViewerPage> {
   @override
   Widget build(BuildContext context) {
     // The reader belongs to the source that holds the article, not to
-    // whatever source happens to be active: the two are the same today, and
-    // the difference is what keeps the reader's buttons honest when they are
-    // not (ADR 0003).
-    final source = context.sourceOf(ContentSourceId.nowave);
+    // whatever source happens to be active: the two are the same as long as
+    // there is one remote source, and the difference is what keeps the
+    // reader's buttons honest when they are not (ADR 0003).
+    //
+    // A source this launch does not hold leaves the reader unwrapped, and an
+    // unwrapped reader asks the launch's active source - which is what a
+    // device-only launch wants.
+    final source = context.sourceOf(widget.source);
     final reader = BlocConsumer<BlogViewerCubit, BlogViewerState>(
       listener: (context, state) {
         if (state is BlogViewerFailure) {
@@ -327,13 +379,23 @@ class _BlogViewerPageState extends State<BlogViewerPage> {
         } else if (state is BlogViewerLoaded) {
           final appUserState = context.read<AppUserCubit>().state;
           if (appUserState is AppUserLoggedIn && !state.blog.isDraft) {
-            context.read<BlogLikedBloc>().add(
-              GetIsBlogLiked(
-                userId: appUserState.user.id,
-                blogId: state.blog.id,
-              ),
-            );
-            _recordReadingHistory(appUserState.user.id, state.blog);
+            // The like state belongs to the source that keeps likes; a
+            // source that keeps none has no state to ask about.
+            if (_capabilities.likes) {
+              context.read<BlogLikedBloc>().add(
+                GetIsBlogLiked(
+                  userId: appUserState.user.id,
+                  blogId: state.blog.id,
+                ),
+              );
+            }
+          }
+          // The history belongs to whoever the read belongs to: the account
+          // that is signed in, or the device when the source keeps a history
+          // for a reader who is not.
+          final audience = _audience;
+          if (audience != null && !state.blog.isDraft) {
+            unawaited(_recordReadingHistory(audience, state.blog));
           }
         }
       },

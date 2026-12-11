@@ -114,6 +114,7 @@ python3 tool/module_index.py verify
 | `lib/core/content_source/content_source_scope.dart` | `ContentSourceContext`、`ContentSourceScope`、`activeContentSource`、`activeSourceCapabilities` | 上下文取来源；来源作用域；当前来源；当前来源能力 | helper、widget |
 | `lib/core/content_source/content_source_status.dart` | `ContentSourceStatus` | 来源状态行 | contract |
 | `lib/core/content_source/content_source_target_store.dart` | `ContentSourceTargetStore` | 来源目标存储 | contract |
+| `lib/core/content_source/feed_kind.dart` | `BlogFeedKind` | 信息流顺序 | contract |
 | `lib/core/content_source/pending_buffer_writer.dart` | `PendingBufferWriter`、`PendingBufferWriters` | 待写缓冲条目；待写缓冲登记 | contract |
 | `lib/core/content_source/public_article_link.dart` | `PublicArticleLink`、`kNowaveArticlePathSegment`、`kNowaveDeepLinkHost`、`kNowaveDeepLinkScheme`、`parseWebBaseUrl` | 公开链接形状；文章页路径段；深链 host 段；自定义 scheme；网页 origin 解析 | config、contract、helper |
 | `lib/core/content_source/source_switch_service.dart` | `SourceSwitchOutcome`、`SourceSwitchRefusal`、`SourceSwitchService` | 来源切换结果；来源切换拒绝；来源切换服务 | contract |

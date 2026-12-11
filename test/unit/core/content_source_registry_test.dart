@@ -441,4 +441,56 @@ void main() {
       expect(registry.activeSource.namespace, 'notion:ds-1');
     });
   });
+
+  group('the active source is announced', () {
+    test('a change is announced once', () {
+      final registry = ContentSourceRegistry.forLaunch(
+        apiOrigin: Uri.parse('https://api.example.com'),
+      );
+      registry.addSource(notionContentSource(dataSourceId: 'ds-1'));
+      var announced = 0;
+      registry.activeSourceChanges.addListener(() => announced++);
+
+      registry.activate(ContentSourceTarget.notion('ds-1'));
+
+      expect(announced, 1);
+    });
+
+    test('naming the source that is already active says nothing', () {
+      // The switch wiring names the target before the tree is rebuilt, so
+      // the rebuilt router captures the new capabilities; the switch
+      // coordinator names it again once the switch is done. One switch, one
+      // announcement: a second one would clear the reading marks twice and
+      // read the history twice.
+      final registry = ContentSourceRegistry.forLaunch(
+        apiOrigin: Uri.parse('https://api.example.com'),
+      );
+      registry.addSource(notionContentSource(dataSourceId: 'ds-1'));
+      var announced = 0;
+      registry.activeSourceChanges.addListener(() => announced++);
+
+      registry.activate(ContentSourceTarget.notion('ds-1'));
+      registry.activate(ContentSourceTarget.notion('ds-1'));
+
+      expect(announced, 1);
+      expect(registry.activeSource.id, ContentSourceId.notion);
+    });
+
+    test('a source that is replaced while it is active is announced', () {
+      // The workspace is reconfigured: the same source with a new data
+      // source. The app reads from it, so the rows it files under change
+      // and the readers that follow the active source have to hear about it.
+      final registry = ContentSourceRegistry.forLaunch(
+        apiOrigin: Uri.parse('https://api.example.com'),
+      );
+      registry.addSource(notionContentSource(dataSourceId: 'ds-1'));
+      registry.activate(ContentSourceTarget.notion('ds-1'));
+      var announced = 0;
+      registry.activeSourceChanges.addListener(() => announced++);
+
+      registry.addSource(notionContentSource(dataSourceId: 'ds-2'));
+
+      expect(announced, 1);
+    });
+  });
 }

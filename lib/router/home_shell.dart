@@ -87,6 +87,9 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
   /// The branch the search tab lives in.
   static const int _searchBranch = 1;
 
+  /// The branch the saved tab lives in.
+  static const int _savedBranch = 2;
+
   List<String> _tabLabels(AppLocalizations l10n) => [
     l10n.tabHome,
     l10n.tabSearch,
@@ -96,15 +99,20 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
 
   /// The branches the bar offers, in the order the bar shows them.
   ///
-  /// A source that cannot search has no search tab, and the branch it would
-  /// have used is simply not offered. The list keeps the shell's branch index
-  /// apart from the bar's index, so hiding one does not move the others -
-  /// which is what a fixed list of icons would do.
+  /// A source that cannot search has no search tab, and a source that keeps
+  /// no articles kept has no saved tab: the branches they would have used
+  /// are simply not offered. The list keeps the shell's branch index apart
+  /// from the bar's index, so hiding one does not move the others - which is
+  /// what a fixed list of icons would do.
   List<int> get _offeredBranches {
-    final canSearch = context.sourceCapabilities.search;
+    final capabilities = context.sourceCapabilities;
+    final canSearch = capabilities.search;
+    final canSave = capabilities.likes;
     return [
       for (var index = 0; index < _icons.length; index++)
-        if (index != _searchBranch || canSearch) index,
+        if ((index != _searchBranch || canSearch) &&
+            (index != _savedBranch || canSave))
+          index,
     ];
   }
 
