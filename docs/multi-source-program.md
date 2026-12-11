@@ -31,8 +31,10 @@
 | 跨源迁移/发布（Local→no-wave 等） | 不存在 | 发布队列只做「本地草稿 → 当前 no-wave 后端」，且带幂等键（`docs/publish-queue.md`） |
 | 同步冲突（远端也改了） | 半成立，且形状可复用 | 服务端修订号已被建模成不透明值：`ArticleRevision`（`Blog.authoringRevision`）+ 写前校验；「冲突」目前只到「拒绝写并提示」，没有合并 |
 
-一句话总结：**读侧与安全边界远比「再加一个 API」成熟；缺的是「源」这一层抽象本身、
-Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
+一句话总结（12-11 复核）：**「源」这一层抽象已经在了，Local 是一等数据源，Notion 的读路径与
+运行时切换也通了**。剩下的按源分开说：Notion 缺写入、OAuth 与真实工作区实测；Local 缺一个
+**有名字的** `local` 构建产物与跨源流转；no-wave 缺的是真机与真服务端的验证。读侧与安全边界
+仍然远比「再加一个 API」成熟——这句话没变，变的是它现在描述的是三条源而不是一条。
 
 ## 二、旧评估里那 8 个前置（本次复核后的状态）
 
@@ -41,10 +43,10 @@ Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
 | B1 | 领域契约里带 no-wave 类型（`NowaveSessionFence`） | **仍在**，但旧评估写「风险：低」**低估了**：实测 `NowaveSessionFence` 在 `lib/` 出现 175 次、涉及 65 个文件，另有 40 个测试文件引用它。它不是机械替换，需要按层拆成若干 PR |
 | B2 | 启动只允许一个后端 | 仍在（见上表）；`CONTENT_SOURCE` 类配置不存在 |
 | B3 | 本地缓存身份里没有「源」 | **已做**（`backend` 进主键，v17 原子重建；现为 v23）。要做的只是把「backend = API origin」泛化成「namespace = 每个源自己给」 |
-| B4 | 文章 id 同时是三样东西 | 部分改善：`Blog.id`（slug 寻址）与 `authoringArticleId`（服务端 UUID）已经分开，且注释写明各自用途；仍没有 `source` 维度，深链/分享仍只认 no-wave 形状 |
+| B4 | 文章 id 同时是三样东西 | **已做**：`ArticleRef`（`lib/core/content_source/article_ref.dart`）把「哪篇文章」回答成「来源 + id」一对，另带写侧要用的 `serverId` 与 `revision`（明说不进身份）；`Blog.source` 默认 `nowave`，缓存、阅读历史与阅读标记都按这对值分行。仍只有 no-wave 一种**公开形状**（自定义 scheme 与 `WEB_BASE_URL`），因为别的源此刻还没有可分享的公开页 |
 | B5 | 正文模型是 no-wave 的 block 版本 | 仍成立，但性质是**好消息**：`document == null` 时回退 Markdown 渲染，所以「Notion → Markdown」这条路本来就有落点 |
 | B6 | UI 假设所有能力都存在 | **大部分已落地**（12-11）：`ContentSourceCapabilities` 现在有 `comments/likes/search/share/upload/publish/profile/authors/tags/categories/notifications/messages/readingHistory/guestReadingHistory` 这些位，路由、viewer、Profile、底栏都按它决定「有没有这一项」。仍**没有**的位：关注、媒体上传的独立入口、服务端搜索自己的页面 |
-| B7 | 探针/诊断/分享写死 no-wave 形状 | 仍在（`api_connection_checker.dart` 打 `/api/v1/health`，分享用 `WEB_BASE_URL`） |
+| B7 | 探针/诊断/分享写死 no-wave 形状 | **已收口**：探针目标是源声明的 `probePath`（no-wave `/api/v1/health`，Notion `/v1/users/me`），`lib/di/remote_scope.dart` 把它交给 `ApiConnectionChecker`——后者只认「把这个路径接到配好的 base 上」，不再认识任何源的路径；分享形状是源的 `publicLink`（`lib/core/content_source/public_article_link.dart`），深链解析也从它取形状（`lib/core/utils/article_deep_link.dart`）。Notion 的 `publicLink` 是 null：没有公开页就说没有，不拿 data source id 造一个 |
 | B8 | token 绝不能进 bundle | 方向已有一半：`AppSecrets` 是编译期常量，所以 Notion token **不能**走这条路；`config-contract / no bundled secrets` 这道 CI 关在，但没有专门针对 `ntn_`/`secret_` 形态的扫描 |
 
 ## 二·附 Notion 侧硬约束的再核对（2026-11-29）
@@ -86,8 +88,15 @@ Local 作为一等数据源、以及 Notion 侧的全部运行时链路。**
    viewer 按文章所属源的能力决定**要不要建** like/comment 的 provider。仍**没做**的：
    源自己的入口点（本地库的文件夹树之类）还没有自己的能力位。
 5. `source` 维度的身份（`ArticleRef {source, id}`）与缓存/阅读历史命名空间打通。
+   **已做**：`ArticleRef` 是领域、数据与展示都能命名的值；`Blog.source` 默认 `nowave`；
+   `blog_cache` / `reading_history` 的行与列表上的阅读标记都带来源，标记在装载时逐行筛掉
+   别的源写的行（12-11）。
 6. 认证隔离的可测部分：一个源的 401/离线不影响另一个源与本地；切源不清另一个源的数据。
+   **已做**（`test/integration/multi_source_matrix_test.dart`：启动、登出、切换、离线恢复四组，
+   真 SQLite），且换到工作区再换回来不动后端会话（ADR 0013）。**未验证**的是真机与真服务端。
 7. 回归网：§9 列的场景中不依赖真机的部分（A、B、E、J 及「401 不变成写」一类）。
+   **已做**：上面那份矩阵、`test/integration/local_first_scenarios_test.dart`（K 场景）与
+   `test/unit/messages/message_scope_guard_test.dart`（「外来票在请求发出前就被拒」）。
 
 **B. 需要先由 owner 决定形态，代码才有正确形状**
 
