@@ -1,6 +1,6 @@
 # 0013 运行时切换内容源：目标由「来源 + 身份」组成，换源不是登出
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-11 @ 322324c4
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-11 @ 39b510d6
 
 本决策：accepted ｜ 日期：2026-12-10 ｜ 相关：[0002 本地存储按「来源」命名空间隔离](0002-source-namespaced-local-storage.md)、
 [0003 内容源用能力声明，不在 UI 里分叉](0003-capability-declared-content-sources.md)、
@@ -135,3 +135,18 @@ Notion 只读源是**另一种源**。三个前提有两个不再成立：
   不撞（`lib/features/blog/presentation/viewer/reading_marks.dart`）。
 - **测试：** `test/widget/source_capability_routes_test.dart`（按能力注册的路由、换源后回来的树）
   与 `test/unit/features/blog/reading_marks_test.dart`（逐行筛来源）。
+
+## 补记：能力位多了一条，namespace 也多了一处用法（2026-12-11）
+
+[ADR 0014](0014-copying-across-sources-into-the-device-library.md) 把「一篇工作区页面可以抄进本机库」
+写成了代码，两处都靠本页：
+
+- 新能力位 `ContentSourceCapabilities.copyToLocalLibrary` 是「按能力渲染入口」的一次正常应用：
+  阅读器顶栏问的是这一位，不是「是不是 Notion」。
+- 溯源表把本页的 `(target, 身份)` 又用了一次：`article_provenance` 的**唯一索引里含 namespace**。
+  理由就是本页 §决定 4 那一句——所有 Notion 工作区共用 `api.notion.com`，少了 namespace，
+  两个工作区里同 id 的页面会互相冒充对方的副本，于是「刷新」会去写别人家的文章。
+
+本页的结论没有变。Notion 仍然不往这台设备写**它的**东西：副本是本机库里读者自己的一行，
+编辑它、删掉它都不碰 Notion 的一根手指；反过来说，抄来的那行也不是缓存，不会被下一次同步
+覆盖掉——这两件事分别由 ADR 0002 的命名空间与 ADR 0014 的拒绝覆盖保证。

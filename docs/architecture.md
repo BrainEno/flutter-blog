@@ -293,6 +293,7 @@ cubit 各写了一套账号切换守卫。这些都不是不知道约定，而�
 | 当前来源能力 | `activeSourceCapabilities` | `lib/core/content_source/content_source_scope.dart` | 当前来源的能力；连注册表都没有时给「没有能力」，入口因此被隐藏而不是坏掉。 |
 | 待写缓冲条目 | `PendingBufferWriter` | `lib/core/content_source/pending_buffer_writer.dart` | 一份未落盘的文本与它的写盘动作。 |
 | 待写缓冲登记 | `PendingBufferWriters` | `lib/core/content_source/pending_buffer_writer.dart` | 打开中的编辑器登记的未落盘文本；换后端前先把它们写到磁盘上。 |
+| 抄进本机库 | `LocalArticleCopier` | `lib/features/local_library/domain/local_article_copy.dart` | 把别的来源的一篇文章变成本机的一篇普通文章：先 `buildLocalArticleCopyPlan` 问「会不会写、写什么、丢了什么」，再 `applyLocalArticleCopy` 落笔。入口只看 `copyToLocalLibrary`，不看是哪个源。 |
 | 换后端服务 | `BackendSwitchService` | `lib/core/content_source/backend_switch_service.dart` | 换后端的顺序就是契约：先查白名单，再把未落盘文本写到磁盘，再清会话，最后才换 origin。 |
 | 探活路径 | `kNowaveHealthProbePath` | `lib/core/content_source/content_source.dart` | no-wave API 的探活路径；写在拥有它的来源里，网络层不硬编码某个后端的 URL 布局。 |
 | 文章引用 | `ArticleRef` | `lib/core/content_source/article_ref.dart` | 「哪一篇文章」的唯一答案：一个来源加一个 id；serverId 与 revision 是写入要用的两个facet，不属于身份。 |
@@ -310,10 +311,12 @@ cubit 各写了一套账号切换守卫。这些都不是不知道约定，而�
 | 来源线名解析 | `contentSourceIdFromWire` | `lib/core/content_source/content_source.dart` | 把线上字符串解析成 `ContentSourceId`；未知名字返回 null，不静默落成第一个枚举值。 |
 | 来源能力声明 | `ContentSourceCapabilities` | `lib/core/content_source/content_source.dart` | 一个来源「能做什么」的声明；UI 按能力渲染，不按来源分支。未被读取的位由守卫测试拦住。 |
 | 深链 host 段 | `kNowaveDeepLinkHost` | `lib/core/content_source/public_article_link.dart` | 自定义 scheme 形式的 host 段：`nowave://article/<id>`。 |
+| 溯源存储端口 | `ArticleProvenanceStore` | `lib/features/local_library/domain/article_provenance_store.dart` | 读 / 记一篇本机文章的抄录来源。没有 delete：删记录是「删那一行」里的一个动作，由删行的事务连带做掉，端口里不放第二个删除入口。 |
 | 网页 origin 解析 | `parseWebBaseUrl` | `lib/core/content_source/public_article_link.dart` | 解析 `WEB_BASE_URL`；解析不出来不算错误，只是这个来源没有公开页面，分享入口因此隐藏。 |
 | 自定义 scheme | `kNowaveDeepLinkScheme` | `lib/core/content_source/public_article_link.dart` | no-wave 构建在两个平台注册的自定义 scheme。 |
 | 设备身份 | `DeviceIdentity` | `lib/core/common/identity/device_identity.dart` | 设备自己那份账号副本：设备半边的行按它归档；同一个账号重复发布不算变化。 |
 | 账号变化端口 | `AccountChangeListener` | `lib/core/common/identity/device_identity.dart` | 账号变了时被告知的端口；只带身份，不带授权结论。 |
+| 跨源副本溯源 | `ArticleProvenance` | `lib/core/content_source/article_provenance.dart` | 「这一行是从哪儿抄来的」的唯一答案：来源 + 身份 + namespace + 抄的那一瞬间两侧的版本号。不存正文——正文永远只在本机库那一行里。 |
 | 远端命名空间派生 | `nowaveNamespaceFor` | `lib/core/content_source/content_source.dart` | 给定 origin 得出 no-wave 行的命名空间；只有注册表与组合根两处调用，这个窄就是不变式。 |
 | 远端来源派生 | `nowaveContentSource` | `lib/core/content_source/content_source.dart` | no-wave 来源的唯一派生点：命名空间、能力、origin、公开链接与探活路径都出自这里。 |
 

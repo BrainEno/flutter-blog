@@ -186,6 +186,7 @@ class ContentSourceCapabilities {
     this.notifications = false,
     this.messages = false,
     this.guestReadingHistory = false,
+    this.copyToLocalLibrary = false,
     this.feedKinds = const <BlogFeedKind>{},
   });
 
@@ -302,6 +303,22 @@ class ContentSourceCapabilities {
   /// device's rows survive a sign-out, and the account's rows go with it.
   final bool guestReadingHistory;
 
+  /// The reader may take one of this source's articles into the device
+  /// library as a copy they own.
+  ///
+  /// A copy is not a cache and not a bookmark: it is a new row in the Local
+  /// source, editable after the copy, and the two diverge from that moment.
+  /// That is why the bit belongs to the *source* rather than to a check on
+  /// which source is active (ADR 0003): what decides is whether this source
+  /// already has a local home for its rows.
+  ///
+  /// A workspace has none - it writes nothing to this device, so a reader who
+  /// wants to keep a page can only copy it out. The no-wave source says no:
+  /// its rows already have two homes on the device (the offline library's
+  /// cache and the account's own drafts), and a third would need an answer to
+  /// "which one wins when both changed" that no screen has yet.
+  final bool copyToLocalLibrary;
+
   /// The orders the source's feed can be read in.
   ///
   /// "Latest" is the source's own list; "featured" and "popular" are orders
@@ -326,27 +343,34 @@ class ContentSourceCapabilities {
   /// capabilities existed, instead of silently losing its buttons. A wired
   /// launch always answers from the registry, so this is a fallback and not a
   /// second opinion: it is reached only when nothing has been decided.
-  static const ContentSourceCapabilities unrestricted =
-      ContentSourceCapabilities(
-        sessionRestoreAtBoot: true,
-        remoteRoutes: true,
-        comments: true,
-        likes: true,
-        search: true,
-        upload: true,
-        share: true,
-        readingHistory: true,
-        relatedArticles: true,
-        profile: true,
-        publish: true,
-        authors: true,
-        tags: true,
-        categories: true,
-        notifications: true,
-        messages: true,
-        guestReadingHistory: true,
-        feedKinds: allBlogFeedKinds,
-      );
+  static const ContentSourceCapabilities
+  unrestricted = ContentSourceCapabilities(
+    sessionRestoreAtBoot: true,
+    remoteRoutes: true,
+    comments: true,
+    likes: true,
+    search: true,
+    upload: true,
+    share: true,
+    readingHistory: true,
+    relatedArticles: true,
+    profile: true,
+    publish: true,
+    authors: true,
+    tags: true,
+    categories: true,
+    notifications: true,
+    messages: true,
+    guestReadingHistory: true,
+    // The one bit `unrestricted` says no to. The value's contract is "behave
+    // the way this tree did before capabilities existed", and a container
+    // with no registry never had a copy-to-library entry - it had no copy
+    // feature at all. Every other bit here is an existing affordance that
+    // must not disappear; switching a *new* one on by default would hand it
+    // to half-built launches, including the structural goldens.
+    copyToLocalLibrary: false,
+    feedKinds: allBlogFeedKinds,
+  );
 
   /// The no-wave source as it is wired today: a session, a full route tree
   /// and every shared entry point the server can answer.
@@ -368,6 +392,10 @@ class ContentSourceCapabilities {
     notifications: true,
     messages: true,
     guestReadingHistory: true,
+    // Its rows already have two homes on this device - the offline library's
+    // cache and the account's drafts - and a third needs an answer to "which
+    // one wins" first. See the field's doc.
+    copyToLocalLibrary: false,
     feedKinds: allBlogFeedKinds,
   );
 
@@ -404,6 +432,9 @@ class ContentSourceCapabilities {
         // A workspace has no account, so the only history it can keep is the
         // device's own.
         guestReadingHistory: true,
+        // The workspace writes nothing to this device, so a reader who wants
+        // to keep a page has exactly one way to do it: copy it out.
+        copyToLocalLibrary: true,
         feedKinds: <BlogFeedKind>{BlogFeedKind.latest},
       );
 }

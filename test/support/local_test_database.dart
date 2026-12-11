@@ -186,6 +186,24 @@ class LocalTestDatabase {
   Future<bool> hasObject(String name) async =>
       (await objectNames()).contains(name);
 
+  /// The names of [table]'s unique indexes.
+  ///
+  /// Listing objects is not enough to check a "one row per origin" rule: an
+  /// index that was created without `UNIQUE` has the same name and shows up the
+  /// same way, while enforcing nothing. This reads the flag SQLite records.
+  Future<List<String>> uniqueIndexNames(String table) async {
+    final db = raw.sqlite3.open(file.path);
+    try {
+      return db
+          .select('PRAGMA index_list($table)')
+          .where((row) => row['unique'] == 1)
+          .map((row) => row['name'] as String)
+          .toList();
+    } finally {
+      db.close();
+    }
+  }
+
   /// Column names of [table], read from the file rather than through a drift
   /// handle: after a migration that failed, the handle is exactly the thing
   /// that cannot be trusted to answer.

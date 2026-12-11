@@ -107,6 +107,7 @@ python3 tool/module_index.py verify
 | `lib/core/config/app_durations.dart` | `AppDurations` | 时长 | config |
 | `lib/core/config/app_limits.dart` | `AppLimits` | 分页与上限 | config |
 | `lib/core/content_source/api_origin_allowlist.dart` | `ApiOriginAllowlist` | 后端白名单 | config |
+| `lib/core/content_source/article_provenance.dart` | `ArticleProvenance` | 跨源副本溯源 | contract |
 | `lib/core/content_source/article_ref.dart` | `ArticleRef` | 文章引用 | contract |
 | `lib/core/content_source/backend_switch_service.dart` | `BackendSwitchCoordinator`、`BackendSwitchStage`、`BackendSwitchOutcome`、`BackendSwitchRecord`、`BackendSwitchFailure`、`BackendSwitchService`、`lastBackendSwitchOutcome` | 切换协调；切换结果；切换记录；换后端服务；上次切换结果 | contract |
 | `lib/core/content_source/content_source.dart` | `ContentSource`、`ContentSourceCapabilities`、`ContentSourceId`、`ContentSourceTarget`、`contentSourceIdFromWire`、`contentSourceNamespaceFor`、`kNotionApiOrigin`、`kNotionMeProbePath`、`kNowaveHealthProbePath`、`localSourceNamespace`、`notionContentSource`、`notionNamespaceFor`、`nowaveContentSource`、`nowaveNamespaceFor` | 来源描述；来源能力声明；内容源标识；来源目标；来源线名解析；命名空间派生；Notion API origin；Notion 探活路径；探活路径；本机命名空间；Notion 来源派生；Notion 命名空间派生；远端来源派生；远端命名空间派生 | config、contract、helper |
@@ -167,6 +168,8 @@ python3 tool/module_index.py verify
 | `lib/core/utils/stable_hash.dart` | `stableHash32` | 稳定哈希 | helper |
 | `lib/features/blog/presentation/bloc/taxonomy_articles/taxonomy_articles_flow.dart` | `TaxonomyArticlesFlow` | 标签与分类浏览 | flow |
 | `lib/features/blog/presentation/bloc/taxonomy_articles/taxonomy_paging.dart` | `TaxonomyPaging` | 分类轴分页状态 | contract |
+| `lib/features/local_library/domain/article_provenance_store.dart` | `ArticleProvenanceStore` | 溯源存储端口 | contract |
+| `lib/features/local_library/domain/local_article_copy.dart` | `LocalArticleCopier` | 抄进本机库 | contract |
 | `lib/router/route_paths.dart` | `RoutePaths` | 路由路径 | config |
 
 <!-- module-index:catalogue:end -->

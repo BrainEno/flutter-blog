@@ -176,6 +176,14 @@ class SqliteLocalArticleStore {
       await _db.customStatement('DELETE FROM local_articles WHERE id = ?', [
         id,
       ]);
+      // The copy record goes with the row, in this same transaction. Left
+      // behind it would tell the next "copy this" that the device already has
+      // the article - about a row the reader deleted on purpose - and the
+      // article would be un-copyable until a repair found the orphan (ADR 0014).
+      await _db.customStatement(
+        'DELETE FROM article_provenance WHERE local_article_id = ?',
+        [id],
+      );
     });
   }
 

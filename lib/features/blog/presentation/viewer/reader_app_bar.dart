@@ -8,11 +8,15 @@ import 'package:belog/core/l10n/failure_l10n.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/utils/article_share.dart';
 import 'package:belog/core/utils/show_snackbar.dart';
+import 'package:belog/features/blog/presentation/viewer/article_copy_draft.dart';
+import 'package:belog/features/blog/presentation/viewer/reader_copy_sheet.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/presentation/bloc/blog_liked/blog_liked_bloc.dart';
+import 'package:belog/features/local_library/domain/local_article_copy.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:get_it/get_it.dart';
 
 /// The article reader's app bar: contents (when the article has enough
 /// headings), text size (when the page can change it), share (only when a
@@ -127,6 +131,18 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
               summary: shareSummary(blog.content, maxChars: 120),
             ),
           ),
+        // Taking the article into the device library is the source's answer, not
+        // a check on which source is showing: a workspace writes nothing to this
+        // device, so a reader who wants to keep a page has one way to do it
+        // (ADR 0014). A draft is not offered either - it is the author's own
+        // unsaved text, already on this device.
+        if (capabilities.copyToLocalLibrary && !blog.isDraft)
+          IconButton(
+            key: const ValueKey('reader-copy-local'),
+            tooltip: context.l10n.localCopyTooltip,
+            icon: const Icon(Icons.library_add_outlined),
+            onPressed: () => _copyToLocal(context),
+          ),
         if (capabilities.likes && !blog.isDraft)
           BlocConsumer<BlogLikedBloc, BlogLikedState>(
             listener: (context, state) {
@@ -168,5 +184,41 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
           ),
       ],
     );
+  }
+
+  /// Takes the article on screen into the device library.
+  ///
+  /// Read the plan, ask the reader, write, then say what happened - in that order
+  /// and with no step skipped. The plan is fetched before the sheet because the
+  /// sheet's job is to show what would change (including a copy that would change
+  /// nothing), and a sheet that promised to ask and then discovered the answer
+  /// afterwards would be asking about the wrong thing.
+  ///
+  /// The context is re-checked after each pause: this writes the reader's own
+  /// data, so a widget that was navigated away from while the sheet was up must
+  /// not act for them.
+  Future<void> _copyToLocal(BuildContext context) async {
+    final locator = GetIt.instance;
+    final source = context.contentSource;
+    if (!locator.isRegistered<LocalArticleCopier>() || source == null) {
+      // No copier, or no source to name the article's origin: the copy would be a
+      // row that cannot later say where it came from, so it is not offered.
+      showSnackBar(context, context.l10n.localCopyUnknowable);
+      return;
+    }
+    final copier = locator<LocalArticleCopier>();
+    // The namespace has to come from the source that *holds this article*, not
+    // from whatever scope the bar happens to sit in. The viewer mounts the two
+    // together, so they agree; when they do not, the article is the one the
+    // reader can see, and a copy must be able to say later where it came from.
+    final articleSource = context.sourceOf(blog.source) ?? source;
+    final draft = articleCopyDraft(blog: blog, source: articleSource);
+    final plan = await copier.plan(draft);
+    if (!context.mounted) return;
+    final confirmed = await showReaderCopySheet(context, plan: plan);
+    if (!context.mounted || !confirmed) return;
+    final report = await copier.apply(draft: draft, plan: plan);
+    if (!context.mounted) return;
+    showSnackBar(context, localCopyOutcome(context.l10n, report));
   }
 }

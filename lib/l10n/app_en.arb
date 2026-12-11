@@ -1621,5 +1621,22 @@
   "sourceFeatureAuthorDirectory": "The author directory",
   "sourceFeatureAccount": "Account settings",
   "profileNoAccountTitle": "This source has no account",
-  "profileNoAccountHint": "The app reads it with the credentials it was given. The account features belong to the backend."
+  "profileNoAccountHint": "The app reads it with the credentials it was given. The account features belong to the backend.",
+  "localCopyTooltip": "Copy to my library",
+  "localCopyTitle": "Copy this article into your library?",
+  "localCopyHint": "The copy is an article on this device: you can edit it, and it stays after you leave this source.",
+  "localCopyConfirm": "Copy",
+  "localCopyLossAuthor": "The author is not copied - a library article has no author of its own.",
+  "localCopyLossCover": "The cover image is not copied. A link to someone else's image would break the day they move it.",
+  "localCopyLossPlaceholders": "{count, plural, =0{no placeholders to carry over} one{# spot the source could not express stays a placeholder} other{# spots the source could not express stay placeholders}}",
+  "@localCopyLossPlaceholders": {"placeholders": {"count": {"type": "int"}}},
+  "localCopyLossCategories": "{count, plural, =0{no categories to drop} one{# category is not copied - your library keeps tags and folders} other{# categories are not copied - your library keeps tags and folders}}",
+  "@localCopyLossCategories": {"placeholders": {"count": {"type": "int"}}},
+  "localCopyLossStructured": "The article's blocks are copied as their Markdown text, so block-level structure is flattened.",
+  "localCopyDoneCreated": "Copied into your library.",
+  "localCopyDoneRefreshed": "Your copy was brought up to date.",
+  "localCopyDoneUnchanged": "Nothing new to copy - your copy is up to date.",
+  "localCopyConflict": "You edited your copy and the source has changed too. Nothing was overwritten - open the article in your library to decide.",
+  "localCopyFailure": "The copy did not go through. Nothing in your library changed.",
+  "localCopyUnknowable": "This source could not be read, so nothing was copied."
 }
