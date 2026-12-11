@@ -148,7 +148,11 @@ void main() {
       expect(document, contains('<w:pStyle w:val="Heading1"/>'));
       expect(document, contains('<w:pStyle w:val="Heading2"/>'));
       expect(document, contains('<w:pStyle w:val="Heading6"/>'));
-      expect(document, contains('<w:outlineLvl w:val="0"/>'));
+      // The outline level lives on the style, not on the paragraph: that is what
+      // makes Word's navigation pane show the article's structure.
+      final styles = parts[kLocalDocxStylesPart]!;
+      expect(styles, contains('<w:outlineLvl w:val="0"/>'));
+      expect(styles, contains('<w:outlineLvl w:val="5"/>'));
     });
 
     test('emphasis survives as run properties', () {

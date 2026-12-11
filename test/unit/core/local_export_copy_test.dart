@@ -20,7 +20,7 @@ void main() {
   for (final l10n in [_zh, _en]) {
     final tag = l10n.localeName;
 
-    test('$tag names all three formats and describes each one', () {
+    test('$tag names every format and describes each one', () {
       final names = <String>{};
       for (final format in LocalLibraryExportFormat.values) {
         final name = localLibraryExportName(l10n, format);
@@ -43,6 +43,11 @@ void main() {
       expect(
         localLibraryExportNote(l10n, ConversionNoteCode.formatFlattened),
         isNotNull,
+      );
+      expect(
+        localLibraryExportNote(l10n, ConversionNoteCode.mediaDropped),
+        isNotNull,
+        reason: 'docx 会报这一条，没有文案就只剩一个 code',
       );
       expect(l10n.localExportLossHeader.trim(), isNotEmpty);
       expect(l10n.localExportDone.trim(), isNotEmpty);
@@ -85,6 +90,10 @@ void main() {
       (
         localLibraryExportNote(_zh, ConversionNoteCode.formatFlattened)!,
         localLibraryExportNote(_en, ConversionNoteCode.formatFlattened)!,
+      ),
+      (
+        localLibraryExportNote(_zh, ConversionNoteCode.mediaDropped)!,
+        localLibraryExportNote(_en, ConversionNoteCode.mediaDropped)!,
       ),
       (_zh.localExportLossHeader, _en.localExportLossHeader),
       (_zh.localExportDone, _en.localExportDone),
