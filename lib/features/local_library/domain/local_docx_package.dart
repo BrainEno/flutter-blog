@@ -208,7 +208,7 @@ class _Packed {
 /// that could not be exported at all.
 List<int> _deflate(Uint8List raw) {
   try {
-    final packed = const ZLibCodec(level: 6, raw: true).encode(raw);
+    final packed = ZLibCodec(level: 6, raw: true).encode(raw);
     return packed.length >= raw.length ? raw : packed;
   } catch (_) {
     return raw;

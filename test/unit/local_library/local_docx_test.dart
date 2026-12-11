@@ -113,7 +113,7 @@ void main() {
       // A body that repeats is the case compression is for, and the entry header
       // has to say so or a reader will show the author raw deflate bytes.
       expect(document.method, 8);
-      expect(document.packed.length, lessThan(document.raw.length));
+      expect(document.packed.length, lessThan(document.text.length));
       expect(utf8.decode(document.text), contains('重复重复'));
     });
   });
@@ -502,7 +502,7 @@ class _PackageEntry {
 
   /// The entry's bytes, inflated when the header says it was deflated.
   late final Uint8List text = method == 8
-      ? Uint8List.fromList(const ZLibCodec(raw: true).decode(packed))
+      ? Uint8List.fromList(ZLibCodec(raw: true).decode(packed))
       : packed;
 }
 

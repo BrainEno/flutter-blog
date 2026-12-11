@@ -210,7 +210,7 @@ String _blocks(
       case 'h4':
       case 'h5':
       case 'h6':
-        final level = node.tag!.substring(1);
+        final level = node.tag.substring(1);
         out.write(
           _paragraph(
             'Heading$level',
@@ -323,9 +323,8 @@ String _codeBlock(md.Element block, _Counters counters) {
       '${i == 0 ? '' : '<w:br/>'}<w:r><w:rPr>${_monoRunProperties()}</w:rPr>'
           '<w:t xml:space="preserve">${_escape(lines[i])}</w:t></w:r>',
   ];
-  final hint = children == null || children.isEmpty
-      ? ''
-      : children.first.attributes['class'] ?? '';
+  final only = children == null || children.isEmpty ? null : children.first;
+  final hint = only is md.Element ? only.attributes['class'] ?? '' : '';
   if (hint.startsWith('language-')) {
     // The language hint has nowhere to go: Word styles are named, not typed.
     counters.flattened++;
@@ -409,9 +408,7 @@ List<String> _inline(
       continue;
     }
     if (node is! md.Element) {
-      out.add(
-        _markedRun(node.textContent, bold, italic, strike, mono, style),
-      );
+      out.add(_markedRun(node.textContent, bold, italic, strike, mono, style));
       continue;
     }
     switch (node.tag) {
