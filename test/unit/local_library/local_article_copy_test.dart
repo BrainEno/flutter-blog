@@ -75,11 +75,15 @@ void main() {
     );
   }
 
+  /// The record as of the copy: [earlier] is when it happened, so the stamp it
+  /// carries is the source as it looked then. Tests that mean "nothing has moved
+  /// upstream" pass `originUpdatedAt: sourceStamp` - the draft's own stamp.
   ArticleProvenance recordOf({
     String row = 'local:aaaa',
     String originId = 'page-1',
     int localRevision = 0,
     DateTime? copiedAt,
+    DateTime? originUpdatedAt,
   }) {
     return ArticleProvenance(
       localArticleId: row,
@@ -87,7 +91,7 @@ void main() {
       originNamespace: 'notion:ds-1',
       originTitle: '工作区文章',
       copiedAt: copiedAt ?? earlier,
-      originUpdatedAt: sourceStamp,
+      originUpdatedAt: originUpdatedAt ?? earlier,
       localRevision: localRevision,
     );
   }
@@ -244,13 +248,17 @@ void main() {
 
     test('an edited copy with nothing new upstream stays as it is', () {
       final plan = planFor(
-        provenance: recordOf(localRevision: 2),
+        provenance: recordOf(localRevision: 2, originUpdatedAt: sourceStamp),
         existing: rowOf(revision: 4, body: '我改过的'),
       );
 
-      // Unchanged, not conflict: the comparison that matters is between the
-      // source and the row, and they say the same thing.
+      // Unchanged, not conflict: the source has not spoken since the copy, so
+      // there is nothing to disagree about. Calling this a conflict would tell
+      // the reader two sides moved when only one ever did.
       expect(plan.kind, LocalArticleCopyKind.unchanged);
+      expect(plan.proposed, isNull);
+      expect(plan.writesAnything, isFalse);
+      expect(plan.existing?.body, '我改过的');
     });
 
     test('a record whose row is gone makes a new row', () {

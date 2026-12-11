@@ -601,7 +601,7 @@ class AppDatabase extends GeneratedDatabase {
       'DEFAULT 0)',
     );
     await customStatement(
-      'CREATE UNIQUE INDEX article_provenance_origin '
+      'CREATE UNIQUE INDEX IF NOT EXISTS article_provenance_origin '
       'ON article_provenance(origin_namespace, origin_source, origin_id)',
     );
   }

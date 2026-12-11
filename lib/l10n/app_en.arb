@@ -1635,7 +1635,7 @@
   "localCopyLossStructured": "The article's blocks are copied as their Markdown text, so block-level structure is flattened.",
   "localCopyDoneCreated": "Copied into your library.",
   "localCopyDoneRefreshed": "Your copy was brought up to date.",
-  "localCopyDoneUnchanged": "Your copy already says the same thing.",
+  "localCopyDoneUnchanged": "Nothing new to copy - your copy is up to date.",
   "localCopyConflict": "You edited your copy and the source has changed too. Nothing was overwritten - open the article in your library to decide.",
   "localCopyFailure": "The copy did not go through. Nothing in your library changed.",
   "localCopyUnknowable": "This source could not be read, so nothing was copied."

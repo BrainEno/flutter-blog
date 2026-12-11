@@ -74,7 +74,7 @@ void main() {
     // The primary key is a row, so the second rule has to be an index - and an
     // index that was never created is a rule nobody enforces.
     expect(
-      await harness.objectNames(),
+      await harness.uniqueIndexNames('article_provenance'),
       contains('article_provenance_origin'),
       reason: '一来源一副本要靠唯一索引挡住，不是靠调用方自觉',
     );

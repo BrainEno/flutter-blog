@@ -141,6 +141,8 @@ namespace 必须在键里：所有 Notion 工作区共用 `api.notion.com`，只
 `local_revision` 是编辑判据：复制发生时记下行当时的 revision，下一次复制若 `revision` 已经不是那个数字，就说明
 有人在设备上编辑过，于是**拒绝覆盖**（[ADR 0005](adr/0005-local-write-atomicity-and-conflict-reporting.md) 的最小冲突形状）。
 用 revision 而不是 `updated_at`，因为后者会被导入、恢复一类的写动到，而这里要问的是「有人编辑过这篇吗」。
+另一半判据在记录里：来源自抄录以来的 stamp 没有变，就说明行上的差异全是读者自己写的，没有新文本要带进来
+——那是无操作，不是冲突（「两边都改了」这句话必须两边真的都改过才能说）。
 刷新走 `commit(expectedRevision: 预览时的 revision, absorbsAutosaveSavedAtOrBefore: copiedAt)` ——
 「谁改过」的判断只能来自被写那一侧，而只有比原副本更旧的缓冲才是这份副本自己攒下的未保存文字。
 

@@ -1310,7 +1310,7 @@
   "localCopyLossStructured": "正文按 Markdown 文本复制，块结构会被摊平。",
   "localCopyDoneCreated": "已复制到我的库。",
   "localCopyDoneRefreshed": "已把你的副本更新到最新。",
-  "localCopyDoneUnchanged": "你的副本已经是最新的。",
+  "localCopyDoneUnchanged": "没有新的内容要复制——你的副本已经跟上来源。",
   "localCopyConflict": "你改过这份副本，来源那边也变了。没有覆盖任何东西——请到我的库里打开这篇自己决定。",
   "localCopyFailure": "复制没有成功。你的库没有任何变化。",
   "localCopyUnknowable": "这个来源读不到，所以什么都没复制。"

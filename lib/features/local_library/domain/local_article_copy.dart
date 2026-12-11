@@ -225,6 +225,20 @@ LocalArticleCopyPlan buildLocalArticleCopyPlan({
       categoryCount: draft.categoryCount,
     );
   }
+  if (draft.originUpdatedAt == provenance.originUpdatedAt) {
+    // Nothing has moved upstream since the copy, so whatever the row says now
+    // is the reader's own doing and there is no new text to bring in. This is
+    // a no-op, not a conflict: a conflict needs two sides that disagree, and
+    // only one side has spoken since.
+    return LocalArticleCopyPlan(
+      kind: LocalArticleCopyKind.unchanged,
+      existing: existing,
+      provenance: provenance,
+      losses: losses,
+      placeholderCount: draft.placeholderCount,
+      categoryCount: draft.categoryCount,
+    );
+  }
   if (existing.revision != provenance.localRevision) {
     return LocalArticleCopyPlan(
       kind: LocalArticleCopyKind.conflict,

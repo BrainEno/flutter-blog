@@ -29,7 +29,9 @@ import 'package:belog/di/scope_names.dart';
 import 'package:belog/features/local_library/data/sqlite_local_article_store.dart';
 import 'package:belog/features/local_library/domain/local_article_export.dart';
 import 'package:belog/features/local_library/domain/local_article_import.dart';
+import 'package:belog/features/local_library/domain/article_provenance_store.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
+import 'package:belog/features/local_library/domain/local_article_copy.dart';
 import 'package:belog/features/auth/auth_session_sync.dart';
 import 'package:belog/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:belog/features/auth/domain/repositories/account_editorial_repository.dart';
@@ -260,6 +262,10 @@ const Map<String, _Row<Object>> _resolutions = {
   // The unsaved buffers a switch writes down before it changes the origin.
   'PendingBufferWriters': _Row<PendingBufferWriters>(),
   'LocalArticleRepository': _Row<LocalArticleRepository>(),
+  // The copy side of the library: which row came from where, and the
+  // copier, both reachable without an account and without a client.
+  'ArticleProvenanceStore': _Row<ArticleProvenanceStore>(),
+  'LocalArticleCopier': _Row<LocalArticleCopier>(),
   'LocalArticleExporter': _Row<LocalArticleExporter>(),
   'LocalArticleImporter': _Row<LocalArticleImporter>(),
   'PublishQueueCubit': _Row<PublishQueueCubit>(),
