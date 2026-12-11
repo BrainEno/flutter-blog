@@ -549,13 +549,18 @@ Map<String, _PackageEntry> _readPackage(Uint8List bytes) {
     final name = utf8.decode(bytes.sublist(at + 46, at + 46 + nameLength));
     expect(flags & 0x800, 0x800, reason: 'entry names are UTF-8 and say so');
 
+    // A local header carries signature, version, flags, method, time, date, crc,
+    // packed size, raw size, name length, extra length - so the crc sits at 14
+    // here while the directory, which has six more fields ahead of it, keeps that
+    // value at 16. Reading it from the wrong record is reading a size as a
+    // checksum, and every entry then fails to arrive as written.
     expect(u32(localStart), 0x04034b50, reason: 'local header of $name');
     final dataStart =
         localStart + 30 + u16(localStart + 26) + u16(localStart + 28);
     expect(u16(localStart + 8), method, reason: '$name: methods agree');
-    expect(u32(localStart + 18), crc, reason: '$name: checksums agree');
+    expect(u32(localStart + 14), crc, reason: '$name: checksums agree');
     expect(
-      u32(localStart + 20),
+      u32(localStart + 18),
       compressed,
       reason: '$name: packed sizes agree',
     );
