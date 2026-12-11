@@ -280,6 +280,7 @@ cubit 各写了一套账号切换守卫。这些都不是不知道约定，而�
 | Notion 来源派生 | `notionContentSource` | `lib/core/content_source/content_source.dart` | Notion 来源的唯一派生点：命名空间、只读能力、origin 与探活路径都出自这里；没有公开页面，所以没有分享链接。 |
 | 上下文取来源 | `ContentSourceContext` | `lib/core/content_source/content_source_scope.dart` | `BuildContext` 上的来源扩展：当前子树的能力、当前来源、以及按 id 问某个来源；先读最近的作用域，再退回启动来源。 |
 | 上次切换结果 | `lastBackendSwitchOutcome` | `lib/core/content_source/backend_switch_service.dart` | 刚那次切换的结果，给替换掉的那棵树之后的新树看；null 表示没有可报告的事。 |
+| 信息流顺序 | `BlogFeedKind` | `lib/core/content_source/feed_kind.dart` | 一个来源的信息流可以按哪几种顺序读；能力声明里按集合给出，界面只渲染来源真正支持的那几个标签页。（同文件另有公开名 `allBlogFeedKinds`） |
 | 公开链接形状 | `PublicArticleLink` | `lib/core/content_source/public_article_link.dart` | 一个来源的文章在 app 之外怎么寻址：网页 origin、路径段与自定义 scheme；没有公开页面的来源就没有它。 |
 | 内容源标识 | `ContentSourceId` | `lib/core/content_source/content_source.dart` | 来源的稳定标识（nowave / notion / local）；线上字符串由 `wireName` 给出，不写死枚举序号。 |
 | 写入作用域 | `WriteScope` | `lib/core/content_source/write_scope.dart` | 写入所代表的「代表谁」的令牌；故意是空标记类型，领域层只传递、不读取，由各来源在自己的边界上认领。 |

@@ -17,6 +17,7 @@ import 'package:belog/di/launch_storage.dart';
 import 'package:belog/di/remote_layer.dart';
 import 'package:belog/di/remote_scope.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
+import 'package:belog/features/blog/domain/entities/reading_audience.dart';
 import 'package:belog/features/blog/domain/repositories/reading_history_store.dart';
 import 'package:belog/features/blog/presentation/viewer/reader_text_size_controller.dart';
 import 'package:belog/features/blog/presentation/viewer/reading_marks.dart';
@@ -25,6 +26,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+
+/// The account audiences these tests file their rows under.
+final _ann = ReadingAudience.account('ann');
 
 /// ADR 0012's disposable remote scope, and the one fact the whole program
 /// rests on: a runtime backend switch replaces the origin's layer and
@@ -203,7 +207,7 @@ void main() {
       final history = locator<ReadingHistoryStore>();
 
       await history.record(
-        userId: 'ann',
+        audience: _ann,
         blog: Blog(
           id: 'night-city',
           title: 'Night City',
@@ -214,7 +218,7 @@ void main() {
           updatedAt: DateTime.utc(2025),
         ),
       );
-      expect((await history.list(userId: 'ann')).single.blogId, 'night-city');
+      expect((await history.list(audience: _ann)).single.blogId, 'night-city');
 
       // A runtime backend switch moves the namespace the rows are filed under:
       // the rows the new backend may show are not the rows the old one wrote
@@ -222,7 +226,7 @@ void main() {
       // it shows changes.
       await dropRemoteScope(locator);
       await openScope(other);
-      expect(await history.list(userId: 'ann'), isEmpty);
+      expect(await history.list(audience: _ann), isEmpty);
     },
   );
 

@@ -29,12 +29,14 @@ void main() {
     );
   });
 
-  /// The service, with the wiring's own first step done for it.
+  /// The service, with the wiring's own work done for it.
   ///
   /// Opening a workspace's scope is what adds the source to the registry,
-  /// and the service activates the target *after* the scope is open. The
-  /// fake does the same, so the service's own contract - activate a target
-  /// the launch holds - is exercised the way the app exercises it.
+  /// and the wiring activates the target once the scope is open - before the
+  /// tree is rebuilt, so the rebuilt router captures the new capabilities.
+  /// The fake does the same, so the service's own contract - the target is
+  /// live when the wiring is done - is exercised the way the app exercises
+  /// it.
   SourceSwitchService service({
     Future<void> Function(ContentSourceTarget target)? apply,
     Future<void> Function(ContentSourceTarget target)? persist,
@@ -44,6 +46,7 @@ void main() {
         registry.addSource(notionContentSource(dataSourceId: target.identity));
       }
       if (apply != null) await apply(target);
+      registry.activate(target);
     }
 
     return SourceSwitchService(
@@ -105,6 +108,33 @@ void main() {
       expect(outcome, SourceSwitchOutcome.failed);
       expect(registry.activeSource.id, ContentSourceId.nowave);
     });
+
+    test(
+      'a switch that did not become live is a failure, and nothing changed',
+      () async {
+        // The wiring owns the activation, and it happens inside the switch:
+        // the registry has to name the target before the tree comes back.
+        // A wiring that forgot to do it leaves the app reading the source
+        // it was reading - so the switch did not happen, and the service
+        // says so rather than reporting a switch that did not take.
+        final switcher = SourceSwitchService(
+          registry: registry,
+          applyTarget: (target) async {
+            if (target.sourceId == ContentSourceId.notion) {
+              registry.addSource(
+                notionContentSource(dataSourceId: target.identity),
+              );
+            }
+          },
+          persistTarget: (target) async {},
+        );
+
+        final outcome = await switcher.switchTo(workspace);
+
+        expect(outcome, SourceSwitchOutcome.failed);
+        expect(registry.activeSource.id, ContentSourceId.nowave);
+      },
+    );
 
     test(
       'a target that was applied but could not be filed is still switched',

@@ -29,6 +29,7 @@ import 'package:belog/di/scope_names.dart';
 import 'package:belog/di/source_switch.dart';
 import 'package:belog/features/blog/data/datasources/sqlite_reading_history_store.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
+import 'package:belog/features/blog/domain/entities/reading_audience.dart';
 import 'package:belog/features/blog/domain/repositories/reading_history_store.dart';
 import 'package:belog/features/local_library/domain/local_article.dart';
 import 'package:drift/native.dart';
@@ -40,6 +41,9 @@ import 'package:http/testing.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../support/local_test_database.dart';
+
+/// The account audiences these tests file their rows under.
+final _u1 = ReadingAudience.account('u1');
 
 final _primary = Uri.parse('https://api.example.com');
 final _staging = Uri.parse('https://api-staging.example.com');
@@ -264,9 +268,9 @@ void main() {
         database,
         namespace: () => namespace,
       );
-      await store.record(userId: 'u1', blog: _blog('poetry-1a2b'));
+      await store.record(audience: _u1, blog: _blog('poetry-1a2b'));
       await store.saveProgress(
-        userId: 'u1',
+        audience: _u1,
         blogId: 'poetry-1a2b',
         progress: 0.42,
       );
@@ -280,10 +284,10 @@ void main() {
       );
 
       expect(
-        await reopened.progressOf(userId: 'u1', blogId: 'poetry-1a2b'),
+        await reopened.progressOf(audience: _u1, blogId: 'poetry-1a2b'),
         0.42,
       );
-      final entries = await reopened.list(userId: 'u1');
+      final entries = await reopened.list(audience: _u1);
       expect(entries, hasLength(1));
       expect(entries.single.source, ContentSourceId.nowave);
       expect(entries.single.ref.id, 'poetry-1a2b');
@@ -311,11 +315,11 @@ void main() {
         namespace: () => 'https://api-staging.example.com',
       );
 
-      await first.record(userId: 'u1', blog: _blog('poetry-1a2b'));
-      await second.record(userId: 'u1', blog: _blog('other-9z'));
+      await first.record(audience: _u1, blog: _blog('poetry-1a2b'));
+      await second.record(audience: _u1, blog: _blog('other-9z'));
 
-      expect((await first.list(userId: 'u1')).single.blogId, 'poetry-1a2b');
-      expect((await second.list(userId: 'u1')).single.blogId, 'other-9z');
+      expect((await first.list(audience: _u1)).single.blogId, 'poetry-1a2b');
+      expect((await second.list(audience: _u1)).single.blogId, 'other-9z');
     });
 
     test('the same article id in two sources is two entries', () async {
@@ -324,7 +328,7 @@ void main() {
         namespace: () => 'https://api.example.com',
       );
 
-      await store.record(userId: 'u1', blog: _blog('shared-id'));
+      await store.record(audience: _u1, blog: _blog('shared-id'));
       // A device article with the same id, written under the same namespace.
       await database.customStatement(
         'INSERT INTO reading_history(backend, source, user_id, blog_id, title, '
@@ -332,7 +336,7 @@ void main() {
         "'local', 'u1', 'shared-id', 'Device', '', '', 1)",
       );
 
-      final entries = await store.list(userId: 'u1');
+      final entries = await store.list(audience: _u1);
       expect(entries, hasLength(2));
       expect(entries.map((entry) => entry.source).toSet(), {
         ContentSourceId.nowave,
@@ -427,8 +431,8 @@ void main() {
     test('the rows of the old origin do not follow the switch', () async {
       await openScope(_primary);
       final history = locator<ReadingHistoryStore>();
-      await history.record(userId: 'u1', blog: _blog('poetry-1a2b'));
-      expect((await history.list(userId: 'u1')).single.blogId, 'poetry-1a2b');
+      await history.record(audience: _u1, blog: _blog('poetry-1a2b'));
+      expect((await history.list(audience: _u1)).single.blogId, 'poetry-1a2b');
 
       await rebuildContainerFor(
         _staging,
@@ -440,7 +444,7 @@ void main() {
 
       // The history is the device's and stays; what it shows is filed under
       // the namespace of the origin that is talking now (ADR 0002).
-      expect(await history.list(userId: 'u1'), isEmpty);
+      expect(await history.list(audience: _u1), isEmpty);
     });
 
     test('the device half is the same before and after the switch', () async {
@@ -563,8 +567,8 @@ void main() {
     test('the reading history follows the source the app reads from', () async {
       await openScope(_primary);
       final history = locator<ReadingHistoryStore>();
-      await history.record(userId: 'u1', blog: _blog('poetry-1a2b'));
-      expect((await history.list(userId: 'u1')).single.blogId, 'poetry-1a2b');
+      await history.record(audience: _u1, blog: _blog('poetry-1a2b'));
+      expect((await history.list(audience: _u1)).single.blogId, 'poetry-1a2b');
 
       // The workspace becomes the source the app reads from, and the
       // namespace the history is filed under follows it: the backend's rows
@@ -572,12 +576,12 @@ void main() {
       // key either.
       await switcher().switchTo(ContentSourceTarget.notion('ds-1'));
       expect(registry.activeSource.namespace, 'notion:ds-1');
-      expect(await history.list(userId: 'u1'), isEmpty);
+      expect(await history.list(audience: _u1), isEmpty);
 
       // And back to the backend, where its own rows still are.
       final backend = registry.source(ContentSourceId.nowave)!;
       await switcher().switchTo(backend.target);
-      expect((await history.list(userId: 'u1')).single.blogId, 'poetry-1a2b');
+      expect((await history.list(audience: _u1)).single.blogId, 'poetry-1a2b');
     });
 
     test('a workspace this device cannot read changes nothing', () async {

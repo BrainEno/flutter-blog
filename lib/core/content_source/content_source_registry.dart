@@ -1,4 +1,5 @@
 import 'package:belog/core/content_source/content_source.dart';
+import 'package:flutter/foundation.dart';
 
 /// The sources this launch can use, and which one it is talking to.
 ///
@@ -59,6 +60,32 @@ class ContentSourceRegistry {
 
   /// The target the app is talking to, or null when it has not decided.
   ContentSourceTarget? get activeTarget => _activeTarget;
+
+  /// Notifies when the app's answer to "which source is this" changes.
+  ///
+  /// The registry is the one place that knows, and the readers that follow
+  /// the source - the reading marks, the routes - have to hear about the
+  /// change the moment it happens. A switch that rebuilt the tree around a
+  /// router that still answered with the *old* source's capabilities would
+  /// offer the old source's entry points under the new source's articles.
+  ///
+  /// A counter rather than the source itself: [ContentSource] has no
+  /// equality of its own, so a notifier of the source would say "changed"
+  /// for every copy that means the same thing, and a listener reads the
+  /// answer from [activeSource] anyway.
+  final ValueNotifier<int> _activeSourceChanges = ValueNotifier<int>(0);
+
+  /// Notifies when the app's answer to "which source is this" changes.
+  ///
+  /// The signal covers everything a reader of the registry has to react to:
+  /// which source is active, which one of it, and what it can do.
+  ValueListenable<int> get activeSourceChanges => _activeSourceChanges;
+
+  /// Says that the active source changed, so the readers that follow it
+  /// reload rather than keep answering with the source that was left.
+  void _publishActiveSourceChange() {
+    _activeSourceChanges.value = _activeSourceChanges.value + 1;
+  }
 
   /// The remote source of [sources], or null when there is none.
   static ContentSource? _remoteOf(List<ContentSource> sources) {
@@ -160,6 +187,10 @@ class ContentSourceRegistry {
     if (active != null && active.sourceId == ContentSourceId.nowave) {
       _activeTarget = replacement.target;
     }
+    // The rows of the backend are filed under its namespace, and the
+    // namespace just moved: a reader that follows the active source has to
+    // hear about it, or it keeps answering with the old origin's rows.
+    _publishActiveSourceChange();
   }
 
   /// Adds a source, or replaces the one with the same id.
@@ -169,7 +200,35 @@ class ContentSourceRegistry {
   /// second source with the same id replaces the first - a workspace that is
   /// reconfigured is the same source with a new data source, not two
   /// sources.
-  void addSource(ContentSource source) => _replace(source);
+  ///
+  /// **A source that is replaced *while it is the active one* changes what
+  /// the app reads from**, and the readers that follow the active source have
+  /// to hear about it. The active target follows the replacement: a target
+  /// that named the source before it was reconfigured would name a source
+  /// this registry no longer holds, and the app would read from one place
+  /// while believing it reads from another.
+  void addSource(ContentSource source) {
+    final replaced = _replace(source);
+    final active = _activeTarget;
+    if (replaced == null || active == null) return;
+    if (active.sourceId != replaced.id) return;
+    // The same source, reconfigured. The app keeps reading from it - and
+    // the active target follows the replacement, because a target that
+    // named the source before it was reconfigured would name a source this
+    // registry no longer holds, and the app would read from one place
+    // while believing it reads from another.
+    final moved = active != source.target;
+    if (moved) _activeTarget = source.target;
+    // Announced only when the answer really changed. Re-registering the
+    // same workspace with the same data source changes nothing - the
+    // capabilities of a source come from its id, so they come back the
+    // same - and a reader that follows the active source must not be told
+    // about a switch that did not happen.
+    if (!moved && identical(replaced.capabilities, source.capabilities)) {
+      return;
+    }
+    _publishActiveSourceChange();
+  }
 
   /// Replaces the entry with the same id, or adds one where there is none.
   ///
@@ -186,18 +245,20 @@ class ContentSourceRegistry {
   /// workspace lists `nowave`, `notion`, `local` - not `nowave`, `local`,
   /// `notion`, which would put the device library in the middle of the
   /// servers.
-  void _replace(ContentSource source) {
+  ///
+  /// Returns the source it replaced, or null when there was none.
+  ContentSource? _replace(ContentSource source) {
     final next = <ContentSource>[];
-    var replaced = false;
+    ContentSource? replaced;
     for (final existing in _sources) {
       if (existing.id == source.id) {
         next.add(source);
-        replaced = true;
+        replaced = existing;
         continue;
       }
       next.add(existing);
     }
-    if (!replaced) {
+    if (replaced == null) {
       // The device source is the boundary the new source goes in front of.
       final device = next.indexWhere((existing) => existing.isDevice);
       if (device < 0) {
@@ -207,6 +268,7 @@ class ContentSourceRegistry {
       }
     }
     _sources = List<ContentSource>.unmodifiable(next);
+    return replaced;
   }
 
   /// Points the launch at [target].
@@ -215,6 +277,18 @@ class ContentSourceRegistry {
   /// source that is not there would leave the app reading from one place
   /// while believing it reads from another, and the two answers would reach
   /// the screen separately.
+  ///
+  /// **Announced once per change, not once per call.** Pointing the launch at
+  /// the target it is already on is not a change, so it says nothing: the
+  /// switch wiring names the target before the tree is rebuilt (so the
+  /// rebuilt router captures the new capabilities), and the readers that
+  /// follow the active source - the reading marks - must not be told twice
+  /// about one switch. A second announcement would clear the marks twice and
+  /// read the history twice.
+  ///
+  /// The registry announces the move wherever it comes from: a switch that
+  /// names a target, or a re-registration that replaced the workspace the
+  /// app was reading.
   void activate(ContentSourceTarget target) {
     if (sourceForTarget(target) == null) {
       throw StateError(
@@ -222,7 +296,13 @@ class ContentSourceRegistry {
         'source.',
       );
     }
+    if (_activeTarget == target) return;
     _activeTarget = target;
+    // The app reads from somewhere else now. Everything that follows the
+    // active source - the reading marks, the routes - has to hear about it,
+    // and it has to hear about it *now*: a tree that comes back before the
+    // registry says so would be built around the source that was left.
+    _publishActiveSourceChange();
   }
 
   /// Whether this launch can use [id].

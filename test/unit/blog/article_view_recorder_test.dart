@@ -131,4 +131,15 @@ void main() {
     expect(recorder.prepare(_blog(id: 'a/b')), isNull);
     expect(requests, isEmpty);
   });
+
+  test('a source with no counter prepares nothing at all', () {
+    // The Notion source has no view count and no endpoint to report one to.
+    // Its scope registers the silent recorder, so a page read from a
+    // workspace is never counted by the backend underneath - and the
+    // backend never hears about an article it does not have.
+    final silent = RecordArticleView(const SilentArticleViewRecorder());
+
+    expect(silent.prepare(_blog()), isNull);
+    expect(requests, isEmpty);
+  });
 }

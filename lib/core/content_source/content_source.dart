@@ -1,3 +1,4 @@
+import 'package:belog/core/content_source/feed_kind.dart';
 import 'package:belog/core/content_source/public_article_link.dart';
 import 'package:belog/core/storage/backend_key.dart';
 
@@ -179,6 +180,13 @@ class ContentSourceCapabilities {
     this.relatedArticles = false,
     this.profile = false,
     this.publish = false,
+    this.authors = false,
+    this.tags = false,
+    this.categories = false,
+    this.notifications = false,
+    this.messages = false,
+    this.guestReadingHistory = false,
+    this.feedKinds = const <BlogFeedKind>{},
   });
 
   /// A launch has a persisted account whose state must be restored before the
@@ -226,8 +234,9 @@ class ContentSourceCapabilities {
 
   /// The device keeps a reading history for this source's articles.
   ///
-  /// The history is device-local and per account, so a source without an
-  /// account has nothing to attach one to.
+  /// The history is device-local: the rows never leave the device and are
+  /// never synced anywhere. A source with no account keeps one anyway - the
+  /// device is what the rows belong to when nobody is signed in.
   final bool readingHistory;
 
   /// The reader is offered other articles from the same source.
@@ -243,6 +252,66 @@ class ContentSourceCapabilities {
   /// Articles can be published to this source, and the ones that were can be
   /// listed.
   final bool publish;
+
+  /// The source has a directory of the people who wrote its articles.
+  ///
+  /// An article names an author either way - a name is a name - but only a
+  /// source with a directory has a *page* for that author, and only then is
+  /// the name something the reader can open. A source that has no directory
+  /// shows the name as a name.
+  final bool authors;
+
+  /// The source has an index of its tags.
+  ///
+  /// A tag on an article is a word either way; only a source with an index
+  /// has a list of the articles that carry it, and only then is the word a
+  /// destination.
+  final bool tags;
+
+  /// The source files its articles under categories.
+  ///
+  /// The category plates in the reader's header open a list of articles
+  /// filed under one, which is a destination only for a source that files
+  /// articles at all.
+  final bool categories;
+
+  /// The source has an inbox: things happened to the reader's account that
+  /// the reader can be told about.
+  ///
+  /// A workspace has no account to write to, so it has no inbox either: the
+  /// row is hidden rather than shown empty.
+  final bool notifications;
+
+  /// The source has private conversations between its readers.
+  ///
+  /// A message is between two accounts; a source without accounts cannot
+  /// have them, and a reader of such a source is not missing a feature so
+  /// much as reading from a place that has none.
+  final bool messages;
+
+  /// The source keeps a reading history for a reader who is not signed in.
+  ///
+  /// The history is device-local either way; the question is *whose* the
+  /// rows are. A reader who is not signed in has no account, so a guest's
+  /// read belongs to the device - never to an account that does not exist.
+  /// A source that says no keeps no guest rows at all, and a reader who is
+  /// not signed in is left with an empty history rather than with rows
+  /// nobody can show them again.
+  ///
+  /// The two audiences are different rows, not one row with two names: the
+  /// device's rows survive a sign-out, and the account's rows go with it.
+  final bool guestReadingHistory;
+
+  /// The orders the source's feed can be read in.
+  ///
+  /// "Latest" is the source's own list; "featured" and "popular" are orders
+  /// the server computes, and "following" is an order over the reader's
+  /// subscriptions - none of which a source without a server has. The set
+  /// says which of the feed's tabs the app may show, and the feed shows
+  /// exactly the tabs in it.
+  ///
+  /// Empty means the source has no feed of its own.
+  final Set<BlogFeedKind> feedKinds;
 
   /// Nothing to restore, nothing to navigate to: the source is not wired.
   static const ContentSourceCapabilities none = ContentSourceCapabilities(
@@ -270,6 +339,13 @@ class ContentSourceCapabilities {
         relatedArticles: true,
         profile: true,
         publish: true,
+        authors: true,
+        tags: true,
+        categories: true,
+        notifications: true,
+        messages: true,
+        guestReadingHistory: true,
+        feedKinds: allBlogFeedKinds,
       );
 
   /// The no-wave source as it is wired today: a session, a full route tree
@@ -286,6 +362,13 @@ class ContentSourceCapabilities {
     relatedArticles: true,
     profile: true,
     publish: true,
+    authors: true,
+    tags: true,
+    categories: true,
+    notifications: true,
+    messages: true,
+    guestReadingHistory: true,
+    feedKinds: allBlogFeedKinds,
   );
 
   /// The Notion source as it is wired today: read-only.
@@ -313,6 +396,15 @@ class ContentSourceCapabilities {
         relatedArticles: false,
         profile: false,
         publish: false,
+        authors: false,
+        tags: false,
+        categories: false,
+        notifications: false,
+        messages: false,
+        // A workspace has no account, so the only history it can keep is the
+        // device's own.
+        guestReadingHistory: true,
+        feedKinds: <BlogFeedKind>{BlogFeedKind.latest},
       );
 }
 

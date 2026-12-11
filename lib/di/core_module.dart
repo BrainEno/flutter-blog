@@ -118,6 +118,11 @@ void registerCoreModule(
       () => ReadingMarks(
         SqliteReadingHistoryStore(database, namespace: storageNamespace),
         identity: locator<DeviceIdentity>(),
+        // The registry is where "which source is this" is answered, and the
+        // marks follow that answer: a source switch files the rows under
+        // another namespace, and a source that keeps no history for a reader
+        // who is not signed in keeps no rows for them either.
+        sources: locator<ContentSourceRegistry>(),
       ),
       dispose: (marks) => marks.dispose(),
     )

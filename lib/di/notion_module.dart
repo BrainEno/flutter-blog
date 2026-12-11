@@ -4,6 +4,7 @@ import 'package:belog/features/blog/domain/repositories/blog_repository.dart';
 import 'package:belog/features/blog/domain/usecases/get_all_blogs.dart';
 import 'package:belog/features/blog/domain/usecases/get_blog_by_id.dart';
 import 'package:belog/features/blog/domain/usecases/search_blogs.dart';
+import 'package:belog/features/blog/domain/views/article_view_recorder.dart';
 import 'package:belog/features/blog/presentation/bloc/blog/blog_bloc.dart';
 import 'package:belog/features/blog/presentation/bloc/blog_search/blog_search_bloc.dart';
 import 'package:get_it/get_it.dart';
@@ -71,7 +72,12 @@ void registerNotionModule(GetIt locator, NotionScopeContext context) {
     // bloc has to come from the scope that is active - otherwise the feed
     // would keep showing the other source's articles.
     ..registerFactory(() => BlogBloc(getAllBlogs: locator<GetAllBlogs>()))
-    ..registerFactory(
-      () => BlogSearchBloc(searchBlogs: locator<SearchBlogs>()),
+    ..registerFactory(() => BlogSearchBloc(searchBlogs: locator<SearchBlogs>()))
+    // The reader's view count, shadowed like the rest: a Notion page has
+    // no counter and no endpoint to report one to, so this scope answers
+    // with "nothing to record" instead of letting the backend underneath
+    // hear about a page it does not have.
+    ..registerLazySingleton<RecordArticleView>(
+      () => const RecordArticleView(SilentArticleViewRecorder()),
     );
 }

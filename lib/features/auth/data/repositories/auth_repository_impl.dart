@@ -10,6 +10,7 @@ import 'package:belog/features/auth/data/datasources/auth_remote_data_source.dar
 import 'package:belog/features/auth/data/datasources/profile_cache_store.dart';
 import 'package:belog/features/auth/data/models/user_model.dart';
 import 'package:belog/features/auth/domain/repositories/auth_repository.dart';
+import 'package:belog/features/blog/domain/entities/reading_audience.dart';
 import 'package:belog/features/blog/domain/repositories/reading_history_store.dart';
 import 'package:fpdart/fpdart.dart';
 
@@ -212,10 +213,15 @@ class AuthRepositoryImpl implements AuthRepository {
 
   /// Best-effort like the profile cache: a storage hiccup is logged and
   /// swallowed, never surfaced as a logout failure.
+  ///
+  /// Only the *account's* rows go: the device's own rows belong to no
+  /// account, so a sign-out cannot take them away (see [ReadingAudience]).
   Future<void> _clearReadingHistory(String? userId) async {
     if (userId == null || userId.trim().isEmpty) return;
     try {
-      await readingHistoryStore.clear(userId: userId);
+      await readingHistoryStore.clear(
+        audience: ReadingAudience.account(userId),
+      );
     } catch (e, stackTrace) {
       AppLogger.error(
         'clearing the reading history failed',

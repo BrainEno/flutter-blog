@@ -2,10 +2,15 @@ import 'dart:io';
 
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
+import 'package:belog/features/blog/domain/entities/reading_audience.dart';
 import 'package:belog/features/blog/data/datasources/sqlite_reading_history_store.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart' as raw;
+
+/// The account audiences these tests file their rows under.
+final _u1 = ReadingAudience.account('u1');
+final _u2 = ReadingAudience.account('u2');
 
 void main() {
   late Directory dir;
@@ -38,45 +43,45 @@ void main() {
   );
 
   test('records reads newest-first', () async {
-    await store.record(userId: 'u1', blog: blog('a'));
+    await store.record(audience: _u1, blog: blog('a'));
     await Future<void>.delayed(const Duration(milliseconds: 2));
-    await store.record(userId: 'u1', blog: blog('b'));
+    await store.record(audience: _u1, blog: blog('b'));
     await Future<void>.delayed(const Duration(milliseconds: 2));
-    await store.record(userId: 'u1', blog: blog('c'));
+    await store.record(audience: _u1, blog: blog('c'));
 
-    final entries = await store.list(userId: 'u1');
+    final entries = await store.list(audience: _u1);
     expect(entries.map((e) => e.blogId), ['c', 'b', 'a']);
   });
 
   test(
     're-reading bumps the entry to the top instead of duplicating',
     () async {
-      await store.record(userId: 'u1', blog: blog('a'));
+      await store.record(audience: _u1, blog: blog('a'));
       await Future<void>.delayed(const Duration(milliseconds: 2));
-      await store.record(userId: 'u1', blog: blog('b'));
+      await store.record(audience: _u1, blog: blog('b'));
       await Future<void>.delayed(const Duration(milliseconds: 2));
-      await store.record(userId: 'u1', blog: blog('a'));
+      await store.record(audience: _u1, blog: blog('a'));
 
-      final entries = await store.list(userId: 'u1');
+      final entries = await store.list(audience: _u1);
       expect(entries.map((e) => e.blogId), ['a', 'b']);
     },
   );
 
   test('history is scoped per account', () async {
-    await store.record(userId: 'u1', blog: blog('a'));
-    await store.record(userId: 'u2', blog: blog('b'));
+    await store.record(audience: _u1, blog: blog('a'));
+    await store.record(audience: _u2, blog: blog('b'));
 
-    expect((await store.list(userId: 'u1')).map((e) => e.blogId), ['a']);
-    expect((await store.list(userId: 'u2')).map((e) => e.blogId), ['b']);
+    expect((await store.list(audience: _u1)).map((e) => e.blogId), ['a']);
+    expect((await store.list(audience: _u2)).map((e) => e.blogId), ['b']);
   });
 
   test('entries snapshot the display fields', () async {
     await store.record(
-      userId: 'u1',
+      audience: _u1,
       blog: blog('a', posterName: '作者'),
     );
 
-    final entry = (await store.list(userId: 'u1')).single;
+    final entry = (await store.list(audience: _u1)).single;
     expect(entry.title, '标题 a');
     expect(entry.posterName, '作者');
     expect(entry.imageUrl, 'https://api.example.invalid/a.webp');
@@ -87,30 +92,30 @@ void main() {
   });
 
   test('a null poster name is stored as an empty string', () async {
-    await store.record(userId: 'u1', blog: blog('a', posterName: null));
-    expect((await store.list(userId: 'u1')).single.posterName, '');
+    await store.record(audience: _u1, blog: blog('a', posterName: null));
+    expect((await store.list(audience: _u1)).single.posterName, '');
   });
 
   test('remove deletes exactly one entry', () async {
-    await store.record(userId: 'u1', blog: blog('a'));
-    await store.record(userId: 'u1', blog: blog('b'));
+    await store.record(audience: _u1, blog: blog('a'));
+    await store.record(audience: _u1, blog: blog('b'));
 
-    await store.remove(userId: 'u1', blogId: 'a');
-    expect((await store.list(userId: 'u1')).map((e) => e.blogId), ['b']);
+    await store.remove(audience: _u1, blogId: 'a');
+    expect((await store.list(audience: _u1)).map((e) => e.blogId), ['b']);
     // And it never touches another account's entry.
-    await store.record(userId: 'u2', blog: blog('a'));
-    await store.remove(userId: 'u1', blogId: 'b');
-    expect((await store.list(userId: 'u2')).map((e) => e.blogId), ['a']);
+    await store.record(audience: _u2, blog: blog('a'));
+    await store.remove(audience: _u1, blogId: 'b');
+    expect((await store.list(audience: _u2)).map((e) => e.blogId), ['a']);
   });
 
   test('clear wipes only the given account', () async {
-    await store.record(userId: 'u1', blog: blog('a'));
-    await store.record(userId: 'u1', blog: blog('b'));
-    await store.record(userId: 'u2', blog: blog('c'));
+    await store.record(audience: _u1, blog: blog('a'));
+    await store.record(audience: _u1, blog: blog('b'));
+    await store.record(audience: _u2, blog: blog('c'));
 
-    await store.clear(userId: 'u1');
-    expect(await store.list(userId: 'u1'), isEmpty);
-    expect((await store.list(userId: 'u2')).map((e) => e.blogId), ['c']);
+    await store.clear(audience: _u1);
+    expect(await store.list(audience: _u1), isEmpty);
+    expect((await store.list(audience: _u2)).map((e) => e.blogId), ['c']);
   });
 
   test('a v2 database is upgraded in place and gains reading_history', () async {
@@ -141,8 +146,8 @@ void main() {
       upgraded,
       namespace: () => 'https://api.example.invalid',
     );
-    await upgradedStore.record(userId: 'u1', blog: blog('upgrade'));
-    expect((await upgradedStore.list(userId: 'u1')).single.blogId, 'upgrade');
+    await upgradedStore.record(audience: _u1, blog: blog('upgrade'));
+    expect((await upgradedStore.list(audience: _u1)).single.blogId, 'upgrade');
     // The v2 data is untouched.
     expect(
       await upgraded
@@ -155,33 +160,33 @@ void main() {
   });
 
   test('remembers where the reader left an article, per account', () async {
-    await store.record(userId: 'u1', blog: blog('a'));
-    await store.record(userId: 'u2', blog: blog('a'));
-    expect(await store.progressOf(userId: 'u1', blogId: 'a'), isNull);
+    await store.record(audience: _u1, blog: blog('a'));
+    await store.record(audience: _u2, blog: blog('a'));
+    expect(await store.progressOf(audience: _u1, blogId: 'a'), isNull);
 
-    await store.saveProgress(userId: 'u1', blogId: 'a', progress: 0.42);
+    await store.saveProgress(audience: _u1, blogId: 'a', progress: 0.42);
 
-    expect(await store.progressOf(userId: 'u1', blogId: 'a'), 0.42);
-    expect(await store.progressOf(userId: 'u2', blogId: 'a'), isNull);
-    expect((await store.list(userId: 'u1')).single.progress, 0.42);
+    expect(await store.progressOf(audience: _u1, blogId: 'a'), 0.42);
+    expect(await store.progressOf(audience: _u2, blogId: 'a'), isNull);
+    expect((await store.list(audience: _u1)).single.progress, 0.42);
 
     // Reading it again moves the entry to the top, not the place.
-    await store.record(userId: 'u1', blog: blog('a'));
-    expect(await store.progressOf(userId: 'u1', blogId: 'a'), 0.42);
+    await store.record(audience: _u1, blog: blog('a'));
+    expect(await store.progressOf(audience: _u1, blogId: 'a'), 0.42);
   });
 
   test('a position for an article not in the history is not kept', () async {
-    await store.saveProgress(userId: 'u1', blogId: 'gone', progress: 0.3);
+    await store.saveProgress(audience: _u1, blogId: 'gone', progress: 0.3);
 
-    expect(await store.progressOf(userId: 'u1', blogId: 'gone'), isNull);
-    expect(await store.list(userId: 'u1'), isEmpty);
+    expect(await store.progressOf(audience: _u1, blogId: 'gone'), isNull);
+    expect(await store.list(audience: _u1), isEmpty);
   });
 
   test('a position is clamped to the article', () async {
-    await store.record(userId: 'u1', blog: blog('a'));
-    await store.saveProgress(userId: 'u1', blogId: 'a', progress: 1.4);
+    await store.record(audience: _u1, blog: blog('a'));
+    await store.saveProgress(audience: _u1, blogId: 'a', progress: 1.4);
 
-    expect(await store.progressOf(userId: 'u1', blogId: 'a'), 1.0);
+    expect(await store.progressOf(audience: _u1, blogId: 'a'), 1.0);
   });
 
   test('a v18 history gains the position column and keeps its rows', () async {
@@ -209,14 +214,14 @@ void main() {
       namespace: () => 'https://api.example.invalid',
     );
 
-    final kept = (await upgradedStore.list(userId: 'u1')).single;
+    final kept = (await upgradedStore.list(audience: _u1)).single;
     expect(kept.blogId, 'kept');
     expect(kept.progress, isNull);
     await upgradedStore.saveProgress(
-      userId: 'u1',
+      audience: _u1,
       blogId: 'kept',
       progress: 0.6,
     );
-    expect(await upgradedStore.progressOf(userId: 'u1', blogId: 'kept'), 0.6);
+    expect(await upgradedStore.progressOf(audience: _u1, blogId: 'kept'), 0.6);
   });
 }

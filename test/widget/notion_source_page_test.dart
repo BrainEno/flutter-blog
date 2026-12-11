@@ -93,7 +93,9 @@ void main() {
     ),
   );
 
-  /// A switcher that does nothing but record what it was asked for.
+  /// A switcher that records what it was asked for, and does what the
+  /// wiring does: names the source in the registry and activates the target
+  /// before the tree comes back.
   SourceSwitchService switcher({
     List<ContentSourceTarget>? applied,
     Future<void> Function(ContentSourceTarget target)? onApply,
@@ -102,6 +104,10 @@ void main() {
     applyTarget: (target) async {
       applied?.add(target);
       if (onApply != null) await onApply(target);
+      if (target.sourceId == ContentSourceId.notion) {
+        registry.addSource(notionContentSource(dataSourceId: target.identity));
+      }
+      registry.activate(target);
     },
     persistTarget: (target) async {},
   );

@@ -130,6 +130,19 @@ void main() {
     ),
   );
 
+  /// The tree that asks what the app's own routes would be built against.
+  ///
+  /// The router reads the source's capabilities when it is created, and the
+  /// router is created inside the tree - so the tree that comes back after a
+  /// switch has to be built around the source that is *now* active. A tree
+  /// built around the source that was left would offer the backend's
+  /// entry points under the workspace's articles.
+  Widget capabilityTree() => MaterialApp(
+    home: Scaffold(
+      body: Text('comments ${registry.activeSource.capabilities.comments}'),
+    ),
+  );
+
   testWidgets('the tree is taken away while the source is switched', (
     tester,
   ) async {
@@ -160,6 +173,30 @@ void main() {
       findsOneWidget,
       reason: 'the tree was built again around the new source',
     );
+  });
+
+  testWidgets('the tree that comes back is built around the new source', (
+    tester,
+  ) async {
+    await openScope(primary);
+    await tester.pumpWidget(
+      NoWaveBootApp(boot: () async {}, appBuilder: capabilityTree),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('comments true'), findsOneWidget);
+
+    final pending = switcher().switchTo(ContentSourceTarget.notion('ds-1'));
+    await tester.pump();
+    await tester.pump();
+    final outcome = await pending;
+    await tester.pumpAndSettle();
+
+    expect(outcome, SourceSwitchOutcome.switched);
+    // The tree is built while the registry still named the backend, it would
+    // have been built around the backend - and the router inside it would
+    // have answered with the backend's routes under the workspace's
+    // articles.
+    expect(find.text('comments false'), findsOneWidget);
   });
 
   testWidgets('a switch that did not happen leaves the tree where it was', (

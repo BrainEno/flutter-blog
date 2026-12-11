@@ -6,6 +6,7 @@ import 'package:belog/l10n/app_localizations.dart';
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/common/entities/user.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
+import 'package:belog/features/blog/domain/entities/reading_audience.dart';
 import 'package:belog/features/user/presentation/pages/reading_history_page.dart';
 import 'package:belog/features/blog/domain/repositories/reading_history_store.dart';
 import 'package:flutter/material.dart';
@@ -21,19 +22,22 @@ class _FakeStore implements ReadingHistoryStore {
   _FakeStore(this.entries);
 
   @override
-  Future<void> record({required String userId, required Blog blog}) async {
+  Future<void> record({
+    required ReadingAudience audience,
+    required Blog blog,
+  }) async {
     recordCalls++;
   }
 
   @override
   Future<List<ReadingHistoryEntry>> list({
-    required String userId,
+    required ReadingAudience audience,
     int limit = 200,
   }) async => entries;
 
   @override
   Future<void> remove({
-    required String userId,
+    required ReadingAudience audience,
     required String blogId,
     ContentSourceId source = ContentSourceId.nowave,
   }) async {
@@ -42,7 +46,7 @@ class _FakeStore implements ReadingHistoryStore {
 
   @override
   Future<void> saveProgress({
-    required String userId,
+    required ReadingAudience audience,
     required String blogId,
     required double progress,
     ContentSourceId source = ContentSourceId.nowave,
@@ -50,14 +54,14 @@ class _FakeStore implements ReadingHistoryStore {
 
   @override
   Future<double?> progressOf({
-    required String userId,
+    required ReadingAudience audience,
     required String blogId,
     ContentSourceId source = ContentSourceId.nowave,
   }) async => null;
 
   @override
-  Future<void> clear({required String userId}) async {
-    cleared.add(userId);
+  Future<void> clear({required ReadingAudience audience}) async {
+    cleared.add(audience.key);
   }
 }
 
@@ -82,11 +86,11 @@ class _ControlledStore extends _FakeStore {
 
   @override
   Future<List<ReadingHistoryEntry>> list({
-    required String userId,
+    required ReadingAudience audience,
     int limit = 200,
   }) {
     final pending = Completer<List<ReadingHistoryEntry>>();
-    requests.putIfAbsent(userId, () => []).add(pending);
+    requests.putIfAbsent(audience.key, () => []).add(pending);
     return pending.future;
   }
 }

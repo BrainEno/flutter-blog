@@ -65,6 +65,22 @@ Future<void> applySourceTarget(
         await _openNotionFor(locator, registry, target);
         break;
     }
+    // The registry is the app's answer to "which source is this", and the
+    // tree that comes back reads it *while it is being built*: the router
+    // captures the source's capabilities, and the reading marks follow the
+    // source.
+    //
+    // So the target is activated here, before the rebuild flag below is
+    // cleared - not after the switch returns, which would be after the
+    // tree is already back. A tree that came back before the registry said
+    // so would be built around the source that was just left: the reader
+    // would get the old source's routes under the new source's articles.
+    //
+    // **This is where a switch names its target.** The switch coordinator
+    // does not activate anything itself - it checks that this happened - so
+    // one switch is announced once, and the readers that follow the active
+    // source hear about it once.
+    registry.activate(target);
     generation = start.generation + 1;
   } on Object catch (error, stackTrace) {
     AppLogger.error(
@@ -93,23 +109,29 @@ Future<void> applySourceTarget(
 ///
 /// True when the app is reading what it was reading before the switch.
 ///
-/// A workspace scope that is still open means the switch failed before it
-/// touched anything: the app never stopped reading the workspace, and there
-/// is nothing to put back.
+/// A workspace scope that is still open is the one the app was reading: it
+/// is left alone and only named again in the registry. A scope that is
+/// gone - the switch dropped it on its way out - is built again for the
+/// workspace the app was reading.
 Future<bool> _restore(
   GetIt locator,
   ContentSourceRegistry registry,
   ContentSourceTarget? previous,
 ) async {
   if (previous == null) return true;
-  if (previous.sourceId != ContentSourceId.notion) return true;
-  if (locator.hasScope(kNotionScopeName)) {
-    registry.activate(previous);
-    return true;
-  }
   try {
-    await _openNotionFor(locator, registry, previous);
-    registry.activate(previous);
+    if (previous.sourceId != ContentSourceId.notion) {
+      // The backend's own layer was not touched by the switch, so the only
+      // thing to put back is the target the app was reading.
+      _name(registry, previous);
+      return true;
+    }
+    if (!locator.hasScope(kNotionScopeName)) {
+      // The workspace scope went with the failed switch, so it is built
+      // again for the workspace the app was reading.
+      await _openNotionFor(locator, registry, previous);
+    }
+    _name(registry, previous);
     return true;
   } on Object catch (error, stackTrace) {
     AppLogger.error(
@@ -119,6 +141,21 @@ Future<bool> _restore(
     );
     return false;
   }
+}
+
+/// Names [previous] in the registry again, and points the launch at it.
+///
+/// A workspace is the same source with a different data source, and the
+/// registry holds one workspace at a time: the switch may have replaced the
+/// entry with the workspace the reader pointed the app at, so the previous
+/// one has to be named again before it can be activated. A target that names
+/// a source the registry does not hold is not a target the app can read
+/// from, so this is what "the switch did not happen" means in the registry.
+void _name(ContentSourceRegistry registry, ContentSourceTarget previous) {
+  if (previous.sourceId == ContentSourceId.notion) {
+    registry.addSource(notionContentSource(dataSourceId: previous.identity));
+  }
+  registry.activate(previous);
 }
 
 /// The frame the switch waits for.

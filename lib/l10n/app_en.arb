@@ -1607,5 +1607,19 @@
   "sourceActiveHeading": "Where the app reads",
   "sourceActiveBackend": "The no-wave backend",
   "sourceActiveNotion": "A Notion workspace",
-  "sourceActiveLocal": "This device"
+  "sourceActiveLocal": "This device",
+  "sourceUnsupportedTitle": "Not available",
+  "sourceUnsupportedFeature": "{feature} — not available in this source.",
+  "sourceUnsupportedDetail": "The source you are reading does not offer this page. Switch sources to reach it.",
+  "@sourceUnsupportedFeature": {"placeholders": {"feature": {"type": "String"}}},
+  "sourceFeatureAuthors": "Author pages",
+  "sourceFeatureTags": "Tag lists",
+  "sourceFeatureCategories": "Category lists",
+  "sourceFeatureSearch": "Search",
+  "sourceFeatureSaved": "The saved list",
+  "sourceFeatureEditor": "Writing and publishing",
+  "sourceFeatureAuthorDirectory": "The author directory",
+  "sourceFeatureAccount": "Account settings",
+  "profileNoAccountTitle": "This source has no account",
+  "profileNoAccountHint": "The app reads it with the credentials it was given. The account features belong to the backend."
 }

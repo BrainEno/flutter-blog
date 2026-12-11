@@ -7,6 +7,7 @@ import 'package:belog/core/content_source/content_source_scope.dart';
 import 'package:belog/core/common/widgets/no_wave_action_row.dart';
 import 'package:belog/core/common/widgets/no_wave_avatar.dart';
 import 'package:belog/core/common/widgets/no_wave_menu_group.dart';
+import 'package:belog/core/common/widgets/no_wave_status.dart';
 import 'package:belog/core/common/widgets/theme_toggle_button.dart';
 import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/core/design/components/no_wave_link_button.dart';
@@ -167,6 +168,12 @@ class _ProfileView extends StatelessWidget {
         child: BlocBuilder<AppUserCubit, AppUserState>(
           builder: (context, state) {
             if (state is! AppUserLoggedIn) {
+              // A source with no account has nothing to sign in to, so the
+              // page says what the source is instead of offering a sign-in
+              // that cannot succeed (ADR 0003).
+              if (!capabilities.profile) {
+                return _accountless(context, l10n);
+              }
               return Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -262,45 +269,56 @@ class _ProfileView extends StatelessWidget {
                         // Fourteen destinations in four groups, the ones
                         // with news first: a flat list made the reader scan
                         // every row to find the inbox.
-                        NoWaveMenuGroup(
-                          title: l10n.profileGroupInbox,
-                          children: [
-                            BlocBuilder<NotificationBadgeCubit, int>(
-                              builder: (context, unread) => NoWaveActionRow(
-                                icon: Icons.notifications_none,
-                                label: l10n.notificationsTitle,
-                                description: l10n.notificationsMenuHint,
-                                onTap: () => _openInbox(context),
-                                trailing: unread > 0
-                                    ? _UnreadBadge(
-                                        count: unread,
-                                        semanticLabel: l10n
-                                            .notificationsUnreadCount(unread),
-                                      )
-                                    : null,
-                              ),
-                            ),
-                            BlocBuilder<MessageUnreadBadgeCubit, int>(
-                              builder: (context, unread) => NoWaveActionRow(
-                                icon: Icons.mail_outline,
-                                label: l10n.messagesTitle,
-                                description: l10n.messagesMenuHint,
-                                onTap: () => _openMessages(context),
-                                trailing: unread > 0
-                                    ? _UnreadBadge(
-                                        count: unread,
-                                        semanticLabel: l10n
-                                            .messagesUnreadRecentCount(unread),
-                                        // The message count sums only the
-                                        // newest conversations, so it is a
-                                        // lower bound and says so (#429).
-                                        isLowerBound: true,
-                                      )
-                                    : null,
-                              ),
-                            ),
-                          ],
-                        ),
+                        // The inbox group exists only for a source that has
+                        // an inbox. A group with a title and nothing under
+                        // it is worse than no group: it says the reader has
+                        // an inbox and has nothing in it.
+                        if (capabilities.notifications || capabilities.messages)
+                          NoWaveMenuGroup(
+                            title: l10n.profileGroupInbox,
+                            children: [
+                              if (capabilities.notifications)
+                                BlocBuilder<NotificationBadgeCubit, int>(
+                                  builder: (context, unread) => NoWaveActionRow(
+                                    icon: Icons.notifications_none,
+                                    label: l10n.notificationsTitle,
+                                    description: l10n.notificationsMenuHint,
+                                    onTap: () => _openInbox(context),
+                                    trailing: unread > 0
+                                        ? _UnreadBadge(
+                                            count: unread,
+                                            semanticLabel: l10n
+                                                .notificationsUnreadCount(
+                                                  unread,
+                                                ),
+                                          )
+                                        : null,
+                                  ),
+                                ),
+                              if (capabilities.messages)
+                                BlocBuilder<MessageUnreadBadgeCubit, int>(
+                                  builder: (context, unread) => NoWaveActionRow(
+                                    icon: Icons.mail_outline,
+                                    label: l10n.messagesTitle,
+                                    description: l10n.messagesMenuHint,
+                                    onTap: () => _openMessages(context),
+                                    trailing: unread > 0
+                                        ? _UnreadBadge(
+                                            count: unread,
+                                            semanticLabel: l10n
+                                                .messagesUnreadRecentCount(
+                                                  unread,
+                                                ),
+                                            // The message count sums only the
+                                            // newest conversations, so it is a
+                                            // lower bound and says so (#429).
+                                            isLowerBound: true,
+                                          )
+                                        : null,
+                                  ),
+                                ),
+                            ],
+                          ),
                         NoWaveMenuGroup(
                           title: l10n.profileGroupLibrary,
                           children: [
@@ -376,42 +394,7 @@ class _ProfileView extends StatelessWidget {
                         // The last group has no title: the app itself, and
                         // the way out of it.
                         NoWaveMenuGroup(
-                          children: [
-                            // The Notion source: the workspace the app reads
-                            // instead of the backend, with the token and the
-                            // data source that make it possible.
-                            NoWaveActionRow(
-                              icon: Icons.description_outlined,
-                              label: l10n.notionSourceMenuLabel,
-                              description: l10n.notionSourceMenuHint,
-                              onTap: () =>
-                                  context.push(RoutePaths.notionSource),
-                            ),
-                            // The backend switch (ADR 0012), offered only by a
-                            // build that has more than one origin to choose
-                            // from: one origin is not a choice.
-                            if (_canSwitchBackend)
-                              NoWaveActionRow(
-                                icon: Icons.dns_outlined,
-                                label: l10n.backendSwitchMenuLabel,
-                                description: l10n.backendSwitchMenuHint,
-                                onTap: () =>
-                                    context.push(RoutePaths.backendSwitch),
-                              ),
-                            NoWaveActionRow(
-                              icon: Icons.info_outline,
-                              label: l10n.menuAbout,
-                              onTap: () =>
-                                  context.push(RoutePaths.profileAbout),
-                            ),
-                            NoWaveActionRow(
-                              icon: Icons.logout,
-                              label: l10n.logout,
-                              showArrow: false,
-                              onTap: () =>
-                                  context.read<AuthBloc>().add(AuthLogout()),
-                            ),
-                          ],
+                          children: _appRows(context, l10n, signedIn: true),
                         ),
                       ],
                     ),
@@ -422,6 +405,87 @@ class _ProfileView extends StatelessWidget {
           },
         ),
       ),
+    );
+  }
+
+  /// The app's own rows: the source settings, the switch, the About page and
+  /// the way out.
+  ///
+  /// Shared by the signed-in view and the account-less one, so a source
+  /// without an account still has the same way back to the app's own pages -
+  /// only the sign-out row belongs to an account and is left out there.
+  List<Widget> _appRows(
+    BuildContext context,
+    AppLocalizations l10n, {
+    required bool signedIn,
+  }) => [
+    // The Notion source: the workspace the app reads instead of the
+    // backend, with the token and the data source that make it possible.
+    NoWaveActionRow(
+      icon: Icons.description_outlined,
+      label: l10n.notionSourceMenuLabel,
+      description: l10n.notionSourceMenuHint,
+      onTap: () => context.push(RoutePaths.notionSource),
+    ),
+    // The backend switch (ADR 0012), offered only by a build that has more
+    // than one origin to choose from: one origin is not a choice.
+    if (_canSwitchBackend)
+      NoWaveActionRow(
+        icon: Icons.dns_outlined,
+        label: l10n.backendSwitchMenuLabel,
+        description: l10n.backendSwitchMenuHint,
+        onTap: () => context.push(RoutePaths.backendSwitch),
+      ),
+    NoWaveActionRow(
+      icon: Icons.info_outline,
+      label: l10n.menuAbout,
+      onTap: () => context.push(RoutePaths.profileAbout),
+    ),
+    if (signedIn)
+      NoWaveActionRow(
+        icon: Icons.logout,
+        label: l10n.logout,
+        showArrow: false,
+        onTap: () => context.read<AuthBloc>().add(AuthLogout()),
+      ),
+  ];
+
+  /// The page of a source that has no account of its own.
+  ///
+  /// A workspace is read with the credentials it was given, so there is
+  /// nothing to sign in to - and a sign-in button that cannot succeed is
+  /// worse than an explanation (ADR 0003). What the page offers instead is
+  /// the source's own settings and the app's own pages.
+  Widget _accountless(BuildContext context, AppLocalizations l10n) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(
+        NoWaveSpacing.page,
+        NoWaveSpacing.large,
+        NoWaveSpacing.page,
+        NoWaveSpacing.section,
+      ),
+      children: [
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: NoWaveSizes.contentColumn,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                NoWaveStatus(
+                  message: l10n.profileNoAccountTitle,
+                  detail: l10n.profileNoAccountHint,
+                ),
+                const SizedBox(height: NoWaveSpacing.section),
+                NoWaveMenuGroup(
+                  children: _appRows(context, l10n, signedIn: false),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 

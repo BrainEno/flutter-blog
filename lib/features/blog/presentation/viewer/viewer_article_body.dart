@@ -5,6 +5,7 @@ import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/theme/no_wave_typography.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
+import 'package:belog/features/blog/domain/entities/category_ref.dart';
 import 'package:belog/features/blog/domain/usecases/get_related_articles.dart';
 import 'package:belog/features/blog/presentation/category_navigation.dart';
 import 'package:belog/features/blog/presentation/read_aloud/read_aloud_controller.dart';
@@ -105,6 +106,20 @@ class ViewerArticleBody extends StatelessWidget {
     final showRelated = capabilities.relatedArticles && !blog.isDraft;
     final showEndMatter = showComments || showRelated;
     final related = showRelated ? getRelatedArticles : null;
+    // The directory entries. They are the app's own pages, and they exist
+    // for a source that has a directory: a source that does not still names
+    // the author and still carries the tags - as names and words, not as
+    // destinations that would open somebody else's server.
+    VoidCallback? openAuthorPage;
+    if (capabilities.authors) openAuthorPage = () => openAuthor(blog.posterId);
+    ValueChanged<String>? openTagPage;
+    if (capabilities.tags) {
+      openTagPage = (tag) => openTagArticles(context, tag);
+    }
+    ValueChanged<CategoryRef>? openCategoryPage;
+    if (capabilities.categories) {
+      openCategoryPage = (category) => openCategoryArticles(context, category);
+    }
     return CustomScrollView(
       controller: scrollController,
       slivers: [
@@ -130,10 +145,9 @@ class ViewerArticleBody extends StatelessWidget {
                   children: [
                     ArticleReaderHeader(
                       blog: blog,
-                      onAuthorTap: () => openAuthor(blog.posterId),
-                      onTagTap: (tag) => openTagArticles(context, tag),
-                      onCategoryTap: (category) =>
-                          openCategoryArticles(context, category),
+                      onAuthorTap: openAuthorPage,
+                      onTagTap: openTagPage,
+                      onCategoryTap: openCategoryPage,
                       titleHighlight: reader?.highlights.first,
                       titleKey: blockKeys.isEmpty ? titleKey : blockKeys.first,
                     ),

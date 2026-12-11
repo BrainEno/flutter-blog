@@ -1285,5 +1285,18 @@
   "sourceActiveHeading": "应用从哪里读取",
   "sourceActiveBackend": "no-wave 后端",
   "sourceActiveNotion": "Notion 工作区",
-  "sourceActiveLocal": "本机"
+  "sourceActiveLocal": "本机",
+  "sourceUnsupportedTitle": "不可用",
+  "sourceUnsupportedFeature": "{feature}——当前来源不提供。",
+  "sourceUnsupportedDetail": "当前来源没有这个页面。换一个来源就能看到。",
+  "sourceFeatureAuthors": "作者主页",
+  "sourceFeatureTags": "标签列表",
+  "sourceFeatureCategories": "分类列表",
+  "sourceFeatureSearch": "搜索",
+  "sourceFeatureSaved": "收藏列表",
+  "sourceFeatureEditor": "写作与发布",
+  "sourceFeatureAuthorDirectory": "作者目录",
+  "sourceFeatureAccount": "账号设置",
+  "profileNoAccountTitle": "当前来源没有账号",
+  "profileNoAccountHint": "应用用它自己的凭据读取它。账号相关的功能属于后端。"
 }

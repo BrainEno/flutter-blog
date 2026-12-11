@@ -4,6 +4,7 @@ import 'package:belog/core/design/components/no_wave_end_mark.dart';
 import 'package:belog/core/design/components/no_wave_notice.dart';
 import 'package:belog/features/blog/data/models/blog_model.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
+import 'package:belog/features/blog/domain/entities/reading_audience.dart';
 import 'package:belog/features/blog/domain/repositories/reading_history_store.dart';
 import 'package:belog/features/blog/domain/usecases/get_blog_by_id.dart';
 import 'package:belog/features/blog/presentation/bloc/blog_liked/blog_liked_bloc.dart';
@@ -29,19 +30,22 @@ class _History implements ReadingHistoryStore {
   final saved = <double>[];
 
   @override
-  Future<void> record({required String userId, required Blog blog}) async {
+  Future<void> record({
+    required ReadingAudience audience,
+    required Blog blog,
+  }) async {
     recorded.add(blog.id);
   }
 
   @override
   Future<List<ReadingHistoryEntry>> list({
-    required String userId,
+    required ReadingAudience audience,
     int limit = 200,
   }) async => const [];
 
   @override
   Future<void> saveProgress({
-    required String userId,
+    required ReadingAudience audience,
     required String blogId,
     required double progress,
     ContentSourceId source = ContentSourceId.nowave,
@@ -49,20 +53,20 @@ class _History implements ReadingHistoryStore {
 
   @override
   Future<double?> progressOf({
-    required String userId,
+    required ReadingAudience audience,
     required String blogId,
     ContentSourceId source = ContentSourceId.nowave,
   }) async => null;
 
   @override
   Future<void> remove({
-    required String userId,
+    required ReadingAudience audience,
     required String blogId,
     ContentSourceId source = ContentSourceId.nowave,
   }) async {}
 
   @override
-  Future<void> clear({required String userId}) async {}
+  Future<void> clear({required ReadingAudience audience}) async {}
 }
 
 const _paragraph =

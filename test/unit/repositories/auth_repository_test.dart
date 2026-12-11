@@ -9,9 +9,14 @@ import 'package:belog/features/auth/data/datasources/auth_remote_data_source.dar
 import 'package:belog/features/auth/data/datasources/profile_cache_store.dart';
 import 'package:belog/features/auth/data/models/user_model.dart';
 import 'package:belog/features/auth/data/repositories/auth_repository_impl.dart';
+import 'package:belog/features/blog/domain/entities/reading_audience.dart';
 import 'package:belog/features/blog/domain/repositories/reading_history_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+
+/// The account audiences the repository clears on sign-out.
+final _u1 = ReadingAudience.account('u1');
+final _u2 = ReadingAudience.account('u2');
 
 class MockRemote extends Mock implements AuthRemoteDataSource {}
 
@@ -45,6 +50,9 @@ void main() {
   late AuthRepositoryImpl repository;
 
   setUpAll(() {
+    // The audience is a value type of its own, so mocktail needs a stand-in
+    // for it before `any(named: 'audience')` can be used.
+    registerFallbackValue(ReadingAudience.device);
     registerFallbackValue(
       CachedProfile(
         displayName: '',
@@ -81,7 +89,7 @@ void main() {
       () => profileCache.clear(userId: any(named: 'userId')),
     ).thenAnswer((_) async {});
     when(
-      () => history.clear(userId: any(named: 'userId')),
+      () => history.clear(audience: any(named: 'audience')),
     ).thenAnswer((_) async {});
   });
 
@@ -522,9 +530,9 @@ void main() {
       pending.complete();
       expect((await result).isRight(), isTrue);
       verify(() => profileCache.clear(userId: 'u1')).called(1);
-      verify(() => history.clear(userId: 'u1')).called(1);
+      verify(() => history.clear(audience: _u1)).called(1);
       verifyNever(() => profileCache.clear(userId: 'u2'));
-      verifyNever(() => history.clear(userId: 'u2'));
+      verifyNever(() => history.clear(audience: _u2));
     });
 
     test('a profile cleanup failure does not skip history cleanup', () async {
@@ -535,7 +543,7 @@ void main() {
         () => profileCache.clear(userId: 'u1'),
       ).thenThrow(StateError('locked'));
       expect((await repository.logout()).isRight(), isTrue);
-      verify(() => history.clear(userId: 'u1')).called(1);
+      verify(() => history.clear(audience: _u1)).called(1);
     });
 
     test('signs out even when the device is offline', () async {
@@ -562,7 +570,7 @@ void main() {
       verify(() => remote.logout()).called(1);
       // The captured account, not a later sign-in, owns the cleanup.
       verify(() => profileCache.clear(userId: 'u1')).called(1);
-      verify(() => history.clear(userId: 'u1')).called(1);
+      verify(() => history.clear(audience: _u1)).called(1);
     });
 
     test('a surviving local copy is not a clean sign-out', () async {
@@ -577,7 +585,7 @@ void main() {
       expect(failure?.kind, FailureKind.storage);
       // The per-account cleanup still ran: the next account starts clean.
       verify(() => profileCache.clear(userId: 'u1')).called(1);
-      verify(() => history.clear(userId: 'u1')).called(1);
+      verify(() => history.clear(audience: _u1)).called(1);
     });
 
     test('a failed local clear is reported, not hidden', () async {

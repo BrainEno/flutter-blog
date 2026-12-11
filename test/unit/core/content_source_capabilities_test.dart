@@ -1,4 +1,5 @@
 import 'package:belog/core/content_source/content_source.dart';
+import 'package:belog/core/content_source/feed_kind.dart';
 import 'package:belog/core/content_source/content_source_registry.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -23,6 +24,13 @@ void main() {
       expect(capabilities.relatedArticles, isFalse);
       expect(capabilities.profile, isFalse);
       expect(capabilities.publish, isFalse);
+      expect(capabilities.authors, isFalse);
+      expect(capabilities.tags, isFalse);
+      expect(capabilities.categories, isFalse);
+      expect(capabilities.notifications, isFalse);
+      expect(capabilities.messages, isFalse);
+      expect(capabilities.guestReadingHistory, isFalse);
+      expect(capabilities.feedKinds, isEmpty);
     });
 
     test('the remote source offers every shared entry point', () {
@@ -37,6 +45,13 @@ void main() {
       expect(capabilities.relatedArticles, isTrue);
       expect(capabilities.profile, isTrue);
       expect(capabilities.publish, isTrue);
+      expect(capabilities.authors, isTrue);
+      expect(capabilities.tags, isTrue);
+      expect(capabilities.categories, isTrue);
+      expect(capabilities.notifications, isTrue);
+      expect(capabilities.messages, isTrue);
+      expect(capabilities.guestReadingHistory, isTrue);
+      expect(capabilities.feedKinds, BlogFeedKind.values.toSet());
     });
 
     test('a source that cannot do something says so', () {
@@ -64,10 +79,45 @@ void main() {
       expect(capabilities.relatedArticles, isFalse);
       expect(capabilities.profile, isFalse);
       expect(capabilities.publish, isFalse);
+      // A workspace has no directory of authors, no tags and no categories:
+      // the names in an article are names, not destinations.
+      expect(capabilities.authors, isFalse);
+      expect(capabilities.tags, isFalse);
+      expect(capabilities.categories, isFalse);
+      // No account means no inbox and no conversations.
+      expect(capabilities.notifications, isFalse);
+      expect(capabilities.messages, isFalse);
       // An integration token is not an account with a rotating session, so
       // the boot must not wait for one.
       expect(capabilities.sessionRestoreAtBoot, isFalse);
       expect(capabilities.remoteRoutes, isTrue);
+    });
+
+    test('the Notion source keeps the device\'s own reading history', () {
+      const capabilities = ContentSourceCapabilities.notionReadOnly;
+
+      // The workspace has no account, so the only history it can keep is the
+      // device's: a reader who is not signed in still read something.
+      expect(capabilities.readingHistory, isTrue);
+      expect(capabilities.guestReadingHistory, isTrue);
+    });
+
+    test('the backend keeps a guest\'s read under the device', () {
+      const capabilities = ContentSourceCapabilities.nowave;
+
+      // The history is device-local either way. A guest has no account to
+      // own a row, so the row belongs to the device - and the device's rows
+      // survive the sign-out that takes the account's with it.
+      expect(capabilities.readingHistory, isTrue);
+      expect(capabilities.guestReadingHistory, isTrue);
+    });
+
+    test('a source offers only the feed orders it can answer', () {
+      const capabilities = ContentSourceCapabilities.notionReadOnly;
+
+      // A workspace has a list; it has no popularity and nobody to follow.
+      expect(capabilities.feedKinds, {BlogFeedKind.latest});
+      expect(capabilities.feedKinds, isNot(contains(BlogFeedKind.popular)));
     });
   });
 
