@@ -1,6 +1,6 @@
 # 架构与约定
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-10 @ 0c235b99
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ bbeed9c6
 
 > 从根 README 移出（#298）。依赖注入按功能拆在 `lib/di/`（#304），组合根是
 > `lib/init_dependencies.dart`。
@@ -211,11 +211,14 @@ cubit 各写了一套账号切换守卫。这些都不是不知道约定，而�
 
 | 能力 | 入口符号 | 文件 | 用法 |
 | --- | --- | --- | --- |
+| OPC 包写入 | `buildLocalDocxPackage` | `lib/features/local_library/domain/local_docx_package.dart` | 把若干 part 装进一个 ZIP 容器（本地头 + 中央目录 + EOCD + CRC-32），`[Content_Types].xml` 排第一。它不知道 Word 是什么；不可信归档的读取不走这里，那是 `notion_zip.dart` 的位置。 |
 | 图片选择 | `pickImage` | `lib/core/utils/pick_image.dart` | 从相册选图；失败抛 `PickImageException`，成功给出 `PickedImage`。（同文件另有公开名 `PickImageException`、`PickedImage`） |
 | 头像地址 | `resolveAvatarUrl` | `lib/core/utils/avatar_url.dart` | 把服务端给的相对或绝对头像地址解析成可显示的 URL；不猜 API origin。 |
 | 搜索防抖 | `SearchDebounce` | `lib/core/utils/search_debounce.dart` | 输入框的防抖；`dispose()` 里释放。 |
 | 日期与数字格式 | `formatDate` | `lib/core/utils/format_date.dart` | 按 locale 输出日期；不要自己拼。同文件还有相对时间、百分比和数字的写法。（同文件另有公开名 `formatDateline`、`formatNumber`、`formatPercent`、`formatRecent`、`formatWeekdayShort`） |
+| 本机库导出为 Word | `buildLocalLibraryDocx` | `lib/features/local_library/domain/local_docx_document.dart` | 整库一个 `.docx`：用渲染时同一套 Markdown 语法映射成 WordprocessingML，返回字节与损失清单（`mediaDropped` / `formatFlattened` / `metadataDropped`）。只写不读（ADR 0015）；样式都在 `styles.xml` 里定义，别处不要自己拼 OOXML。 |
 | 稳定哈希 | `stableHash32` | `lib/core/utils/stable_hash.dart` | 跨次运行一致的 32 位哈希；缓存键、去重都用它，别用 `Object.hash`。 |
+| 认出 Word 文件 | `looksLikeLocalDocx` | `lib/features/local_library/domain/local_docx_package.dart` | 按内容（ZIP 签名 + 包内 part 名）判断字节是不是 Word 文档，不看文件名。导入侧用它给出「这是 Word 文件，还读不回来」，而不是让二进制去撞文本解码器。 |
 | 预计阅读时长 | `calculateReadingTime` | `lib/core/utils/calculate_reading_time.dart` | 由正文算出预计阅读时长；不要在页面里另算一套字数/速度。 |
 
 ### 链接与分享

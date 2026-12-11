@@ -1,6 +1,6 @@
 # 架构决策记录（ADR）
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-04 @ 2678b10
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ bbeed9c6
 
 本目录记的是**已经决定的事**：为什么这样决定、否决过哪些替代方案、代价是什么。
 每条一个文件，编号递增，文件名 `NNNN-短横线标题.md`。
@@ -35,3 +35,4 @@
 | [0012](0012-runtime-backend-switch-within-compiled-origin-allowlist.md) | 运行时切换后端：只在编译期白名单内切，切换必须显式、先清会话 | accepted |
 | [0013](0013-runtime-content-source-switch-with-a-target.md) | 运行时切换内容源：目标由「来源 + 身份」组成，换源不是登出 | accepted |
 | [0014](0014-copying-across-sources-into-the-device-library.md) | 跨源复制：副本是本机的一篇普通文章，溯源只记「从哪来」 | proposed |
+| [0015](0015-writing-a-word-document-and-refusing-to-read-it.md) | 写 Word 文档，但拒绝读它：导出侧自建 OPC 包 | proposed |
