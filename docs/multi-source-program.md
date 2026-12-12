@@ -1,6 +1,6 @@
 # 多来源、本地优先：程序评估与分期计划
 
-> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-06 @ 42cf6a30
+> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-06 @ 17806f3b
 
 本页回答一个问题：**「把本 App 升级成支持 no-wave / Notion / 本地三种独立内容源的统一
 写作客户端」这件事，在当前代码里到底缺什么、什么已经在了、什么必须 owner 先决定**。
@@ -383,6 +383,9 @@
   `domain/local_docx_document.dart` 用**渲染时同一套 Markdown 语法**映射到 WordprocessingML，
   样式在 `styles.xml` 里逐个定义（未定义的 `w:pStyle` 在非 Word 阅读器里会掉回正文形状）；
   `LocalExportFile.contents` 从 `String` 改为 `Uint8List`，落盘 `writeAsBytes`。
+  映射按 Word 的方式而不是「看起来像」的方式写：九级编号各有各的记号（`%1.`…`%9.`，
+  项目符号走 Word 自己的三级循环并写明字体），表头行加粗且带 `<w:tblHeader/>`，
+  `|:---:|` 的列对齐落成该格段落的 `<w:jc>` —— 细节见 `docs/local-library-export.md`。
 - *损失清单*：三类按**类别**汇总（`mediaDropped` 不取图、`formatFlattened` 无对应结构、
   `metadataDropped` 目录/标签），在写盘与分享之前显示给作者，沿用 ADR 0008 的 `ConversionNote` 形状。
 - *读*：**明确拒绝**，理由按内容判定（`looksLikeLocalDocx`）而不是按扩展名，界面说「这是 Word
