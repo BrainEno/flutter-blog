@@ -36,3 +36,4 @@
 | [0013](0013-runtime-content-source-switch-with-a-target.md) | 运行时切换内容源：目标由「来源 + 身份」组成，换源不是登出 | accepted |
 | [0014](0014-copying-across-sources-into-the-device-library.md) | 跨源复制：副本是本机的一篇普通文章，溯源只记「从哪来」 | proposed |
 | [0015](0015-writing-a-word-document-and-refusing-to-read-it.md) | 写 Word 文档，但拒绝读它：导出侧自建 OPC 包 | proposed |
+| [0016](0016-column-mapping-is-checked-against-the-table-not-the-name.md) | 别人表里的列名：命中不等于读得动 | accepted |

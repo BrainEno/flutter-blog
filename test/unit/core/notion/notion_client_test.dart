@@ -382,6 +382,114 @@ void main() {
     });
   });
 
+  group('the columns a table declares', () {
+    test('answers name to type, as the data source writes them', () async {
+      // The shape is Notion's own: an object keyed by column name, each entry
+      // naming itself again inside. The key is what the app reads, because the
+      // page payload is keyed the same way, and the two have to agree.
+      final harness = _Harness.create(
+        MockClient(
+          (request) async => http.Response(
+            jsonEncode({
+              'object': 'data_source',
+              'id': 'ds-1',
+              'properties': {
+                'Page': {'id': 'title', 'type': 'title', 'name': 'Page'},
+                'Date': {'id': 'Cdlk', 'type': 'date', 'name': 'Date'},
+                'Published': {
+                  'id': 'EBrN',
+                  'type': 'checkbox',
+                  'name': 'Published',
+                },
+                'Tags': {'id': 'y', 'type': 'multi_select', 'name': 'Tags'},
+                'Rank': {'id': 'f', 'type': 'number', 'name': 'Rank'},
+              },
+            }),
+            200,
+          ),
+        ),
+      );
+
+      final types = await harness.client.readPropertyTypes(
+        dataSourceId: 'ds-1',
+      );
+
+      expect(types, {
+        'Page': 'title',
+        'Date': 'date',
+        'Published': 'checkbox',
+        'Tags': 'multi_select',
+        'Rank': 'number',
+      });
+    });
+
+    test('asks for the data source itself, once, with no body', () async {
+      final seen = <http.Request>[];
+      final harness = _Harness.create(
+        MockClient((request) async {
+          seen.add(request);
+          return http.Response('{"properties": {}}', 200);
+        }),
+      );
+
+      await harness.client.readPropertyTypes(dataSourceId: 'ds-1');
+
+      expect(seen.single.method, 'GET');
+      expect(seen.single.url.path, '/v1/data_sources/ds-1');
+      expect(seen.single.body, isEmpty);
+    });
+
+    test('a column with no type is left out rather than guessed', () async {
+      final harness = _Harness.create(
+        MockClient(
+          (request) async => http.Response(
+            jsonEncode({
+              'properties': {
+                'Odd': {'id': 'x', 'name': 'Odd'},
+                'Date': {'id': 'd', 'type': 'date'},
+              },
+            }),
+            200,
+          ),
+        ),
+      );
+
+      expect(await harness.client.readPropertyTypes(dataSourceId: 'ds-1'), {
+        'Date': 'date',
+      });
+    });
+
+    test(
+      'an answer whose properties are not an object is a parse failure',
+      () async {
+        // A list where an object belongs is what an API version change looks
+        // like, and an empty map here would read as "this table has no
+        // columns".
+        final harness = _Harness.create(
+          MockClient(
+            (request) async => http.Response(
+              jsonEncode({
+                'properties': ['Date'],
+              }),
+              200,
+            ),
+          ),
+        );
+
+        expect(
+          () => harness.client.readPropertyTypes(dataSourceId: 'ds-1'),
+          throwsA(
+            isA<NotionApiException>().having(
+              (error) => error.code,
+              'code',
+              NotionApiException.codeParse,
+            ),
+          ),
+        );
+      },
+    );
+  });
+
   group('an answer that is not JSON', () {
     test('is a parse failure, not an empty result', () async {
       final harness = _Harness.create(

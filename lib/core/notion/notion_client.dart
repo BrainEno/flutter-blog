@@ -245,6 +245,52 @@ class NotionClient {
     ];
   }
 
+  /// The columns a data source declares, as name to type.
+  ///
+  /// A page's payload shows the columns **it filled in**, which is not the same
+  /// question: an article whose date column is empty is indistinguishable from
+  /// a table that never had a date column, and a misconfigured map then reads
+  /// as "this article has no date" instead of "you pointed me at a checkbox".
+  /// The schema answers that from the table itself, before any page is fetched
+  /// - which is also the cheapest possible request to make it with (one call,
+  /// no paging, no quota worth mentioning).  Notion files a data source's
+  /// properties as an object keyed by name, with the same name repeated inside
+  /// each entry. The key is what is returned: it is what a page's `properties`
+  /// object is keyed by, so the two always agree, and a workspace that renamed
+  /// a column without Notion updating the inner `name` would otherwise produce
+  /// a schema that matches nothing.  An entry with no `type` is skipped rather
+  /// than guessed: a caller that cannot see a column says so, which is honest,
+  /// and a caller that invents one does not.
+  Future<Map<String, String>> readPropertyTypes({
+    required String dataSourceId,
+  }) async {
+    final body = await _send('GET', '/v1/data_sources/$dataSourceId');
+    if (body is! Map<String, dynamic>) {
+      throw const NotionApiException(
+        code: NotionApiException.codeParse,
+        message: 'Notion 的回答不是预期格式',
+        kind: FailureKind.server,
+      );
+    }
+    final raw = body['properties'];
+    if (raw is! Map) {
+      throw const NotionApiException(
+        code: NotionApiException.codeParse,
+        message: 'Notion 的回答不是预期格式',
+        kind: FailureKind.server,
+      );
+    }
+    final types = <String, String>{};
+    for (final entry in raw.entries) {
+      if (entry.key is! String) continue;
+      final value = entry.value;
+      if (value is! Map<String, dynamic>) continue;
+      final type = value['type'];
+      if (type is String && type.isNotEmpty) types[entry.key as String] = type;
+    }
+    return types;
+  }
+
   /// The words of a Notion rich text list, with no formatting in them.
   ///
   /// Kept here rather than borrowed from the domain layer: the client is

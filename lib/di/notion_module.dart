@@ -1,5 +1,6 @@
 import 'package:belog/core/notion/notion_client.dart';
 import 'package:belog/features/blog/data/repositories/notion_blog_repository.dart';
+import 'package:belog/features/blog/domain/notion/notion_article_mapper.dart';
 import 'package:belog/features/blog/domain/repositories/blog_repository.dart';
 import 'package:belog/features/blog/domain/usecases/get_all_blogs.dart';
 import 'package:belog/features/blog/domain/usecases/get_blog_by_id.dart';
@@ -16,7 +17,11 @@ import 'package:get_it/get_it.dart';
 /// credential. The context carries the two things the registrations below
 /// need and nothing else - the transport, and the table the transport reads.
 class NotionScopeContext {
-  const NotionScopeContext({required this.client, required this.dataSourceId});
+  const NotionScopeContext({
+    required this.client,
+    required this.dataSourceId,
+    this.properties = const NotionPropertyMap(),
+  });
 
   /// The client every Notion request goes through.
   ///
@@ -30,6 +35,13 @@ class NotionScopeContext {
   /// The identity of the source, and the reason two workspaces cannot read
   /// each other's rows.
   final String dataSourceId;
+
+  /// Which column carries which article field, as this device was told.
+  ///
+  /// Passed in rather than read here: opening a scope is synchronous by
+  /// contract (see `openNotionScope`), and this lives in the database. The
+  /// caller that already awaits a credential read awaits this one too.
+  final NotionPropertyMap properties;
 }
 
 /// Registers the Notion source's own registrations.
@@ -60,6 +72,10 @@ void registerNotionModule(GetIt locator, NotionScopeContext context) {
       () => NotionBlogRepository(
         client: context.client,
         dataSourceId: context.dataSourceId,
+        // The map the device was given. Without it every workspace is read with
+        // the default column names, and a workspace that calls its date column
+        // something else gets an article with no date and no explanation.
+        mapper: NotionArticleMapper(properties: context.properties),
       ),
     )
     // The three reads the app can do here: the list, one article, and the

@@ -53,6 +53,17 @@ Map<String, dynamic> _richText(String value) => {
   ],
 };
 
+/// A checkbox property - what a real workspace uses for its publish flag.
+Map<String, dynamic> _checkbox(bool value) => {
+  'id': 'chk',
+  'type': 'checkbox',
+  'checkbox': value,
+};
+
+/// A property payload with no `type`, which is Notion being odd rather than the
+/// author being wrong.
+Map<String, dynamic> _untyped(Object? value) => {'id': 'weird', 'date': value};
+
 void main() {
   group('the title', () {
     test('comes from the property Notion marks as the title', () {
@@ -284,6 +295,195 @@ void main() {
       final mapped = mapper.map(page: _page());
 
       expect(mapped!.article.posterId, 'user-1');
+    });
+  });
+
+  group('a column of the wrong kind', () {
+    test('a date field pointed at a checkbox says so', () {
+      // The real case: a blog database whose publish flag is a checkbox called
+      // `Published`, which is exactly the name the default map looks for. The
+      // column is there, so "找不到 Published" would be a lie; the date is not
+      // there, so silence would leave the author staring at a modification time
+      // presented as a publication date.
+      const mapper = NotionArticleMapper();
+      final mapped = mapper.map(
+        page: _page(properties: {'Published': _checkbox(true)}),
+      );
+
+      expect(
+        mapped!.article.updatedAt,
+        DateTime.parse('2026-12-01T00:00:00.000Z'),
+      );
+      expect(mapped.unmappedProperties, isNot(contains('Published')));
+      expect(mapped.propertyIssues, [
+        const NotionPropertyIssue(
+          field: 'date',
+          name: 'Published',
+          problem: NotionPropertyProblem.wrongType,
+          foundType: 'checkbox',
+        ),
+      ]);
+    });
+
+    test(
+      'pointing the same field at a real date column clears the problem',
+      () {
+        const mapper = NotionArticleMapper(
+          properties: NotionPropertyMap(date: 'Date'),
+        );
+        final mapped = mapper.map(
+          page: _page(
+            properties: {
+              'Published': _checkbox(true),
+              'Date': _date('2026-03-04'),
+            },
+          ),
+        );
+
+        expect(mapped!.propertyIssues, isEmpty);
+        expect(mapped.article.updatedAt, DateTime.utc(2026, 3, 4));
+      },
+    );
+
+    test('a status column that is a checkbox is not given a polarity', () {
+      // `Published: true` almost certainly means live and `Draft: true` almost
+      // certainly means the opposite, and the only evidence is the column's
+      // name. Guessing wrong publishes pages that were meant to stay home, so
+      // the checkbox is reported instead of read.
+      const mapper = NotionArticleMapper(
+        properties: NotionPropertyMap(status: 'Published'),
+      );
+      final mapped = mapper.map(
+        page: _page(properties: {'Published': _checkbox(false)}),
+      );
+
+      expect(mapped!.article.isDraft, isFalse);
+      expect(mapped.propertyIssues.single.field, 'status');
+      expect(mapped.propertyIssues.single.foundType, 'checkbox');
+    });
+
+    test('a tags column that is a number leaves the tags empty', () {
+      const mapper = NotionArticleMapper(
+        properties: NotionPropertyMap(tags: 'Rank'),
+      );
+      final mapped = mapper.map(
+        page: _page(
+          properties: {
+            'Rank': {'id': 'r', 'type': 'number', 'number': 7},
+          },
+        ),
+      );
+
+      expect(mapped!.article.tags, isEmpty);
+      expect(
+        mapped.propertyIssues.single.problem,
+        NotionPropertyProblem.wrongType,
+      );
+      expect(mapped.propertyIssues.single.foundType, 'number');
+    });
+
+    test('a title column that is a text column keeps the marked title', () {
+      const mapper = NotionArticleMapper(
+        properties: NotionPropertyMap(title: 'Excerpt'),
+      );
+      final mapped = mapper.map(
+        page: _page(properties: {'Excerpt': _richText('一段摘要')}, title: '真标题'),
+      );
+
+      expect(mapped!.article.title, '真标题');
+      expect(mapped.propertyIssues.single.field, 'title');
+      // Not also reported as absent: the column exists, and that is the whole
+      // content of the complaint.
+      expect(mapped.unmappedProperties, isEmpty);
+    });
+
+    test('several wrong columns are reported in the order they are read', () {
+      const mapper = NotionArticleMapper(
+        properties: NotionPropertyMap(
+          date: 'Rank',
+          tags: 'FeaturedImage',
+          summary: 'Date',
+        ),
+      );
+      final mapped = mapper.map(
+        page: _page(
+          properties: {
+            'Rank': {'id': 'r', 'type': 'number', 'number': 3},
+            'FeaturedImage': {
+              'id': 'f',
+              'type': 'files',
+              'files': [
+                {
+                  'name': 'a.png',
+                  'type': 'file',
+                  'file': {'url': 'x'},
+                },
+              ],
+            },
+            'Date': _date('2026-01-02'),
+          },
+        ),
+      );
+
+      expect(
+        mapped!.propertyIssues.map((issue) => issue.field).toList(),
+        <String>['date', 'tags', 'summary'],
+      );
+      // The summary slot got a date column, so it stays empty rather than
+      // formatting a date as prose.
+      expect(mapped.article.summary, isEmpty);
+    });
+
+    test('a payload that names no type is read as it always was', () {
+      // Notion's oddity is not the author's misconfiguration, and a guard that
+      // blames the reader for a payload it cannot classify is a guard that gets
+      // switched off.
+      const mapper = NotionArticleMapper();
+      final mapped = mapper.map(
+        page: _page(
+          properties: {
+            'Published': _untyped({'start': '2026-05-06'}),
+          },
+        ),
+      );
+
+      expect(mapped!.propertyIssues, isEmpty);
+      expect(mapped.article.updatedAt, DateTime.utc(2026, 5, 6));
+    });
+
+    test('a summary held by a title column is read as one', () {
+      // The type table lets `summary` be a title, and the reader has to agree
+      // or the check passes while the article shows nothing - the same silence
+      // this round set out to end, arriving from the other direction.
+      const mapper = NotionArticleMapper(
+        properties: NotionPropertyMap(summary: 'Headline'),
+      );
+      final mapped = mapper.map(
+        page: _page(
+          properties: {
+            'Headline': {
+              'id': 'h',
+              'type': 'title',
+              'title': [
+                {'plain_text': '一句摘要', 'href': null},
+              ],
+            },
+          },
+        ),
+      );
+
+      expect(mapped!.article.summary, '一句摘要');
+      expect(mapped.propertyIssues, isEmpty);
+    });
+
+    test('a field left unconfigured reports nothing', () {
+      const mapper = NotionArticleMapper(
+        properties: NotionPropertyMap(summary: '', author: null),
+      );
+      final mapped = mapper.map(page: _page());
+
+      expect(mapped!.propertyIssues, isEmpty);
+      expect(mapped.unmappedProperties, isEmpty);
     });
   });
 }
