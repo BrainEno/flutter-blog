@@ -1,6 +1,6 @@
 # 0015 写 Word 文档，但拒绝读它：导出侧自建 OPC 包，导入侧等下一片
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ 17806f3b
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ 1e555c27
 
 本决策：proposed ｜ 日期：2026-12-06 ｜ 相关：[0008 本机库导出：整库一个文件，损失必须由文件自己说出来](0008-local-library-export-shape-and-loss-reporting.md)、
 [0014 跨源复制：副本是本机的一篇普通文章](0014-copying-across-sources-into-the-device-library.md)、[本机库导出](../local-library-export.md)、
