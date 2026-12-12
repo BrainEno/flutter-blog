@@ -333,38 +333,93 @@ String _codeBlock(md.Element block, _Counters counters) {
 }
 
 String _table(md.Element table, _ExternalLinks links, _Counters counters) {
-  // The parser groups rows under `thead`/`tbody`; a header row is still a row,
-  // and losing it would be the quietest possible kind of data loss.
-  final rows = <md.Element>[
+  // The parser groups rows under `thead`/`tbody`, and a header row is the one
+  // piece of meaning a Markdown table carries that its cells do not: it is lost
+  // silently unless it is written down as formatting.
+  final rows = <_TableRow>[
     for (final node in table.children ?? const <md.Node>[])
-      if (node is md.Element) ..._rowsOf(node),
+      if (node is md.Element)
+        for (final row in _rowsOf(node))
+          _TableRow(row: row, header: _isHeaderRow(node, row)),
   ];
   if (rows.isEmpty) {
     counters.flattened++;
     return _paragraph(null, _inline(table.children ?? [], links, counters));
   }
   var columns = 0;
-  for (final row in rows) {
-    final wide = _cells(row).length;
+  for (final entry in rows) {
+    final wide = _cells(entry.row).length;
     if (wide > columns) columns = wide;
   }
   final width = columns == 0 ? 0 : (9350 / columns).floor();
   final grid = List<String>.filled(columns, '<w:gridCol w:w="$width"/>').join();
   final body = StringBuffer();
-  for (final row in rows) {
+  for (final entry in rows) {
     final cells = <String>[];
-    for (final cell in _cells(row)) {
-      final runs = _inline(cell.children ?? const [], links, counters);
-      cells.add(
-        '<w:tc><w:tcPr><w:tcW w:type="dxa" w:w="$width"/></w:tcPr>'
-        '<w:p>${runs.join()}</w:p></w:tc>',
+    for (final cell in _cells(entry.row)) {
+      // A header cell is bold because the author said "this column is labelled",
+      // not because the style sheet happens to render `th` that way; body cells
+      // keep whatever marks their own text carries, and nothing else.
+      final runs = _inline(
+        cell.children ?? const [],
+        links,
+        counters,
+        bold: entry.header,
       );
+      cells.add(_cell(width, runs.join(), _alignOf(cell)));
     }
-    body.write('<w:tr>${cells.join()}</w:tr>');
+    // The parser already normalises every row to the declared column count, so
+    // this only ever fires for a hand-built tree; either way a short row must not
+    // be narrower than the grid it belongs to.
+    while (cells.length < columns) {
+      cells.add(_cell(width, '', null));
+    }
+    final properties = entry.header ? '<w:trPr><w:tblHeader/></w:trPr>' : '';
+    body.write('<w:tr>$properties${cells.join()}</w:tr>');
   }
   return '<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/>'
       '<w:tblW w:type="dxa" w:w="9350"/></w:tblPr><w:tblGrid>$grid</w:tblGrid>'
       '$body</w:tbl>';
+}
+
+/// One table cell, at the table's uniform width. A column alignment survives as
+/// the cell paragraph's justification, because `|:---:|` is author intent too and
+/// Word can hold it; nothing else about the cell's shape is invented here.
+String _cell(int width, String runs, String? align) {
+  final properties = align == null
+      ? ''
+      : '<w:pPr><w:jc w:val="$align"/></w:pPr>';
+  return '<w:tc><w:tcPr><w:tcW w:type="dxa" w:w="$width"/></w:tcPr>'
+      '<w:p>$properties$runs</w:p></w:tc>';
+}
+
+/// The cell's declared alignment, in Word's spelling. `left` and `right` are the
+/// `w:jc` values Word documents already use, so no translation is needed; an
+/// unaligned column returns null rather than a default, because saying "this
+/// column is centred" is not the same as saying nothing.
+String? _alignOf(md.Element cell) {
+  return switch (cell.attributes['align']) {
+    'center' => 'center',
+    'right' => 'right',
+    'left' => 'left',
+    _ => null,
+  };
+}
+
+/// A row the author meant as a label row: either the parser grouped it under
+/// `thead`, or every one of its cells is a `th`.
+bool _isHeaderRow(md.Element section, md.Element row) {
+  if (section.tag == 'thead') return true;
+  final cells = _cells(row);
+  return cells.isNotEmpty && cells.every((cell) => cell.tag == 'th');
+}
+
+/// A row, and whether it is a header.
+class _TableRow {
+  const _TableRow({required this.row, required this.header});
+
+  final md.Element row;
+  final bool header;
 }
 
 /// The table rows under a `tr`, or under the `thead`/`tbody` that holds them.
@@ -547,11 +602,15 @@ String _run(
 }) {
   if (text.isEmpty) return '';
   final properties = StringBuffer();
+  // Written in the order the schema fixes: rStyle, rFonts, then b, i, strike.
+  // Word reads a run properties element leniently, but a validator does not, and
+  // an out-of-order child is the kind of defect that shows up only in someone
+  // else's reader.
   if (style.isNotEmpty) properties.write('<w:rStyle w:val="$style"/>');
+  if (mono) properties.write(_monoRunProperties());
   if (bold) properties.write('<w:b/>');
   if (italic) properties.write('<w:i/>');
   if (strike) properties.write('<w:strike/>');
-  if (mono) properties.write(_monoRunProperties());
   final head = properties.isEmpty ? '' : '<w:rPr>$properties</w:rPr>';
   return '<w:r>$head<w:t xml:space="preserve">${_escape(text)}</w:t></w:r>';
 }
@@ -698,9 +757,9 @@ String _styles() {
     '${style('Normal', 'Normal', '<w:qFormat/>')}'
     '${style('Title', 'Title', '<w:pPr><w:spacing w:after="240"/></w:pPr><w:rPr><w:b/><w:sz w:val="48"/></w:rPr>')}'
     '${style('Subtitle', 'Subtitle', '<w:pPr><w:spacing w:after="240"/></w:pPr><w:rPr><w:i/><w:color w:val="595959"/></w:rPr>')}'
-    '${style('Heading1', 'heading 1', '<w:pPr><w:outlineLvl w:val="0"/><w:spacing w:before="320" w:after="120"/></w:pPr><w:rPr><w:b/><w:sz w:val="32"/></w:rPr>')}'
-    '${style('Heading2', 'heading 2', '<w:pPr><w:outlineLvl w:val="1"/><w:spacing w:before="280" w:after="120"/></w:pPr><w:rPr><w:b/><w:sz w:val="28"/></w:rPr>')}'
-    '${style('Heading3', 'heading 3', '<w:pPr><w:outlineLvl w:val="2"/><w:spacing w:before="240" w:after="120"/></w:pPr><w:rPr><w:b/><w:sz w:val="24"/></w:rPr>')}'
+    '${style('Heading1', 'heading 1', '<w:pPr><w:spacing w:before="320" w:after="120"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:sz w:val="32"/></w:rPr>')}'
+    '${style('Heading2', 'heading 2', '<w:pPr><w:spacing w:before="280" w:after="120"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:sz w:val="28"/></w:rPr>')}'
+    '${style('Heading3', 'heading 3', '<w:pPr><w:spacing w:before="240" w:after="120"/><w:outlineLvl w:val="2"/></w:pPr><w:rPr><w:b/><w:sz w:val="24"/></w:rPr>')}'
     '${style('Heading4', 'heading 4', '<w:pPr><w:outlineLvl w:val="3"/></w:pPr><w:rPr><w:b/><w:sz w:val="22"/></w:rPr>')}'
     '${style('Heading5', 'heading 5', '<w:pPr><w:outlineLvl w:val="4"/></w:pPr><w:rPr><w:b/><w:i/></w:rPr>')}'
     '${style('Heading6', 'heading 6', '<w:pPr><w:outlineLvl w:val="5"/></w:pPr><w:rPr><w:i/></w:rPr>')}'
@@ -721,22 +780,73 @@ String _styles() {
   );
 }
 
+/// The bullet marks Word's own list library walks through by depth: a filled
+/// round in Symbol, a hollow `o` in Courier New, a closed box in Wingdings.
+///
+/// The first and third are **private-use code points**, not the visible Unicode
+/// bullets: a symbol font is addressed through `U+F000 + <font code>`, so
+/// `U+F0B7` is Symbol's `0xB7` bullet and `U+F0A7` is Wingdings' `0xA7` box.
+/// Writing `•` (U+2022) instead asks the reader to substitute a Unicode bullet
+/// into a font that is not a text font, which is a rendering gamble; the two
+/// values Word writes are not. Pandoc's DOCX writer and Word's own default
+/// numbering template both use these code points, and deeper levels repeat the
+/// three - past the third level the indent carries the distinction anyway.
+const List<String> _bulletGlyphs = ['\u{F0B7}', 'o', '\u{F0A7}'];
+
+/// The font each mark in [_bulletGlyphs] needs, index by index: `o` is only a
+/// bullet because Courier New draws it as one, and the two private-use marks
+/// draw as nothing at all outside their own faces.
+const List<String> _bulletFonts = ['Symbol', 'Courier New', 'Wingdings'];
+
+/// The two list definitions this document offers, nine levels deep each.
+///
 /// Two lists are defined because Markdown has exactly two kinds: this is not an
 /// arbitrary set of Word list formats, and a deeper nesting level reuses the same
 /// definition with a bigger indent.
+///
+/// Word carries numbering on the paragraph (`w:numPr`: which definition, and how
+/// deep), never on an enclosing element, which is why the mapping passes a
+/// `numberId` down instead of wrapping items. Two things make a nested list
+/// number correctly rather than plausibly:
+///
+/// * each level's `w:lvlText` names **its own** counter (`%1.`, `%2.`, `%3.`).
+///   A level that reuses its parent's placeholder prints the parent's number at
+///   every depth, so a third-level item looks like a first-level one;
+/// * `w:start` is written out, and the format's own restart rule - a level
+///   restarts when a shallower level advances - is left alone, which is what
+///   makes the parent's sequence continue intact after a nested list ends.
+///
+/// Ordered and unordered levels live in separate definitions on purpose: a mixed
+/// nest (`1.` containing `-`, or the reverse) then moves between definitions by
+/// `numId` while `w:ilvl` keeps the depth, so neither kind can renumber the other.
 String _numbering() {
-  String level(String text, String hint) =>
-      '<w:lvl w:ilvl="$hint"><w:numFmt w:val="${text == '•' ? 'bullet' : 'decimal'}"/>'
-      '<w:lvlText w:val="${text == '•' ? '•' : '%1.'}"/>'
-      '<w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${720 * (int.parse(hint) + 1)}" '
-      'w:hanging="360"/></w:pPr>'
-      '${text == '•' ? '<w:rPr><w:rFonts w:ascii="Symbol" w:hAnsi="Symbol"/></w:rPr>' : ''}'
-      '</w:lvl>';
-  String abstract(String id) =>
-      '<w:abstractNum w:abstractNumId="$id">${[for (var i = 0; i < 9; i++) level(id == '0' ? '•' : '1', '$i')].join()}</w:abstractNum>';
+  String level(int abstractId, int ilvl) {
+    final bullet = abstractId == 0;
+    final glyph = _bulletGlyphs[ilvl % _bulletGlyphs.length];
+    final font = _bulletFonts[ilvl % _bulletFonts.length];
+    final text = bullet ? glyph : '%${ilvl + 1}.';
+    final indent = 720 * (ilvl + 1);
+    // A bullet level names the face its mark lives in; a decimal level needs no
+    // rPr at all, and inventing one would override the paragraph's own font.
+    final runProps = bullet
+        ? '<w:rPr><w:rFonts w:ascii="$font" w:hAnsi="$font" w:cs="$font" '
+              'w:hint="default"/></w:rPr>'
+        : '';
+    return '<w:lvl w:ilvl="$ilvl"><w:start w:val="1"/>'
+        '<w:numFmt w:val="${bullet ? 'bullet' : 'decimal'}"/>'
+        '<w:lvlText w:val="$text"/><w:lvlJc w:val="left"/>'
+        '<w:pPr><w:ind w:left="$indent" w:hanging="360"/></w:pPr>'
+        '$runProps</w:lvl>';
+  }
+
+  String abstract(int id) =>
+      '<w:abstractNum w:abstractNumId="$id">'
+      '<w:multiLevelType w:val="multilevel"/>'
+      '${[for (var i = 0; i < 9; i++) level(id, i)].join()}'
+      '</w:abstractNum>';
   return _xmlFile(
     '<w:numbering xmlns:w="$_wNamespace">'
-    '${abstract('0')}${abstract('1')}'
+    '${abstract(0)}${abstract(1)}'
     '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>'
     '<w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>'
     '</w:numbering>',

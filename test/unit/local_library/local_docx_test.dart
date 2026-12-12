@@ -297,6 +297,23 @@ void main() {
       }
     });
 
+    test('children follow the order the schema fixes', () {
+      // Word reads a run or paragraph property element leniently; validators do
+      // not. This is the check that keeps `<w:rPr><w:b/><w:rFonts/></w:rPr>` -
+      // readable, and out of order - from shipping as a file that another
+      // implementation refuses.
+      final docx = buildLocalLibraryDocx([article(body: _mixedBody)], now: t0);
+      final parts = unpack(docx.bytes);
+
+      for (final name in [
+        kLocalDocxDocumentPart,
+        kLocalDocxStylesPart,
+        kLocalDocxNumberingPart,
+      ]) {
+        _checkChildOrder(name, parts[name]!);
+      }
+    });
+
     test('no stray ampersand survives into any part', () {
       final parts = unpack(
         buildLocalLibraryDocx([
@@ -336,6 +353,272 @@ void main() {
 
       expect(document, contains('随笔'));
       expect(document, contains('2026'));
+    });
+  });
+
+  // A list's numbering is the part of this mapping that a string-level test
+  // cannot fake: the definitions live in one part and the references in another,
+  // so both are read back out of the package and compared here.
+  group('nested lists number by level', () {
+    Map<String, String> partsOf(String body) {
+      final docx = buildLocalLibraryDocx([article(body: body)], now: t0);
+      return unpack(docx.bytes);
+    }
+
+    test('a two-level ordered list gives each level its own counter', () {
+      final parts = partsOf('1. 甲\n   1. 乙\n2. 丙');
+      final numbering = parts[kLocalDocxNumberingPart]!;
+      final document = parts[kLocalDocxDocumentPart]!;
+
+      // The placeholder in w:lvlText names the level whose number it prints. All
+      // levels pointing at %1 would print the parent's number at every depth.
+      final decimal = _abstractNumber(numbering, '1');
+      expect(_levelText(decimal, 0), '%1.');
+      expect(_levelText(decimal, 1), '%2.');
+      expect(
+        RegExp('<w:start w:val="1"/>').allMatches(decimal).length,
+        9,
+        reason: '每一层的起始值都要写死，不能让阅读器猜',
+      );
+
+      expect(RegExp('<w:ilvl w:val="1"/>').allMatches(document).length, 1);
+      expect(RegExp('<w:ilvl w:val="0"/>').allMatches(document).length, 2);
+      expect(RegExp('<w:numId w:val="2"/>').allMatches(document).length, 3);
+    });
+
+    test('a three-level ordered list distinguishes all three levels', () {
+      final parts = partsOf('1. 甲\n   1. 乙\n      1. 丙');
+      final decimal = _abstractNumber(parts[kLocalDocxNumberingPart]!, '1');
+
+      expect(_levelText(decimal, 0), '%1.');
+      expect(_levelText(decimal, 1), '%2.');
+      expect(_levelText(decimal, 2), '%3.');
+      expect(
+        _level(decimal, 0),
+        isNot(contains('<w:rPr>')),
+        reason: '数字层不该被指定符号字体',
+      );
+      expect(_indent(decimal, 2), 2160, reason: '第三层比第一层多两个缩进单位');
+      expect(
+        _countMatches(parts[kLocalDocxDocumentPart]!, '<w:ilvl w:val="2"/>'),
+        1,
+      );
+    });
+
+    test('a two-level bullet list walks the marks Word itself writes', () {
+      final parts = partsOf('- 甲\n  - 乙');
+      final bullets = _abstractNumber(parts[kLocalDocxNumberingPart]!, '0');
+
+      // U+F0B7, not the visible bullet U+2022: a symbol font is addressed through
+      // the private-use range, so this is the value that draws a round in Symbol.
+      // The same pair appears in Word's own numbering template and in pandoc's
+      // DOCX writer, which is the only reason this is worth asserting at all.
+      expect(_levelText(bullets, 0), '\u{F0B7}');
+      expect(_levelText(bullets, 1), 'o');
+      expect(_numberFormat(bullets, 1), 'bullet');
+      expect(_level(bullets, 0), contains('w:ascii="Symbol"'));
+      expect(
+        _level(bullets, 1),
+        contains('w:hAnsi="Courier New"'),
+        reason: 'o 要落在 Courier New 里才画成空心圆',
+      );
+      expect(_indent(bullets, 1), 1440);
+      expect(
+        _countMatches(parts[kLocalDocxDocumentPart]!, '<w:numId w:val="1"/>'),
+        2,
+      );
+    });
+
+    test('every bullet level names a face that can draw its mark', () {
+      final parts = partsOf('- 甲');
+      final bullets = _abstractNumber(parts[kLocalDocxNumberingPart]!, '0');
+      const expected = [
+        ['\u{F0B7}', 'Symbol'],
+        ['o', 'Courier New'],
+        ['\u{F0A7}', 'Wingdings'],
+        ['\u{F0B7}', 'Symbol'],
+        ['o', 'Courier New'],
+        ['\u{F0A7}', 'Wingdings'],
+      ];
+
+      for (var ilvl = 0; ilvl < expected.length; ilvl++) {
+        final level = _level(bullets, ilvl);
+        final glyph = expected[ilvl][0];
+        final font = expected[ilvl][1];
+        expect(_levelText(bullets, ilvl), glyph, reason: '第 $ilvl 层的记号');
+        expect(_numberFormat(bullets, ilvl), 'bullet');
+        expect(
+          level,
+          contains('w:ascii="$font"'),
+          reason: '第 $ilvl 层的记号要由 $font 来画',
+        );
+        expect(level, contains('w:hAnsi="$font"'));
+        expect(level, contains('w:cs="$font"'));
+        expect(_indent(bullets, ilvl), 720 * (ilvl + 1));
+      }
+      expect(
+        _level(bullets, 0),
+        contains('w:hint="default"'),
+        reason: '符号字体要有 hint，否则阅读器先找文字字体',
+      );
+    });
+
+    test('an ordered list holding a bullet list keeps both kinds', () {
+      final parts = partsOf('1. 甲\n   - 乙\n2. 丙');
+      final document = parts[kLocalDocxDocumentPart]!;
+
+      // Depth is ilvl, kind is numId: switching kinds mid-nest must not renumber
+      // the outer sequence, which is why the two kinds are separate definitions.
+      expect(RegExp('<w:numId w:val="2"/>').allMatches(document).length, 2);
+      expect(RegExp('<w:numId w:val="1"/>').allMatches(document).length, 1);
+      expect(RegExp('<w:ilvl w:val="1"/>').allMatches(document).length, 1);
+      expect(
+        _levelText(_abstractNumber(parts[kLocalDocxNumberingPart]!, '0'), 1),
+        'o',
+      );
+      expect(document, contains('乙'));
+    });
+
+    test('a bullet list holding an ordered list numbers from its start', () {
+      final parts = partsOf('- 甲\n  1. 乙\n- 丙');
+      final document = parts[kLocalDocxDocumentPart]!;
+      final numbering = parts[kLocalDocxNumberingPart]!;
+
+      expect(RegExp('<w:numId w:val="1"/>').allMatches(document).length, 2);
+      expect(RegExp('<w:numId w:val="2"/>').allMatches(document).length, 1);
+      expect(RegExp('<w:ilvl w:val="1"/>').allMatches(document).length, 1);
+      // The decimal level reached at depth two still names its own counter, and
+      // it starts at 1 - not at whatever the bullet list above it was doing.
+      expect(_levelText(_abstractNumber(numbering, '1'), 1), '%2.');
+      expect(_level(_abstractNumber(numbering, '1'), 1), contains('<w:start'));
+    });
+
+    test('numbering returns to the parent level after a nested list ends', () {
+      final parts = partsOf('1. 甲\n   1. 乙\n   1. 丙\n2. 丁');
+      final document = parts[kLocalDocxDocumentPart]!;
+
+      // Two items at depth zero, three at depth one - and the order of the
+      // paragraphs is the author's order, because Word reads ilvl per paragraph.
+      expect(_countMatches(document, '<w:ilvl w:val="0"/>'), 2);
+      expect(_countMatches(document, '<w:ilvl w:val="1"/>'), 2);
+      expect(_ilvls(document), ['0', '1', '1', '0']);
+    });
+  });
+
+  group('a table keeps the meaning its markup carried', () {
+    String tableOf(String body) {
+      final parts = unpack(
+        buildLocalLibraryDocx([article(body: body)], now: t0).bytes,
+      );
+      final document = parts[kLocalDocxDocumentPart]!;
+      final start = document.indexOf('<w:tbl>');
+      expect(start, greaterThanOrEqualTo(0), reason: '没有表格就没什么可比');
+      return document.substring(start, document.indexOf('</w:tbl>') + 8);
+    }
+
+    test('the header row is marked and bold, the body row is not', () {
+      final table = tableOf('| 名称 | 数量 |\n| --- | --- |\n| 山 | 2 |');
+      final rows = _tableRows(table);
+      expect(rows, hasLength(2));
+
+      expect(rows[0], contains('<w:trPr><w:tblHeader/></w:trPr>'));
+      expect(rows[0], contains('<w:b/>'), reason: '表头要看得出是表头');
+      expect(rows[1], isNot(contains('<w:tblHeader/>')));
+      expect(rows[1], isNot(contains('<w:b/>')), reason: '正文格不该被顺手加粗');
+      expect(table, contains('名称'));
+      expect(table, contains('山'));
+    });
+
+    test('a wider table keeps its grid and every cell', () {
+      final table = tableOf(
+        '| 一 | 二 | 三 |\n| --- | --- | --- |\n| a | b | c |\n| d | e | f |',
+      );
+
+      expect(RegExp('<w:gridCol ').allMatches(table).length, 3);
+      expect(RegExp('<w:tr>').allMatches(table).length, 3);
+      expect(RegExp('<w:tc>').allMatches(table).length, 9);
+      expect(RegExp('<w:tblHeader/>').allMatches(table).length, 1);
+      for (final label in ['一', '二', '三', 'a', 'f']) {
+        expect(table, contains(label));
+      }
+    });
+
+    test('links and emphasis inside a body cell survive unbolded', () {
+      final table = tableOf(
+        '| 项目 | 说明 |\n| --- | --- |\n| [链接](https://example.com/x) | **重要** |',
+      );
+      final rows = _tableRows(table);
+      final body = rows[1];
+
+      expect(body, contains('<w:hyperlink r:id="rId3">'));
+      expect(body, contains('<w:b/>'), reason: '作者写的粗体要在');
+      expect(body, isNot(contains('<w:tblHeader/>')));
+      expect(rows[0], isNot(contains('example.com')), reason: '链接不该跑到表头');
+    });
+
+    test('a short row is padded so the grid holds', () {
+      final table = tableOf('| 甲 | 乙 | 丙 |\n| --- | --- | --- |\n| 1 |');
+      final rows = _tableRows(table);
+
+      expect(RegExp('<w:gridCol ').allMatches(table).length, 3);
+      expect(RegExp('<w:tc>').allMatches(rows[1]).length, 3);
+      expect(rows[1], endsWith('</w:tr>'));
+      expect(table, contains('甲'));
+      expect(table, contains('1'));
+    });
+
+    test('a declared column alignment becomes Word justification', () {
+      final table = tableOf(
+        '| 名称 | 数量 | 金额 |\n| --- | :---: | ---: |\n| 笔 | 2 | 3 |',
+      );
+      final rows = _tableRows(table);
+
+      expect(table, contains('<w:p><w:pPr><w:jc w:val="center"/>'));
+      expect(rows[0], contains('<w:jc w:val="right"/>'), reason: '表头也带对齐');
+      expect(rows[0], contains('<w:tblHeader/>'));
+      expect(
+        RegExp('<w:jc ').allMatches(table).length,
+        4,
+        reason: '两列声明了对齐，每列表头与正文各一处',
+      );
+    });
+
+    test('an unaligned table says nothing about justification', () {
+      final table = tableOf('| 甲 | 乙 |\n| --- | --- |\n| 1 | 2 |');
+
+      expect(table, isNot(contains('<w:jc ')));
+      expect(table, contains('<w:tblHeader/>'), reason: '没对齐不等于没表头');
+    });
+
+    test('an irregular row is not reported as a loss', () {
+      final docx = buildLocalLibraryDocx([
+        article(body: '| 甲 | 乙 | 丙 |\n| --- | --- | --- |\n| 1 |'),
+      ], now: t0);
+      final table = _tableOf(unpack(docx.bytes)[kLocalDocxDocumentPart]!);
+
+      // Every row holds the declared three columns, so nothing was dropped; a
+      // note here would report a loss that did not happen.
+      expect(RegExp('<w:gridCol ').allMatches(table).length, 3);
+      for (final row in _tableRows(table)) {
+        expect(RegExp('<w:tc>').allMatches(row).length, 3);
+      }
+      expect(docx.notes, isEmpty);
+    });
+
+    test('a table with both kinds of row still parses as XML', () {
+      final body = '''
+| **粗表头** | [链接表头](https://example.com/h) |
+| --- | --- |
+| `码` | > 引用 |
+| 空 | |''';
+      final parts = unpack(
+        buildLocalLibraryDocx([article(body: body)], now: t0).bytes,
+      );
+
+      _checkWellFormed(kLocalDocxDocumentPart, parts[kLocalDocxDocumentPart]!);
+      final table = tableOf(body);
+      expect(table, contains('<w:tblStyle w:val="TableGrid"/>'));
+      expect(RegExp('<w:tc>').allMatches(table).length, 6);
     });
   });
 
@@ -488,6 +771,147 @@ void _checkText(String name, String text) {
 
 /// Tab, line feed and carriage return: the control characters XML allows.
 bool _xmlControl(int unit) => unit == 0x09 || unit == 0x0a || unit == 0x0d;
+
+/// One body that touches every shape the mapping writes, so the structural
+/// checks below have a paragraph, a heading, a quote, inline marks, a nested
+/// list and a table to look at in a single file.
+const String _mixedBody = '''
+- 甲
+  - 乙
+
+# 头
+
+> 引用
+
+`码` **粗** ~~删~~
+
+| 名称 |
+| --- |
+| 山 |''';
+
+/// How often a literal tag appears in a part, which is the count a reader would
+/// describe as "this list has that many items at that depth".
+int _countMatches(String xml, String needle) =>
+    RegExp(RegExp.escape(needle)).allMatches(xml).length;
+
+/// The `w:ilvl` values in the order the paragraphs appear, which is the order the
+/// author nested them: `[0, 1, 1, 0]` is a child pair between two parents.
+List<String> _ilvls(String document) {
+  final matches = RegExp('<w:ilvl w:val="(\\d+)"/>').allMatches(document);
+  return [for (final match in matches) match.group(1)!];
+}
+
+/// The child order each of these OOXML elements fixes. Only names this writer
+/// can produce are listed, and a child that is absent from the list is left
+/// unchecked rather than treated as a failure.
+const Map<String, List<String>> _childOrder = {
+  'rPr': ['rStyle', 'rFonts', 'b', 'i', 'strike'],
+  'pPr': [
+    'pStyle',
+    'numPr',
+    'pBdr',
+    'shd',
+    'spacing',
+    'ind',
+    'contextualSpacing',
+    'jc',
+    'outlineLvl',
+  ],
+  'lvl': ['start', 'numFmt', 'lvlText', 'lvlJc', 'pPr', 'rPr'],
+  'tcPr': ['tcW'],
+  'trPr': ['tblHeader'],
+  'tblPr': ['tblStyle', 'tblW'],
+  'tc': ['tcPr', 'p'],
+  'tr': ['trPr', 'tc'],
+  'tbl': ['tblPr', 'tblGrid', 'tr'],
+};
+
+void _checkChildOrder(String name, String xml) {
+  for (final entry in _childOrder.entries) {
+    final open = '<w:${entry.key}>';
+    final close = '</w:${entry.key}>';
+    var at = 0;
+    while (true) {
+      final start = xml.indexOf(open, at);
+      if (start < 0) break;
+      final end = xml.indexOf(close, start);
+      expect(end, greaterThan(start), reason: '$name: unclosed $open');
+      final block = xml.substring(start + open.length, end);
+      final order = entry.value;
+      final seen = RegExp('<w:([A-Za-z]+)')
+          .allMatches(block)
+          .map((match) => match.group(1)!)
+          .where(order.contains)
+          .toList();
+      final sorted = [...seen]
+        ..sort((a, b) => order.indexOf(a).compareTo(order.indexOf(b)));
+      expect(
+        seen,
+        sorted,
+        reason: '$name: <w:${entry.key}> wrote ${seen.join(', ')}',
+      );
+      at = end + close.length;
+    }
+  }
+}
+
+/// The `w:abstractNum` block for one definition, out of numbering.xml.
+String _abstractNumber(String numbering, String id) {
+  final start = numbering.indexOf('<w:abstractNum w:abstractNumId="$id">');
+  expect(start, greaterThanOrEqualTo(0), reason: 'no abstractNum $id');
+  final end = numbering.indexOf('</w:abstractNum>', start);
+  return numbering.substring(start, end);
+}
+
+/// One level's definition inside an abstract numbering.
+String _level(String abstract, int ilvl) {
+  final marker = '<w:lvl w:ilvl="$ilvl">';
+  final start = abstract.indexOf(marker);
+  expect(start, greaterThanOrEqualTo(0), reason: 'no level $ilvl');
+  final end = abstract.indexOf('</w:lvl>', start);
+  return abstract.substring(start, end);
+}
+
+String _levelText(String abstract, int ilvl) {
+  final pattern = RegExp('<w:lvlText w:val="([^"]*)"');
+  final match = pattern.firstMatch(_level(abstract, ilvl));
+  expect(match, isNotNull, reason: '这一层没有 lvlText');
+  return match!.group(1)!;
+}
+
+String _numberFormat(String abstract, int ilvl) {
+  final pattern = RegExp('<w:numFmt w:val="([^"]*)"');
+  final match = pattern.firstMatch(_level(abstract, ilvl));
+  expect(match, isNotNull, reason: '这一层没有 numFmt');
+  return match!.group(1)!;
+}
+
+int _indent(String abstract, int ilvl) {
+  final pattern = RegExp('<w:ind w:left="(\\d+)"');
+  final match = pattern.firstMatch(_level(abstract, ilvl));
+  expect(match, isNotNull, reason: '这一层没有缩进');
+  return int.parse(match!.group(1)!);
+}
+
+/// The rows of a table, header properties included, in document order.
+/// The one table in a `word/document.xml`, sliced out for comparison.
+String _tableOf(String document) {
+  final start = document.indexOf('<w:tbl>');
+  expect(start, greaterThanOrEqualTo(0), reason: '文档里没有表格');
+  return document.substring(start, document.indexOf('</w:tbl>') + 8);
+}
+
+List<String> _tableRows(String table) {
+  final rows = <String>[];
+  var at = 0;
+  while (true) {
+    final start = table.indexOf('<w:tr>', at);
+    if (start < 0) return rows;
+    final end = table.indexOf('</w:tr>', start);
+    rows.add(table.substring(start, end + 7));
+    at = end + 7;
+  }
+}
 
 class _PackageEntry {
   _PackageEntry({

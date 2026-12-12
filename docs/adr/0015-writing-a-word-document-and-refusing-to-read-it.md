@@ -54,9 +54,11 @@ XML 当成可以信任的输入。
 3. **写出的 OOXML 只覆盖 Markdown 已有的一切，且被命名的样式都在 `styles.xml` 里定义。**
    `domain/local_docx_document.dart` 用 `notion_markdown.dart:293` **同一套语法**解析
    （`md.ExtensionSet.gitHubFlavored` + `encodeHtml: false`）：标题 → `Heading1..6`（带 `w:outlineLvl`，
-   这样 Word 的导航窗格能看到结构）、列表 → `numbering.xml` 的两条 abstract numbering（项目符号/十进制，
+   这样 Word 的导航窗格能看到结构）、列表 → `numbering.xml` 的两条 multilevel abstract numbering
+   （九级各有各的 `w:lvlText`：十进制是 `%1.`…`%9.`，项目符号按 Word 自己的三级循环
+   （`Symbol` 的 U+F0B7、`Courier New` 的 `o`、`Wingdings` 的 U+F0A7）并写明字体，
    `w:ilvl` 承载嵌套）、引用块 → `Quote`（左边框）、代码块 → `CodeBlock`（Consolas + 灰底）、
-   分隔线 → 下边框段落、表格 → 真 `w:tbl`（`TableGrid`）、链接 → `word/_rels/document.xml.rels` 里的
+   分隔线 → 下边框段落、表格 → 真 `w:tbl`（`TableGrid`，表头行加粗并 `tblHeader` 重复）、链接 → `word/_rels/document.xml.rels` 里的
    `TargetMode="External"` 关系（同一 target 复用同一个 `rId`）+ `Hyperlink` 字符样式。
    **样式必须定义**：一个没有定义的 `w:pStyle` 在非 Word 的阅读器里会掉回正文形状，
    那是「导出成功但内容是错的」一类最难发现的失败。
