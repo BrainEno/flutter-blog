@@ -127,7 +127,12 @@ void main() {
       expect(
         checkNotionPropertyMap(
           columnTypes: realTable,
-          map: const NotionPropertyMap(date: '', tags: '', status: ''),
+          map: const NotionPropertyMap(
+            date: '',
+            tags: '',
+            status: '',
+            summary: '',
+          ),
         ),
         isEmpty,
       );

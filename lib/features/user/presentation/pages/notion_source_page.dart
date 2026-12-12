@@ -111,6 +111,12 @@ class _NotionSourcePageState extends State<NotionSourcePage> {
   /// three sentences is a thing you have to re-read in order to act on.
   List<String> _mappingIssues = const <String>[];
 
+  /// The column names as this device stored them when the screen loaded.
+  ///
+  /// The blank boxes are compared against this: it is the difference between "the
+  /// reader cleared this" and "nobody ever typed here".
+  Map<String, String> _savedColumns = const <String>{};
+
   /// Whether a token is filed in the secure storage.
   ///
   /// The token itself is never read into the field: the field is for typing
@@ -220,6 +226,7 @@ class _NotionSourcePageState extends State<NotionSourcePage> {
       // template uses", and a box prefilled with a name the reader never chose
       // reads as something they decided.
       if (columns != null) {
+        _savedColumns = columns;
         _columnDate.text = columns['date'] ?? '';
         _columnTags.text = columns['tags'] ?? '';
         _columnStatus.text = columns['status'] ?? '';
@@ -382,13 +389,31 @@ class _NotionSourcePageState extends State<NotionSourcePage> {
   /// A blank is a decision here, not an absence: it turns that field off. A key
   /// that is not in the map at all would instead fall back to the default name,
   /// which is the difference [NotionSourceSettings] keeps apart on purpose.
-  Map<String, String> get _mappingFields => <String, String>{
-    'date': _columnDate.text.trim(),
-    'tags': _columnTags.text.trim(),
-    'status': _columnStatus.text.trim(),
-    'summary': _columnSummary.text.trim(),
-    'slug': _columnSlug.text.trim(),
-  };
+  Map<String, String> get _mappingFields {
+    final boxes = <String, TextEditingController>{
+      'date': _columnDate,
+      'tags': _columnTags,
+      'status': _columnStatus,
+      'summary': _columnSummary,
+      'slug': _columnSlug,
+    };
+    final fields = <String, String>{};
+    for (final box in boxes.entries) {
+      final text = box.value.text.trim();
+      if (text.isNotEmpty) {
+        fields[box.key] = text;
+        continue;
+      }
+      // A blank box keeps whatever this device already decided. A name that was
+      // there and is now blank was cleared on purpose, and that is the field being
+      // turned off; a box that was already blank was never configured, and writing
+      // it would silently turn the field off just because the reader saved the
+      // date. That is the same trap the store's absent-vs-empty split exists to
+      // avoid, arriving from the form instead of the schema.
+      if (_savedColumns.containsKey(box.key)) fields[box.key] = '';
+    }
+    return fields;
+  }
 
   /// The field's name in the reader's language, for a sentence about it.
   String _fieldLabel(String field) {
@@ -412,9 +437,11 @@ class _NotionSourcePageState extends State<NotionSourcePage> {
     }
     setState(() => _busy = true);
     try {
-      await settings.writePropertyMap(_mappingFields);
+      final fields = _mappingFields;
+      await settings.writePropertyMap(fields);
       if (!mounted) return;
       setState(() {
+        _savedColumns = fields;
         _busy = false;
         _status = context.l10n.notionSourceMappingSaved;
         _statusIsError = false;

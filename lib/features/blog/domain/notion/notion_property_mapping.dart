@@ -73,14 +73,19 @@ NotionPropertyMap notionPropertyMapFromFields(Map<String, String> fields) {
   String? named(String field) =>
       fields.containsKey(field) ? fields[field]!.trim() : null;
 
+  // The defaults have to be asked for by name: passing null to a nullable field
+  // with a default does NOT use the default, it stores null. Reading the values
+  // off one `const NotionPropertyMap()` keeps this function honest when a default
+  // changes, which is the whole reason it is not spelled out again here.
+  const defaults = NotionPropertyMap();
   return NotionPropertyMap(
-    title: named('title'),
-    slug: named('slug'),
-    date: named('date'),
-    tags: named('tags'),
-    status: named('status'),
-    summary: named('summary'),
-    author: named('author'),
+    title: named('title') ?? defaults.title,
+    slug: named('slug') ?? defaults.slug,
+    date: named('date') ?? defaults.date,
+    tags: named('tags') ?? defaults.tags,
+    status: named('status') ?? defaults.status,
+    summary: named('summary') ?? defaults.summary,
+    author: named('author') ?? defaults.author,
   );
 }
 

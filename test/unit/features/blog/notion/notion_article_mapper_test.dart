@@ -351,7 +351,9 @@ void main() {
       // name. Guessing wrong publishes pages that were meant to stay home, so
       // the checkbox is reported instead of read.
       const mapper = NotionArticleMapper(
-        properties: NotionPropertyMap(status: 'Published'),
+        // Date is switched off rather than left on its default, which is this same
+        // column's name: the complaint under test is the status slot's.
+        properties: NotionPropertyMap(date: '', status: 'Published'),
       );
       final mapped = mapper.map(
         page: _page(properties: {'Published': _checkbox(false)}),
@@ -393,8 +395,9 @@ void main() {
       expect(mapped!.article.title, '真标题');
       expect(mapped.propertyIssues.single.field, 'title');
       // Not also reported as absent: the column exists, and that is the whole
-      // content of the complaint.
-      expect(mapped.unmappedProperties, isEmpty);
+      // content of the complaint. (The other fields do land in `unmapped` here -
+      // this page has none of the default columns.)
+      expect(mapped.unmappedProperties, isNot(contains('Excerpt')));
     });
 
     test('several wrong columns are reported in the order they are read', () {
@@ -476,14 +479,24 @@ void main() {
       expect(mapped.propertyIssues, isEmpty);
     });
 
-    test('a field left unconfigured reports nothing', () {
+    test('a field turned off is neither read nor complained about', () {
+      // Off means the app stops looking, so it must not report the column it is no
+      // longer asking for. An unset field is a different case - it keeps the
+      // default name - and it is covered by the checks above.
       const mapper = NotionArticleMapper(
-        properties: NotionPropertyMap(summary: '', author: null),
+        properties: NotionPropertyMap(
+          date: '',
+          tags: '',
+          status: '',
+          summary: '',
+          slug: '',
+        ),
       );
       final mapped = mapper.map(page: _page());
 
       expect(mapped!.propertyIssues, isEmpty);
       expect(mapped.unmappedProperties, isEmpty);
+      expect(mapped.article.updatedAt, isNotNull);
     });
   });
 }

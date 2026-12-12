@@ -1597,7 +1597,7 @@
   "notionSourceFieldStatus": "Status",
   "notionSourceFieldSummary": "Summary",
   "notionSourceFieldSlug": "Slug",
-  "notionSourceMappingHint": "Leave a field empty to stop reading it. The title is not asked for: Notion marks one column per table as the title, and the app uses that mark.",
+  "notionSourceMappingHint": "A blank box keeps the name this app uses by default; clear a name that is already there to stop reading that field. The title is not asked for: Notion marks one column per table as the title, and the app uses that mark.",
   "notionSourceCheckMapping": "Check against the table",
   "notionSourceCheckingMapping": "Checking…",
   "notionSourceSaveMapping": "Save the names",

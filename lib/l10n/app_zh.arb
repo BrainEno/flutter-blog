@@ -1275,7 +1275,7 @@
   "notionSourceFieldStatus": "状态",
   "notionSourceFieldSummary": "摘要",
   "notionSourceFieldSlug": "Slug",
-  "notionSourceMappingHint": "留空就是不再读取这个字段。标题不用填：Notion 每张表都会标出哪一列是标题，本应用用那个标记。",
+  "notionSourceMappingHint": "留空就是沿用本应用默认的列名；把已经填在里面的名字清空，才是不再读取那个字段。标题不用填：Notion 每张表都会标出哪一列是标题，本应用就用那个标记。",
   "notionSourceCheckMapping": "与这张表核对",
   "notionSourceCheckingMapping": "正在核对…",
   "notionSourceSaveMapping": "保存这些列名",
