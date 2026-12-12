@@ -16,7 +16,7 @@ import '../../support/zip_builder.dart';
 /// a rule that is only ever tested through one caller is a rule that caller will
 /// eventually bend.
 void main() {
-  final megabyte = 1024 * 1024;
+  const megabyte = 1024 * 1024;
 
   ZipArchive parse(
     List<int> bytes, {
@@ -168,7 +168,7 @@ void main() {
       );
     });
 
-    test('how many records to walk is the caller\'s, not the format\'s', () {
+    test('how many records to walk belongs to the caller, not the format', () {
       final bytes = buildZip([
         for (var i = 0; i < 6; i++) ZipEntry.text('p$i.md', '# P$i'),
       ]);
@@ -268,7 +268,7 @@ void main() {
             'a.md',
             '# A',
             extra: const [0x54, 0x55, 4, 0, 1, 2, 3, 4],
-            directoryExtra: const [0x01, 0x00, 10, 0, ...List.filled(10, 7)],
+            directoryExtra: [0x01, 0x00, 10, 0, ...List.filled(10, 7)],
           ),
         ]),
       );

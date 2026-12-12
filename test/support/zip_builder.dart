@@ -117,7 +117,8 @@ Uint8List buildZip(List<ZipEntry> entries, {String comment = ''}) {
     u32(directory, offset);
     directory
       ..add(name)
-      ..addAll(entry.directoryExtra ?? entry.extra);
+      // BytesBuilder has add(), not addAll().
+      ..add(entry.directoryExtra ?? entry.extra);
   }
   final start = out.length;
   final directoryBytes = directory.takeBytes();
