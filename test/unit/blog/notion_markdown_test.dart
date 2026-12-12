@@ -517,6 +517,39 @@ void main() {
       );
     });
 
+    test('a file the import has no use for cannot veto the pages', () {
+      // The shared reader refuses an entry when it is read, not when the directory
+      // is walked. That is a decision, and this is its edge: a locked image beside
+      // a healthy page costs that image, and the page still imports. Before the
+      // archive rules moved to `core/archive/` one encrypted file anywhere in the
+      // export stopped the whole import.
+      final contents = readNotionZip(
+        buildZip([
+          ZipEntry('locked.png', utf8.encode('# S'), encrypted: true),
+          ZipEntry.text('a.md', '# A'),
+        ]),
+      );
+      expect(contents.entries.map((e) => e.name), ['a.md']);
+      expect(contents.entries.single.text, '# A');
+      expect(contents.images.keys, ['locked.png']);
+      expect(
+        () => contents.images['locked.png']!.read(),
+        refused(NotionImportSourceError.invalidZip),
+      );
+    });
+
+    test('a page whose bytes are not the ones written is refused', () {
+      // The directory declares a CRC-32; honouring it is what separates "this
+      // imported" from "this arrived". A Notion export is a download, and a
+      // download that lost a byte used to be imported as content anyway.
+      expect(
+        () => readNotionZip(
+          buildZip([ZipEntry.text('a.md', '# A', declaredCrc: 0x12345678)]),
+        ),
+        refused(NotionImportSourceError.invalidZip),
+      );
+    });
+
     test('opens the part archives Notion nests inside a large export', () {
       final part = buildZip([ZipEntry.text('Part/p.md', '# P')]);
       final entries = readNotionZip(

@@ -1,6 +1,6 @@
 # 0015 写 Word 文档，但拒绝读它：导出侧自建 OPC 包，导入侧等下一片
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ 17806f3b
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ 1e555c27
 
 本决策：proposed ｜ 日期：2026-12-06 ｜ 相关：[0008 本机库导出：整库一个文件，损失必须由文件自己说出来](0008-local-library-export-shape-and-loss-reporting.md)、
 [0014 跨源复制：副本是本机的一篇普通文章](0014-copying-across-sources-into-the-device-library.md)、[本机库导出](../local-library-export.md)、
@@ -72,7 +72,10 @@ XML 当成可以信任的输入。
    与复制功能里「先说损失再落库」是同一条规矩。
 
 5. **读侧拒绝，理由是内容而不是文件名。**
-   `looksLikeLocalDocx(bytes)` 检查 ZIP 签名 + 可读窗口里出现 `word/document.xml` / `[Content_Types].xml`，
+   `looksLikeLocalDocx(bytes)` 问的是一个**名字**问题，所以 12-12 起它先走中央目录：条目里真有
+   `word/document.xml` 或 `[Content_Types].xml` 才算 Word 文件。目录读不动（截断、ZIP64、分片）才退回
+   旧的那条粗判——ZIP 签名 + 开头若干字节里出现这两个名字。退回粗判是为了不把一个真的 Word 文件说成
+   「不是」：粗判可能宽，但它宽的只在这一种情形，而认错文件的代价是作者拿一个读不回来的容器去撞文本解码器。
    命中就抛 `LocalArticleFormatIssue.wordDocument`，界面给出「这是 Word 文件，导入暂不支持，下一片会做」。
    按内容判定有两处必要：作者改了扩展名也拦不住（真实事故面），而一个非 DOCX 的 ZIP
    （比如误选的 Notion 导出包）仍然走到它自己的 `notABackup` 消息。同时 `utf8.decode` 失败也被归到
@@ -85,13 +88,16 @@ XML 当成可以信任的输入。
 
 1. **把 `archive` 声明成直接依赖。** 少写约 240 行，换来 `pubspec.yaml`/`pubspec.lock` 变更与一次全 CI 影响面；
    而本片真正需要的只有「把已知字节放进容器」这一步，`dart:io` 已经覆盖。
-   （若将来读侧需要遍历不可信归档，那时再声明它，并让 `notion_zip.dart` 的角色在下一片里重新界定。）
+   （12-12 补充：读侧后来确实需要遍历不可信归档，而它同样没有声明依赖——`dart:io` 的 `ZLibDecoder`
+   搬到了 `lib/core/archive/zip_archive.dart`，方案 1 担心的那笔 `pubspec.yaml` 影响面始终没有发生。）
 2. **把 `.docx` 当成「改了名的 JSON」。** 即沿用 `contents: String` 假装能存二进制。
    这条在评审里就该死：Base64 后的容器不能直接被 Word 打开，等于交付一个坏文件。
 3. **读侧一次做完：把 `notion_zip.dart` 泛化成通用归档读取器 + WordprocessingML 解析。**
    `notion_zip.dart` 现在带着 Notion 的策略（条目上限、路径校验、大小闸门）。把它从那个策略里剥出来
    是一次独立的重构，混进本片会让「写侧正确性」与「不可信输入的防护」两件事同时改；
    按 P1 的教训，前者可以自证（自己写的字节自己回读），后者不能。
+   （12-12 补充：被否决的是「一次做完」，不是泛化本身。泛化已单独落地在 `lib/core/archive/`，
+   而 WordprocessingML 仍然不解析——被推迟的那一半还欠着一个子集定义，见 §六。）
 4. **导入侧尽力解析（抽 `<w:t>` 拼成文本）。** 看起来能用，实际是静默改写：样式、列表、表格、
    链接全丢，而作者以为拿到了副本。**没有子集定义与损失清单就不许读**——这条是本片的红线。
 5. **给每篇文章单独报一条损失说明。** ADR 0008 报的是「这次转换的形状」，按类别汇总才读得完。

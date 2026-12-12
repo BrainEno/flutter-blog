@@ -1,6 +1,6 @@
 # 多来源、本地优先：程序评估与分期计划
 
-> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-06 @ 17806f3b
+> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-06 @ 1e555c27
 
 本页回答一个问题：**「把本 App 升级成支持 no-wave / Notion / 本地三种独立内容源的统一
 写作客户端」这件事，在当前代码里到底缺什么、什么已经在了、什么必须 owner 先决定**。
@@ -28,6 +28,7 @@
 | Notion 作为运行时内容源 | **装配已落地**（12-10，issue #458） | 读路径（源模型、客户端、令牌安全存储、属性映射、blocks→Markdown、只读仓储）在 12-09 落地；12-10 补上装配：目标由「来源 + 身份」组成（`ContentSourceTarget`）、多来源注册表与活动目标、`notion` 作用域（`lib/di/notion_scope.dart`）、令牌校验与 data source 设置页（`lib/features/user/presentation/pages/notion_source_page.dart`）、换源服务与启动恢复。**还没有**：Notion 写入、OAuth 授权流程、真实工作区实测 |
 | Notion OAuth / token 存储 | **存储已有，授权流程没有** | `NotionCredentialStore` 用 `flutter_secure_storage`（key `notion_token_v1`）；OAuth 授权流程需要 owner 提供 integration 的 client id 与 redirect URI，仍不存在 |
 | DOCX 导出 / 导入 | **写侧已落地，读侧按内容拒绝**（12-06，ADR 0015） | `domain/local_docx_package.dart` 手写 OPC 容器、`domain/local_docx_document.dart` 做 Markdown→WordprocessingML 映射，**`pubspec.yaml` 未增依赖**（deflate 来自 `dart:io`）；四个导出形状 `backup`/`markdown`/`text`/`docx`，`LocalExportFile.contents` 因此是 `Uint8List`。导入选到 Word 文件时给的是「这是 Word 文件，还读不回来」（`looksLikeLocalDocx` 看内容不看扩展名）。**未在真实 Word/LibreOffice 里打开过**，见下面 §三 C.16 |
+| 读别人写的归档 | **已泛化出 Notion 语义**（12-12） | `lib/core/archive/zip_archive.dart` 是不可信归档的唯一读取入口（目录闭合、条目上限由调用方给、长度与 CRC-32 都要兑现、解压边解边截断），`lib/core/archive/zip_format.dart` 是被写侧与读侧共用的一份格式数字；`notion_zip.dart` 只剩 Notion 自己的选择（哪些扩展名算内容、`__MACOSX`、分片包嵌套深度、页数与字节预算、错误词表）。**这不是 `.docx` 的读支持**，只是它的前提 |
 | 跨源迁移/发布（Local→no-wave 等） | 不存在 | 发布队列只做「本地草稿 → 当前 no-wave 后端」，且带幂等键（`docs/publish-queue.md`） |
 | 同步冲突（远端也改了） | 半成立，且形状可复用 | 服务端修订号已被建模成不透明值：`ArticleRevision`（`Blog.authoringRevision`）+ 写前校验；「冲突」目前只到「拒绝写并提示」，没有合并 |
 
@@ -389,8 +390,10 @@
 - *损失清单*：三类按**类别**汇总（`mediaDropped` 不取图、`formatFlattened` 无对应结构、
   `metadataDropped` 目录/标签），在写盘与分享之前显示给作者，沿用 ADR 0008 的 `ConversionNote` 形状。
 - *读*：**明确拒绝**，理由按内容判定（`looksLikeLocalDocx`）而不是按扩展名，界面说「这是 Word
-  文件，还读不回来」。下一片才做 WordprocessingML 解析——先把 `notion_zip.dart` 的归档策略从
-  Notion 语义里泛化出来，再谈「支持子集」；**没有子集定义就不许解析**（静默改写比拒绝更坏）。
+  文件，还读不回来」。那一半的前提已经落地（12-12）：归档策略已从 `notion_zip.dart` 泛化成
+  `lib/core/archive/`，写侧与读侧共用同一份格式数字，`looksLikeLocalDocx` 也因此改成先读中央目录、
+  读不动才退回开头 8 KiB 的粗判。**下一片仍然不是解析**：没有 WordprocessingML 的子集定义就不许解析
+  （静默改写比拒绝更坏），而子集定义要等 §三 C.16 的真实样本。
 - *仍未验证*：真实 Word/LibreOffice 的排版保真（§三 C.16）。
 
 ## 五、明确不做 / 不在本程序里
@@ -412,4 +415,4 @@
 | 目标 Database 的属性名与类型清单 + 一篇样本页面的 blocks JSON（脱敏） | property 映射与转换器固定样本 | 旧评估 §7 Q4，至今未答 |
 | 形态决定（§三 B 的 8–12 五条） | 决定 P0-3、P2、P3 的形状 | P0-1/P0-2/P0-4 与 P0-3 的代码半边已按「最保守」读法落地；B.9 只剩「要不要一个 `local` 产物」这一问；P2 仍等 8–12 全定，P3 只有不碰后端的那半边（Notion → 本机库的 `Copy`）落地，服务端半边仍等 B.11 |
 | DOCX 3–5 份真实样本（Word / LibreOffice / Google Docs 各打开与导出一遍） | P4 | 写侧的子集已按 ADR 0015 定下，但没有样本就**无法判断它是否与真实的读端对齐**；读侧的解析子集同样要靠这些样本来定，否则只是自说自话 |
-| 真实部署与设备 | §三 C 全部 | 与 #365、#369 剩下的格子同源 |
+| 一份**真实** Notion 导出 ZIP（带图片与分片包的那种） | P4 的归档读取半边 | 12-12 泛化后的读取器只用两类东西验证过：本仓库的 fixture，与 11 个第三方真实包（pandoc 生成的 `.docx`、python-docx 的模板、一个用不可寻址输出写出的 data-descriptor 包）；**没有跑过真实 Notion 导出**。两处行为变化要靠它确认：条目 CRC-32 现在会被校验（旧读取器完全不看），以及一个读不了的条目不再否决整包 |

@@ -111,6 +111,16 @@ abstract final class AppLimits {
   /// given - it is not a size cap on anything that is kept.
   static const int localLibrarySniffBytes = 8 * 1024;
 
+  /// The most directory records the app will walk in a container it was handed,
+  /// when it walks one only to find out what kind of file it is. Listing records
+  /// costs a fraction of a millisecond at this size and the walk stops at the end
+  /// of the file either way, so this is not a defence against a large export - it
+  /// is the one number that keeps a hostile directory from being walked forever.
+  /// A source that reads *content* out of an archive sets its own tolerance
+  /// instead: [notionZipMaxEntries] is Notion's, tuned to what a busy workspace
+  /// export really contains.
+  static const int zipMaxEntries = 2000;
+
   // --- Display ------------------------------------------------------------
 
   /// Characters (code points) of body text a list row shows under a title

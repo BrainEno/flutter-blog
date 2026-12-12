@@ -7,7 +7,8 @@
     "lib/core/utils",
     "lib/core/config",
     "lib/core/content_source",
-    "lib/core/common/identity"
+    "lib/core/common/identity",
+    "lib/core/archive"
   ],
   "group_order": [
     "按压与反馈",
@@ -1140,7 +1141,7 @@
       "file": "lib/features/local_library/domain/local_docx_package.dart",
       "group": "格式化与工具",
       "kind": "helper",
-      "usage": "把若干 part 装进一个 ZIP 容器（本地头 + 中央目录 + EOCD + CRC-32），`[Content_Types].xml` 排第一。它不知道 Word 是什么；不可信归档的读取不走这里，那是 `notion_zip.dart` 的位置。",
+      "usage": "把若干 part 装进一个 ZIP 容器（本地头 + 中央目录 + EOCD + CRC-32），`[Content_Types].xml` 排第一。它不知道 Word 是什么；不可信归档的读取不走这里，那是 `ZipArchive` 的位置，而两边的数字都取自 `zip_format.dart` 这一份。",
       "keywords": ["zip", "opc", "package container", "crc32", "容器", "打包"],
       "related": []
     },
@@ -1150,9 +1151,29 @@
       "file": "lib/features/local_library/domain/local_docx_package.dart",
       "group": "格式化与工具",
       "kind": "helper",
-      "usage": "按内容（ZIP 签名 + 包内 part 名）判断字节是不是 Word 文档，不看文件名。导入侧用它给出「这是 Word 文件，还读不回来」，而不是让二进制去撞文本解码器。",
+      "usage": "按内容判断字节是不是 Word 文档，不看文件名：目录读得动就照中央目录点名「word/document.xml」与「[Content_Types].xml」这两个 part，读不动（截断、ZIP64、分片）才退回开头 `localLibrarySniffBytes` 字节的粗判。导入侧用它给出「这是 Word 文件，还读不回来」，而不是让二进制去撞文本解码器。",
       "keywords": ["sniff", "is docx", "word file", "识别文件", "拒绝导入"],
       "related": []
+    },
+    {
+      "capability": "不可信归档读取",
+      "symbol": "ZipArchive",
+      "file": "lib/core/archive/zip_archive.dart",
+      "group": "格式化与工具",
+      "kind": "helper",
+      "usage": "读陌生人写的 ZIP：目录必须在文件末尾闭合、ZIP64 与分片一律拒绝、条目上限由调用方给，内容要同时兑现条目声明的长度与 CRC-32，解压边解边按上限截断。哪个条目重要、名字是什么意思、总共能装多少内容都不在这里决定——Notion 导入与 OPC 包识别各有各的答案。不要再手写第二个归档解析器。",
+      "keywords": ["zip", "archive", "unzip", "inflate", "deflate", "zip bomb", "归档", "解压", "zip 炸弹"],
+      "related": ["ZipArchiveEntry", "ZipArchiveFormatException", "ZipArchiveProblem"]
+    },
+    {
+      "capability": "ZIP 格式常量与校验",
+      "symbol": "ZipFields",
+      "file": "lib/core/archive/zip_format.dart",
+      "group": "格式化与工具",
+      "kind": "contract",
+      "usage": "记录签名、字段偏移、通用位与压缩方法，加一个 `zipCrc32`。写侧（`local_docx_package.dart`）与读侧（`zip_archive.dart`）共用同一份数字：同一个包的偏移在两处说法不同就是坏文件，不是两种策略。这些不进 `AppLimits`——改这里只会产出一个谁也都打不开的包。",
+      "keywords": ["zip signature", "local header", "central directory", "eocd", "crc32", "归档字段", "校验和"],
+      "related": ["zipCrc32"]
     }
   ],
   "exemptions": [

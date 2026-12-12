@@ -211,14 +211,16 @@ cubit 各写了一套账号切换守卫。这些都不是不知道约定，而�
 
 | 能力 | 入口符号 | 文件 | 用法 |
 | --- | --- | --- | --- |
-| OPC 包写入 | `buildLocalDocxPackage` | `lib/features/local_library/domain/local_docx_package.dart` | 把若干 part 装进一个 ZIP 容器（本地头 + 中央目录 + EOCD + CRC-32），`[Content_Types].xml` 排第一。它不知道 Word 是什么；不可信归档的读取不走这里，那是 `notion_zip.dart` 的位置。 |
+| OPC 包写入 | `buildLocalDocxPackage` | `lib/features/local_library/domain/local_docx_package.dart` | 把若干 part 装进一个 ZIP 容器（本地头 + 中央目录 + EOCD + CRC-32），`[Content_Types].xml` 排第一。它不知道 Word 是什么；不可信归档的读取不走这里，那是 `ZipArchive` 的位置，而两边的数字都取自 `zip_format.dart` 这一份。 |
+| ZIP 格式常量与校验 | `ZipFields` | `lib/core/archive/zip_format.dart` | 记录签名、字段偏移、通用位与压缩方法，加一个 `zipCrc32`。写侧（`local_docx_package.dart`）与读侧（`zip_archive.dart`）共用同一份数字：同一个包的偏移在两处说法不同就是坏文件，不是两种策略。这些不进 `AppLimits`——改这里只会产出一个谁也都打不开的包。（同文件另有公开名 `zipCrc32`） |
+| 不可信归档读取 | `ZipArchive` | `lib/core/archive/zip_archive.dart` | 读陌生人写的 ZIP：目录必须在文件末尾闭合、ZIP64 与分片一律拒绝、条目上限由调用方给，内容要同时兑现条目声明的长度与 CRC-32，解压边解边按上限截断。哪个条目重要、名字是什么意思、总共能装多少内容都不在这里决定——Notion 导入与 OPC 包识别各有各的答案。不要再手写第二个归档解析器。（同文件另有公开名 `ZipArchiveEntry`、`ZipArchiveFormatException`、`ZipArchiveProblem`） |
 | 图片选择 | `pickImage` | `lib/core/utils/pick_image.dart` | 从相册选图；失败抛 `PickImageException`，成功给出 `PickedImage`。（同文件另有公开名 `PickImageException`、`PickedImage`） |
 | 头像地址 | `resolveAvatarUrl` | `lib/core/utils/avatar_url.dart` | 把服务端给的相对或绝对头像地址解析成可显示的 URL；不猜 API origin。 |
 | 搜索防抖 | `SearchDebounce` | `lib/core/utils/search_debounce.dart` | 输入框的防抖；`dispose()` 里释放。 |
 | 日期与数字格式 | `formatDate` | `lib/core/utils/format_date.dart` | 按 locale 输出日期；不要自己拼。同文件还有相对时间、百分比和数字的写法。（同文件另有公开名 `formatDateline`、`formatNumber`、`formatPercent`、`formatRecent`、`formatWeekdayShort`） |
 | 本机库导出为 Word | `buildLocalLibraryDocx` | `lib/features/local_library/domain/local_docx_document.dart` | 整库一个 `.docx`：用渲染时同一套 Markdown 语法映射成 WordprocessingML，返回字节与损失清单（`mediaDropped` / `formatFlattened` / `metadataDropped`）。只写不读（ADR 0015）；样式都在 `styles.xml` 里定义，别处不要自己拼 OOXML。 |
 | 稳定哈希 | `stableHash32` | `lib/core/utils/stable_hash.dart` | 跨次运行一致的 32 位哈希；缓存键、去重都用它，别用 `Object.hash`。 |
-| 认出 Word 文件 | `looksLikeLocalDocx` | `lib/features/local_library/domain/local_docx_package.dart` | 按内容（ZIP 签名 + 包内 part 名）判断字节是不是 Word 文档，不看文件名。导入侧用它给出「这是 Word 文件，还读不回来」，而不是让二进制去撞文本解码器。 |
+| 认出 Word 文件 | `looksLikeLocalDocx` | `lib/features/local_library/domain/local_docx_package.dart` | 按内容判断字节是不是 Word 文档，不看文件名：目录读得动就照中央目录点名「word/document.xml」与「[Content_Types].xml」这两个 part，读不动（截断、ZIP64、分片）才退回开头 `localLibrarySniffBytes` 字节的粗判。导入侧用它给出「这是 Word 文件，还读不回来」，而不是让二进制去撞文本解码器。 |
 | 预计阅读时长 | `calculateReadingTime` | `lib/core/utils/calculate_reading_time.dart` | 由正文算出预计阅读时长；不要在页面里另算一套字数/速度。 |
 
 ### 链接与分享
