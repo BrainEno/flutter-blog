@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io' show ZLibCodec;
 import 'dart:typed_data';
 
+import 'package:belog/core/archive/zip_archive.dart';
+import 'package:belog/core/archive/zip_format.dart';
 import 'package:belog/core/config/app_limits.dart';
 
 /// Writing an Open Packaging Convention (OPC) container: what a `.docx` is.
@@ -11,15 +13,14 @@ import 'package:belog/core/config/app_limits.dart';
 /// *write* that container and nothing about documents, so the Word-specific
 /// mapping lives in `local_docx_document.dart` beside it.
 ///
-/// Why hand-rolled rather than a package: the tree already speaks ZIP twice over
-/// - `notion_zip.dart` reads one, and `package:archive` sits in the lock file as
-/// `image`'s dependency. Neither is used here because **writing** a container
-/// whose entries are all known before the first byte is written is a hundred
-/// lines with no untrusted input in sight, while declaring `package:archive`
-/// would make it the app's dependency for a job `dart:io` already covers (raw
-/// deflate is in the standard library). And `notion_zip.dart` exists precisely
-/// because a ZIP a stranger wrote cannot be trusted - which is the other half of
-/// this format, and the half this file does not do.
+/// Why hand-rolled rather than a package: **writing** a container whose entries are
+/// all known before the first byte is written is a hundred lines with no untrusted
+/// input in sight, and declaring `package:archive` would make it the app's
+/// dependency for a job `dart:io` already covers - raw deflate is in the standard
+/// library. Reading a ZIP a stranger wrote is the other half of this format, needs a
+/// different kind of care, and lives in `core/archive/`; the names of the parts are
+/// read from there, which is why this file writes `ZipFields` and `zipCrc32` from
+/// that module rather than keeping its own copy of the numbers.
 /// See `docs/adr/0015-writing-a-word-document-and-refusing-to-read-it.md`.
 ///
 /// What the writer guarantees, in the order a consumer notices it:
@@ -55,7 +56,7 @@ Uint8List buildLocalDocxPackage(
     final entry = _Packed.entry(part);
     // Where this entry's data starts is decided here, in one pass, before any
     // byte exists: the central directory has to carry the same number.
-    final headerAndName = _ZipField.localHeaderLength + entry.nameBytes.length;
+    final headerAndName = ZipFields.localHeaderLength + entry.nameBytes.length;
     entries.add(entry.atOffset(cursor));
     cursor += headerAndName + entry.packed.length;
   }
@@ -65,9 +66,9 @@ Uint8List buildLocalDocxPackage(
   for (var i = 0; i < entries.length; i++) {
     final entry = entries[i];
     final name = entry.nameBytes;
-    sink.add(_u32(_ZipField.localHeaderSignature));
-    sink.add(_u16(_ZipField.version));
-    sink.add(_u16(_ZipField.utf8NameFlag));
+    sink.add(_u32(ZipFields.localHeaderSignature));
+    sink.add(_u16(ZipFields.version));
+    sink.add(_u16(ZipFields.utf8NameFlag));
     sink.add(_u16(entry.method));
     sink.add(_u16(_dosTime(modified)));
     sink.add(_u16(_dosDate(modified)));
@@ -82,10 +83,10 @@ Uint8List buildLocalDocxPackage(
     sink.add(name);
     sink.add(entry.packed);
 
-    directory.add(_u32(_ZipField.centralEntrySignature));
-    directory.add(_u16(_ZipField.version));
-    directory.add(_u16(_ZipField.versionMadeBy));
-    directory.add(_u16(_ZipField.utf8NameFlag));
+    directory.add(_u32(ZipFields.centralEntrySignature));
+    directory.add(_u16(ZipFields.version));
+    directory.add(_u16(ZipFields.versionMadeBy));
+    directory.add(_u16(ZipFields.utf8NameFlag));
     directory.add(_u16(entry.method));
     directory.add(_u16(_dosTime(modified)));
     directory.add(_u16(_dosDate(modified)));
@@ -97,7 +98,7 @@ Uint8List buildLocalDocxPackage(
     directory.add(_u16(0)); // file comment length
     directory.add(_u16(0)); // disk number start
     directory.add(_u16(0)); // internal attributes
-    directory.add(_u32(_ZipField.archiveAttribute)); // external attributes
+    directory.add(_u32(ZipFields.archiveAttribute)); // external attributes
     directory.add(_u32(entry.offset));
     directory.add(name);
   }
@@ -106,7 +107,7 @@ Uint8List buildLocalDocxPackage(
   final directoryStart = sink.length;
   sink.add(directoryBytes);
 
-  sink.add(_u32(_ZipField.endOfDirectorySignature));
+  sink.add(_u32(ZipFields.endOfDirectorySignature));
   sink.add(_u16(0)); // this disk
   sink.add(_u16(0)); // disk the directory starts on
   sink.add(_u16(entries.length));
@@ -120,16 +121,40 @@ Uint8List buildLocalDocxPackage(
 /// Whether these bytes are a Word document, judged by what the file holds rather
 /// than by the name the author gave it.
 ///
-/// Deliberately shallow: the ZIP signature, then the name of the part a Word
-/// document always has. That is enough to answer "this is a Word file, and this
-/// build cannot read one" instead of handing the bytes to a text decoder - which
-/// is the failure this exists to prevent. It claims nothing about the package
-/// being valid, because nothing here unpacks it: an unreadable archive that
-/// merely mentions those bytes in its first kilobytes gets the same sentence,
-/// and the sentence stays true.
-bool looksLikeLocalDocx(List<int> bytes) {
+/// The question is a name question - a `.docx` is an archive with a part called
+/// `word/document.xml` - so the central directory is asked first, by way of the
+/// shared reader. Walking it costs nothing here: the entries are listed, never
+/// inflated.
+///
+/// The directory is not always there to read, and a `.docx` that arrived cut short
+/// or in a dialect this reader refuses is still a Word document as far as the author
+/// is concerned. So the answer falls back to the shallow rule - the ZIP signature,
+/// then the name of a part a Word document always has in the bytes within reach -
+/// which is a guess rather than a fact, and deliberately the last resort: answering
+/// "this is a Word file, and this build cannot read one" is the failure this exists
+/// to prevent, and the sentence stays true either way.
+bool looksLikeLocalDocx(Uint8List bytes) {
   if (bytes.length < 4) return false;
-  if (_le32(bytes) != _ZipField.localHeaderSignature) return false;
+  if (_le32(bytes) != ZipFields.localHeaderSignature) return false;
+  try {
+    final archive = ZipArchive.parse(
+      bytes,
+      maxEntries: AppLimits.zipMaxEntries,
+    );
+    return archive.entries.any((entry) {
+      // Some writers prefix every path with `./`, which names the same part.
+      final path = entry.name.startsWith('./')
+          ? entry.name.substring(2)
+          : entry.name;
+      return path == _documentPartName || path == _contentTypesName;
+    });
+  } on ZipArchiveFormatException {
+    return _mentionsWordParts(bytes);
+  }
+}
+
+/// The shallow rule, for a container whose directory cannot be read.
+bool _mentionsWordParts(Uint8List bytes) {
   final window = bytes.take(AppLimits.localLibrarySniffBytes);
   final printable = StringBuffer();
   for (final byte in window) {
@@ -138,39 +163,6 @@ bool looksLikeLocalDocx(List<int> bytes) {
   }
   final text = printable.toString();
   return text.contains(_documentPartName) || text.contains(_contentTypesName);
-}
-
-/// The numbers the ZIP format itself fixes.
-///
-/// These are not configuration: the writer has to agree with what every reader
-/// expects, so changing one produces a corrupt package rather than a different
-/// policy. That is why they live here instead of in `AppLimits`, which is where
-/// the client's own page sizes and caps belong (`localLibrarySniffBytes` below is
-/// such a choice, and sits there).
-abstract final class _ZipField {
-  /// Both records carry the format version this layout was written for: 20 means
-  /// "the fields used here are the original ones".
-  static const int version = 20;
-
-  /// The directory's "written by" version. It is the same number, kept apart
-  /// because the two fields answer different questions.
-  static const int versionMadeBy = version;
-
-  /// General-purpose bit 11: the entry names that follow are UTF-8.
-  static const int utf8NameFlag = 0x0800;
-
-  /// The only attribute set here: "this is a file", with no permissions to say.
-  static const int archiveAttribute = 0x20;
-
-  static const int methodStored = 0;
-  static const int methodDeflated = 8;
-
-  /// A local header is this long because nothing here writes an extra field.
-  static const int localHeaderLength = 30;
-
-  static const int localHeaderSignature = 0x04034b50;
-  static const int centralEntrySignature = 0x02014b50;
-  static const int endOfDirectorySignature = 0x06054b50;
 }
 
 /// The part every Word document has, and the name a `.docx` is recognized by.
@@ -199,8 +191,8 @@ class _Packed {
       nameBytes: Uint8List.fromList(utf8.encode(part.name)),
       raw: raw,
       packed: stored ? raw : Uint8List.fromList(deflated),
-      method: stored ? _ZipField.methodStored : _ZipField.methodDeflated,
-      crc: _crc32(raw),
+      method: stored ? ZipFields.methodStored : ZipFields.methodDeflated,
+      crc: zipCrc32(raw),
       offset: 0,
     );
   }
@@ -277,27 +269,4 @@ int _dosDate(DateTime instant) {
   return (year << 9) | (local.month << 5) | local.day;
 }
 
-/// CRC-32 as ISO 3309 and the ZIP specification define it.
-///
-/// This is an arrived-intact check, not a signature: it says the bytes are the
-/// ones that were written, and nothing about who wrote them.
-int _crc32(Uint8List bytes) {
-  final table = _crcTable;
-  var crc = 0xffffffff;
-  for (final byte in bytes) {
-    crc = table[(crc ^ byte) & 0xff] ^ (crc >> 8);
-  }
-  return crc ^ 0xffffffff;
-}
-
-final List<int> _crcTable = () {
-  final table = List<int>.filled(256, 0);
-  for (var i = 0; i < 256; i++) {
-    var c = i;
-    for (var bit = 0; bit < 8; bit++) {
-      c = (c & 1) == 1 ? (0xedb88320 ^ (c >> 1)) : (c >> 1);
-    }
-    table[i] = c;
-  }
-  return table;
-}();
+/// The part every Word document has, and the name a `.docx` is recognized by.

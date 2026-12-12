@@ -93,6 +93,8 @@ python3 tool/module_index.py verify
 
 | 文件 | 公开名 | 能力 | 类型 |
 | --- | --- | --- | --- |
+| `lib/core/archive/zip_archive.dart` | `ZipArchive`、`ZipArchiveEntry`、`ZipArchiveFormatException`、`ZipArchiveProblem` | 不可信归档读取 | helper |
+| `lib/core/archive/zip_format.dart` | `ZipFields`、`zipCrc32` | ZIP 格式常量与校验 | contract |
 | `lib/core/common/cubits/account_scoped_count_cubit.dart` | `AccountScopedCountCubit` | 账号级计数角标 | contract |
 | `lib/core/common/identity/device_identity.dart` | `AccountChangeListener`、`DeviceIdentity` | 账号变化端口；设备身份 | contract |
 | `lib/core/common/widgets/language_menu_button.dart` | `LanguageMenuButton`、`languageLabel` | 语言菜单按钮 | widget |

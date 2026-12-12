@@ -2,12 +2,15 @@ import 'dart:convert';
 import 'dart:io' show ZLibCodec;
 import 'dart:typed_data';
 
+import 'package:belog/core/config/app_limits.dart';
 import 'package:belog/features/local_library/domain/local_article.dart';
 import 'package:belog/features/local_library/domain/local_article_codec.dart';
 import 'package:belog/features/local_library/domain/local_article_export.dart';
 import 'package:belog/features/local_library/domain/local_docx_document.dart';
 import 'package:belog/features/local_library/domain/local_docx_package.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/zip_builder.dart';
 
 /// Writing the Local library as a Word document (ADR 0015).
 ///
@@ -20,8 +23,10 @@ import 'package:flutter_test/flutter_test.dart';
 ///
 /// The reader below understands only what the writer emits (stored and deflated
 /// entries, no ZIP64, no data descriptors). That is deliberate: it is a test's
-/// mirror of one known producer, not a second general-purpose archive reader in
-/// the tree, which is what `notion_zip.dart` exists to avoid.
+/// mirror of one known producer, kept independent so that a wrong `zipCrc32` in
+/// `core/archive/zip_format.dart` cannot pass by agreeing with itself. The app's
+/// own untrusted-archive reader is `core/archive/zip_archive.dart`, and this file
+/// does not consult it.
 void main() {
   final t0 = DateTime.utc(2026, 6, 20, 9, 30);
 
@@ -709,6 +714,62 @@ void main() {
         isFalse,
       );
     });
+
+    test('a part named past the sniff window is still recognized', () {
+      // The prefix rule could only see the first `localLibrarySniffBytes`; a real
+      // package with a photo first keeps its part names in the directory, at the
+      // end of the file. Reading the directory is what makes the answer complete
+      // rather than a matter of where the bytes happen to sit.
+      final package = buildZip([
+        ZipEntry(
+          'word/media/photo.png',
+          List.filled(20000, 0x41),
+          deflate: false,
+        ),
+        ZipEntry.text('[Content_Types].xml', '<Types/>'),
+        ZipEntry.text('word/document.xml', '<w:document/>'),
+      ]);
+      expect(package.length, greaterThan(AppLimits.localLibrarySniffBytes));
+      expect(looksLikeLocalDocx(Uint8List.fromList(package)), isTrue);
+    });
+
+    test('an archive that only mentions the part name is not a Word file', () {
+      // An article that quotes the name in its own text used to be enough: the old
+      // rule looked for those bytes anywhere in the window, printable or not.
+      final backup = buildZip([
+        ZipEntry.text(
+          'backup.json',
+          '{"body":"see word/document.xml and [Content_Types].xml for details"}',
+          deflate: false,
+        ),
+      ]);
+      expect(looksLikeLocalDocx(Uint8List.fromList(backup)), isFalse);
+    });
+
+    test('a part written as ./word/document.xml is the same part', () {
+      // A path prefix is notation, not a different package: the comparison is
+      // against the name the format resolves to, not the bytes a writer chose.
+      final package = buildZip([
+        ZipEntry.text('./[Content_Types].xml', '<Types/>'),
+        ZipEntry.text('./word/document.xml', '<w:document/>'),
+      ]);
+
+      expect(looksLikeLocalDocx(Uint8List.fromList(package)), isTrue);
+    });
+
+    test(
+      'a package cut short before its directory still gets the coarse answer',
+      () {
+        // No end record means no directory to consult, and the honest thing to say
+        // about the front of a real package is still "this is a Word file, and this
+        // build cannot read it" - not "that is not a backup".
+        final docx = buildLocalLibraryDocx([article()], now: t0).bytes;
+        final cut = Uint8List.fromList(
+          Uint8List.sublistView(docx, 0, docx.length - 60),
+        );
+        expect(looksLikeLocalDocx(cut), isTrue);
+      },
+    );
   });
 }
 

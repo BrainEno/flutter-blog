@@ -81,8 +81,9 @@ switch 保持穷尽，所以哪天真读 `markdown`，编译器会逼着补文�
 - **DOCX 写得出来，读不回来。** 这是 [ADR 0015](adr/0015-writing-a-word-document-and-refusing-to-read-it.md)
   的分期，不是缺口：写侧只需要把**已知的**字节装进一个 OPC 包（`domain/local_docx_package.dart` 手写，
   `dart:io` 的 `ZLibCodec(raw: true)` 出 deflate，`pubspec.yaml` 一个依赖都没加）；
-  读侧要面对的是别人写的包与 WordprocessingML，那需要先把 `notion_zip.dart` 里 Notion 那一套
-  归档策略泛化出来。**没有定义清楚「支持的子集」之前不许解析**：尽力抽 `<w:t>` 拼成文本看起来能用，
+  读侧要面对的是别人写的包与 WordprocessingML，而那需要先有一个不属于任何来源的归档读取器——
+  12-12 已把它从 `notion_zip.dart` 的 Notion 语义里泛化到 `lib/core/archive/`（`ZipArchive` 读，
+  `ZipFields`/`zipCrc32` 是被写侧共用的一份格式数字）。**没有定义清楚「支持的子集」之前不许解析**：尽力抽 `<w:t>` 拼成文本看起来能用，
   实际是静默改写样式、列表、表格与链接，而作者以为拿到了副本。
   导出侧因此先把子集写死在映射里，并让三类损失通过 `ConversionNote` 自己说出口。
 - **没有多文件分享。** 12 篇也是 1 个文件。多文件分享是对「平台上每个接收方都会取全部附件」的承诺，
@@ -134,12 +135,14 @@ switch 保持穷尽，所以哪天真读 `markdown`，编译器会逼着补文�
   `LocalArticleFormatException`，异常带着 `issue`——`notABackup`、`editedOrTruncated`、
   `newerVersion`、`unknownAlgorithm`、`malformed`、`tooLarge`、`wordDocument` 各有一句界面话，因为它们的
   **处置**不同（换一个文件 / 重新导出一次 / 升级应用）。`wordDocument` 那句是这一节唯一由
-  **内容**触发的拒绝：`looksLikeLocalDocx(bytes)` 看的是 ZIP 签名与包里的 part 名，不是文件名——
+  **内容**触发的拒绝：`looksLikeLocalDocx(bytes)` 看的是包里的 part 名（目录读得动就照中央目录点，
+  读不动才退回开头字节的粗判），不是文件名——
   应用现在自己能写出 `.docx`，作者拿刚导出的文件去喂导入是最先会发生的误用，而改扩展名拦不住它。
   非文本的字节 `utf8.decode` 失败也归到 `notABackup`，不再抛成界面读不懂的异常。
-  嗅探只读文件开头 `AppLimits.localLibrarySniffBytes`（8 KiB）——这个数字是**看多少别人的文件**
-  的策略，所以进 `AppLimits`；而 ZIP 里那些字段值（版本号、压缩方法、头长度）是格式的硬性规定，
-  写在与格式同处的一节里，进 `AppLimits` 反而会把「客户端可调」这件假话说出口。它们各自的
+  嗅探在目录读不动时只看文件开头 `AppLimits.localLibrarySniffBytes`（8 KiB）——这个数字是**看多少
+  别人的文件**的策略，所以进 `AppLimits`；而 ZIP 里那些字段值（版本号、压缩方法、头长度）是格式的
+  硬性规定，写在 `lib/core/archive/zip_format.dart` 里由写侧与读侧共用，进 `AppLimits` 反而会把
+  「客户端可调」这件假话说出口。它们各自的
   **处置**不同（换一个文件 / 重新导出一次 / 升级应用）。文案侧由
   `local_import_copy_test.dart` 要求「每个理由一句、且句句不同」，不许挤成一句。
 - **决定**（`buildLocalArticleImportPlan` + `showLocalLibraryImportSheet`）在写之前把三类数量报出来：
