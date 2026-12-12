@@ -1,6 +1,6 @@
 # 公共模块索引（可检索清单）
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-09 @ d85f68ba
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ 42cf6a30
 
 「这个仓库里已经有什么」以前只有一份手写的表，在
 [架构与约定](architecture.md#公共模块索引) 里。它写对了，但没有挡住它要挡的重复实现：
@@ -170,6 +170,8 @@ python3 tool/module_index.py verify
 | `lib/features/blog/presentation/bloc/taxonomy_articles/taxonomy_paging.dart` | `TaxonomyPaging` | 分类轴分页状态 | contract |
 | `lib/features/local_library/domain/article_provenance_store.dart` | `ArticleProvenanceStore` | 溯源存储端口 | contract |
 | `lib/features/local_library/domain/local_article_copy.dart` | `LocalArticleCopier` | 抄进本机库 | contract |
+| `lib/features/local_library/domain/local_docx_document.dart` | `buildLocalLibraryDocx` | 本机库导出为 Word | helper |
+| `lib/features/local_library/domain/local_docx_package.dart` | `buildLocalDocxPackage`、`looksLikeLocalDocx` | OPC 包写入；认出 Word 文件 | helper |
 | `lib/router/route_paths.dart` | `RoutePaths` | 路由路径 | config |
 
 <!-- module-index:catalogue:end -->

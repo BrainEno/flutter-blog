@@ -1,5 +1,9 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:belog/features/local_library/domain/local_article.dart';
 import 'package:belog/features/local_library/domain/local_article_codec.dart';
+import 'package:belog/features/local_library/domain/local_docx_document.dart';
 
 /// The file shapes the Local library can write out.
 ///
@@ -18,6 +22,12 @@ enum LocalLibraryExportFormat {
   /// One plain-text file: title and body per article. Lossy by construction,
   /// and the loss is reported rather than hidden (see [LocalExportFile.notes]).
   text,
+
+  /// One Word document: the whole library as an OPC package. The only format
+  /// whose file is not text, which is why [LocalExportFile.contents] is bytes.
+  /// Writing it is real OOXML; reading one back is not offered yet - the
+  /// codec sniffs a `.docx` and says so (ADR 0015).
+  docx,
 }
 
 /// The file an export produced: its name, its contents, and what the
@@ -33,7 +43,14 @@ class LocalExportFile {
   });
 
   final String fileName;
-  final String contents;
+
+  /// The file's bytes. Three of the four formats are text and are written from
+  /// [text]; DOCX is a ZIP of XML parts, so the container has to be able to hold
+  /// something an author cannot read in a text editor.
+  final Uint8List contents;
+
+  /// [contents] read back as text, for the three text formats.
+  String get text => utf8.decode(contents);
 
   /// What the file does not hold, one entry per distinct loss. Empty for a
   /// lossless write.
@@ -76,12 +93,14 @@ String localExportExtension(LocalLibraryExportFormat format) =>
       LocalLibraryExportFormat.backup => 'json',
       LocalLibraryExportFormat.markdown => 'md',
       LocalLibraryExportFormat.text => 'txt',
+      LocalLibraryExportFormat.docx => 'docx',
     };
 
 /// The content type a share target is told about, from the file name.
 String localExportMimeType(String fileName) {
   if (fileName.endsWith('.json')) return 'application/json';
   if (fileName.endsWith('.md')) return 'text/markdown';
+  if (fileName.endsWith('.docx')) return kLocalDocxContentType;
   return 'text/plain';
 }
 
@@ -95,12 +114,23 @@ LocalExportFile buildLocalLibraryExport({
   required DateTime now,
 }) {
   final stamp = localExportStamp(now);
-  final name =
-      '$localExportFilePrefix${format.name}-$stamp.${localExportExtension(format)}';
+  final suffix = localExportExtension(format);
+  final name = '$localExportFilePrefix${format.name}-$stamp.$suffix';
   if (format == LocalLibraryExportFormat.backup) {
     return LocalExportFile(
       fileName: name,
-      contents: LocalArticleCodec.encodeBackup(articles, now),
+      contents: _bytes(LocalArticleCodec.encodeBackup(articles, now)),
+    );
+  }
+
+  if (format == LocalLibraryExportFormat.docx) {
+    // The one format whose bytes are not text: an OPC package of XML parts,
+    // written with the same Markdown grammar the app renders with.
+    final docx = buildLocalLibraryDocx(articles, now: now);
+    return LocalExportFile(
+      fileName: name,
+      contents: docx.bytes,
+      notes: docx.notes,
     );
   }
 
@@ -109,10 +139,12 @@ LocalExportFile buildLocalLibraryExport({
     // has, so no field is dropped and there is nothing to report.
     return LocalExportFile(
       fileName: name,
-      contents: [
-        for (final article in articles)
-          LocalArticleCodec.encodeMarkdown(article),
-      ].join('\n\n'),
+      contents: _bytes(
+        [
+          for (final article in articles)
+            LocalArticleCodec.encodeMarkdown(article),
+        ].join('\n\n'),
+      ),
     );
   }
 
@@ -134,7 +166,10 @@ LocalExportFile buildLocalLibraryExport({
   }
   return LocalExportFile(
     fileName: name,
-    contents: [for (final result in encoded) result.value].join('\n\n'),
+    contents: _bytes([for (final result in encoded) result.value].join('\n\n')),
     notes: notes,
   );
 }
+
+/// Text as the bytes a file is written from.
+Uint8List _bytes(String text) => Uint8List.fromList(utf8.encode(text));

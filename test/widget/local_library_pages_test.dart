@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/common/entities/user.dart';
 import 'package:belog/core/config/app_durations.dart';
@@ -463,9 +466,9 @@ void main() {
         ),
       ),
     );
-    exporter.file = const LocalExportFile(
+    exporter.file = LocalExportFile(
       fileName: 'belog-local-text-20261130-070502.txt',
-      contents: 'x',
+      contents: Uint8List.fromList(utf8.encode('x')),
       notes: [ConversionNote(ConversionNoteCode.metadataDropped, 'detail')],
     );
     await _pumpLocalApp(tester, localRouter());

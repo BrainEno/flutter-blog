@@ -70,7 +70,7 @@ void main() {
         now: _now,
       );
 
-      final decoded = LocalArticleCodec.decodeBackup(file.contents);
+      final decoded = LocalArticleCodec.decodeBackup(file.text);
       expect(
         decoded.articles,
         articles,
@@ -80,7 +80,7 @@ void main() {
       // 规范化形式，这里只要不是 verified，就说明两边开始算不一样的东西了。
       expect(decoded.checksumState, LocalArticleBackupChecksum.verified);
       expect(
-        jsonDecode(file.contents),
+        jsonDecode(file.text),
         isA<Map<String, Object?>>()
             .having(
               (m) => m['format'],
@@ -137,12 +137,12 @@ void main() {
         now: _now,
       );
 
-      expect(file.contents, contains('title: "离线写的稿子"'));
-      expect(file.contents, contains('正文一段。'));
-      expect(file.contents, contains('tags: ["随笔"]'));
-      expect(file.contents, contains('folder: "essays"'));
+      expect(file.text, contains('title: "离线写的稿子"'));
+      expect(file.text, contains('正文一段。'));
+      expect(file.text, contains('tags: ["随笔"]'));
+      expect(file.text, contains('folder: "essays"'));
       // The first article has no tags, so it must not grow an empty list.
-      expect(file.contents.split('tags:'), hasLength(2));
+      expect(file.text.split('tags:'), hasLength(2));
       expect(file.notes, isEmpty, reason: 'Markdown 不丢字段，就没有该报的损失');
     });
 
@@ -165,7 +165,7 @@ void main() {
         ConversionNoteCode.metadataDropped,
         ConversionNoteCode.formatFlattened,
       ], reason: '两篇都丢了标签，是一件事的两例，不是两个问题');
-      expect(file.contents, startsWith('离线写的稿子\n\n正文一段。'));
+      expect(file.text, startsWith('离线写的稿子\n\n正文一段。'));
     });
 
     test('the mime type follows the extension', () {
@@ -220,7 +220,7 @@ void main() {
       expect(written.existsSync(), isTrue);
       expect(
         written.readAsStringSync(),
-        file.contents,
+        file.text,
         reason: '交给面板的必须就是它建出来的那份内容，不能是第二次编码',
       );
       expect(
@@ -330,6 +330,7 @@ void main() {
         'belog-local-backup-20261130-070502.json',
         'belog-local-markdown-20261130-070502.md',
         'belog-local-text-20261130-070502.txt',
+        'belog-local-docx-20261130-070502.docx',
       ]) {
         expect(
           LocalLibraryExporter.isExportFileName(name),
@@ -343,8 +344,10 @@ void main() {
         'belog-export-20261130-070502.json',
         // Our prefix, an unknown format: not ours to delete.
         'belog-local-notes-20261130-070502.md',
-        // Right prefix, wrong shape.
+        // Right prefix, wrong shape: a name and an extension that this feature
+        // never pairs together were not written here.
         'belog-local-backup-20261130-070502.docx',
+        'belog-local-docx-20261130-070502.json',
         'notes.md',
       ]) {
         expect(

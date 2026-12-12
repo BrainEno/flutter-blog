@@ -1,6 +1,6 @@
 # 多来源、本地优先：程序评估与分期计划
 
-> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-11 @ 39b510d6
+> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-06 @ 17806f3b
 
 本页回答一个问题：**「把本 App 升级成支持 no-wave / Notion / 本地三种独立内容源的统一
 写作客户端」这件事，在当前代码里到底缺什么、什么已经在了、什么必须 owner 先决定**。
@@ -27,7 +27,7 @@
 | 「内容源」这个概念 | **地基已有**（12-01），**第二个远端源的读路径已落地**（12-09），**能力位开始真的在读**（12-11） | `lib/core/content_source/`：`ContentSourceId`（稳定 wire name）、`ContentSourceCapabilities`、`ContentSource.namespace`，以及由组合根派生的 `ContentSourceRegistry`（ADR 0009）。12-11 起能力位不再是摆设：路由按能力注册（不支持的路径注册成「这个源没有这一页」而不是 404）、viewer 按文章所属源的能力决定**要不要建** like/comment 的 provider、Profile 与底栏按能力隐藏条目、阅读标记跟着活动源走。仍**不完整**：能力位只覆盖共享入口点，源自己的入口点还没有自己的位 |
 | Notion 作为运行时内容源 | **装配已落地**（12-10，issue #458） | 读路径（源模型、客户端、令牌安全存储、属性映射、blocks→Markdown、只读仓储）在 12-09 落地；12-10 补上装配：目标由「来源 + 身份」组成（`ContentSourceTarget`）、多来源注册表与活动目标、`notion` 作用域（`lib/di/notion_scope.dart`）、令牌校验与 data source 设置页（`lib/features/user/presentation/pages/notion_source_page.dart`）、换源服务与启动恢复。**还没有**：Notion 写入、OAuth 授权流程、真实工作区实测 |
 | Notion OAuth / token 存储 | **存储已有，授权流程没有** | `NotionCredentialStore` 用 `flutter_secure_storage`（key `notion_token_v1`）；OAuth 授权流程需要 owner 提供 integration 的 client id 与 redirect URI，仍不存在 |
-| DOCX 导入/导出 | 不存在 | 全仓库无 docx 读写代码，也无相关依赖；导出走 JSON/Markdown/TXT，见 `docs/local-library-export.md` |
+| DOCX 导出 / 导入 | **写侧已落地，读侧按内容拒绝**（12-06，ADR 0015） | `domain/local_docx_package.dart` 手写 OPC 容器、`domain/local_docx_document.dart` 做 Markdown→WordprocessingML 映射，**`pubspec.yaml` 未增依赖**（deflate 来自 `dart:io`）；四个导出形状 `backup`/`markdown`/`text`/`docx`，`LocalExportFile.contents` 因此是 `Uint8List`。导入选到 Word 文件时给的是「这是 Word 文件，还读不回来」（`looksLikeLocalDocx` 看内容不看扩展名）。**未在真实 Word/LibreOffice 里打开过**，见下面 §三 C.16 |
 | 跨源迁移/发布（Local→no-wave 等） | 不存在 | 发布队列只做「本地草稿 → 当前 no-wave 后端」，且带幂等键（`docs/publish-queue.md`） |
 | 同步冲突（远端也改了） | 半成立，且形状可复用 | 服务端修订号已被建模成不透明值：`ArticleRevision`（`Blog.authoringRevision`）+ 写前校验；「冲突」目前只到「拒绝写并提示」，没有合并 |
 
@@ -123,7 +123,11 @@
     `Notion-owner-id`）。**我不会伪造任何真实调用成功的记录**。
 14. 「动态读取 Database Schema / 字段映射」要对着真实库才能验收集（旧评估 §7 Q4 至今未答）。
 15. Notion 图片签名 URL 1 小时过期、180 req/min 限流的真实表现。
-16. DOCX 的排版保真：只能对样本文件比对，样本需要 owner 提供（且要决定支持到哪个子集）。
+16. DOCX 的排版保真：只能对样本文件比对，样本需要 owner 提供。写侧的**支持子集已定**
+    （ADR 0015 的映射清单：标题/列表/引用/代码/表格/链接/分隔线，其余按损失上报），但「在真实
+    Word 与 LibreOffice 里打开长什么样」在仓库内无从判定——没有桌面 Word，也没有样本，
+    这一格仍是 **未验证**；`test/unit/local_library/local_docx_test.dart` 只证明容器与 XML
+    自洽（自己写的字节自己回读），不证明与 Microsoft 的实现对齐。读侧同理，见 P4。
 17. 真机、TalkBack/VoiceOver、系统最大字号（#365）。
 
 ## 四、分期（每格都能单独合并、单独验收）
@@ -372,8 +376,22 @@
 > **读者的编辑**与**来源的新文本**之间——答案是拒绝覆盖，不是重试（ADR 0005 的最小冲突形状）。
 > 服务端半边仍按 §三 B.11 关着；`Publish`（副本发回后端）与 `Sync` 都还没开。
 
-**P4 DOCX（1 个 PR，需先定支持子集）**：导入用真实解析而不是改扩展名，导出走
-OOXML 最小结构；**内容损失必须列成清单给用户看**，解析不了的结构明确拒绝。
+**P4 DOCX：写侧已落地（2026-12-06），读侧没有** — ADR 0015。这一片按「能自证的那一半先做」切开：
+
+- *写*：整库一个 `.docx`。`domain/local_docx_package.dart` 手写 OPC 容器（本地头 + 中央目录 +
+  EOCD + CRC-32，deflate 来自 `dart:io`，`pubspec.yaml` 未增依赖），
+  `domain/local_docx_document.dart` 用**渲染时同一套 Markdown 语法**映射到 WordprocessingML，
+  样式在 `styles.xml` 里逐个定义（未定义的 `w:pStyle` 在非 Word 阅读器里会掉回正文形状）；
+  `LocalExportFile.contents` 从 `String` 改为 `Uint8List`，落盘 `writeAsBytes`。
+  映射按 Word 的方式而不是「看起来像」的方式写：九级编号各有各的记号（`%1.`…`%9.`，
+  项目符号走 Word 自己的三级循环并写明字体），表头行加粗且带 `<w:tblHeader/>`，
+  `|:---:|` 的列对齐落成该格段落的 `<w:jc>` —— 细节见 `docs/local-library-export.md`。
+- *损失清单*：三类按**类别**汇总（`mediaDropped` 不取图、`formatFlattened` 无对应结构、
+  `metadataDropped` 目录/标签），在写盘与分享之前显示给作者，沿用 ADR 0008 的 `ConversionNote` 形状。
+- *读*：**明确拒绝**，理由按内容判定（`looksLikeLocalDocx`）而不是按扩展名，界面说「这是 Word
+  文件，还读不回来」。下一片才做 WordprocessingML 解析——先把 `notion_zip.dart` 的归档策略从
+  Notion 语义里泛化出来，再谈「支持子集」；**没有子集定义就不许解析**（静默改写比拒绝更坏）。
+- *仍未验证*：真实 Word/LibreOffice 的排版保真（§三 C.16）。
 
 ## 五、明确不做 / 不在本程序里
 
@@ -393,5 +411,5 @@ OOXML 最小结构；**内容损失必须列成清单给用户看**，解析不�
 | Notion integration 的 OAuth client id + redirect URI（**不要给 secret 明文**，走你自己的密钥管理） | P2 授权链路 | 需要能配进 CI 的 secret 或本地 `--dart-define` 之外的运行时输入 |
 | 目标 Database 的属性名与类型清单 + 一篇样本页面的 blocks JSON（脱敏） | property 映射与转换器固定样本 | 旧评估 §7 Q4，至今未答 |
 | 形态决定（§三 B 的 8–12 五条） | 决定 P0-3、P2、P3 的形状 | P0-1/P0-2/P0-4 与 P0-3 的代码半边已按「最保守」读法落地；B.9 只剩「要不要一个 `local` 产物」这一问；P2 仍等 8–12 全定，P3 只有不碰后端的那半边（Notion → 本机库的 `Copy`）落地，服务端半边仍等 B.11 |
-| DOCX 支持子集与 3–5 份真实样本 | P4 | 没有样本就只能实现 OOXML 的一个自说自话子集 |
+| DOCX 3–5 份真实样本（Word / LibreOffice / Google Docs 各打开与导出一遍） | P4 | 写侧的子集已按 ADR 0015 定下，但没有样本就**无法判断它是否与真实的读端对齐**；读侧的解析子集同样要靠这些样本来定，否则只是自说自话 |
 | 真实部署与设备 | §三 C 全部 | 与 #365、#369 剩下的格子同源 |

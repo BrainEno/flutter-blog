@@ -1123,6 +1123,36 @@
       "usage": "账号变了时被告知的端口；只带身份，不带授权结论。",
       "keywords": ["listener", "account change", "端口", "账号", "监听"],
       "related": []
+    },
+    {
+      "capability": "本机库导出为 Word",
+      "symbol": "buildLocalLibraryDocx",
+      "file": "lib/features/local_library/domain/local_docx_document.dart",
+      "group": "格式化与工具",
+      "kind": "helper",
+      "usage": "整库一个 `.docx`：用渲染时同一套 Markdown 语法映射成 WordprocessingML，返回字节与损失清单（`mediaDropped` / `formatFlattened` / `metadataDropped`）。只写不读（ADR 0015）；样式都在 `styles.xml` 里定义，别处不要自己拼 OOXML。",
+      "keywords": ["docx", "word", "ooxml", "office word", "导出", "本机库", "损失"],
+      "related": []
+    },
+    {
+      "capability": "OPC 包写入",
+      "symbol": "buildLocalDocxPackage",
+      "file": "lib/features/local_library/domain/local_docx_package.dart",
+      "group": "格式化与工具",
+      "kind": "helper",
+      "usage": "把若干 part 装进一个 ZIP 容器（本地头 + 中央目录 + EOCD + CRC-32），`[Content_Types].xml` 排第一。它不知道 Word 是什么；不可信归档的读取不走这里，那是 `notion_zip.dart` 的位置。",
+      "keywords": ["zip", "opc", "package container", "crc32", "容器", "打包"],
+      "related": []
+    },
+    {
+      "capability": "认出 Word 文件",
+      "symbol": "looksLikeLocalDocx",
+      "file": "lib/features/local_library/domain/local_docx_package.dart",
+      "group": "格式化与工具",
+      "kind": "helper",
+      "usage": "按内容（ZIP 签名 + 包内 part 名）判断字节是不是 Word 文档，不看文件名。导入侧用它给出「这是 Word 文件，还读不回来」，而不是让二进制去撞文本解码器。",
+      "keywords": ["sniff", "is docx", "word file", "识别文件", "拒绝导入"],
+      "related": []
     }
   ],
   "exemptions": [

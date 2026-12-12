@@ -25,6 +25,7 @@ String localLibraryImportIssue(
     l10n.localImportIssueUnknownAlgorithm,
   LocalArticleFormatIssue.malformed => l10n.localImportIssueMalformed,
   LocalArticleFormatIssue.tooLarge => l10n.localImportIssueTooLarge,
+  LocalArticleFormatIssue.wordDocument => l10n.localImportIssueWord,
 };
 
 /// Asks the author to confirm what a backup file would do, and answers whether

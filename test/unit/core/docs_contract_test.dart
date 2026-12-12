@@ -42,6 +42,22 @@ final RegExp _checklistCitations = RegExp(
 /// the list has to be edited when a document changes, which is the point: a
 /// new unresolvable reference has to be explained, not tolerated.
 const _externalReferences = <String, List<String>>{
+  // Part names inside the Word package ADR 0015 describes. No such file exists
+  // in this repository - they are what the exporter writes into the archive.
+  'docs/adr/0015-writing-a-word-document-and-refusing-to-read-it.md': [
+    'numbering.xml',
+    'word/document.xml',
+  ],
+  // The same parts, named in the user-facing export document as well: the
+  // section about Markdown→Word mapping has to say which part carries the list
+  // definitions, and no file of that name exists in this repository.
+  // (`styles.xml` is deliberately not listed - the Android resources really do
+  // have one, so the scan resolves it on its own.)
+  'docs/local-library-export.md': [
+    'numbering.xml',
+    'word/document.xml',
+    'word/numbering.xml',
+  ],
   // Paths inside the `drift` package's own source.
   'docs/adr/0006-version-stamp-in-transaction-and-real-concurrent-openers.md': [
     'drift/lib/src/runtime/executor/helpers/engines.dart',

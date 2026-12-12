@@ -1,6 +1,6 @@
 # 本机文章库的导出与导入
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-04 @ 2678b10
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ 17806f3b
 
 「本机文章库」（`lib/features/local_library/`）是**只属于这台设备**的写作区：不登录也能用，
 内容不进 no-wave 后端，也不参与任何同步。本页讲它的**导出**（把整库写成一个文件、交给系统
@@ -19,9 +19,39 @@
   | `backup` | `belog-local-backup-<YYYYMMDD>-<HHMMSS>.json` | `LocalArticleCodec.encodeBackup` 的全部字段（含 `revision`、时间戳、目录），外面套 `format`/`version: 2`/`exportedAt`/`checksum` | 能，列表页那个 `file_download` 就是它：`decodeBackup` 是它的逆 |
   | `markdown` | `belog-local-markdown-….md` | 每篇一段 `---` 头部（`title`/`summary`/`tags`/`folder`，空的省略）+ 正文 | 半能：`decodeMarkdown` 存在，但**没有导入入口**——导入只认 backup |
   | `text` | `belog-local-text-….txt` | 只有「标题 / 空行 / 正文」 | 半能，同上 |
+  | `docx` | `belog-local-docx-….docx` | 整库一个 Word 文档：每篇从 `Title` 段起，标题/列表/引用/代码/表格/链接映射到 `styles.xml` 里**已定义**的样式 | **不能**——写得出、读不回，选到这种文件时导入侧会明说（见「导入这一侧」） |
 - 名字里的时间是**本地**时间，因为它是作者在分享面板里认文件的依据。
 - 文件写在应用临时目录，落哪儿由分享面板决定；导出前会先删掉**自己**留下的旧文件
-  （前缀 + 三个格式名 + 三个扩展名都对上才算「自己的」，别的导出器的草稿一概不碰）。
+  （前缀 + 格式名 + 扩展名都对上才算「自己的」，清单从 `LocalLibraryExportFormat.values` 推出来，
+  所以加一个格式不会漏清理；别的导出器的草稿一概不碰）。
+- `docx` 是四个格式里唯一**不是文本**的：`LocalExportFile.contents` 因此是 `Uint8List`
+  （`backup`/`markdown`/`text` 读它时用 `.text`），落盘走 `writeAsBytes`。
+
+### 映射到 Word 时的三条硬规矩
+
+Markdown 的结构必须映射成 Word 里同形的结构，不能只是「看起来像」：
+
+- **列表的层级声明在 `numbering.xml` 的每一级上。** 有序列表九级的记号分别是 `%1.`…`%9.`，
+  无序列表按 `Symbol` 的实心圆、`Courier New` 的 `o`、`Wingdings` 的方框三级循环，
+  每级都声明 `<w:start w:val="1"/>`、自己的缩进与画这个记号所需的字体
+  （`w:ascii`/`w:hAnsi`/`w:cs`/`w:hint`），外层再声明 `<w:multiLevelType w:val="multilevel"/>`。
+  九级共用一个 `%1.` 等于没有层级——Word 不会替你区分嵌套。
+  有序套无序再套有序都不会打断编号；回到父层，编号从断处接着走。
+  两个图形记号写的是**私有区码位** `U+F0B7`/`U+F0A7`，不是看得见的 `•`/`▪`：
+  符号字体是按 `U+F000 + 字形码` 寻址的，Word 自己的编号模板与 pandoc 的 DOCX writer
+  写的都是这两个值，而 `U+2022` 要等阅读器自己去替换。
+- **表头行按表头写。** 认得出表头（`thead` 里的行，或整行都是 `th`）就把该行单元格加粗，
+  并在行上写 `<w:trPr><w:tblHeader/></w:trPr>`，让它在跨页时重复；正文行不加粗——
+  「表头只有一种视觉」是把作者的意图丢掉。某行少给一列不算丢失：按声明的网格补成空单元格，
+  与 Markdown 自己的渲染一致，因此**不**报 `ConversionNote`（报一次没有发生的损失同样是说谎）。
+- 以上每一条都只有**把包读回来**才看得出来，所以测试是把 zip 解开、读 `word/document.xml`
+  与 `word/numbering.xml` 的部件内容，按元素结构断言（含子元素顺序），不断言生成的字符串。
+
+`|:---:|` 这类**列对齐**也写进去了：解析器把对齐标在每个单元格上，映射成该格段落的
+`<w:jc w:val="center|right|left"/>`，没声明的列就不写——「居中对齐」与「什么都没说」
+是两件事。至于单元格里手写的 `<table>`/`<ul>`：本片用的语法集把行内 HTML 当**纯文本**
+（`InlineHtmlSyntax` 继承 `TextSyntax`），于是标签原样落进文档，与站内渲染看到的是同一件东西，
+不是导出额外造成的损失，所以不为它报 note。
 
 ## 丢了什么，写在哪儿
 
@@ -30,7 +60,9 @@
 的 note 按 code **去重后**汇总，库页把它们列在搜索框上方的 `NoWaveNotice` 里，而不是塞进会自己
 消失的 snackbar——那份说明描述的文件此刻可能还在分享。
 
-只有 `metadataDropped` 与 `formatFlattened` 有中文文案。`titleInferred` 与 `unknownKey` 是读
+`docx` 另外用 `mediaDropped` 报「正文指向的图片没有写入」——导出什么都不抓取，
+所以图片引用只能留在文件外面。现在有三条文案：`metadataDropped`、`formatFlattened`、
+`mediaDropped`。`titleInferred` 与 `unknownKey` 是读
 `markdown`/`text` 时才会产生的 note，而导入只读 backup——backup 的 codec 不产生任何 note，
 所以这两个仍然没有屏幕，`localLibraryExportNote()` 对它们照旧返回 `null`：目录里放一句没有
 屏幕能显示的文案，比少一句更糟（`test/unit/core/ui_copy_literals_test.dart` 的规矩是整个界面
@@ -46,8 +78,13 @@ switch 保持穷尽，所以哪天真读 `markdown`，编译器会逼着补文�
 - **导入不能挑篇。** 与导出对称：整库进、整库出，预览里给的是三类数量与会被替换的那几篇的
   标题，不是一排复选框。逐条挑选要的是另一套语义（挑中之后的顺序、只导入一半标签怎么办），
   那些还没有决定。
-- **没有 DOCX。** `pubspec.yaml` 里没有任何 docx 读写依赖，codec 文件注释也写了：WordprocessingML
-  是一个需要自己写出的 zip，把 `.md` 改名不是转换（ADR 0001 的 P2 判断）。
+- **DOCX 写得出来，读不回来。** 这是 [ADR 0015](adr/0015-writing-a-word-document-and-refusing-to-read-it.md)
+  的分期，不是缺口：写侧只需要把**已知的**字节装进一个 OPC 包（`domain/local_docx_package.dart` 手写，
+  `dart:io` 的 `ZLibCodec(raw: true)` 出 deflate，`pubspec.yaml` 一个依赖都没加）；
+  读侧要面对的是别人写的包与 WordprocessingML，那需要先把 `notion_zip.dart` 里 Notion 那一套
+  归档策略泛化出来。**没有定义清楚「支持的子集」之前不许解析**：尽力抽 `<w:t>` 拼成文本看起来能用，
+  实际是静默改写样式、列表、表格与链接，而作者以为拿到了副本。
+  导出侧因此先把子集写死在映射里，并让三类损失通过 `ConversionNote` 自己说出口。
 - **没有多文件分享。** 12 篇也是 1 个文件。多文件分享是对「平台上每个接收方都会取全部附件」的承诺，
   而它的失败方式是安静地只拿第一篇。
 - **按钮不排队。** 导出进行中那个图标禁用而不是允许第二次点击：同秒的两个文件名相同，会互相覆盖。
@@ -95,9 +132,16 @@ switch 保持穷尽，所以哪天真读 `markdown`，编译器会逼着补文�
 - **读**（`LocalArticleImporter`）只负责「把作者选中的那个文件变成一份
   `LocalArticleBackup`」：取消就是 `null`（不报失败、也不报成功），拒绝就是
   `LocalArticleFormatException`，异常带着 `issue`——`notABackup`、`editedOrTruncated`、
-  `newerVersion`、`unknownAlgorithm`、`malformed`、`tooLarge` 六个各有一句界面话，因为它们的
+  `newerVersion`、`unknownAlgorithm`、`malformed`、`tooLarge`、`wordDocument` 各有一句界面话，因为它们的
+  **处置**不同（换一个文件 / 重新导出一次 / 升级应用）。`wordDocument` 那句是这一节唯一由
+  **内容**触发的拒绝：`looksLikeLocalDocx(bytes)` 看的是 ZIP 签名与包里的 part 名，不是文件名——
+  应用现在自己能写出 `.docx`，作者拿刚导出的文件去喂导入是最先会发生的误用，而改扩展名拦不住它。
+  非文本的字节 `utf8.decode` 失败也归到 `notABackup`，不再抛成界面读不懂的异常。
+  嗅探只读文件开头 `AppLimits.localLibrarySniffBytes`（8 KiB）——这个数字是**看多少别人的文件**
+  的策略，所以进 `AppLimits`；而 ZIP 里那些字段值（版本号、压缩方法、头长度）是格式的硬性规定，
+  写在与格式同处的一节里，进 `AppLimits` 反而会把「客户端可调」这件假话说出口。它们各自的
   **处置**不同（换一个文件 / 重新导出一次 / 升级应用）。文案侧由
-  `local_import_copy_test.dart` 要求「六个理由六句话」，不许挤成一句。
+  `local_import_copy_test.dart` 要求「每个理由一句、且句句不同」，不许挤成一句。
 - **决定**（`buildLocalArticleImportPlan` + `showLocalLibraryImportSheet`）在写之前把三类数量报出来：
   新增几篇、替换几篇、几篇已经一样。`writesAnything` 为假时**不弹确认框**——两个按钮都做同一件事的
   框是噪声；空备份走另一句「这份备份里没有文章」。
@@ -120,6 +164,11 @@ switch 保持穷尽，所以哪天真读 `markdown`，编译器会逼着补文�
 导入是同一形状的另一半：端口 `LocalArticleImporter`（`domain/local_article_import.dart`，与计划、
 预览、落库同一个文件），实现 `data/local_library_import.dart` 的 `LocalLibraryImporter`，三个缝是
 `pick`、`size`、`read`——把「读多大」「读什么」分开，才可能在没有磁盘的测试里递一个 33 MiB 的文件。
+`docx` 的两个文件都在 domain 层：`local_docx_package.dart` 只管 OPC 容器（它不知道 Word），
+`local_docx_document.dart` 只管 Markdown→WordprocessingML 的映射（它不知道字节怎么排）。
+这条缝让「包写错了」与「内容映射错了」是两类能分开修的故障；容器那一半的正确性由
+`test/unit/local_library/local_docx_test.dart` 里的测试侧读取器逐条回读 CRC 与字段来钉。
+
 widget 测试用 `test/support/recording_local_importer.dart`：它只假充选择器，codec、计划、仓储与
 SQLite 都是真的——否则「页面把导入做对了」这种断言可以靠伪造计划蒙过去。两个端口都由
 `sourceModules` 里 `local` 那一行注册，因此两种启动形状同时有它们（见 ADR 0009 的补记）。

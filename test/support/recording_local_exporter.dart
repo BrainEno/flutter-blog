@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:belog/features/local_library/domain/local_article.dart';
 import 'package:belog/features/local_library/domain/local_article_export.dart';
 
@@ -36,9 +39,9 @@ class RecordingLocalArticleExporter implements LocalArticleExporter {
     final error = failure;
     if (error != null) throw error;
     return file ??
-        const LocalExportFile(
+        LocalExportFile(
           fileName: 'belog-local-backup-20261130-070502.json',
-          contents: '{}',
+          contents: Uint8List.fromList(utf8.encode('{}')),
         );
   }
 }
