@@ -115,7 +115,7 @@ class _NotionSourcePageState extends State<NotionSourcePage> {
   ///
   /// The blank boxes are compared against this: it is the difference between "the
   /// reader cleared this" and "nobody ever typed here".
-  Map<String, String> _savedColumns = const <String>{};
+  Map<String, String> _savedColumns = const <String, String>{};
 
   /// Whether a token is filed in the secure storage.
   ///
