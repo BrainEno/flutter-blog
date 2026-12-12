@@ -1,6 +1,6 @@
 # 本机文章库的导出与导入
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ 1e555c27
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ ee140301
 
 「本机文章库」（`lib/features/local_library/`）是**只属于这台设备**的写作区：不登录也能用，
 内容不进 no-wave 后端，也不参与任何同步。本页讲它的**导出**（把整库写成一个文件、交给系统
@@ -52,6 +52,37 @@ Markdown 的结构必须映射成 Word 里同形的结构，不能只是「看�
 是两件事。至于单元格里手写的 `<table>`/`<ul>`：本片用的语法集把行内 HTML 当**纯文本**
 （`InlineHtmlSyntax` 继承 `TextSyntax`），于是标签原样落进文档，与站内渲染看到的是同一件东西，
 不是导出额外造成的损失，所以不为它报 note。
+
+## 容器要自己说得通
+
+一个 `.docx` 同时是两样东西，而这两样会各自坏掉，所以需要两道各自独立的守卫。
+
+**第一道：它得是一个合法的 ZIP。** 由 `test/unit/local_library/local_docx_test.dart` 管，
+那里用一个只认这一位生产者（stored + raw deflate，无 ZIP64、无 data descriptor）的回读器逐条
+校验 CRC 与字段——刻意不调 `lib/core/archive/` 那个生产读取器，否则 `zipCrc32` 写错也能靠自己
+圆过去。
+
+**第二道：里面的部件要能互相找到。** 一个 ZIP 可以完美无缺而 Word 仍报「内容有问题」，因为原因
+藏在部件之间：某个部件没有任何内容类型指向它，文档正文里的 `r:id` 在旁边的 `.rels` 里没人声明，
+或者根关系压根没指向一个文档。这一道此前**没有守卫**——下一个加部件的人（最可能的场景是图片：
+`.rels` + `[Content_Types].xml` 两处都要改）可以写出一个打不开的文件而 CI 全绿。
+现在有了：`test/support/opc_contract.dart` 是那段结构判定，`test/unit/local_library/local_docx_opc_test.dart`
+先用它审本应用写出的每一种形状（单篇、含表格/列表/链接的富文本、八篇多链接），再逐条喂给它
+故意写坏的包，证明每条规则真的会响（一个不会抱怨的审计等于一个没有审计）。
+
+规则是 ECMA-376 Part 2 里真正承重的那几条，且**对着别人的包核过**：一个 Word 自己存下的包
+（17 个部件，包里的部件 docProps/app.xml 自称 Microsoft Macintosh Word）与 14 个 pandoc 写出的包
+全部判定为干净。这一步不是走过场——它当场逮到镜像
+自己两处过严：
+
+- Word 在 `word/_rels/document.xml.rels` 里写 `../customXml/item1.xml`。`Target` 是**相对该部件
+  所在目录**的，所以 `..` 要先弹出 `word/` 这一步；只从目标里划掉 `..` 的回判器会把真包说成坏的。
+- `TargetMode="External"` 的 `Target` 可以是相对路径（`[下一篇](next.docx)` 就是这个形状）：
+  「包外」不等于「绝对 URI」。原来的判定要求它有 scheme，会误报本应用自己的导出。
+  现在只报真正矛盾的那种：标了 External，指的名字却是包里的一个部件。
+
+**仍然没验的**：这两道都只证明包**自洽**，不证明它在桌面 Word / LibreOffice 里排版如预期
+（§三 C.16，本仓库没有那些环境）。自洽是必要条件，不是充分条件，这一格照旧写未验证。
 
 ## 丢了什么，写在哪儿
 
