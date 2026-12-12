@@ -439,7 +439,7 @@ void main() {
       // Column names are not a credential, and the vault is not a place to put
       // things that will be read on every launch.
       verifyNever(
-        storage.write(
+        () => storage.write(
           key: any(named: 'key'),
           value: any(named: 'value'),
         ),

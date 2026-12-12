@@ -65,7 +65,10 @@ void main() {
   }
 
   /// The repository the live scope answers with, so its mapper can be read.
-  NotionBlogRepository get workspaceRepository =>
+  ///
+  /// A function rather than a getter: these helpers live inside `main()`, and a
+  /// local getter is not a thing Dart allows.
+  NotionBlogRepository workspaceRepository() =>
       locator<BlogRepository>() as NotionBlogRepository;
 
   test('the scope holds the workspace source', () async {
@@ -122,14 +125,14 @@ void main() {
       // first list page, and the only place it can be attached is here.
       openWorkspace(properties: const NotionPropertyMap(date: 'Date'));
 
-      expect(workspaceRepository.mapper.properties.date, 'Date');
-      expect(workspaceRepository.mapper.properties.tags, 'Tags');
+      expect(workspaceRepository().mapper.properties.date, 'Date');
+      expect(workspaceRepository().mapper.properties.tags, 'Tags');
     });
 
     test('a scope opened without one reads by the template names', () {
       openWorkspace();
 
-      expect(workspaceRepository.mapper.properties.date, 'Published');
+      expect(workspaceRepository().mapper.properties.date, 'Published');
     });
 
     test('names the device was given come back from the store', () async {
