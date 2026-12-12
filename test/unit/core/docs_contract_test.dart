@@ -48,6 +48,16 @@ const _externalReferences = <String, List<String>>{
     'numbering.xml',
     'word/document.xml',
   ],
+  // The same parts, named in the user-facing export document as well: the
+  // section about Markdown→Word mapping has to say which part carries the list
+  // definitions, and no file of that name exists in this repository.
+  // (`styles.xml` is deliberately not listed - the Android resources really do
+  // have one, so the scan resolves it on its own.)
+  'docs/local-library-export.md': [
+    'numbering.xml',
+    'word/document.xml',
+    'word/numbering.xml',
+  ],
   // Paths inside the `drift` package's own source.
   'docs/adr/0006-version-stamp-in-transaction-and-real-concurrent-openers.md': [
     'drift/lib/src/runtime/executor/helpers/engines.dart',
