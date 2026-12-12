@@ -47,6 +47,10 @@ const _externalReferences = <String, List<String>>{
   'docs/adr/0015-writing-a-word-document-and-refusing-to-read-it.md': [
     'numbering.xml',
     'word/document.xml',
+    // The relationship part beside the document part, named in this ADR's addendum
+    // on the package's structural contract: it lives inside the archive the exporter
+    // writes, not in this repository.
+    'word/_rels/document.xml.rels',
   ],
   // The same parts, named in the user-facing export document as well: the
   // section about Markdown→Word mapping has to say which part carries the list
@@ -57,6 +61,12 @@ const _externalReferences = <String, List<String>>{
     'numbering.xml',
     'word/document.xml',
     'word/numbering.xml',
+    // Named in the container-contract section as the two shapes a real Word
+    // package uses: the relationship part sitting beside a part, and a target
+    // that walks up out of that part's folder. Both are inside the archive the
+    // exporter writes, not paths in this repository.
+    'word/_rels/document.xml.rels',
+    '../customXml/item1.xml',
   ],
   // Paths inside the `drift` package's own source.
   'docs/adr/0006-version-stamp-in-transaction-and-real-concurrent-openers.md': [

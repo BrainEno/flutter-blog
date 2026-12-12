@@ -1,6 +1,6 @@
 # 0015 写 Word 文档，但拒绝读它：导出侧自建 OPC 包，导入侧等下一片
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ 1e555c27
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ ee140301
 
 本决策：proposed ｜ 日期：2026-12-06 ｜ 相关：[0008 本机库导出：整库一个文件，损失必须由文件自己说出来](0008-local-library-export-shape-and-loss-reporting.md)、
 [0014 跨源复制：副本是本机的一篇普通文章](0014-copying-across-sources-into-the-device-library.md)、[本机库导出](../local-library-export.md)、
@@ -114,6 +114,17 @@ XML 当成可以信任的输入。
     本仓库无桌面 Word 环境，这条按 §五 标 **未验证**，不冒充做过；
   - 图片仍是引用（不取图）；导出包不能重新导入，直到下一片；
   - `LocalExportFile.contents` 类型变更波及所有导出形状与 2 个测试。
+- **补记（2026-12-06）：包的「结构契约」有了守卫。** 一个 `.docx` 会以两种互不相干的方式坏掉：
+  容器不是合法 ZIP（由 `test/unit/local_library/local_docx_test.dart` 那个独立回读器看着），
+  以及**部件之间互相找不到**——某个部件没有内容类型、正文里的 `r:id` 没人声明、根关系不指向文档。
+  后者原本无人看守：`[Content_Types].xml` 与 `word/_rels/document.xml.rels` 要同时改，而图片那一片
+  （本 ADR 否决的方案「现在取图」将来真要做的第一件事就是加部件）一定会漏掉其中一处，
+  产出一个打不开的文件与一个全绿的 CI。现在 `test/support/opc_contract.dart` 是那六条判定，
+  `test/unit/local_library/local_docx_opc_test.dart` 既审本应用写出的形状，也逐条喂进故意写坏的包
+  让每条规则响一次。规则是对着**别人的包**定的：一个 Word 自己存下的包（包内部件 docProps/app.xml 自称
+  Microsoft Macintosh Word）与 14 个 pandoc 包全部判定干净，
+  且其中两次误报（`..` 要能弹出部件所在目录；`TargetMode="External"` 的 Target 可以是相对路径）
+  被写成了断言留在测试里——这一片没有发现现有写出器的缺陷，它买的是下一个人不引入缺陷。
 - **对 ADR 0007/0008 的影响**：本机存储仍是真源；ADR 0008 的损失代码表新增 `mediaDropped`，
   形状不变（`ConversionNote(code, detail)`）。
 - **编号说明**：本片占 0015。Word 读侧（下一片）与图片代理各自另立编号，从 0016 起按到达顺序取；
