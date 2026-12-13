@@ -510,7 +510,14 @@ class _NotionSourcePageState extends State<NotionSourcePage> {
       readToken: () async => credentials?.readToken(),
     );
     try {
-      return await client.readPropertyTypes(dataSourceId: dataSourceId);
+      // One request describes the table, and this check only asks which kind
+      // each column is. The words a selecting column offers ride along in the
+      // same answer (`NotionPropertySchema.optionWords`): asking for them
+      // separately would be a second moment at which the table could change.
+      final schema = await client.readPropertyColumns(
+        dataSourceId: dataSourceId,
+      );
+      return schema.types;
     } finally {
       // A check runs on its own transport: it must not hold the workspace's
       // shared quota after the answer is on the screen.

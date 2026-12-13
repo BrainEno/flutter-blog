@@ -1,6 +1,6 @@
 # 多来源、本地优先：程序评估与分期计划
 
-> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-13 @ ffb2ea9d
+> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-13 @ 12a77ed8
 
 本页回答一个问题：**「把本 App 升级成支持 no-wave / Notion / 本地三种独立内容源的统一
 写作客户端」这件事，在当前代码里到底缺什么、什么已经在了、什么必须 owner 先决定**。
@@ -385,7 +385,7 @@
   界面那条规则要与这个拆分同构：**空白的输入框保留设备已保存的那个决定**——原本有名字而现在空白
   才是「关掉」，一直空着的是「从没配置」。否则读者只改日期，就会顺手把另外四个字段关成没有。
 - *设置页能核对表结构*（`notion_source_page.dart` 的 `checkColumns` 注入点）：读者按下
-  「核对」时，用**输入框里当前那一串**（不是已保存的那一份）去 `readPropertyTypes` 拿列名与类型，
+  「核对」时，用**输入框里当前那一串**（不是已保存的那一份）去 `readPropertyColumns` 拿列名、类型，以及选择列的选项，
   逐条说「找不到 X 这一列」或「X 是一列 checkbox，这个字段读不了它」。核对**不写任何东西**——
   问一个配置对不对，不该顺手把它变成生效的配置。标题列不给输入框，因为 Notion 自己标了哪一列
   是标题，而真实工作区的标题列叫 `Page`，靠标记而不是靠名字才读得到。
@@ -424,7 +424,7 @@
 哪些列写不进去**——不发请求、不要 token、不开能力位。
 
 - 落在领域（`domain/notion/notion_write_plan.dart`）：`planNotionArticleWrite` 吃 `NotionWriteContent`
-  ＋表的 schema（`readPropertyTypes` 给的 name→type）＋列的选项表，吐出一份 `NotionWritePlan`：
+  ＋表的 schema（`readPropertyColumns` 给的 name→type）＋列的选项表，吐出一份 `NotionWritePlan`：
   `targets` 是能写的槽，`blocked` 是不能写的槽**各带一个原因**。原因分红是因为办法分红：
   改列名治 `columnAbsent`，什么都治不了 `columnReadOnly`，`optionMissing` 要换的是**词**不是列。
 - **写侧比读侧窄，而且四处窄得各有理由**（`notionWritableTypesFor` 与 `notionPropertyTypesFor` 是两张表，
@@ -453,11 +453,80 @@
 - **仍然没做，而且刻意不做**：不新增任何 `NotionClient` 写方法、不开 `notionReadOnly` 之外的能力位、
   界面上没有一句"能不能写"——app 目前根本不写 Notion，先说"写回去会怎样"是把没走的路说得像走通了。
   正文（blocks）不在这份计划里，那是另一张映射表（`hydrateFromNotion` 的镜像，属于写入那片的第二半）。
-  `readPropertyTypes` 现在**丢掉了选项**，所以任何 select/status 写回在它之上都只能被拒绝而不是被承诺；
-  下一片要么让它带上选项，要么改读整份 schema——这道选择留在那一片，因为它是 API 契约的改动。
+  当时 `readPropertyTypes` **丢掉了选项**，所以任何 select/status 写回在它之上只能被拒绝、不能被承诺——
+  这一条由第六片改掉。
+
+**P2 的第六片已落地**（2026-12-13，一次请求把整本表说清：列的类型**与它自己的选项**）。
+第五片留的那个洞是诚实的、也是致命的：`optionMissing` 这道闸门在当时的 client 上**永远**只会拒绝，
+因为没人能把选项递进来——一个只能说不的闸门，与没有闸门，对写的人而言是同一件事。
+
+- `NotionClient.readPropertyTypes` → **`readPropertyColumns`**，回 `NotionPropertySchema`：
+  每列的 `type`，加上**该列如果被问到就给出过的选项**。名字跟着内容改，不是因为好看：
+  一个叫 `types` 的方法带回一份词表，就是下一处要有人去猜的 drift。
+- **不额外花一次请求**。Notion 把一种类型的设置放在与类型同名的键里
+  （`"Tags": {"type": "multi_select", "multi_select": {"options": [{"name": "诗歌"}, …]}}`），
+  所以「这一列是什么」与「这一列有哪些词」本来就是同一个回答的两半。分两次问，等于给表留出
+  一个可以在中间变身的机会。
+- **选项是按 payload 的形状读的，不是按类型名单**：client 不持有一份「哪些类型会 select」的清单。
+  那条清单会在 Notion 新增一个类型的那天变成过期意见，而它反对的正是它自己读到的东西。
+  领域里那份 `_selectingTypes`（写侧的闸门）问的是**另一个问题**：「这个槽的值能不能只用一个已有词承诺」。
+  两份清单各说各的事，这才是 ADR 0016 要的「同一件事只住一个地方」的另一半。
+- **`null` 与 `[]` 是两个事实**：`options == null` 是「回答里没带选项这一项」，`[]` 是「表说它一个词都不给」。
+  只有后者会出现在 `optionWords` 里（空的集合）；前者不进那张表，于是写侧照旧拒绝——
+  而不是把「没读过」读成「读到了空」。这是这片里唯一一处一眼看不出的设计。
+- 界面对这次改动**没有意见**：设置页的核对本来就只要 `schema.types`，注入点签名没动，
+  所以那三条 widget 测试说的是同一句话。改的是它底下那次请求带回了什么。
+- **真实形状第三次核对**（2026-12-13，只读 connector 读同一本 `01331af0-…`，这次拿到的是**原始 JSON**）：
+  `Tags` 的选项确实是 `其他／诗歌／小说`（带 id、color、description，顺序如此），`relation` 列的嵌套里
+  另有一个 `type: "single_property"`——所以列级类型不能被内层那个顶掉。测试就按这个形状钉住它。
+  **仍未验证**：这段 JSON 是 connector 读到的，不是本项目 client 的 HTTP 栈读到的；我们的解析器只跑过
+  fixture，而 connector 用的 Notion-Version 可能与 `kNotionApiVersion`（`2026-03-11`）不同。
+- **这片之后仍然没有写入**：不开能力位、不发请求。下一步是序列化（把 `NotionWritePlan` 变成 payload）
+  与 blocks 那张映射表；`optionWords` 现在有两个消费点（写侧闸门、以及一个能把「这本表只有这三个标签」
+  说给读者听的界面），界面上那一格还没做。
+
+**P2 的第七片已落地**（2026-12-13，写侧的序列化：一份计划 → 一个 `properties`）。
+这片只回答一件事——**计划允许的那些槽，Notion 的 JSON 长什么样**——仍然不发请求、不要 token。
+
+- 落在 `data/notion/notion_write_payload.dart`（`notionWriteProperties(plan:, content:)`）。
+  为什么不是 `NotionClient`：`check_core_dependencies` 把 `lib/core/` 放在 feature 之下，
+  client 不能引用领域类型；把序列化塞进去就得让 client 重新收一份「哪个槽是什么」的参数，
+  那条规则就搬了家。为什么不是领域：领域的产物是**决定**（能不能写、为什么不能），
+  而 payload 是**词汇**（`{"multi_select": [{"name": …}]}`）——它是 Notion 的话，不是 app 的话。
+- **payload 的键就是列的类型**：`{"Tags": {"multi_select": [...]}}`，而写侧类型表 admits 的每一个类型
+  本来就与它自己的键同名。所以 `NotionWriteTarget.type` 不是调用方要记住的细节，**它就是那个键**。
+  序列化器若改成按字段名硬编码，就等于把类型表抄了第二份——正是 ADR 0016 反对的那种 drift。
+- **计划没批准的槽，body 里不许出现**：默认映射下 `Published` 与 `Summary` 都被拒，
+  于是它们连键都没有。一个会绕过计划自己塞列的序列化器，等于告诉读者「那道闸门是装饰」。
+- **rich_text 按 Notion 的上限切，不截断**：一个 rich text 对象最多 2000 个 UTF-16 单位
+  （emoji 算 2 —— 与 Dart 的 `String.length` 同一种数法），超了就切第二项，
+  且**绝不把一对 surrogate 劈成两半**（半个字符不是字符，Notion 会整条退回）。
+  切分是无损的：数组本身就是文本，按顺序读回来一样。这个数字住在 `AppLimits.notionRichTextMaxUnits`
+  而不是这个文件里——#425 那条「服务器 enforced 的长度上限只有一个家」的守卫（`app_limits_guard_test.dart`）
+  正是这么抓我的：第一版把 `const int kNotionRichTextLimit = 2000;` 写在了 feature 里。
+- **标签按列自己的形状写**：`multi_select` → `[{"name": …}]`；`select` → `{"name": …}`
+  （只有恰好一个标签时才走得到，多选会被计划挡住）；`rich_text` → 逗号加空格连起来，
+  因为 `NotionArticleMapper._tagsOf` 读这一列时就是 `split(',')` 再 trim——**写回的形状必须能被同一个读者读回来**，
+  这条由测试直接钉住（见下）。
+- **日期写「哪一天」，不写「哪一刻」**：`{"date": {"start": "YYYY-MM-DD"}}`，取本地日历日——
+  因为 `Blog.updatedAt` 是一个顶替文章日期列的时间戳，写回一个时刻是给了表一份它从没提供过的精度；
+  而本地那一天，正是读者在屏幕上看到的那一天。
+- **一个会丢字的 body 宁可抛错**：计划给了标题列而内容没有标题 → `ArgumentError`（Notion 会安静地建一个
+  无名页，那比一次失败更糟）；计划批准了某槽而内容没有值 → 也抛错，因为这两者本该由同一个
+  `carries` 决定，走到这一步说明它们已经分家，安静地少写一列会把这件事藏起来。
+- **写形状与读形状是同一件事的两面——这条现在有一条测试证明**：把序列化器产出的 payload
+  补上 Notion 回答时才会加的 `type` 与 `plain_text`，喂给 `NotionArticleMapper().map(page:)`，
+  标题／标签／摘要／slug 原样读回，且 `propertyIssues` 为空（我们自己写的 body 不会是类型抱怨的来源）。
+  那个补形状的小工具是**fixture**，不是对 API 的断言——它镜像的是 2026-12-13 从真工作区读到的读形状。
+- **仍然没有写入**：`NotionClient` 一个写方法都没加，能力位仍是 `notionReadOnly`，界面上没有一处
+  暗示 app 会写。剩下的两步是**正文 blocks 的映射表**（`hydrateFromNotion` 的镜像）与
+  **真正发请求那一片**（它才需要写作用域、冲突处理与「改哪一列」的确认）。
+  还有一件小的没解决：**`create` 与 `update` 是不同的动词**——同一个 payload 在前者会创建无名页、
+  在后者只是不改；这片只写 properties，动词留给下一片决定。
 
 **P2 剩下的**：Notion 写入、OAuth 授权流程。DI 装配、切换目标泛化与设置页已随第一片
-落地。**表结构这一半已经两次用只读 connector 核对真实工作区**（列名与类型，不含内容：12-06 与 12-13）：
+落地。**表结构这一半已经三次用只读 connector 核对真实工作区**（12-06、12-13 两次是列名与类型，
+12-13 又一次拿到的是原始回答，含选择列的选项；三次都不含内容行）：
 正是那一次核对暴露了上面那个 checkbox。App 自己拿 token 跑一遍真工作区仍然**未验证**——
 没有可用凭据，界面那几格照旧写「未验证」。
 
