@@ -193,7 +193,9 @@ List<Map<String, dynamic>> notionRichTextItemsForRuns(
           'content': piece,
           if (hasLink) 'link': <String, dynamic>{'url': link},
         },
-        if (annotations != null) 'annotations': annotations,
+        // `?annotations` is a null-aware map element: the entry is absent when
+        // the value is null, which is exactly what "no marks" has to mean here.
+        'annotations': ?annotations,
       });
     }
   }
