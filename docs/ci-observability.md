@@ -354,9 +354,16 @@ Original cause: Unexpected response code: 618 jwt:expired
 
 现在的政策写在 `tool/ci/with_build_retry.sh` 里，所有 9 个原生构建步骤都经它执行：
 
-- **只认签名的失败**才重试（`jwt:expired` / `Unexpected response code: NNN` /
-  `CouldNotDownloadException` 一类）。编译错误、链接错误、权限、断言一律不匹配，
-  第一次就失败并按原样标注（`tool/ci/annotate_failure.sh` 逻辑不变）。
+- **只认签名的失败**才重试。签名写围绕 `CouldNotDownloadException` 那张**告示**（banner），
+  不是围绕某一种内因：`jwt:expired` / `Unexpected response code: NNN` /
+  `CouldNotDownloadException` / `downloads a pre-compiled SQLite library` /
+  `This failed ...(at|)tempted to download`。内因是网络当时做了什么——排队的重定向给 618，
+  没有域名解析的 runner 给 `SocketException: Failed host lookup: 'github.com'`，中间有代理给
+  `HandshakeException`——而这三者说的是同一件事：**同样的工作在好网络上会成功**。编译错误、
+  链接错误、权限、断言一律不匹配，第一次就失败并按原样标注（`tool/ci/annotate_failure.sh`
+  逻辑不变）。
+  2026-12-13 的 run 49069366355 就是旧清单漏掉的那一种：read-aloud 那一支 macOS 构建在下载 SQLite 时
+  拿不到 DNS，告示在、签名不在，于是它一次没试就红了。修的是清单，不是那个作业。
 - 上限默认 **2 次尝试**，可用 `BELOG_BUILD_ATTEMPTS` 覆盖；重试前 `sleep
   BELOG_BUILD_RETRY_DELAY`（默认 5 秒）。用完仍失败就报错并在日志里点名「先看
   GitHub Releases 是否可用」，而不是静悄悄变绿。
@@ -367,8 +374,9 @@ Original cause: Unexpected response code: 618 jwt:expired
   ci.yml 的步骤里，现在由 wrapper 承担，而 `tool/mobile/test_workflow_contract.py` 改为
   在被委派时**回头读 wrapper** 确认这件事仍然成立——它没有放松，只是换了地方钉。
 - 这是 `tool/ci/test_ci_scripts.sh` 里的 fixture 自测：transient→重试且第二次成功、
+  **下载在 DNS 那一步失败→同样重试**（fixture 用的就是 run 49069366355 的原文三行）、
   真实编译错误→只跑一次、成功→只跑一次、持续故障→两次后失败并给出说明、参数非法→
-  `Usage`/退出码校验。
+  `Usage`/退出码校验。签名清单每加一条就得有一条钉住它的 fixture，否则它只是一行愿望。
 
 2026-12-12 的 `pod install` 失败**没有**加进签名，因为它不是排队问题：那个 clone 本来
 就不该发生。`macos/Podfile` 是一个从未整合任何东西的模板残留（前文〈The CocoaPods integration that built nothing〉），删掉它之后

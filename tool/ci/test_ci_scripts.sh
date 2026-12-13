@@ -345,6 +345,26 @@ grep -Fxq 'built after a retry' "$tmp/retry.log"
 # The log holds only the attempt that mattered, so annotate_failure.sh cannot
 # point at a stale error line from the first try.
 ! grep -Fq 'jwt:expired' "$tmp/retry.log"
+# The same download failing one step earlier - at the name service, not at the
+# signed redirect - is the same accident and must earn the same retry. Run
+# 49069366355 red on exactly this: the banner was there, the signature was not.
+cat > "$tmp/build_dns.sh" <<'EOF'
+#!/usr/bin/env bash
+printf 'attempt\n' >> "$FAKE_CALLS"
+if (( $(grep -c attempt "$FAKE_CALLS") < 2 )); then
+  echo 'By default, this package downloads a pre-compiled SQLite library.' >&2
+  echo 'This failed (attepted to download https://github.com/simolus3/' >&2
+  echo "Original cause: SocketException: Failed host lookup: 'github.com'" >&2
+  exit 1
+fi
+echo 'built after a name-service retry'
+EOF
+chmod +x "$tmp/build_dns.sh"
+: > "$tmp/calls-dns"
+run_retry "$tmp/calls-dns" "$tmp/build_dns.sh" >/dev/null
+[[ "$(grep -c attempt "$tmp/calls-dns")" == 2 ]]
+grep -Fxq 'built after a name-service retry' "$tmp/retry.log"
+! grep -Fq 'Failed host lookup' "$tmp/retry.log"
 : > "$tmp/calls-real"
 expect_failure "Method not found: 'gone'" run_retry "$tmp/calls-real" "$tmp/build_real.sh"
 [[ "$(grep -c attempt "$tmp/calls-real")" == 1 ]]

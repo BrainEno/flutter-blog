@@ -44,10 +44,13 @@
   `sqlite3 >=3.6.0` 的原生库由 build hook（native assets）提供——也就是说这个 dev
   依赖同样影响移动端产物，验证它的不是只有 `flutter test`，还有 Android/iOS 作业。
   若在 CI 里看到 `Target build_hooks failed: Building native assets failed`，先去日志里找
-  `Unexpected response code: 618 jwt:expired`：build hook 是用 runner 的 GitHub 令牌去
-  `github.com/simolus3/sqlite3.dart/releases` 取预编译的 `libsqlite3.*.dylib/.so`，令牌在执行
-  中途过期就会这样失败。看到它是**重跑**，不是改版本或加超时（3.9.1 只是把这条下载失败的
-  报错信息写清楚了，改不了过期本身）。本地若被旧 lock 卡住，跑一次
+  `Unexpected response code: 618 jwt:expired`，或同一句告示配着
+  `Original cause: SocketException: Failed host lookup: 'github.com'`：build hook 是用 runner 的
+  GitHub 令牌去 `github.com/simolus3/sqlite3.dart/releases` 取预编译的 `libsqlite3.*.dylib/.so`，
+  令牌中途过期、或 runner 那一刻没有域名解析，都会这样失败。原生构建步骤都包在
+  `tool/ci/with_build_retry.sh` 里，**这两种写法它都认，会自己重试一次**；只有预算用完还是红，
+  才需要人去看一眼 GitHub Releases 是否可用。要改的是签名清单，不是版本、不是超时，
+  也不是把作业设成 `continue-on-error`（3.9.1 只是把这条下载失败的报错信息写清楚了，改不了网络本身）。本地若被旧 lock 卡住，跑一次
   `flutter pub get`（不是 `pub upgrade`，锁文件已是真相）。
 - **启动后白屏**：现在不会再白屏。首帧要么是可用的 app，要么是一张说清原因的屏，
   三种标题对应三种做法（`docs/startup.md` 有整张表）：

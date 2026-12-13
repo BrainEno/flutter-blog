@@ -255,7 +255,11 @@ void main() {
       final repository = _repositoryFor(
         _transport(
           rows: [
-            _page(id: 'a', properties: {'Published': _checkbox(true)}),
+            _page(
+              id: 'a',
+              title: '公开的',
+              properties: {'Published': _checkbox(true)},
+            ),
             _page(
               id: 'b',
               title: '草稿',
@@ -274,7 +278,7 @@ void main() {
 
       final page = _valueOf(await repository.getAllBlogs(page: 1));
 
-      expect(page.blogs.map((blog) => blog.title), ['第一篇']);
+      expect(page.blogs.map((blog) => blog.title), ['公开的']);
       final date = page.mappingFindings.firstWhere((f) => f.field == 'date');
       expect(date.rows, 2);
     });
@@ -290,11 +294,7 @@ void main() {
         'created_by': {'id': 'user-1'},
         'last_edited_time': '2026-12-01T00:00:00.000Z',
         'properties': {
-          'Name': {
-            'id': 'title',
-            'type': 'title',
-            'title': <Object?>[],
-          },
+          'Name': {'id': 'title', 'type': 'title', 'title': <Object?>[]},
         },
       };
       final repository = _repositoryFor(
@@ -317,9 +317,7 @@ void main() {
       // The empty case is the one the reminder must never invent: a workspace
       // whose columns are named as mapped gets no notice at all, so the notice
       // stays a signal rather than furniture.
-      final row = _page(
-        properties: {'Published': _date('2026-12-01')},
-      );
+      final row = _page(properties: {'Published': _date('2026-12-01')});
       final repository = _repositoryFor(
         _transport(rows: [row]),
         properties: const NotionPropertyMap(

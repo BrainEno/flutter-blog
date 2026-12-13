@@ -100,8 +100,8 @@ void main() {
   group('rolling rows up', () {
     test('says one column once, with how many rows said it', () {
       // The real workspace: `Published` is a checkbox and the app was told to
-      // read the publication date from it. Every row says the same thing, so
-      // the report is one line that carries a number rather than one line per
+      // read the publication date from it. Every row says the same thing, so the
+      // report is one line that carries a number rather than one line per
       // article - which is the reason this rollup exists (ADR 0016).
       final findings = _rollUp([
         _page(id: 'a', properties: {'Published': _checkbox(true)}),
@@ -145,10 +145,9 @@ void main() {
     test('gives an absent column back the slot that asked for it', () {
       // A page reports a missing column by name alone, and a name is not
       // something a reader can act on without the slot behind it.
-      final findings = _rollUp(
-        [_page()],
-        readWith: const NotionPropertyMap(date: '', tags: '', summary: ''),
-      );
+      final findings = _rollUp([
+        _page(),
+      ], readWith: const NotionPropertyMap(date: '', tags: '', summary: ''));
 
       expect(findings, hasLength(1));
       expect(findings.single.field, 'status');
@@ -159,7 +158,9 @@ void main() {
 
     test('keeps a missing column and an unreadable one as two lines', () {
       final findings = _rollUp(
-        [_page(properties: {'Published': _checkbox(true)})],
+        [
+          _page(properties: {'Published': _checkbox(true)}),
+        ],
         readWith: const NotionPropertyMap(
           date: 'Published',
           tags: 'Tags',
@@ -204,10 +205,9 @@ void main() {
     test('drops a name no slot of the map claims', () {
       // Naming a slot for an unclaimed name would point a reader at a setting
       // they never made. The other names of the same row are still reported.
-      final findings = _rollUp(
-        [_page()],
-        rollUpWith: const NotionPropertyMap(status: 'State'),
-      );
+      final findings = _rollUp([
+        _page(),
+      ], rollUpWith: const NotionPropertyMap(status: 'State'));
 
       expect(findings.any((f) => f.name == 'Status'), isFalse);
       expect(
@@ -220,10 +220,7 @@ void main() {
       final findings = _rollUp(
         [
           _page(
-            properties: {
-              'Status': _number(3),
-              'Published': _checkbox(true),
-            },
+            properties: {'Status': _number(3), 'Published': _checkbox(true)},
           ),
         ],
         readWith: const NotionPropertyMap(
@@ -264,10 +261,9 @@ void main() {
       final first = _rollUp([
         _page(id: 'a', properties: {'Published': _checkbox(true)}),
       ]);
-      final second = _rollUp(
-        [_page(id: 'b', properties: {'Published': _date('2026-01-01')})],
-        readWith: const NotionPropertyMap(status: '', tags: '', summary: ''),
-      );
+      final second = _rollUp([
+        _page(id: 'b', properties: {'Published': _date('2026-01-01')}),
+      ], readWith: const NotionPropertyMap(status: '', tags: '', summary: ''));
 
       final merged = mergeNotionMappingFindings(first, second);
 
@@ -308,21 +304,19 @@ void main() {
 
   group('a finding', () {
     test('carries its issue and reads through it', () {
-      const issue = NotionPropertyIssue(
+      final issue = NotionPropertyIssue(
         field: 'tags',
         name: 'Tags',
         problem: NotionPropertyProblem.absent,
       );
-      const finding = NotionMappingFinding(issue: issue, rows: 4);
+      final finding = NotionMappingFinding(issue: issue, rows: 4);
 
       expect(finding.field, 'tags');
       expect(finding.name, 'Tags');
       expect(finding.problem, NotionPropertyProblem.absent);
       expect(finding.foundType, isNull);
-      const same = NotionMappingFinding(issue: issue, rows: 4);
-      const other = NotionMappingFinding(issue: issue, rows: 5);
-      expect(finding, same);
-      expect(finding, isNot(other));
+      expect(finding, NotionMappingFinding(issue: issue, rows: 4));
+      expect(finding, isNot(NotionMappingFinding(issue: issue, rows: 5)));
     });
   });
 }

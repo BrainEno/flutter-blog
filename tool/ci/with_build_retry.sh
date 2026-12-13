@@ -49,7 +49,28 @@ fi
 # The lines a transient fetch of the prebuilt SQLite produces. Narrow on
 # purpose: `Building native assets failed` alone would also cover a genuine
 # toolchain problem, so the download-specific text is what earns the retry.
-transient='jwt:expired|Unexpected response code: [0-9]{3}|CouldNotDownloadException|could not download SQLite|failed to download precompiled|Downloading libsqlite3.*failed'
+#
+# The list is written around `CouldNotDownloadException.toString()` (the banner
+# in `sqlite3/lib/src/hook/compile/description.dart`), not around one inner
+# cause, because the inner cause is whatever the network did: a queued release
+# redirect answers `618 jwt:expired`, a runner without name service answers
+# `SocketException: Failed host lookup: 'github.com'`, and a proxy in the middle
+# answers a `HandshakeException`. All three print the same two banner lines, and
+# all three are the same work succeeding on a healthy network - which is the
+# test this list is held to (docs/ci-observability.md). The banner is only ever
+# emitted when the download itself failed, so matching it cannot swallow a
+# compile or link error.
+#
+# Run 49069366355 (2026-12-13, macOS read-aloud compile) is the case the old
+# list missed: it failed the job with
+#   By default, this package downloads a pre-compiled SQLite library.
+#   This failed (attepted to download
+#     https://github.com/simolus3/sqlite3.dart/releases/download/...).
+#   Original cause: SocketException: Failed host lookup: 'github.com'
+# and retried nothing, because none of those bytes matched. `(at|)tempted` is
+# spelled with the alternative because the upstream string carries a typo that
+# a future release is free to fix.
+transient='jwt:expired|Unexpected response code: [0-9]{3}|CouldNotDownloadException|could not download SQLite|failed to download precompiled|Downloading libsqlite3.*failed|downloads a pre-compiled SQLite library|This failed .\(?(at|)tempted to download'
 
 # `tee` is inside the retry loop, so the log holds only the last attempt:
 # `tool/ci/annotate_failure.sh` reads this file, and an annotation that mixes two
