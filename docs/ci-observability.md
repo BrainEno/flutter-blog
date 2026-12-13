@@ -20,7 +20,8 @@
 | Document anchors | Pull request, push to `main`, manual | `tool/ci/check_doc_anchors.py` compares the issue numbers in the living documents with the state of those issues on GitHub, and reports the lines where the two disagree | Step log listing the lines; a report, not a failure, because the meaning of a number depends on the state of an issue on another site |
 | Document freshness | Pull request, push to `main`, manual | `tool/ci/check_doc_freshness.py` compares each `contract` document's checked-at commit with the git history of the files it names, and reports the documents whose code has moved since | Step log naming the document and the files that changed; a report, not a failure, because a document whose code changed may still be right |
 | Android release | Pull request, push to `main`, manual | Explicitly debug-signed QA release build, APK permission and alignment checks, isolated signing guard tests, debug build and debug/release cleartext policy | `android-release-evidence` includes build, signing, `apk-asset-audit.log`, `android-debug-check.log` and `gradle-worker-check.log` plus manifest dumps when available |
-| Read-aloud desktop compile | Pull request, push to `main`, manual | macOS and Windows debug native compiles for the read-aloud desktop runners | `read-aloud-<target>-compile-log` artifact (14 days), bounded annotation on failure, cancellation note in the job summary |
+| CocoaPods integration contract | Pull request, push to `main`, manual | `tool/ci/check_cocoapods_integration.py` keeps a tracked `Podfile` committed together with the integration it implies, and refuses a Pods `#include` with no Podfile behind it | Step log naming the platform directory and the half of the integration that is missing |
+| Read-aloud desktop compile | Pull request, push to `main`, manual | macOS and Windows debug native compiles for the read-aloud desktop runners | `read-aloud-<target>-compile-log` artifact (14 days, uploaded only when the compile failed), bounded annotation on failure, cancellation note in the job summary |
 | Local scripts and iOS build | Pull request, push to `main`, manual | Shell and PowerShell mock control flow, iOS simulator compile, ad-hoc IPA script run, debug/release network policy | Job log plus a bounded annotation from `tool/ci/annotate_failure.sh`; this workflow uploads no artifact, so build logs are not retained |
 | Manual mobile build validation | PR, or manually dispatched | Android QA release build and optionally unsigned iOS compile; it does not publish releases | Platform-specific build artifacts/logs; iOS output is clearly named as unsigned |
 | Build personal mobile packages | Relevant PR changes, or manually dispatched on `main` | PR: disposable Android signing key and unreachable API fixture, plus device IPA packaging. Manual: configured public API, iOS AltStore input and/or Android owner-signed or explicitly debug APK | PR fixture logs only; manual artifacts include binaries, SHA-256 and provenance; see [mobile-packages.md](mobile-packages.md) |
@@ -43,6 +44,7 @@ The repository's CI helpers do not run in the Flutter app and do not require Pyt
 - `tool/ci/setup_android_gradle.sh` creates a private, fresh Gradle user home for the main Android CI job and limits it to one worker. This bounds concurrent transformations, does not change developer Gradle settings or other workflows, and can make CI slower.
 - `tool/ci/summarize_cancellation.sh` turns a cancelled job into a run-summary note that says the job was cancelled rather than failed, with the two follow-up paths (superseded by a newer commit, or re-run once and file an infrastructure report). It is called from the macOS and Windows jobs under `if: cancelled()`.
 - `tool/ci/check_macos_runners.py` (standard-library Python, tested by `tool/ci/test_check_macos_runners.py`) keeps the macOS jobs on a runner that can be scheduled. It refuses `macos-latest` — the alias for the hosted Apple Silicon image, whose pool cancelled queued jobs before their first step ran on 2026-12-07 — and any macOS label that is not on the approved list, and it requires every macOS job to carry both a `timeout-minutes` ceiling and a cancellation summary. The release publish path is the one recorded exception to the timeout, for the reason given above.
+- `tool/ci/check_cocoapods_integration.py` (standard-library Python, tested by `tool/ci/test_check_cocoapods_integration.py`) refuses a platform directory that declares CocoaPods without committing it: a tracked `Podfile` has to arrive with its `Podfile.lock` and its `Pods.xcodeproj` workspace reference, and a `Pods/Target Support Files` xcconfig `#include` has to have the Podfile that generates it. `macos/Podfile` was the leftover that made the macOS compile job clone the CocoaPods spec repo on every cold runner and lose, twice, on 2026-12-12; a platform with no Podfile is a platform whose plugins come from Swift Package Manager, which is the shape of the current 3.47.8 macOS template.
 - `tool/ci/check_coverage.py` (standard-library Python, tested by `tool/ci/test_check_coverage.py`) merges repeated LCOV records per file, applies the exclusion globs and fails below the configured floor. The coverage floor is **85%** of lines, as `tool/ci/coverage_threshold.json` records it in `minimum_line_coverage`; the generated localizations are excluded from the count. The floor is a ratchet against silent regressions: raise it in a reviewed PR when coverage grows, never lower it to pass an unrelated change.
 - `tool/ci/check_no_secrets.py` (standard-library Python, tested by `tool/ci/test_check_no_secrets.py`) rejects a string shaped like a Notion integration token or an OAuth client secret anywhere in the tree. A Notion token can read a whole workspace, and the moment one is written into a file it is in the git history — so the rule is about the *shape*: the prefix plus a long opaque tail. Prose that mentions the prefix is not a finding, and a fixture that wants a fake token uses one that does not look like one. This gate checks the shape only; *where* a token is allowed to live is a design decision, written down in `docs/notion-content-source-assessment.md` and implemented in `lib/core/notion/notion_credential_store.dart` (the platform secure storage).
 - `tool/ci/check_android_debug.sh` verifies Gradle reports one worker, stops the previous Gradle daemon and compiles the debug APK with a fresh Gradle heap. It then checks that only debug opts into development cleartext traffic. CI captures output with the non-secret fixture; mocks cover configuration, worker/daemon failures, missing output, failed builds and both policy violations.
@@ -142,6 +144,74 @@ cancellation; it is not a claim that the Apple Silicon images are broken.
 describes — the approved label, a `timeout-minutes` ceiling, and a
 cancellation summary — for every macOS job in `.github/workflows/`, with the
 release publish path as the one recorded exception to the timeout.
+
+## The CocoaPods integration that built nothing
+
+On 2026-12-12 the `macos native runner / debug compile` job went red twice in a
+row, across two attempts of the same commit, and neither failure had anything to
+do with what that commit changed.
+One attempt lost the build log to the artifact service
+(`Failed to CreateArtifact: Unable to make request: ENOTFOUND`) *after*
+`flutter build macos` had succeeded; the other died inside `pod install`:
+
+```
+Cloning spec repo `trunk` from `https://cdn.cocoapods.org/`
+fatal: repository 'https://cdn.cocoapods.org/' not found
+```
+
+Both are network calls, and both were calls this build did not need to make.
+
+**The Podfile, not the plugins, is what makes the call.** Flutter skips pod
+work for a macOS build only under one condition — `processPodsIfNeeded` in
+`packages/flutter_tools/lib/src/macos/cocoapod_utils.dart`:
+
+```dart
+if (xcodeProject.usesSwiftPackageManager &&
+    !xcodeProject.podfile.existsSync() &&
+    !forceCocoapodsOnly) {
+  return;
+}
+```
+
+Swift Package Manager is on by default in the pinned 3.47.8, and the job's own
+log records the tool's verdict on the plugins — "All plugins found for macos
+are Swift Packages" — so `usesSwiftPackageManager` is true. The third condition
+was not: `macos/Podfile` was tracked. It arrived in `3d6fa5aa` from a template of
+an older Flutter, and it had never integrated anything — `macos/Runner.xcworkspace` references only `Runner.xcodeproj`,
+`macos/Runner.xcodeproj/project.pbxproj` contains 0 `Pods` references where the
+iOS one contains 42, and no `Podfile.lock` was ever committed. So the file's
+only effect was to send every cold runner to clone a spec repository that the
+build then linked nothing from. The tool had already recommended the opposite
+of what it was doing, in the same log: "…but your project still has CocoaPods
+integration… Removing CocoaPods integration will improve the project's build
+time."
+
+**The current template agrees.** `templates/app/macos.tmpl` in 3.47.8 ships no
+`Podfile`, and its `Flutter/Flutter-Debug.xcconfig` and
+`Flutter-Release.xcconfig` contain one line each:
+`#include "ephemeral/Flutter-Generated.xcconfig"`. Deleting the leftover
+`macos/Podfile` and the two `#include? "Pods/Target Support Files/…"` lines
+brings the directory back to that shape; `macos/.gitignore` keeps `**/Pods/`
+because the template's own still does.
+
+This is not a one-way door: if a plugin that only supports CocoaPods is ever
+added, the tool writes a Podfile for it again on its own (`useCocoapods` in
+`packages/flutter_tools/lib/src/macos/darwin_dependency_management.dart` is
+`swiftPackageCount < totalCount`), and `pod install` becomes a step the build
+actually needs. iOS is untouched for the same reason — its integration is committed whole (`ios/Podfile`,
+`ios/Podfile.lock`, the `group:Pods/Pods.xcodeproj` workspace reference), so its
+`pod install` fetches dependencies it really links.
+
+**Two couplings, both now removed.** `tool/ci/check_cocoapods_integration.py`
+refuses a tracked `Podfile` that is not committed with the integration it
+implies, and refuses a `Pods/Target Support Files` include with no Podfile to
+generate it — a `Podfile` is not a comment, it is what makes a build reach the
+network. The upload step in `.github/workflows/read-aloud-desktop.yml` moved
+from `if: always()` to `if: failure()`, because nothing downloads that artifact:
+it is failure evidence, so on a green compile it was a step that carried no
+verdict and could still write one. `continue-on-error: true` is forbidden by
+`tool/ci/validate_agent_contract.sh` and would have been the wrong instrument
+anyway — it keeps a red cross from ever appearing, including for a real failure.
 
 ## Interpreting failures
 
@@ -299,6 +369,12 @@ Original cause: Unexpected response code: 618 jwt:expired
 - 这是 `tool/ci/test_ci_scripts.sh` 里的 fixture 自测：transient→重试且第二次成功、
   真实编译错误→只跑一次、成功→只跑一次、持续故障→两次后失败并给出说明、参数非法→
   `Usage`/退出码校验。
+
+2026-12-12 的 `pod install` 失败**没有**加进签名，因为它不是排队问题：那个 clone 本来
+就不该发生。`macos/Podfile` 是一个从未整合任何东西的模板残留（前文〈The CocoaPods integration that built nothing〉），删掉它之后
+macOS 构建不再经过 CocoaPods，网络依赖随之消失——移除一个不需要的步骤，比给同一个步骤
+加两次机会更接近问题的成因。判别的标准仍然是同一条：**签名只覆盖「同样的工作在好网络上
+会成功」的失败**；如果这项工作本身可以不做，那就先把它去掉。
 
 没有采用的两种「更彻底」的做法，理由记在这里以免重复讨论：把 `sqlite3.source` 改成
 `system` 会让发布产物改用**系统自带**的 SQLite（换掉的是运行库，不只是 CI），而在

@@ -113,7 +113,15 @@ const _externalReferences = <String, List<String>>{
   // the app can start (`docs/local-development.md` says where it goes); CI
   // writes its own copy into the checkout.
   'README.md': ['env.json'],
-  'docs/ci-observability.md': ['env.json'],
+  'docs/ci-observability.md': [
+    'env.json',
+    // Two files inside the pinned Flutter SDK's own tool, named in the section
+    // about the macOS CocoaPods leftover: they are the code that decides
+    // whether `flutter build macos` runs `pod install`, and this repository
+    // does not contain them.
+    'packages/flutter_tools/lib/src/macos/cocoapod_utils.dart',
+    'packages/flutter_tools/lib/src/macos/darwin_dependency_management.dart',
+  ],
   'docs/local-development.md': ['env.json'],
   'docs/multi-source-program.md': ['env.json'],
   'docs/troubleshooting.md': ['env.json'],
