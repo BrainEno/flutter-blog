@@ -1,6 +1,6 @@
 # CI Validation and Observability
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-13 @ c34f7f4f
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-13 @ 8ca8ce7d
 
 ## Validation layers
 
@@ -235,6 +235,12 @@ No live no-wave login/list query is performed by these jobs: a PR must never use
 
 For deeper GitHub Actions logs, GitHub supports re-running a failed job with debug logging enabled. Do not enable verbose environment dumps that might expose credentials.
 
+When a Dart test fails with an exception whose code names a subsystem the run was not
+using - a `notion.network` failure inside a mocked-client test, for example - the cause was
+swallowed before it reached the log. See
+[一条「网络失败」的测试红](#一条网络失败的测试红cause-被客户端吃掉了2026-12-13) for the shape
+that produced it and the split between what a reader is told and what a debugger is given.
+
 ## Owner-side merge enforcement
 
 The repository's `main` branch was reported as unprotected when this foundation PR was prepared. GitHub Actions can report failures, but workflows alone do not prevent a direct push or a merge when branch rules do not require the checks.
@@ -388,3 +394,31 @@ macOS 构建不再经过 CocoaPods，网络依赖随之消失——移除一个�
 `system` 会让发布产物改用**系统自带**的 SQLite（换掉的是运行库，不只是 CI），而在
 workflow 上加 `continue-on-error: true` 被 `tool/ci/validate_agent_contract.sh` 明令禁止，
 也不该禁——它会连带放过真错误。
+
+## 一条「网络失败」的测试红，cause 被客户端吃掉了（2026-12-13）
+
+PR #470 的 `test / flutter-test` 红了四条，每条只有这些：
+
+```
+NotionApiException(notion.network, status: null)
+package:belog/core/notion/notion_client.dart  NotionClient._sendOnce
+```
+
+网络是好的，`MockClient` 也照常在答。真正的原因是**测试自己的夹具**：
+`http.Response(jsonEncode({… 含中文 …}), 200)` 的 body 按默认 content-type（不带 charset）走
+latin-1 编码，`其他` 两个字符就让它抛 `UnsupportedError` —— 而那是在 `_sendOnce` 的 `try` 里发生的，
+它的 `on Object` 把任何东西都翻译成「请检查网络设置」。给读者的句子仍然是对的；给调试的人的不是。
+
+判别线索，下次可以直接用：**失败恰好按「payload 里有没有非 ASCII」切分**。同一个新组里八条测试，
+含中文的四条红、纯 ASCII 的四条绿——这种切分不可能是网络。
+
+修法是两边各一半：
+
+- 夹具改成本文件里已有的写法 `http.Response.bytes(utf8.encode(jsonEncode(…)), 200)`。
+  同文件那条「回答不是英文」的测试早就钉过这件事（它就是这么写的），红之前我没去读它。
+- `_sendOnce` 保留给读者的文案，但把被吃掉的 cause 落到 `AppLogger.debug`：一条无法追到原因的
+  失败，不该需要在 CI 里猜二十分钟。边界仍是那条：**读者看到的句子要稳，开发者看到的线索要全**。
+  它不进诊断缓冲区（那是给用户的），也不改异常本身。
+
+顺带一条不属于这里但值得记的：`with_build_retry.sh` 那一节讲的也是同一件事的另一半——
+**告示的形状**与**原因的形状**不是一回事，两边都不该逼人来猜。

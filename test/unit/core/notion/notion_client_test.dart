@@ -497,29 +497,36 @@ void main() {
     // the option list is already in the answer that said what the column *is*.
     // These tests pin that no second request is needed, and that the client
     // reads the shape rather than keeping a list of which types select.
+    //
+    // The answers below are `Response.bytes` of UTF-8 rather than `Response` of
+    // a string: an option's name is Chinese, and a plain response body is
+    // encoded as latin-1, which dies on those characters inside the client's
+    // own request - where its catch-all turns it into a network failure.
     test('come along with the column that declares them', () async {
       final harness = _Harness.create(
         MockClient(
-          (request) async => http.Response(
-            jsonEncode({
-              'properties': {
-                'Page': {'id': 'title', 'type': 'title', 'name': 'Page'},
-                'Date': {'id': 'Cdlk', 'type': 'date', 'name': 'Date'},
-                'Rank': {'id': 'f', 'type': 'number', 'name': 'Rank'},
-                'Tags': {
-                  'id': 'y',
-                  'type': 'multi_select',
-                  'name': 'Tags',
-                  'multi_select': {
-                    'options': [
-                      {'id': 'a', 'name': '其他', 'color': 'Default'},
-                      {'id': 'b', 'name': '诗歌', 'color': 'Pink'},
-                      {'id': 'c', 'name': '小说', 'color': 'Brown'},
-                    ],
+          (request) async => http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'properties': {
+                  'Page': {'id': 'title', 'type': 'title', 'name': 'Page'},
+                  'Date': {'id': 'Cdlk', 'type': 'date', 'name': 'Date'},
+                  'Rank': {'id': 'f', 'type': 'number', 'name': 'Rank'},
+                  'Tags': {
+                    'id': 'y',
+                    'type': 'multi_select',
+                    'name': 'Tags',
+                    'multi_select': {
+                      'options': [
+                        {'id': 'a', 'name': '其他', 'color': 'Default'},
+                        {'id': 'b', 'name': '诗歌', 'color': 'Pink'},
+                        {'id': 'c', 'name': '小说', 'color': 'Brown'},
+                      ],
+                    },
                   },
                 },
-              },
-            }),
+              }),
+            ),
             200,
           ),
         ),
@@ -542,20 +549,22 @@ void main() {
       // be updated whenever Notion adds one; reading the shape needs no list.
       final harness = _Harness.create(
         MockClient(
-          (request) async => http.Response(
-            jsonEncode({
-              'properties': {
-                'State': {
-                  'type': 'status',
-                  'status': {
-                    'options': [
-                      {'name': 'Draft'},
-                      {'name': 'Published'},
-                    ],
+          (request) async => http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'properties': {
+                  'State': {
+                    'type': 'status',
+                    'status': {
+                      'options': [
+                        {'name': 'Draft'},
+                        {'name': 'Published'},
+                      ],
+                    },
                   },
                 },
-              },
-            }),
+              }),
+            ),
             200,
           ),
         ),
@@ -576,17 +585,19 @@ void main() {
       // settings never arrived has simply not been asked.
       final harness = _Harness.create(
         MockClient(
-          (request) async => http.Response(
-            jsonEncode({
-              'properties': {
-                'Empty': {
-                  'type': 'select',
-                  'select': {'options': []},
+          (request) async => http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'properties': {
+                  'Empty': {
+                    'type': 'select',
+                    'select': {'options': []},
+                  },
+                  'Unasked': {'type': 'select', 'select': {}},
+                  'Date': {'type': 'date'},
                 },
-                'Unasked': {'type': 'select', 'select': {}},
-                'Date': {'type': 'date'},
-              },
-            }),
+              }),
+            ),
             200,
           ),
         ),
@@ -606,22 +617,24 @@ void main() {
       // about one that exists, so only the unusable word is dropped.
       final harness = _Harness.create(
         MockClient(
-          (request) async => http.Response(
-            jsonEncode({
-              'properties': {
-                'Tags': {
-                  'type': 'multi_select',
-                  'multi_select': {
-                    'options': [
-                      {'name': '诗歌'},
-                      {'color': 'Gray'},
-                      {'name': ''},
-                      'not even a map',
-                    ],
+          (request) async => http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'properties': {
+                  'Tags': {
+                    'type': 'multi_select',
+                    'multi_select': {
+                      'options': [
+                        {'name': '诗歌'},
+                        {'color': 'Gray'},
+                        {'name': ''},
+                        'not even a map',
+                      ],
+                    },
                   },
                 },
-              },
-            }),
+              }),
+            ),
             200,
           ),
         ),
@@ -640,12 +653,14 @@ void main() {
     test('settings that are not a list carry no answer', () async {
       final harness = _Harness.create(
         MockClient(
-          (request) async => http.Response(
-            jsonEncode({
-              'properties': {
-                'Odd': {'type': 'select', 'select': 'oops'},
-              },
-            }),
+          (request) async => http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'properties': {
+                  'Odd': {'type': 'select', 'select': 'oops'},
+                },
+              }),
+            ),
             200,
           ),
         ),
@@ -666,23 +681,25 @@ void main() {
       // report a relation as `single_property`.
       final harness = _Harness.create(
         MockClient(
-          (request) async => http.Response(
-            jsonEncode({
-              'properties': {
-                'English': {
-                  'id': '%3DOJQ',
-                  'type': 'relation',
-                  'name': 'English',
-                  'description': null,
-                  'relation': {
-                    'database_id': 'b1b40d23',
-                    'limit': null,
-                    'type': 'single_property',
-                    'single_property': <String, dynamic>{},
+          (request) async => http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'properties': {
+                  'English': {
+                    'id': '%3DOJQ',
+                    'type': 'relation',
+                    'name': 'English',
+                    'description': null,
+                    'relation': {
+                      'database_id': 'b1b40d23',
+                      'limit': null,
+                      'type': 'single_property',
+                      'single_property': <String, dynamic>{},
+                    },
                   },
                 },
-              },
-            }),
+              }),
+            ),
             200,
           ),
         ),
@@ -701,21 +718,23 @@ void main() {
       // so sorting here would be an opinion the table never asked for.
       final harness = _Harness.create(
         MockClient(
-          (request) async => http.Response(
-            jsonEncode({
-              'properties': {
-                'Tags': {
-                  'type': 'multi_select',
-                  'multi_select': {
-                    'options': [
-                      {'id': '<o:m', 'name': '其他', 'color': 'orange'},
-                      {'id': 'h<=:', 'name': '诗歌', 'color': 'purple'},
-                      {'id': 'vy]c', 'name': '小说', 'color': 'blue'},
-                    ],
+          (request) async => http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'properties': {
+                  'Tags': {
+                    'type': 'multi_select',
+                    'multi_select': {
+                      'options': [
+                        {'id': '<o:m', 'name': '其他', 'color': 'orange'},
+                        {'id': 'h<=:', 'name': '诗歌', 'color': 'purple'},
+                        {'id': 'vy]c', 'name': '小说', 'color': 'blue'},
+                      ],
+                    },
                   },
                 },
-              },
-            }),
+              }),
+            ),
             200,
           ),
         ),
@@ -733,19 +752,21 @@ void main() {
       final harness = _Harness.create(
         MockClient((request) async {
           seen.add(request);
-          return http.Response(
-            jsonEncode({
-              'properties': {
-                'Tags': {
-                  'type': 'multi_select',
-                  'multi_select': {
-                    'options': [
-                      {'name': '诗歌'},
-                    ],
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'properties': {
+                  'Tags': {
+                    'type': 'multi_select',
+                    'multi_select': {
+                      'options': [
+                        {'name': '诗歌'},
+                      ],
+                    },
                   },
                 },
-              },
-            }),
+              }),
+            ),
             200,
           );
         }),

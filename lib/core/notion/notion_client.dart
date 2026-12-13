@@ -627,7 +627,16 @@ class NotionClient {
         message: '请求超时，请稍后重试',
         kind: FailureKind.timeout,
       );
-    } on Object {
+    } on Object catch (error) {
+      // The cause goes to the log and not into the exception, because the
+      // exception is what a reader sees and "check your network" is the right
+      // sentence for them. It is not the right sentence for whoever is reading
+      // a red test: a request that died for a reason unrelated to the network -
+      // a body this client could not even write - otherwise reads as
+      // `notion.network` with nothing left to follow.
+      AppLogger.debug(
+        'notion $method ${uri.path} failed before it was read: $error',
+      );
       throw const NotionApiException(
         code: NotionApiException.codeNetwork,
         message: '无法连接到网络，请检查网络设置',
