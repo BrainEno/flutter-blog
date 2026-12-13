@@ -95,6 +95,69 @@ class _RawPage {
   final String? incompleteReason;
 }
 
+/// One column of a data source, as the table described it.
+///
+/// Notion nests a column's settings under a key with its own type name
+/// (`{"type": "multi_select", "multi_select": {"options": [...]}}`), so a
+/// column's words arrive in the same request that says what the column *is*.
+/// Reading them there is why this class exists: the alternative is a second
+/// request, which is a second moment at which the table can have changed.
+///
+/// [options] is not empty when a column has no choices to offer - it is
+/// **null** then. A caller that cannot tell "the table offered no words" from
+/// "the answer carried none" would read a truncated response as an empty
+/// vocabulary and refuse a write the workspace would have accepted.
+class NotionPropertyColumn {
+  const NotionPropertyColumn({required this.type, this.options});
+
+  /// The column's type, as Notion named it (`date`, `multi_select`, `formula`).
+  final String type;
+
+  /// The words the column selects from, in the order the table lists them.
+  ///
+  /// Null means this column's answer carried no option list at all, which is a
+  /// different fact from an empty one: a `select` column with zero options
+  /// refuses every word, while a column whose options never arrived has simply
+  /// not been asked.
+  final List<String>? options;
+}
+
+/// A data source's columns, from the one request that describes the table.
+///
+/// This is metadata about a table rather than an article's content, which is
+/// why it is typed here while query results stay the wire shape: the mapper
+/// that reads a page has to interpret values, whereas a column list is already
+/// a fact the app asks a question about, and [NotionDataSource] sets the
+/// precedent for naming it.
+///
+/// [types] and [optionWords] answer the two questions the app actually asks -
+/// which kind is this column, and which words does it offer - and they are
+/// derived from [columns] rather than stored beside it, so a caller cannot be
+/// handed a type and a word list that disagree about the table they came from.
+class NotionPropertySchema {
+  const NotionPropertySchema(this.columns);
+
+  /// The columns by name, in the order the table listed them.
+  final Map<String, NotionPropertyColumn> columns;
+
+  /// Each column's type - the shape a column mapping check reads.
+  Map<String, String> get types => {
+    for (final entry in columns.entries) entry.key: entry.value.type,
+  };
+
+  /// The words each column offers, for the columns whose answer carried an
+  /// option list.
+  ///
+  /// A column absent from this map has not been asked, which is what the
+  /// writing side refuses on: promising a word the app never saw is how a tag
+  /// gets silently dropped.
+  Map<String, Set<String>> get optionWords => {
+    for (final entry in columns.entries)
+      if (entry.value.options != null)
+        entry.key: Set<String>.of(entry.value.options!),
+  };
+}
+
 /// One data source of a Notion database.
 ///
 /// A database may hold several - the "multi source" databases - and each one
@@ -245,7 +308,8 @@ class NotionClient {
     ];
   }
 
-  /// The columns a data source declares, as name to type.
+  /// The columns a data source declares: each one's type, and the words it
+  /// offers when it selects from a list.
   ///
   /// A page's payload shows the columns **it filled in**, which is not the same
   /// question: an article whose date column is empty is indistinguishable from
@@ -261,7 +325,13 @@ class NotionClient {
   /// a schema that matches nothing.  An entry with no `type` is skipped rather
   /// than guessed: a caller that cannot see a column says so, which is honest,
   /// and a caller that invents one does not.
-  Future<Map<String, String>> readPropertyTypes({
+  ///
+  /// The option list is read from the entry nested under the type's own name,
+  /// so no copy of "which types select" is kept here. The table is the only
+  /// place that knows whether a column offers words; a client that decided by
+  /// type would be a second opinion, and it would be the one that goes stale
+  /// when Notion adds a type.
+  Future<NotionPropertySchema> readPropertyColumns({
     required String dataSourceId,
   }) async {
     final body = await _send('GET', '/v1/data_sources/$dataSourceId');
@@ -280,15 +350,40 @@ class NotionClient {
         kind: FailureKind.server,
       );
     }
-    final types = <String, String>{};
+    final columns = <String, NotionPropertyColumn>{};
     for (final entry in raw.entries) {
       if (entry.key is! String) continue;
       final value = entry.value;
       if (value is! Map<String, dynamic>) continue;
       final type = value['type'];
-      if (type is String && type.isNotEmpty) types[entry.key as String] = type;
+      if (type is! String || type.isEmpty) continue;
+      columns[entry.key as String] = NotionPropertyColumn(
+        type: type,
+        options: _optionNamesOf(value[type]),
+      );
     }
-    return types;
+    return NotionPropertySchema(columns);
+  }
+
+  /// The words a column's settings list, or null when it lists none.
+  ///
+  /// Shape-driven on purpose: `value[type]` is where Notion puts a type's own
+  /// settings, and `options` is where the selecting types put their words. An
+  /// option that carries no name is skipped - a word the app cannot write is
+  /// not a word the app can promise - while the column itself is still
+  /// reported, because losing it would answer "no such column" to a reader who
+  /// was asking about a column that does exist.
+  List<String>? _optionNamesOf(Object? settings) {
+    if (settings is! Map) return null;
+    final options = settings['options'];
+    if (options is! List) return null;
+    final names = <String>[];
+    for (final option in options) {
+      if (option is! Map) continue;
+      final name = option['name'];
+      if (name is String && name.isNotEmpty) names.add(name);
+    }
+    return names;
   }
 
   /// The words of a Notion rich text list, with no formatting in them.

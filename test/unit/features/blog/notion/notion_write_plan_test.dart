@@ -1,3 +1,4 @@
+import 'package:belog/core/notion/notion_client.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/notion/notion_article_mapper.dart';
 import 'package:belog/features/blog/domain/notion/notion_write_plan.dart';
@@ -449,6 +450,87 @@ void main() {
         block.toString(),
         'tags blocked by NotionWriteBlockReason.optionMissing(multi_select)',
       );
+    });
+  });
+  group('fed by one read of the table', () {
+    // The point of bringing the options along with the columns: until now the
+    // only caller that could clear the option gate was one willing to invent
+    // the words, which is the guessing ADR 0016 refuses. These plans are built
+    // from the value one schema read returns.
+    test('a word the table offers is promised, not refused', () {
+      const columns = <String, NotionPropertyColumn>{
+        'Page': NotionPropertyColumn(type: 'title'),
+        'Tags': NotionPropertyColumn(
+          type: 'multi_select',
+          options: ['其他', '诗歌', '小说'],
+        ),
+      };
+      final schema = NotionPropertySchema(columns);
+
+      final plan = planNotionArticleWrite(
+        content: const NotionWriteContent(title: '一首诗', tags: ['诗歌']),
+        columnTypes: schema.types,
+        columnOptions: schema.optionWords,
+      );
+
+      expect(plan.targets.last.field, 'tags');
+      expect(plan.blocked, isEmpty);
+    });
+
+    test('a word the table does not offer is still refused, and named', () {
+      const columns = <String, NotionPropertyColumn>{
+        'Page': NotionPropertyColumn(type: 'title'),
+        'Tags': NotionPropertyColumn(type: 'multi_select', options: ['诗歌']),
+      };
+      final schema = NotionPropertySchema(columns);
+
+      final plan = planNotionArticleWrite(
+        content: const NotionWriteContent(title: '一首诗', tags: ['诗歌', '散文']),
+        columnTypes: schema.types,
+        columnOptions: schema.optionWords,
+      );
+
+      final tags = plan.blocked.single;
+      expect(tags.reason, NotionWriteBlockReason.optionMissing);
+      expect(tags.words, ['散文']);
+    });
+
+    test('a column that offers nothing refuses every word', () {
+      // An empty list is an answer the table gave, and it says: nothing fits.
+      const columns = <String, NotionPropertyColumn>{
+        'Page': NotionPropertyColumn(type: 'title'),
+        'Tags': NotionPropertyColumn(type: 'multi_select', options: []),
+      };
+      final schema = NotionPropertySchema(columns);
+
+      final plan = planNotionArticleWrite(
+        content: const NotionWriteContent(title: '一首诗', tags: ['诗歌']),
+        columnTypes: schema.types,
+        columnOptions: schema.optionWords,
+      );
+
+      expect(plan.blocked.single.reason, NotionWriteBlockReason.optionMissing);
+      expect(plan.blocked.single.words, ['诗歌']);
+    });
+
+    test('a column whose settings never arrived is not vouched for', () {
+      // The same refusal from the other direction: no option list at all, so
+      // the app has not been told anything, and `optionWords` skips it.
+      const columns = <String, NotionPropertyColumn>{
+        'Page': NotionPropertyColumn(type: 'title'),
+        'Tags': NotionPropertyColumn(type: 'multi_select'),
+      };
+      final schema = NotionPropertySchema(columns);
+
+      expect(schema.optionWords, isEmpty);
+
+      final plan = planNotionArticleWrite(
+        content: const NotionWriteContent(title: '一首诗', tags: ['诗歌']),
+        columnTypes: schema.types,
+        columnOptions: schema.optionWords,
+      );
+
+      expect(plan.blocked.single.reason, NotionWriteBlockReason.optionMissing);
     });
   });
 }

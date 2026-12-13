@@ -298,12 +298,13 @@ const Set<String> _selectingTypes = <String>{
 
 /// Plans a write of [content] into the table described by [columnTypes].
 ///
-/// [columnTypes] is the schema - the same name-to-type map
-/// `NotionClient.readPropertyTypes` returns - and [columnOptions] holds the
-/// words each selecting column offers under the same keys. A selecting column
-/// missing from [columnOptions] counts as unknown rather than as empty, which
-/// blocks its write: an app that has not read the options cannot promise a word
-/// will be accepted.
+/// [columnTypes] is the name-to-type map of a table and [columnOptions] holds
+/// the words each selecting column offers under the same keys - the two halves
+/// of one `NotionClient.readPropertyColumns` answer (`NotionPropertySchema
+/// .types` and `.optionWords`), which is why they are keyed the same way. A
+/// selecting column missing from [columnOptions] counts as unknown rather than
+/// as empty, which blocks its write: an app that has not read the options
+/// cannot promise a word will be accepted.
 ///
 /// The map decides which column answers which slot, except for the title.
 /// Notion marks one column per table as its title, and this follows the mark; a

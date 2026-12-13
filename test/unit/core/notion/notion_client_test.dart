@@ -410,11 +410,11 @@ void main() {
         ),
       );
 
-      final types = await harness.client.readPropertyTypes(
+      final schema = await harness.client.readPropertyColumns(
         dataSourceId: 'ds-1',
       );
 
-      expect(types, {
+      expect(schema.types, {
         'Page': 'title',
         'Date': 'date',
         'Published': 'checkbox',
@@ -432,7 +432,7 @@ void main() {
         }),
       );
 
-      await harness.client.readPropertyTypes(dataSourceId: 'ds-1');
+      await harness.client.readPropertyColumns(dataSourceId: 'ds-1');
 
       expect(seen.single.method, 'GET');
       expect(seen.single.url.path, '/v1/data_sources/ds-1');
@@ -454,9 +454,11 @@ void main() {
         ),
       );
 
-      expect(await harness.client.readPropertyTypes(dataSourceId: 'ds-1'), {
-        'Date': 'date',
-      });
+      final schema = await harness.client.readPropertyColumns(
+        dataSourceId: 'ds-1',
+      );
+
+      expect(schema.types, {'Date': 'date'});
     });
 
     test(
@@ -477,7 +479,7 @@ void main() {
         );
 
         expect(
-          () => harness.client.readPropertyTypes(dataSourceId: 'ds-1'),
+          () => harness.client.readPropertyColumns(dataSourceId: 'ds-1'),
           throwsA(
             isA<NotionApiException>().having(
               (error) => error.code,
@@ -488,6 +490,271 @@ void main() {
         );
       },
     );
+  });
+
+  group('the words a selecting column offers', () {
+    // Notion puts a type's own settings under a key with the type's name, so
+    // the option list is already in the answer that said what the column *is*.
+    // These tests pin that no second request is needed, and that the client
+    // reads the shape rather than keeping a list of which types select.
+    test('come along with the column that declares them', () async {
+      final harness = _Harness.create(
+        MockClient(
+          (request) async => http.Response(
+            jsonEncode({
+              'properties': {
+                'Page': {'id': 'title', 'type': 'title', 'name': 'Page'},
+                'Date': {'id': 'Cdlk', 'type': 'date', 'name': 'Date'},
+                'Rank': {'id': 'f', 'type': 'number', 'name': 'Rank'},
+                'Tags': {
+                  'id': 'y',
+                  'type': 'multi_select',
+                  'name': 'Tags',
+                  'multi_select': {
+                    'options': [
+                      {'id': 'a', 'name': '其他', 'color': 'Default'},
+                      {'id': 'b', 'name': '诗歌', 'color': 'Pink'},
+                      {'id': 'c', 'name': '小说', 'color': 'Brown'},
+                    ],
+                  },
+                },
+              },
+            }),
+            200,
+          ),
+        ),
+      );
+
+      final schema = await harness.client.readPropertyColumns(
+        dataSourceId: 'ds-1',
+      );
+
+      expect(schema.types['Tags'], 'multi_select');
+      expect(schema.columns['Tags']!.options, ['其他', '诗歌', '小说']);
+      expect(schema.optionWords, {
+        'Tags': {'其他', '诗歌', '小说'},
+      });
+    });
+
+    test('are read from a status column by the same shape', () async {
+      // A status column is a selecting column with its settings under another
+      // key. A client that asked "is this a select?" by type name would have to
+      // be updated whenever Notion adds one; reading the shape needs no list.
+      final harness = _Harness.create(
+        MockClient(
+          (request) async => http.Response(
+            jsonEncode({
+              'properties': {
+                'State': {
+                  'type': 'status',
+                  'status': {
+                    'options': [
+                      {'name': 'Draft'},
+                      {'name': 'Published'},
+                    ],
+                  },
+                },
+              },
+            }),
+            200,
+          ),
+        ),
+      );
+
+      final schema = await harness.client.readPropertyColumns(
+        dataSourceId: 'ds-1',
+      );
+
+      expect(schema.optionWords, {
+        'State': {'Draft', 'Published'},
+      });
+    });
+
+    test('an empty list is an answer, and a missing one is not', () async {
+      // The difference is the one a write plan decides on: a column that was
+      // asked and offers nothing refuses every word, while a column whose
+      // settings never arrived has simply not been asked.
+      final harness = _Harness.create(
+        MockClient(
+          (request) async => http.Response(
+            jsonEncode({
+              'properties': {
+                'Empty': {
+                  'type': 'select',
+                  'select': {'options': []},
+                },
+                'Unasked': {'type': 'select', 'select': {}},
+                'Date': {'type': 'date'},
+              },
+            }),
+            200,
+          ),
+        ),
+      );
+
+      final schema = await harness.client.readPropertyColumns(
+        dataSourceId: 'ds-1',
+      );
+
+      expect(schema.columns['Empty']!.options, isEmpty);
+      expect(schema.columns['Unasked']!.options, isNull);
+      expect(schema.optionWords.keys, ['Empty']);
+    });
+
+    test('an unnamed option is skipped and the column is kept', () async {
+      // Losing the column would answer "no such column" to a reader asking
+      // about one that exists, so only the unusable word is dropped.
+      final harness = _Harness.create(
+        MockClient(
+          (request) async => http.Response(
+            jsonEncode({
+              'properties': {
+                'Tags': {
+                  'type': 'multi_select',
+                  'multi_select': {
+                    'options': [
+                      {'name': '诗歌'},
+                      {'color': 'Gray'},
+                      {'name': ''},
+                      'not even a map',
+                    ],
+                  },
+                },
+              },
+            }),
+            200,
+          ),
+        ),
+      );
+
+      final schema = await harness.client.readPropertyColumns(
+        dataSourceId: 'ds-1',
+      );
+
+      expect(schema.types['Tags'], 'multi_select');
+      expect(schema.optionWords, {
+        'Tags': {'诗歌'},
+      });
+    });
+
+    test('settings that are not a list carry no answer', () async {
+      final harness = _Harness.create(
+        MockClient(
+          (request) async => http.Response(
+            jsonEncode({
+              'properties': {
+                'Odd': {'type': 'select', 'select': 'oops'},
+              },
+            }),
+            200,
+          ),
+        ),
+      );
+
+      final schema = await harness.client.readPropertyColumns(
+        dataSourceId: 'ds-1',
+      );
+
+      expect(schema.types, {'Odd': 'select'});
+      expect(schema.optionWords, isEmpty);
+    });
+
+    test('a relation column describes itself without any words', () async {
+      // This is the answer the workspace actually gives: a relation nests a
+      // settings object that has its own `type` key. The column's type is the
+      // one at the column level, and a client that read the inner one would
+      // report a relation as `single_property`.
+      final harness = _Harness.create(
+        MockClient(
+          (request) async => http.Response(
+            jsonEncode({
+              'properties': {
+                'English': {
+                  'id': '%3DOJQ',
+                  'type': 'relation',
+                  'name': 'English',
+                  'description': null,
+                  'relation': {
+                    'database_id': 'b1b40d23',
+                    'limit': null,
+                    'type': 'single_property',
+                    'single_property': <String, dynamic>{},
+                  },
+                },
+              },
+            }),
+            200,
+          ),
+        ),
+      );
+
+      final schema = await harness.client.readPropertyColumns(
+        dataSourceId: 'ds-1',
+      );
+
+      expect(schema.types['English'], 'relation');
+      expect(schema.optionWords, isEmpty);
+    });
+
+    test('the words keep the order the table lists them in', () async {
+      // A settings screen lists the words in the order the workspace put them,
+      // so sorting here would be an opinion the table never asked for.
+      final harness = _Harness.create(
+        MockClient(
+          (request) async => http.Response(
+            jsonEncode({
+              'properties': {
+                'Tags': {
+                  'type': 'multi_select',
+                  'multi_select': {
+                    'options': [
+                      {'id': '<o:m', 'name': '其他', 'color': 'orange'},
+                      {'id': 'h<=:', 'name': '诗歌', 'color': 'purple'},
+                      {'id': 'vy]c', 'name': '小说', 'color': 'blue'},
+                    ],
+                  },
+                },
+              },
+            }),
+            200,
+          ),
+        ),
+      );
+
+      final schema = await harness.client.readPropertyColumns(
+        dataSourceId: 'ds-1',
+      );
+
+      expect(schema.columns['Tags']!.options, ['其他', '诗歌', '小说']);
+    });
+
+    test('cost one request, whatever the table holds', () async {
+      final seen = <http.Request>[];
+      final harness = _Harness.create(
+        MockClient((request) async {
+          seen.add(request);
+          return http.Response(
+            jsonEncode({
+              'properties': {
+                'Tags': {
+                  'type': 'multi_select',
+                  'multi_select': {
+                    'options': [
+                      {'name': '诗歌'},
+                    ],
+                  },
+                },
+              },
+            }),
+            200,
+          );
+        }),
+      );
+
+      await harness.client.readPropertyColumns(dataSourceId: 'ds-1');
+
+      expect(seen, hasLength(1));
+    });
   });
 
   group('an answer that is not JSON', () {
