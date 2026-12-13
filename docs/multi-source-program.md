@@ -546,8 +546,9 @@
 - **三种形状 Notion 没有栏位，全部进 `losses`**：引用的出处（`attributionNotWritten`）、图片的 alt
   （`imageAltNotWritten`，Notion 的 image 只有 caption）、以及第四级标题（`headingLevelClamped`）。
   出处不折进引文里：**把字塞进别人的引号**比少一行字更糟，而 `editableBodyOf` 早就用同一条理由拒绝打开。
-- **站内相对地址的图片不会被写出去**：`isValidArticleResourceUrl` 允许 `/uploads/x.png`（站点自己解析），
-  Notion 不行。`resolveArticleResourceUrl(src, webBaseUrl:)` 能补成绝对地址就写；补不到就**跳过该块并报告**，
+- **站内相对地址的图片不会被写出去**：`isValidArticleResourceUrl` 允许以斜杠开头的站内路径
+  （网站自己会拿 origin 去补，所以那些字不是这个仓库里的文件，docs 的引用闸也不该把它们当成文件），
+  Notion 不行。`resolveArticleResourceUrl(src, webBaseUrl:)` 补成绝对地址就写；补不到就**跳过该块并报告**，
   因为 author 自己工作区里那张坏图比少一张图更气人。`webBaseUrl` 由调用方给（测试里传 `''` 才是
   「没配站点」这个确定状态——不传就会落到 `AppSecrets`，那条断言会变成环境的函数）。
 - **Notion 的两个数组上限在这片里够不到，所以不写代码**：一个 `rich_text` 数组最多 100 项

@@ -266,8 +266,9 @@ void main() {
           ),
         ],
       );
-      final image =
-          bodyOf(write.children.single)['image']! as Map<String, dynamic>;
+      // `bodyOf` already unwrapped the type payload, which for a picture
+      // *is* the `image` object: indexing it again is a null, not a shape.
+      final image = bodyOf(write.children.single);
       expect(image['type'], 'external');
       expect(
         (image['external']! as Map<String, dynamic>)['url'],
@@ -283,8 +284,9 @@ void main() {
         ],
         webBaseUrl: 'https://belog.example',
       );
-      final image =
-          bodyOf(write.children.single)['image']! as Map<String, dynamic>;
+      // `bodyOf` already unwrapped the type payload, which for a picture
+      // *is* the `image` object: indexing it again is a null, not a shape.
+      final image = bodyOf(write.children.single);
       expect(
         (image['external']! as Map<String, dynamic>)['url'],
         'https://belog.example/uploads/a.png',
@@ -321,8 +323,9 @@ void main() {
           ),
         ],
       );
-      final image =
-          bodyOf(write.children.single)['image']! as Map<String, dynamic>;
+      // `bodyOf` already unwrapped the type payload, which for a picture
+      // *is* the `image` object: indexing it again is a null, not a shape.
+      final image = bodyOf(write.children.single);
       expect(image.containsKey('alt'), isFalse);
       final caption = (image['caption']! as List<Object?>)
           .cast<Map<String, dynamic>>();
