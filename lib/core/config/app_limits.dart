@@ -87,6 +87,17 @@ abstract final class AppLimits {
   /// server, and the conversion says so first.
   static const int notionMarkdownMaxCodeChars = 50000;
 
+  /// How much text Notion takes in one rich text object, counted in UTF-16
+  /// units - the unit Notion counts, and the one Dart's `String.length`
+  /// already reports, so an emoji costs 2 on both sides.
+  ///
+  /// A server-enforced length limit: write more and the API rejects the page
+  /// rather than clipping it, so the client splits the text across items
+  /// instead of shortening an author's words. The split is lossless - a rich
+  /// text array is the text, in order - which is why this is a shape limit
+  /// rather than a cap the app sets on itself.
+  static const int notionRichTextMaxUnits = 2000;
+
   /// The most an author may choose at once for a Notion import, files
   /// together. Larger than one import request (8 MiB of JSON) because an
   /// export's images travel separately, one media upload each; the Markdown

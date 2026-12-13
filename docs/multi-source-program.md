@@ -501,7 +501,9 @@
 - **rich_text 按 Notion 的上限切，不截断**：一个 rich text 对象最多 2000 个 UTF-16 单位
   （emoji 算 2 —— 与 Dart 的 `String.length` 同一种数法），超了就切第二项，
   且**绝不把一对 surrogate 劈成两半**（半个字符不是字符，Notion 会整条退回）。
-  切分是无损的：数组本身就是文本，按顺序读回来一样。
+  切分是无损的：数组本身就是文本，按顺序读回来一样。这个数字住在 `AppLimits.notionRichTextMaxUnits`
+  而不是这个文件里——#425 那条「服务器 enforced 的长度上限只有一个家」的守卫（`app_limits_guard_test.dart`）
+  正是这么抓我的：第一版把 `const int kNotionRichTextLimit = 2000;` 写在了 feature 里。
 - **标签按列自己的形状写**：`multi_select` → `[{"name": …}]`；`select` → `{"name": …}`
   （只有恰好一个标签时才走得到，多选会被计划挡住）；`rich_text` → 逗号加空格连起来，
   因为 `NotionArticleMapper._tagsOf` 读这一列时就是 `split(',')` 再 trim——**写回的形状必须能被同一个读者读回来**，

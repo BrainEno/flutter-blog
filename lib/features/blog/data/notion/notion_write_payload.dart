@@ -24,14 +24,8 @@
 // remember - it is the key. A serializer that hard-coded field names
 // instead would be a second place to keep in step with the type table, which is
 // the drift ADR 0016 was written against.
+import 'package:belog/core/config/app_limits.dart';
 import 'package:belog/features/blog/domain/notion/notion_write_plan.dart';
-
-/// How many UTF-16 units Notion takes in one rich text object.
-///
-/// Not a cap the app invents: a longer one is rejected by the API, and a write
-/// that failed because an author wrote a long lede would be a confusing way to
-/// say so. Splitting is lossless - the array is the text, in order.
-const int kNotionRichTextLimit = 2000;
 
 /// The tags a text column holds, written the way the reader splits them.
 ///
@@ -163,7 +157,7 @@ Object _tagsValue(NotionWriteTarget target, NotionWriteContent content) {
 /// Notion would reject the item rather than join it back.
 List<Map<String, dynamic>> notionRichTextItems(String text) {
   if (text.isEmpty) return const [];
-  if (text.length <= kNotionRichTextLimit) return [_textItem(text)];
+  if (text.length <= AppLimits.notionRichTextMaxUnits) return [_textItem(text)];
   final items = <Map<String, dynamic>>[];
   var rest = text;
   while (rest.isNotEmpty) {
@@ -181,8 +175,8 @@ Map<String, dynamic> _textItem(String text) => <String, dynamic>{
 
 /// The longest prefix of [text] Notion takes in one item.
 String _cutAtLimit(String text) {
-  if (text.length <= kNotionRichTextLimit) return text;
-  var cut = kNotionRichTextLimit;
+  if (text.length <= AppLimits.notionRichTextMaxUnits) return text;
+  var cut = AppLimits.notionRichTextMaxUnits;
   // A low surrogate at the cut means the pair started one unit earlier, and
   // cutting there would leave one half in each item. The `cut > 1` keeps this
   // function total: whatever the limit is set to, at least one unit is taken,

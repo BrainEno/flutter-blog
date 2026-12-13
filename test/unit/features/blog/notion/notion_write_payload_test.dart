@@ -1,3 +1,4 @@
+import 'package:belog/core/config/app_limits.dart';
 import 'package:belog/features/blog/data/notion/notion_write_payload.dart';
 import 'package:belog/features/blog/domain/notion/notion_article_mapper.dart';
 import 'package:belog/features/blog/domain/notion/notion_write_plan.dart';
@@ -221,9 +222,12 @@ void main() {
     });
 
     test('text at the limit stays one item', () {
-      expect(notionRichTextItems('a' * kNotionRichTextLimit), hasLength(1));
       expect(
-        notionRichTextItems('a' * (kNotionRichTextLimit + 1)),
+        notionRichTextItems('a' * AppLimits.notionRichTextMaxUnits),
+        hasLength(1),
+      );
+      expect(
+        notionRichTextItems('a' * (AppLimits.notionRichTextMaxUnits + 1)),
         hasLength(2),
       );
     });
