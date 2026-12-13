@@ -1,4 +1,5 @@
-// What a write plan says, in the shape the Notion API takes.
+// What a write plan says, and what a body's runs say, in the shape the
+// Notion API takes.
 //
 // The plan (`domain/notion/notion_write_plan.dart`) decides *which* slots may
 // be written and refuses the rest. This file turns that decision into the
@@ -25,6 +26,7 @@
 // instead would be a second place to keep in step with the type table, which is
 // the drift ADR 0016 was written against.
 import 'package:belog/core/config/app_limits.dart';
+import 'package:belog/features/blog/domain/entities/article_document.dart';
 import 'package:belog/features/blog/domain/notion/notion_write_plan.dart';
 
 /// The tags a text column holds, written the way the reader splits them.
@@ -158,14 +160,74 @@ Object _tagsValue(NotionWriteTarget target, NotionWriteContent content) {
 List<Map<String, dynamic>> notionRichTextItems(String text) {
   if (text.isEmpty) return const [];
   if (text.length <= AppLimits.notionRichTextMaxUnits) return [_textItem(text)];
+  return [for (final piece in _pieces(text)) _textItem(piece)];
+}
+
+/// The marked runs of the app's body, as rich text items.
+///
+/// The app's five marks - bold, italic, underline, strikethrough, code - are
+/// Notion's five annotations, so the list needs no translation table and no
+/// opinion about what emphasis means. An unmarked run sends no `annotations`
+/// key: every one of Notion's is false by default, and writing five false flags
+/// for every word would make the payload harder to read for no other reason.
+///
+/// A link is written as `text.link.url`, which is what a write takes; the
+/// `href` this app's reader looks for is one Notion adds when it answers, which
+/// is why the round-trip test supplies it rather than the payload.
+///
+/// A run longer than one item is cut into items that all keep its marks, so the
+/// emphasis survives the cut as the words do.
+List<Map<String, dynamic>> notionRichTextItemsForRuns(
+  List<ArticleInlineRun> runs,
+) {
   final items = <Map<String, dynamic>>[];
+  for (final run in runs) {
+    if (run.text.isEmpty) continue;
+    final annotations = _annotationsOf(run.marks);
+    final link = run.href;
+    final hasLink = link != null && link.isNotEmpty;
+    for (final piece in _pieces(run.text)) {
+      items.add(<String, dynamic>{
+        'type': 'text',
+        'text': <String, dynamic>{
+          'content': piece,
+          if (hasLink) 'link': <String, dynamic>{'url': link},
+        },
+        if (annotations != null) 'annotations': annotations,
+      });
+    }
+  }
+  return items;
+}
+
+Map<String, dynamic>? _annotationsOf(Set<ArticleInlineMark> marks) {
+  if (marks.isEmpty) return null;
+  return <String, dynamic>{
+    for (final entry in _annotationNames.entries)
+      if (marks.contains(entry.key)) entry.value: true,
+  };
+}
+
+/// The app's marks and Notion's names for them. Both lists are closed, and this
+/// is the only place either is spelled twice.
+const Map<ArticleInlineMark, String> _annotationNames = {
+  ArticleInlineMark.bold: 'bold',
+  ArticleInlineMark.italic: 'italic',
+  ArticleInlineMark.underline: 'underline',
+  ArticleInlineMark.strikethrough: 'strikethrough',
+  ArticleInlineMark.code: 'code',
+};
+
+/// [text] in prefixes Notion takes as one item, in order, nothing dropped.
+List<String> _pieces(String text) {
+  final pieces = <String>[];
   var rest = text;
   while (rest.isNotEmpty) {
     final cut = _cutAtLimit(rest);
-    items.add(_textItem(cut));
+    pieces.add(cut);
     rest = rest.substring(cut.length);
   }
-  return items;
+  return pieces;
 }
 
 Map<String, dynamic> _textItem(String text) => <String, dynamic>{

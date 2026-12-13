@@ -1,5 +1,6 @@
 import 'package:belog/core/config/app_limits.dart';
 import 'package:belog/features/blog/data/notion/notion_write_payload.dart';
+import 'package:belog/features/blog/domain/entities/article_document.dart';
 import 'package:belog/features/blog/domain/notion/notion_article_mapper.dart';
 import 'package:belog/features/blog/domain/notion/notion_write_plan.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -219,6 +220,52 @@ void main() {
       expect(items, hasLength(2));
       expect(_textOf(items), lede);
       expect((items.first['text'] as Map)['content'], hasLength(2000));
+    });
+
+    test(
+      'a marked run longer than one item keeps its marks in every piece',
+      () {
+        // The cut is Notion's, so the emphasis has to survive it: a bold
+        // sentence that comes back half bold is a sentence rewritten.
+        final long = 'x' * (AppLimits.notionRichTextMaxUnits + 3);
+        final items = notionRichTextItemsForRuns([
+          ArticleInlineRun(text: long, marks: const {ArticleInlineMark.bold}),
+        ]);
+        expect(items, hasLength(2));
+        for (final item in items) {
+          expect(
+            (item['annotations']! as Map<String, dynamic>)['bold'],
+            isTrue,
+            reason: 'a piece lost its mark',
+          );
+        }
+        final joined = items
+            .map(
+              (item) =>
+                  (item['text']! as Map<String, dynamic>)['content']! as String,
+            )
+            .join();
+        expect(joined, long);
+      },
+    );
+
+    test('a link on a long run is carried by every piece', () {
+      final long = 'y' * (AppLimits.notionRichTextMaxUnits + 3);
+      final items = notionRichTextItemsForRuns([
+        ArticleInlineRun(text: long, href: 'https://example.com/a'),
+      ]);
+      expect(items, hasLength(2));
+      for (final item in items) {
+        final link = (item['text']! as Map<String, dynamic>)['link'];
+        expect((link! as Map<String, dynamic>)['url'], 'https://example.com/a');
+      }
+    });
+
+    test('a run with no text sends nothing', () {
+      expect(
+        notionRichTextItemsForRuns(const [ArticleInlineRun(text: '')]),
+        isEmpty,
+      );
     });
 
     test('text at the limit stays one item', () {
