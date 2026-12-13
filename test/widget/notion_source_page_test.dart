@@ -68,8 +68,8 @@ void main() {
   /// control that was never built cannot be found, let alone tapped. The
   /// page is longer than a phone, so the test asks for a taller one rather
   /// than scrolling to each control in turn.
-  void useTallSurface(WidgetTester tester) {
-    tester.view.physicalSize = const Size(1000, 2400);
+  void useTallSurface(WidgetTester tester, {double height = 2400}) {
+    tester.view.physicalSize = Size(1000, height);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -80,6 +80,7 @@ void main() {
   Widget app({
     required SourceSwitchService switcher,
     NotionTokenCheck? check,
+    NotionSchemaCheck? checkColumns,
   }) => MaterialApp(
     locale: const Locale('en'),
     localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -90,6 +91,7 @@ void main() {
       registry: registry,
       switcher: switcher,
       checkToken: check,
+      checkColumns: checkColumns,
     ),
   );
 
@@ -356,5 +358,259 @@ void main() {
 
     verify(() => storage.delete(key: 'notion_token_v1')).called(1);
     expect(find.text(_en.notionSourceTokenRevoked), findsOneWidget);
+  });
+  group('the column names a workspace uses', () {
+    // The screen cannot know what somebody else's table looks like, and a wrong
+    // guess used to be invisible: the article simply had no date. These pin the
+    // two things that make it fixable - the names are editable, and the table
+    // is asked what it has.
+    const realTableTypes = <String, String>{
+      'Page': 'title',
+      'Date': 'date',
+      'Published': 'checkbox',
+      'Tags': 'multi_select',
+      'Excerpt': 'rich_text',
+      'Slug': 'rich_text',
+      'Rank': 'number',
+    };
+
+    testWidgets('the five fields the app reads by name are offered', (
+      tester,
+    ) async {
+      useTallSurface(tester, height: 3600);
+      await tester.pumpWidget(app(switcher: switcher()));
+      await tester.pumpAndSettle();
+
+      for (final key in const [
+        'notion-source-column-date',
+        'notion-source-column-tags',
+        'notion-source-column-status',
+        'notion-source-column-summary',
+        'notion-source-column-slug',
+      ]) {
+        expect(find.byKey(Key(key)), findsOneWidget, reason: key);
+      }
+      // The title is not asked for, and the screen says why: Notion marks one
+      // column per table as the title, and a real workspace whose title column
+      // is called something else proved the mark is enough.
+      expect(find.text(_en.notionSourceMappingHint), findsOneWidget);
+    });
+
+    testWidgets('what this device saved is what the fields open with', (
+      tester,
+    ) async {
+      useTallSurface(tester, height: 3600);
+      await settings.writePropertyMap({'date': 'Date', 'summary': 'Excerpt'});
+
+      await tester.pumpWidget(app(switcher: switcher()));
+      await tester.pumpAndSettle();
+
+      final date = tester.widget<TextField>(
+        find.byKey(const Key('notion-source-column-date')),
+      );
+      final summary = tester.widget<TextField>(
+        find.byKey(const Key('notion-source-column-summary')),
+      );
+      expect(date.controller?.text, 'Date');
+      expect(summary.controller?.text, 'Excerpt');
+      // A field the device never configured opens empty rather than showing a
+      // default nobody chose: a prefilled box reads as a decision.
+      final tags = tester.widget<TextField>(
+        find.byKey(const Key('notion-source-column-tags')),
+      );
+      expect(tags.controller?.text, isEmpty);
+    });
+
+    testWidgets('saving the names writes metadata and never the vault', (
+      tester,
+    ) async {
+      useTallSurface(tester, height: 3600);
+      await tester.pumpWidget(app(switcher: switcher()));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const Key('notion-source-column-date')),
+        'Date',
+      );
+      await tester.tap(find.byKey(const Key('notion-source-save-mapping')));
+      await tester.pumpAndSettle();
+
+      expect(await settings.readPropertyMap(), {'date': 'Date'});
+      // Column names are not a credential, and the vault is not a place to put
+      // things that will be read on every launch.
+      verifyNever(
+        () => storage.write(
+          key: any(named: 'key'),
+          value: any(named: 'value'),
+        ),
+      );
+      expect(find.text(_en.notionSourceMappingSaved), findsOneWidget);
+    });
+
+    testWidgets('the check names the column that is the wrong kind', (
+      tester,
+    ) async {
+      useTallSurface(tester, height: 3600);
+      // This is a real workspace's real table, read as it is: its publish flag
+      // is a checkbox called `Published`, which is the name the default map
+      // reads the article's date from. Before the mapping was visible, an
+      // article from this table showed a modification time where its
+      // publication date belonged, and the app never said a word.
+      await settings.writeDataSourceId('ds-1');
+      var asked = '';
+
+      await tester.pumpWidget(
+        app(
+          switcher: switcher(),
+          checkColumns: (dataSourceId) async {
+            asked = dataSourceId;
+            return realTableTypes;
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('notion-source-check-mapping')));
+      await tester.pumpAndSettle();
+
+      expect(asked, 'ds-1');
+      expect(
+        find.text(
+          _en.notionSourceIssueType(
+            _en.notionSourceFieldDate,
+            'Published',
+            'checkbox',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          _en.notionSourceIssueAbsent(_en.notionSourceFieldStatus, 'Status'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          _en.notionSourceIssueAbsent(_en.notionSourceFieldSummary, 'Summary'),
+        ),
+        findsOneWidget,
+      );
+      // Nothing claimed the table was fine.
+      expect(
+        find.text(_en.notionSourceMappingOk(realTableTypes.length)),
+        findsNothing,
+      );
+    });
+
+    testWidgets('a table that matches every name is said to match', (
+      tester,
+    ) async {
+      useTallSurface(tester, height: 3600);
+      await settings.writeDataSourceId('ds-1');
+      await settings.writePropertyMap({
+        'date': 'Date',
+        'tags': 'Tags',
+        'status': '',
+        'summary': 'Excerpt',
+      });
+
+      await tester.pumpWidget(
+        app(switcher: switcher(), checkColumns: (_) async => realTableTypes),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('notion-source-check-mapping')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(_en.notionSourceMappingOk(realTableTypes.length)),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('the check reads the names as typed, before they are saved', (
+      tester,
+    ) async {
+      useTallSurface(tester, height: 3600);
+      await settings.writeDataSourceId('ds-1');
+
+      await tester.pumpWidget(
+        app(
+          switcher: switcher(),
+          checkColumns: (_) async {
+            return realTableTypes;
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const Key('notion-source-column-date')),
+        'Published',
+      );
+      await tester.tap(find.byKey(const Key('notion-source-check-mapping')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          _en.notionSourceIssueType(
+            _en.notionSourceFieldDate,
+            'Published',
+            'checkbox',
+          ),
+        ),
+        findsOneWidget,
+      );
+      // And nothing was written: asking whether a configuration is right must
+      // not be the thing that makes it live.
+      expect(await settings.readPropertyMap(), isEmpty);
+    });
+
+    testWidgets(
+      'with no data source there is nothing to check, and it says so',
+      (tester) async {
+        useTallSurface(tester, height: 3600);
+        await tester.pumpWidget(
+          app(
+            switcher: switcher(),
+            checkColumns: (_) async => fail('no request should be made'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('notion-source-check-mapping')));
+        await tester.pumpAndSettle();
+
+        expect(find.text(_en.notionSourceMappingNoDataSource), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'a schema Notion will not answer is not reported as a clean table',
+      (tester) async {
+        useTallSurface(tester, height: 3600);
+        await settings.writeDataSourceId('ds-1');
+
+        await tester.pumpWidget(
+          app(
+            switcher: switcher(),
+            checkColumns: (_) async => throw const NotionApiException(
+              code: NotionApiException.codeUnauthorized,
+              message: 'the token was not accepted',
+              kind: FailureKind.auth,
+              statusCode: 401,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('notion-source-check-mapping')));
+        await tester.pumpAndSettle();
+
+        expect(find.text(_en.notionSourceMappingOk(0)), findsNothing);
+        expect(find.text(_en.notionSourceTokenInvalid), findsOneWidget);
+      },
+    );
   });
 }

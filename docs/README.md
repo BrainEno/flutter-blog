@@ -1,6 +1,6 @@
 # 文档索引
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ 42cf6a30
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-06 @ 70bfcb75
 
 以当前源码和 GitHub issue/PR 状态为准。审计文件固定在所列快照，不是自动更新
 的部署或生产验收报告；未合并 PR 不代表主线功能。根 [README](../README.md)
@@ -27,7 +27,7 @@
 
 ## 架构决策与多来源
 
-- [架构决策记录索引](adr/README.md)（contract，最后核对 2026-12-06）：客户端为什么开始记 ADR、约定是什么、现有十五条。
+- [架构决策记录索引](adr/README.md)（contract，最后核对 2026-12-06）：客户端为什么开始记 ADR、约定是什么、现有十六条。
 - [0001 引入 ADR](adr/0001-record-architecture-decisions.md)（contract，最后核对 2026-11-29）
   [0002 本地存储按来源命名空间](adr/0002-source-namespaced-local-storage.md)（contract，最后核对 2026-11-29）、
   [0003 内容源用能力声明](adr/0003-capability-declared-content-sources.md)（draft，最后核对 2026-11-29）（proposed）。
@@ -43,6 +43,7 @@
 - [0013 运行时切换内容源：目标由「来源 + 身份」组成](adr/0013-runtime-content-source-switch-with-a-target.md)（contract，最后核对 2026-12-10）（accepted）。
 - [0014 跨源复制：副本是本机的一篇普通文章](adr/0014-copying-across-sources-into-the-device-library.md)（contract，最后核对 2026-12-11）（proposed，代码已落地、待 owner 认可）。
 - [0015 写 Word 文档，但拒绝读它](adr/0015-writing-a-word-document-and-refusing-to-read-it.md)（contract，最后核对 2026-12-06）（proposed，写侧已落地、读侧明确拒绝，未在真实 Word 里验证）。
+- [0016 别人表里的列名：命中不等于读得动](adr/0016-column-mapping-is-checked-against-the-table-not-the-name.md)（contract，最后核对 2026-12-06）（accepted，Notion 列名的类型核对与诊断已落地；逐页诊断仍未接到界面，真实 App 端到端未验证）。
 - [多来源、本地优先：程序评估与分期计划](multi-source-program.md)（draft，最后核对 2026-12-11）：23 条验收按「谁能做」
   分堆、旧评估 8 个前置的复核结果、P0–P4 分期，以及需要 owner 提供的五项外部输入。
 - [朗读功能](read-aloud.md)（contract，最后核对 2026-11-16）：操作、平台语音和设备/隐私边界。

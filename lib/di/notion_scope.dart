@@ -2,8 +2,11 @@ import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/content_source/content_source_registry.dart';
 import 'package:belog/core/notion/notion_client.dart';
 import 'package:belog/core/notion/notion_credential_store.dart';
+import 'package:belog/core/notion/notion_source_settings.dart';
 import 'package:belog/core/utils/app_logger.dart';
 import 'package:belog/di/scope_names.dart';
+import 'package:belog/features/blog/domain/notion/notion_article_mapper.dart';
+import 'package:belog/features/blog/domain/notion/notion_property_mapping.dart';
 import 'package:get_it/get_it.dart';
 import 'package:http/http.dart' as http;
 
@@ -32,14 +35,21 @@ export 'scope_names.dart' show kNotionScopeName;
 /// GetIt only guards the duplicate name with an assertion, which a release
 /// build does not run, so the rule is enforced here where it can be.
 ///
-/// It is a synchronous function on purpose: opening a scope is synchronous
-/// (GetIt's own `pushNewScope` is), and a caller that had to await it would
-/// have to reason about whether the registrations are in place yet.
+/// [properties] is which column of the workspace carries which article field.
+/// It is an argument rather than something read here for the same reason the
+/// whole function is synchronous: reading the map means awaiting the database,
+/// and a caller that had to await opening a scope would have to reason about
+/// whether the registrations are in place yet. Whoever opens the scope reads
+/// the map first - [notionPropertyMapForDevice] does that in one call - so the
+/// scope is a fact about the moment it was opened, and a map edited afterwards
+/// takes effect on the next switch rather than under a list that is already on
+/// screen.
 void openNotionScope({
   required GetIt locator,
   required ContentSourceRegistry registry,
   required String dataSourceId,
   required NotionCredentialStore credentialStore,
+  NotionPropertyMap properties = const NotionPropertyMap(),
   http.Client? httpClient,
 }) {
   if (locator.hasScope(kNotionScopeName)) {
@@ -83,7 +93,11 @@ void openNotionScope({
       init: (scoped) {
         registerNotionModule(
           scoped,
-          NotionScopeContext(client: client, dataSourceId: id),
+          NotionScopeContext(
+            client: client,
+            dataSourceId: id,
+            properties: properties,
+          ),
         );
       },
     );
@@ -144,5 +158,27 @@ Future<void> restoreWorkspaceScope(GetIt locator) async {
     registry: registry,
     dataSourceId: target.identity,
     credentialStore: credentialStore,
+    properties: await notionPropertyMapForDevice(locator),
   );
+}
+
+/// The column map this device was given for the workspace it reads.
+///
+/// Answers the default map when there is nothing to ask: no settings store
+/// registered (a container built for one slice of the app), or a read that
+/// failed. Falling back is right and failing is not - an unreadable metadata
+/// row is a reason to read the workspace with the names Notion's own template
+/// uses, and the source page's mapping check says out loud which names were
+/// actually used.
+Future<NotionPropertyMap> notionPropertyMapForDevice(GetIt locator) async {
+  if (!locator.isRegistered<NotionSourceSettings>()) {
+    return const NotionPropertyMap();
+  }
+  try {
+    final fields = await locator<NotionSourceSettings>().readPropertyMap();
+    return notionPropertyMapFromFields(fields);
+  } on Object catch (error) {
+    AppLogger.debug('reading the Notion column map failed: $error');
+    return const NotionPropertyMap();
+  }
 }

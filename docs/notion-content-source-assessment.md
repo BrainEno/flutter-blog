@@ -1,6 +1,6 @@
 # Notion 作为第二个内容源：可行性评估与实施方案
 
-> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-11 @ 39b510d6 ｜ 范围：评估稿 + 第一片实现——直连 Notion 数据库的运行时内容源的**读路径已落地**（源模型、客户端、令牌存储、属性映射、blocks→Markdown、只读仓储；issue #458），**装配未做**（DI、切换目标、设置页）；编辑器内经 no-wave 后端的 Notion bundle 导入 / 导出**已实现**（#287）
+> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-06 @ 70bfcb75 ｜ 范围：评估稿 + 第一片实现——直连 Notion 数据库的运行时内容源的**读路径已落地**（源模型、客户端、令牌存储、属性映射、blocks→Markdown、只读仓储；issue #458），**装配已落地**（DI 作用域、运行时切换目标、设置页与安全存储，12-11）；编辑器内经 no-wave 后端的 Notion bundle 导入 / 导出**已实现**（#287）
 
 > 本文仍是**评估稿**，但其中的 P1 第一片已经写成了代码：直接读取 Notion 数据库、
 > 把它当成第二个文章内容源的**读路径**（`lib/core/notion/`、
@@ -322,15 +322,21 @@ B1/B2/B3 是真正的地基，越晚做越贵。
 | Notion | 领域字段 | 备注 |
 | --- | --- | --- |
 | `page.id`（UUID） | `Blog.id`（+ `source=notion`） | 稳定标识；深链/缓存/阅读历史都用它。**已实现** |
-| title property | `title` | 富文本，取 plain text。**已实现**：优先用配置的属性名，没有就用 Notion 用类型标记的那一列 |
+| title property | `title` | 富文本，取 plain text。**已实现**：优先用配置的属性名，没有就用 Notion 用类型标记的那一列。**真实工作区的标题列叫 `Page`**，靠类型标记才读得到——所以设置页不给标题留输入框 |
 | `Slug`（自定义 property，可选） | 分享用 slug | **已实现**：读出来只用于展示与分享，**永远不是身份**；没有就用 page id，不从 title 派生 |
 | `Tags`（multi-select） | `tags`（名称列表） | **已实现**：multi-select / select / 手写文本三种都读；无需服务端 slug，标签页在本地聚合 |
-| `Published`（date）或 `last_edited_time` | `updatedAt` / 排序键 | **已实现**：有 date 属性就用它，没有就用 `last_edited_time`；两者都存，排序用前者兜底后者 |
-| `Status`（select） | `isDraft` | **已实现**：`draft` 不进公开列表（与 no-wave 语义对齐） |
+| 日期列（默认名 `Published`）或 `last_edited_time` | `updatedAt` / 排序键 | **已实现**：有 date 属性就用它，没有就用 `last_edited_time`；两者都存，排序用前者兜底后者。**真实工作区里那列 `Published` 是 checkbox，不是 date**（12-06 只读核对）：名字命中而类型不对，现在报 wrongType，不再静默兜到 `last_edited_time` |
+| `Status`（select / status） | `isDraft` | **已实现**：`draft` 不进公开列表（与 no-wave 语义对齐）。**不读 checkbox 当发布位**：布尔值的极性只能从列名猜，猜错的方向是把没写完的文章全公开，所以只报「这一列读不动」 |
 | 页面 `cover` / `files` property | `imageUrl` | **这一片刻意不用**：**1 小时签名 URL**，而 `imageUrl` 在现有模型里是要落库的地址；存一个一小时后失效的地址，比没有封面更糟。正文里的 Notion 图片同样出占位（外链图片保留地址）。要做「刷新签名 URL」是 P2 打磨那一格的事 |
 | 正文 block 树 | `content`（Markdown） | **已实现**：`document` 留 null，走现有 Markdown 渲染 + 朗读；未知块出显式占位 |
 | `created_by` / 配置常量 | `posterId` / `posterName` | **已实现**：`posterId` 取 `created_by.id`；`posterName` 取可配置的作者属性，没有就留空 |
 | `page.url` | 分享地址 | 只用于展示/分享，不作为身份。**这一片未实现**：分享能力位是关的（没有公开页面可分享） |
+
+列名是可以改的，而**改完之后能核对**（12-06）：设置页拿 data source 的真实表结构
+（列名 → 类型）对着当前输入的这份映射逐条判「没有这一列」/「这一列的类型这个字段读不动」，
+用的就是映射读文章时同一份类型清单，两边不可能各执一套标准。映射本身存在 App 自己的元数据里
+（列名是关于一张表的事实，不是凭据），而「没写过」与「写空」是两件事：前者用默认名，后者是把
+这个字段关掉。细节见 [multi-source-program.md](multi-source-program.md) 里 P2 第三片那一格。
 
 ## 6. 验收方式（沿用仓库现有习惯）
 

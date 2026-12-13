@@ -72,6 +72,14 @@ jobs:
         # capacity and cancelled queued jobs before their first step ran,
         # which renders as a build failure and is not one (#450).
         run: python3 tool/ci/check_macos_runners.py --root .
+      - name: Check CocoaPods integration
+        # A `Podfile` is not a comment: it is what makes `flutter build` run
+        # `pod install`, which clones the CocoaPods spec repo over the network.
+        # `macos/Podfile` was a template leftover that linked no pod, and the
+        # macOS compile job paid for that clone twice on 2026-12-12 and lost
+        # both times. Either the integration is committed whole, or the
+        # platform must not declare one (#467).
+        run: python3 tool/ci/check_cocoapods_integration.py --root .
       - name: Check Dart symbol scope
         # Breaking a cycle means removing an import, and the name that
         # import carried goes with it. `notion_csv.dart` read four helpers

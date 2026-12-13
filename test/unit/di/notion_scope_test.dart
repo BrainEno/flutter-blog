@@ -1,11 +1,15 @@
 import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/content_source/content_source_registry.dart';
 import 'package:belog/core/notion/notion_credential_store.dart';
+import 'package:belog/core/notion/notion_source_settings.dart';
 import 'package:belog/di/notion_scope.dart';
 import 'package:belog/di/scope_names.dart';
 import 'package:belog/features/blog/data/repositories/notion_blog_repository.dart';
+import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/features/blog/domain/repositories/blog_repository.dart';
+import 'package:belog/features/blog/domain/notion/notion_article_mapper.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:mocktail/mocktail.dart';
@@ -47,14 +51,25 @@ void main() {
 
   tearDown(() async => locator.reset());
 
-  void openWorkspace({String dataSourceId = 'ds-1'}) {
+  void openWorkspace({
+    String dataSourceId = 'ds-1',
+    NotionPropertyMap properties = const NotionPropertyMap(),
+  }) {
     openNotionScope(
       locator: locator,
       registry: registry,
       dataSourceId: dataSourceId,
       credentialStore: credentials,
+      properties: properties,
     );
   }
+
+  /// The repository the live scope answers with, so its mapper can be read.
+  ///
+  /// A function rather than a getter: these helpers live inside `main()`, and a
+  /// local getter is not a thing Dart allows.
+  NotionBlogRepository workspaceRepository() =>
+      locator<BlogRepository>() as NotionBlogRepository;
 
   test('the scope holds the workspace source', () async {
     openWorkspace();
@@ -102,5 +117,56 @@ void main() {
 
   test('closing a scope that is not there is not an error', () async {
     await expectLater(dropNotionScope(locator), completes);
+  });
+  group('the column names a scope reads with', () {
+    test('the map handed to the scope reaches the repository', () {
+      // This is the whole reason the map is an argument: a workspace whose date
+      // column is called something else has to be read with that name from the
+      // first list page, and the only place it can be attached is here.
+      openWorkspace(properties: const NotionPropertyMap(date: 'Date'));
+
+      expect(workspaceRepository().mapper.properties.date, 'Date');
+      expect(workspaceRepository().mapper.properties.tags, 'Tags');
+    });
+
+    test('a scope opened without one reads by the template names', () {
+      openWorkspace();
+
+      expect(workspaceRepository().mapper.properties.date, 'Published');
+    });
+
+    test('names the device was given come back from the store', () async {
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final settings = NotionSourceSettings(database);
+      await settings.writePropertyMap({'date': 'Date', 'summary': ''});
+      locator.registerLazySingleton<NotionSourceSettings>(() => settings);
+
+      final map = await notionPropertyMapForDevice(locator);
+
+      expect(map.date, 'Date');
+      // Written empty is a decision to stop reading, and it survives this trip:
+      // the fallback for "never configured" must not swallow it.
+      expect(map.summary, '');
+    });
+
+    test('a container without the store still opens', () async {
+      // Slices of the app register a container piecewise, and a missing settings
+      // store is a reason to use the template names, not a reason to fail a switch.
+      final map = await notionPropertyMapForDevice(locator);
+
+      expect(map.date, 'Published');
+      expect(map.title, isNull);
+    });
+
+    test('a store that throws does not take the switch down', () async {
+      locator.registerLazySingleton<NotionSourceSettings>(
+        () => throw StateError('storage is busy'),
+      );
+
+      final map = await notionPropertyMapForDevice(locator);
+
+      expect(map.date, 'Published');
+    });
   });
 }

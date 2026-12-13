@@ -3,6 +3,46 @@ import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/notion/notion_block.dart';
 import 'package:belog/features/blog/domain/notion/notion_block_markdown.dart';
 
+/// The Notion property types this app can read for one article field.
+///
+/// One table for two questions - "can this page's column be read as this
+/// field?" while mapping a page, and "does this table even have such a
+/// column?" before reading anything - so the answer cannot drift between
+/// them. A field missing from the map accepts nothing, which is how a typo in
+/// the caller's field name becomes a reported problem rather than a silent
+/// pass.
+///
+/// The sets hold exactly what the readers in [NotionArticleMapper] already
+/// understand. `status` deliberately lacks `checkbox`: a boolean needs a
+/// polarity, and the only evidence for it is the column's name.
+Set<String> notionPropertyTypesFor(String field) {
+  return switch (field) {
+    'title' => const <String>{'title'},
+    'date' => const <String>{'date'},
+    'tags' => const <String>{'multi_select', 'select', 'rich_text'},
+    'summary' => const <String>{'rich_text', 'title'},
+    'status' => const <String>{'select', 'status'},
+    'slug' => const <String>{'rich_text', 'select', 'formula'},
+    'author' => const <String>{'rich_text', 'people'},
+    _ => const <String>{},
+  };
+}
+
+/// The fields a [NotionPropertyMap] can name, in the order they are asked for.
+///
+/// The name is the app's own (`date`, `tags`, …) and never a translated label:
+/// a caller that shows these to a reader looks up its own wording, so the
+/// order here is what a settings screen lists and what a report reads.
+List<String> get notionPropertyFields => const <String>[
+  'title',
+  'slug',
+  'date',
+  'tags',
+  'status',
+  'summary',
+  'author',
+];
+
 /// Which Notion property carries which part of an article.
 ///
 /// A Notion database is a table a workspace builds for itself, so the
@@ -60,11 +100,69 @@ class NotionPropertyMap {
   final String? author;
 }
 
+/// Why a configured column name did not become the field it was named for.
+enum NotionPropertyProblem {
+  /// The page has no property of that name at all.
+  absent,
+
+  /// The page has a property of that name, and it is not a type this field
+  /// can read out of.
+  wrongType,
+}
+
+/// One configured column that could not be read as the field it was named for.
+///
+/// This exists because the two problems are not the same diagnosis, and the
+/// real workspace proved it: a blog database whose publish flag is a checkbox
+/// called `Published` has a column *named* `Published` while wanting to be the
+/// app's *date* field. Saying "this table has no such column" there would be a
+/// lie - the column is there - and saying nothing at all is worse: the article
+/// quietly shows its last-edited time as its date, and nobody can find out why.
+///
+/// [field] is the app's own name for the slot (`date`, `tags`, `summary`,
+/// `status`, `slug`, `author`, `title`), not a translated label, so the
+/// presentation layer decides what to call it in the reader's language.
+final class NotionPropertyIssue {
+  const NotionPropertyIssue({
+    required this.field,
+    required this.name,
+    required this.problem,
+    this.foundType,
+  });
+
+  /// Which article field was being filled.
+  final String field;
+
+  /// The column name the map was told to read.
+  final String name;
+
+  /// Whether the column was missing, or present with an unreadable type.
+  final NotionPropertyProblem problem;
+
+  /// The type Notion reported, when the column exists. Null when it does not.
+  final String? foundType;
+
+  @override
+  String toString() => '$field/$name:${problem.name}(${foundType ?? '-'})';
+
+  @override
+  bool operator ==(Object other) =>
+      other is NotionPropertyIssue &&
+      other.field == field &&
+      other.name == name &&
+      other.problem == problem &&
+      other.foundType == foundType;
+
+  @override
+  int get hashCode => Object.hash(field, name, problem, foundType);
+}
+
 /// A page that was read as an article.
 class NotionMappedArticle {
   const NotionMappedArticle({
     required this.article,
     this.unmappedProperties = const [],
+    this.propertyIssues = const [],
     this.slug,
   });
 
@@ -77,6 +175,13 @@ class NotionMappedArticle {
   /// an article has no date. An empty list means every asked-for property
   /// was there.
   final List<String> unmappedProperties;
+
+  /// The columns that were found by name but not read, by type.
+  ///
+  /// Kept apart from [unmappedProperties] rather than merged into it: a
+  /// rename fixes an absent column, and only a type check tells the author
+  /// the column they pointed at holds something else.
+  final List<NotionPropertyIssue> propertyIssues;
 
   /// The workspace's own slug, when it has one.
   ///
@@ -94,7 +199,12 @@ class NotionMappedArticle {
 /// * the title comes from the property Notion marks as the title;
 /// * the date, the tags, the summary and the status come from the
 ///   properties the workspace was asked for by name, and stay empty when
-///   those are not there - **nothing is borrowed from another field**;
+///   those are not there, or when what is there is not readable as that
+///   field - **nothing is borrowed from another field**;
+/// * both ways of coming up empty are reported: [unmappedProperties] for a
+///   name the page does not have, [propertyIssues] for a name it has with an
+///   unreadable type. A configured name that hits the wrong column is the
+///   commoner of the two mistakes, and the quieter one;
 /// * a page with no title is not an article at all, and is not mapped into
 ///   one with an empty title - a row with no name is a row the reader cannot
 ///   read;
@@ -118,15 +228,58 @@ class NotionArticleMapper {
     if (id is! String || id.trim().isEmpty) return null;
 
     final unmapped = <String>[];
-    final title = _titleOf(page, unmapped);
+    final issues = <NotionPropertyIssue>[];
+    final title = _titleOf(page, unmapped, issues);
     if (title == null || title.isEmpty) return null;
 
-    final dateProperty = _propertyNamed(page, properties.date, unmapped);
-    final tagsProperty = _propertyNamed(page, properties.tags, unmapped);
-    final summaryProperty = _propertyNamed(page, properties.summary, unmapped);
-    final statusProperty = _propertyNamed(page, properties.status, unmapped);
-    final slugProperty = _propertyNamed(page, properties.slug, unmapped);
-    final authorProperty = _propertyNamed(page, properties.author, unmapped);
+    final dateProperty = _propertyNamed(
+      page,
+      properties.date,
+      field: 'date',
+      accepts: notionPropertyTypesFor('date'),
+      unmapped: unmapped,
+      issues: issues,
+    );
+    final tagsProperty = _propertyNamed(
+      page,
+      properties.tags,
+      field: 'tags',
+      accepts: notionPropertyTypesFor('tags'),
+      unmapped: unmapped,
+      issues: issues,
+    );
+    final summaryProperty = _propertyNamed(
+      page,
+      properties.summary,
+      field: 'summary',
+      accepts: notionPropertyTypesFor('summary'),
+      unmapped: unmapped,
+      issues: issues,
+    );
+    final statusProperty = _propertyNamed(
+      page,
+      properties.status,
+      field: 'status',
+      accepts: notionPropertyTypesFor('status'),
+      unmapped: unmapped,
+      issues: issues,
+    );
+    final slugProperty = _propertyNamed(
+      page,
+      properties.slug,
+      field: 'slug',
+      accepts: notionPropertyTypesFor('slug'),
+      unmapped: unmapped,
+      issues: issues,
+    );
+    final authorProperty = _propertyNamed(
+      page,
+      properties.author,
+      field: 'author',
+      accepts: notionPropertyTypesFor('author'),
+      unmapped: unmapped,
+      issues: issues,
+    );
 
     final article = Blog(
       id: id.trim(),
@@ -146,6 +299,7 @@ class NotionArticleMapper {
     return NotionMappedArticle(
       article: article,
       unmappedProperties: List.unmodifiable(unmapped),
+      propertyIssues: List.unmodifiable(issues),
       slug: _slugOf(slugProperty),
     );
   }
@@ -157,20 +311,42 @@ class NotionArticleMapper {
   /// page does not have it, the name is reported as unmapped and the marked
   /// title is used - the reader gets a title, and the app says the name it
   /// was told to look for was not there.
-  String? _titleOf(Map<String, dynamic> page, List<String> unmapped) {
+  String? _titleOf(
+    Map<String, dynamic> page,
+    List<String> unmapped,
+    List<NotionPropertyIssue> issues,
+  ) {
     final pageProperties = page['properties'];
     if (pageProperties is! Map<String, dynamic>) return null;
     final configuredName = properties.title;
     if (configuredName != null && configuredName.isNotEmpty) {
       final configured = pageProperties[configuredName];
       if (configured is Map<String, dynamic>) {
-        return _titleTextOf(configured);
+        if (configured['type'] is String && configured['type'] != 'title') {
+          // The workspace was told this column is the title and it is
+          // something else - a rich_text column, say. Reading its text
+          // anyway would put a summary in the title slot; the marked title
+          // is used instead and the mismatch is reported. The name is not
+          // also reported as absent: the column is there, which is the whole
+          // content of the complaint.
+          issues.add(
+            NotionPropertyIssue(
+              field: 'title',
+              name: configuredName,
+              problem: NotionPropertyProblem.wrongType,
+              foundType: configured['type'] as String,
+            ),
+          );
+        } else {
+          return _titleTextOf(configured);
+        }
+      } else {
+        // The workspace was told this column carries the title and does not
+        // have it. The marked title is used instead, and the name that was not
+        // found is reported - a reader who was told "the title is in X" and
+        // sees something else deserves to know.
+        unmapped.add(configuredName);
       }
-      // The workspace was told this column carries the title and does not
-      // have it. The marked title is used instead, and the name that was not
-      // found is reported - a reader who was told "the title is in X" and
-      // sees something else deserves to know.
-      unmapped.add(configuredName);
     }
     final marked = _markedTitle(pageProperties);
     return marked == null ? null : _titleTextOf(marked);
@@ -193,16 +369,29 @@ class NotionArticleMapper {
     return notionRichTextToPlain(title).trim();
   }
 
-  /// The property called [name], or null when the page has no such one.
+  /// The property called [name], when it is a type this field can read.
   ///
-  /// A name the map asked for and the page does not have is recorded in
-  /// [unmapped]: the field stays empty, and the app says why instead of
-  /// borrowing another column's value.
+  /// Two different answers come out of one lookup, and they have to stay
+  /// separate: a name the page does not have goes into [unmapped] (a rename
+  /// fixes that), and a name the page has with an unreadable type goes into
+  /// [issues] as [NotionPropertyProblem.wrongType] (only pointing at a
+  /// different column fixes that). Both leave the field empty rather than
+  /// reaching into the property for a key that is not there - which is what
+  /// the readers below already do, so no value is ever invented.
+  ///
+  /// A property whose payload names no type at all is passed through
+  /// unread: the readers key off their own field (`property['date']`), so an
+  /// untyped payload is still read the same way it was before this check
+  /// existed, and the absence of a `type` key is Notion's oddity rather than
+  /// the author's misconfiguration. Reporting it would blame the wrong party.
   Map<String, dynamic>? _propertyNamed(
     Map<String, dynamic> page,
-    String? name,
-    List<String> unmapped,
-  ) {
+    String? name, {
+    required String field,
+    required Set<String> accepts,
+    required List<String> unmapped,
+    required List<NotionPropertyIssue> issues,
+  }) {
     if (name == null || name.isEmpty) return null;
     final pageProperties = page['properties'];
     if (pageProperties is! Map<String, dynamic>) return null;
@@ -211,8 +400,24 @@ class NotionArticleMapper {
       unmapped.add(name);
       return null;
     }
+    final type = value['type'];
+    if (type is String && !accepts.contains(type)) {
+      issues.add(
+        NotionPropertyIssue(
+          field: field,
+          name: name,
+          problem: NotionPropertyProblem.wrongType,
+          foundType: type,
+        ),
+      );
+      return null;
+    }
     return value;
   }
+
+  /// The accepted types come from `notionPropertyTypesFor`, which the
+  /// schema check reads too: the page mapping and the settings check cannot end
+  /// up disagreeing about what a field can be read from.
 
   /// The date a date property holds.
   DateTime? _dateOf(Map<String, dynamic>? property) {
@@ -254,9 +459,16 @@ class NotionArticleMapper {
   }
 
   /// The summary a summary property holds.
+  ///
+  /// A text column is the obvious place for one, and a title column is a place
+  /// a real reader was found using it: a short workspace that writes nothing
+  /// but a headline has the summary already, and pointing the field at the
+  /// title is how it says so. The two arrays are the same shape.
   String _summaryOf(Map<String, dynamic>? property) {
     if (property == null) return '';
-    return notionRichTextToPlain(property['rich_text']).trim();
+    final text = notionRichTextToPlain(property['rich_text']).trim();
+    if (text.isNotEmpty) return text;
+    return notionRichTextToPlain(property['title']).trim();
   }
 
   /// The slug a slug property holds.
@@ -285,6 +497,14 @@ class NotionArticleMapper {
   /// The status property is a select, and `draft` means the same thing here
   /// that it means in the no-wave backend: the page is not published, so it
   /// does not belong in a public list.
+  ///
+  /// A `checkbox` is deliberately not read, even though a real workspace was
+  /// found using one (`Published`, checked = live). A boolean needs a
+  /// polarity, and the only evidence for it is the column's name: guess from
+  /// `Published` and the app is right until somebody names the same column
+  /// `Draft`, at which point every unpublished page appears in public. That
+  /// is an exposure, not a cosmetic error, so the checkbox is reported as a
+  /// type mismatch and the author is left to use a select/status column.
   bool _isDraft(Map<String, dynamic>? property) {
     if (property == null) return false;
     final select = property['select'];

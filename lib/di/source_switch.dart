@@ -197,6 +197,9 @@ Future<void> _openNotionFor(
     registry: registry,
     dataSourceId: dataSourceId,
     credentialStore: credentialStore,
+    // Read with the names this device was given, so that switching to a workspace
+    // is not also a silent return to the defaults.
+    properties: await notionPropertyMapForDevice(locator),
   );
 }
 

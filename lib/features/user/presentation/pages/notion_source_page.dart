@@ -13,6 +13,8 @@ import 'package:belog/core/notion/notion_client.dart';
 import 'package:belog/core/notion/notion_credential_store.dart';
 import 'package:belog/core/notion/notion_source_settings.dart';
 import 'package:belog/core/utils/app_logger.dart';
+import 'package:belog/features/blog/domain/notion/notion_article_mapper.dart';
+import 'package:belog/features/blog/domain/notion/notion_property_mapping.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 
@@ -23,6 +25,14 @@ import 'package:get_it/get_it.dart';
 /// field and has not been saved anywhere yet, and the app's own client reads
 /// the token from the platform's secure storage.
 typedef NotionTokenCheck = Future<Map<String, dynamic>> Function(String token);
+
+/// Reads the columns a data source declares, as name to type.
+///
+/// A separate typedef from [NotionTokenCheck] because it answers a different
+/// question - what does this table look like, not who is this token - and a
+/// test that fakes one should not have to fake the other.
+typedef NotionSchemaCheck =
+    Future<Map<String, String>> Function(String dataSourceId);
 
 /// The Notion source's settings: the credential, the data source, and the
 /// switch between this workspace and the backend.
@@ -52,6 +62,7 @@ class NotionSourcePage extends StatefulWidget {
     this.switcher,
     this.registry,
     this.checkToken,
+    this.checkColumns,
   });
 
   /// Injected by tests; production reads it from the container.
@@ -69,6 +80,9 @@ class NotionSourcePage extends StatefulWidget {
   /// Injected by tests; production asks Notion's `users/me`.
   final NotionTokenCheck? checkToken;
 
+  /// Injected by tests; production asks Notion for the data source's schema.
+  final NotionSchemaCheck? checkColumns;
+
   @override
   State<NotionSourcePage> createState() => _NotionSourcePageState();
 }
@@ -76,6 +90,32 @@ class NotionSourcePage extends StatefulWidget {
 class _NotionSourcePageState extends State<NotionSourcePage> {
   final TextEditingController _token = TextEditingController();
   final TextEditingController _dataSource = TextEditingController();
+
+  /// The configured column names, one field per line of the mapping group.
+  ///
+  /// Five fields, and not seven: the title is found by Notion's own mark (a
+  /// real workspace whose title column is called something else proved that
+  /// reading needs no name), and the author has no default to override - so a
+  /// field for either would be a box that asks the reader to guess what the app
+  /// already knows.
+  final TextEditingController _columnDate = TextEditingController();
+  final TextEditingController _columnTags = TextEditingController();
+  final TextEditingController _columnStatus = TextEditingController();
+  final TextEditingController _columnSummary = TextEditingController();
+  final TextEditingController _columnSlug = TextEditingController();
+
+  /// The column names that do not fit the table, one sentence per problem.
+  ///
+  /// A list rather than one joined string: these are read as a checklist while
+  /// the reader is typing in the boxes above them, and a single paragraph of
+  /// three sentences is a thing you have to re-read in order to act on.
+  List<String> _mappingIssues = const <String>[];
+
+  /// The column names as this device stored them when the screen loaded.
+  ///
+  /// The blank boxes are compared against this: it is the difference between "the
+  /// reader cleared this" and "nobody ever typed here".
+  Map<String, String> _savedColumns = const <String, String>{};
 
   /// Whether a token is filed in the secure storage.
   ///
@@ -110,6 +150,11 @@ class _NotionSourcePageState extends State<NotionSourcePage> {
   void dispose() {
     _token.dispose();
     _dataSource.dispose();
+    _columnDate.dispose();
+    _columnTags.dispose();
+    _columnStatus.dispose();
+    _columnSummary.dispose();
+    _columnSlug.dispose();
     super.dispose();
   }
 
@@ -161,10 +206,12 @@ class _NotionSourcePageState extends State<NotionSourcePage> {
       }
     }
     String? dataSource;
+    Map<String, String>? columns;
     final settings = _settings;
     if (settings != null) {
       try {
         dataSource = await settings.readDataSourceId();
+        columns = await settings.readPropertyMap();
       } on Object catch (error) {
         AppLogger.debug('reading the Notion data source failed: $error');
       }
@@ -174,6 +221,18 @@ class _NotionSourcePageState extends State<NotionSourcePage> {
     setState(() {
       _hasToken = hasToken;
       if (dataSource != null) _dataSource.text = dataSource;
+      // Fields the device never configured stay empty rather than showing the
+      // default: an empty box means "the app is using the name Notion's own
+      // template uses", and a box prefilled with a name the reader never chose
+      // reads as something they decided.
+      if (columns != null) {
+        _savedColumns = columns;
+        _columnDate.text = columns['date'] ?? '';
+        _columnTags.text = columns['tags'] ?? '';
+        _columnStatus.text = columns['status'] ?? '';
+        _columnSummary.text = columns['summary'] ?? '';
+        _columnSlug.text = columns['slug'] ?? '';
+      }
       _workspaceIsActive = active?.id == ContentSourceId.notion;
     });
   }
@@ -325,6 +384,161 @@ class _NotionSourcePageState extends State<NotionSourcePage> {
     }
   }
 
+  /// The typed column names, with blanks kept.
+  ///
+  /// A blank is a decision here, not an absence: it turns that field off. A key
+  /// that is not in the map at all would instead fall back to the default name,
+  /// which is the difference [NotionSourceSettings] keeps apart on purpose.
+  Map<String, String> get _mappingFields {
+    final boxes = <String, TextEditingController>{
+      'date': _columnDate,
+      'tags': _columnTags,
+      'status': _columnStatus,
+      'summary': _columnSummary,
+      'slug': _columnSlug,
+    };
+    final fields = <String, String>{};
+    for (final box in boxes.entries) {
+      final text = box.value.text.trim();
+      if (text.isNotEmpty) {
+        fields[box.key] = text;
+        continue;
+      }
+      // A blank box keeps whatever this device already decided. A name that was
+      // there and is now blank was cleared on purpose, and that is the field being
+      // turned off; a box that was already blank was never configured, and writing
+      // it would silently turn the field off just because the reader saved the
+      // date. That is the same trap the store's absent-vs-empty split exists to
+      // avoid, arriving from the form instead of the schema.
+      if (_savedColumns.containsKey(box.key)) fields[box.key] = '';
+    }
+    return fields;
+  }
+
+  /// The field's name in the reader's language, for a sentence about it.
+  String _fieldLabel(String field) {
+    final l10n = context.l10n;
+    return switch (field) {
+      'date' => l10n.notionSourceFieldDate,
+      'tags' => l10n.notionSourceFieldTags,
+      'status' => l10n.notionSourceFieldStatus,
+      'summary' => l10n.notionSourceFieldSummary,
+      'slug' => l10n.notionSourceFieldSlug,
+      _ => field,
+    };
+  }
+
+  /// Saves the column names.
+  Future<void> _saveMapping() async {
+    final settings = _settings;
+    if (settings == null) {
+      _say(context.l10n.notionSourceNotConfigured, isError: true);
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final fields = _mappingFields;
+      await settings.writePropertyMap(fields);
+      if (!mounted) return;
+      setState(() {
+        _savedColumns = fields;
+        _busy = false;
+        _status = context.l10n.notionSourceMappingSaved;
+        _statusIsError = false;
+      });
+    } on Object catch (error) {
+      if (!mounted) return;
+      AppLogger.error('saving the Notion column map failed', error: error);
+      setState(() {
+        _busy = false;
+        _status = context.l10n.notionSourceDataSourceSaveFailed;
+        _statusIsError = true;
+      });
+    }
+  }
+
+  /// Asks Notion what this table's columns are, and says where the names do not
+  /// match.
+  ///
+  /// The check reads the names **as typed**, not as saved: the point of asking
+  /// is to find out before committing to a configuration, and a screen that
+  /// saved what it was about to validate would turn a question into a write.
+  /// Nothing is invented when the schema cannot be read. The failure line says
+  /// so, because "I could not check" and "everything is fine" look identical
+  /// from an empty list of problems, and only one of them is true.
+  Future<void> _checkMapping() async {
+    final l10n = context.l10n;
+    final id = _dataSource.text.trim();
+    if (id.isEmpty) {
+      _say(l10n.notionSourceMappingNoDataSource, isError: true);
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final columns = await _fetchColumns(id);
+      final issues = checkNotionPropertyMap(
+        columnTypes: columns,
+        map: notionPropertyMapFromFields(_mappingFields),
+      );
+      if (!mounted) return;
+      final lines = [
+        for (final issue in issues)
+          switch (issue.problem) {
+            NotionPropertyProblem.absent => l10n.notionSourceIssueAbsent(
+              _fieldLabel(issue.field),
+              issue.name,
+            ),
+            NotionPropertyProblem.wrongType => l10n.notionSourceIssueType(
+              _fieldLabel(issue.field),
+              issue.name,
+              issue.foundType ?? '',
+            ),
+          },
+      ];
+      setState(() {
+        _busy = false;
+        _statusIsError = lines.isNotEmpty;
+        _status = lines.isEmpty
+            ? l10n.notionSourceMappingOk(columns.length)
+            : l10n.notionSourceMappingIssues(lines.length);
+        _mappingIssues = lines;
+      });
+    } on NotionApiException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _status = _reasonFor(error);
+        _statusIsError = true;
+      });
+    } on Object catch (error) {
+      if (!mounted) return;
+      AppLogger.error('reading the Notion columns failed', error: error);
+      setState(() {
+        _busy = false;
+        _status = l10n.notionSourceMappingFailed;
+        _statusIsError = true;
+      });
+    }
+  }
+
+  /// The table's columns, from Notion or from a test.
+  Future<Map<String, String>> _fetchColumns(String dataSourceId) async {
+    final provided = widget.checkColumns;
+    if (provided != null) return provided(dataSourceId);
+    final credentials = _credentials;
+    final client = NotionClient(
+      baseUrl: Uri.parse(kNotionApiOrigin),
+      readToken: () async => credentials?.readToken(),
+    );
+    try {
+      return await client.readPropertyTypes(dataSourceId: dataSourceId);
+    } finally {
+      // A check runs on its own transport: it must not hold the workspace's
+      // shared quota after the answer is on the screen.
+      client.close();
+    }
+  }
+
   /// Points the app at this workspace.
   Future<void> _useWorkspace() async {
     final switcher = _switcher;
@@ -433,6 +647,10 @@ class _NotionSourcePageState extends State<NotionSourcePage> {
     setState(() {
       _status = message;
       _statusIsError = isError;
+      // Any new message supersedes the last diagnosis: a stale list of column
+      // problems under a fresh "saved" line would read as "saved, and it is
+      // wrong".
+      _mappingIssues = const <String>[];
     });
   }
 
@@ -553,6 +771,113 @@ class _NotionSourcePageState extends State<NotionSourcePage> {
                         variant: NoWaveButtonVariant.secondary,
                         onPressed: _busy ? null : _saveDataSource,
                       ),
+                    ],
+                  ),
+                  NoWaveMenuGroup(
+                    title: l10n.notionSourceMappingHeading,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          top: NoWaveSpacing.small,
+                          bottom: NoWaveSpacing.medium,
+                        ),
+                        child: Text(
+                          l10n.notionSourceMappingIntro,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ),
+                      TextField(
+                        key: const Key('notion-source-column-date'),
+                        controller: _columnDate,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        decoration: InputDecoration(
+                          labelText: l10n.notionSourceFieldDate,
+                        ),
+                      ),
+                      const SizedBox(height: NoWaveSpacing.medium),
+                      TextField(
+                        key: const Key('notion-source-column-tags'),
+                        controller: _columnTags,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        decoration: InputDecoration(
+                          labelText: l10n.notionSourceFieldTags,
+                        ),
+                      ),
+                      const SizedBox(height: NoWaveSpacing.medium),
+                      TextField(
+                        key: const Key('notion-source-column-status'),
+                        controller: _columnStatus,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        decoration: InputDecoration(
+                          labelText: l10n.notionSourceFieldStatus,
+                        ),
+                      ),
+                      const SizedBox(height: NoWaveSpacing.medium),
+                      TextField(
+                        key: const Key('notion-source-column-summary'),
+                        controller: _columnSummary,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        decoration: InputDecoration(
+                          labelText: l10n.notionSourceFieldSummary,
+                        ),
+                      ),
+                      const SizedBox(height: NoWaveSpacing.medium),
+                      TextField(
+                        key: const Key('notion-source-column-slug'),
+                        controller: _columnSlug,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        decoration: InputDecoration(
+                          labelText: l10n.notionSourceFieldSlug,
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          top: NoWaveSpacing.small,
+                          bottom: NoWaveSpacing.medium,
+                        ),
+                        child: Text(
+                          l10n.notionSourceMappingHint,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: NoWaveButton(
+                              key: const Key('notion-source-check-mapping'),
+                              label: _busy
+                                  ? l10n.notionSourceCheckingMapping
+                                  : l10n.notionSourceCheckMapping,
+                              isLoading: _busy,
+                              onPressed: _busy ? null : _checkMapping,
+                            ),
+                          ),
+                          const SizedBox(width: NoWaveSpacing.small),
+                          Expanded(
+                            child: NoWaveButton(
+                              key: const Key('notion-source-save-mapping'),
+                              label: l10n.notionSourceSaveMapping,
+                              variant: NoWaveButtonVariant.secondary,
+                              onPressed: _busy ? null : _saveMapping,
+                            ),
+                          ),
+                        ],
+                      ),
+                      for (final issue in _mappingIssues)
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            top: NoWaveSpacing.small,
+                          ),
+                          child: Text(
+                            issue,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
                     ],
                   ),
                   NoWaveMenuGroup(
