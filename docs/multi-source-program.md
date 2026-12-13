@@ -1,6 +1,6 @@
 # 多来源、本地优先：程序评估与分期计划
 
-> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-13 @ 73172a4d
+> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-13 @ ffb2ea9d
 
 本页回答一个问题：**「把本 App 升级成支持 no-wave / Notion / 本地三种独立内容源的统一
 写作客户端」这件事，在当前代码里到底缺什么、什么已经在了、什么必须 owner 先决定**。
@@ -420,8 +420,44 @@
   报告之前就返回 null），所以「N 行」说的是**读成的那些行**；一个来源一次只显示一份报告，
   不区分是哪一本数据库的表——多数据库的区分属于 Notion 写入那一片。
 
+**P2 的第五片已落地**（2026-12-13，写侧的形状）。边界收在一句话上：**说清这篇文章写回这张表会落在哪些列、
+哪些列写不进去**——不发请求、不要 token、不开能力位。
+
+- 落在领域（`domain/notion/notion_write_plan.dart`）：`planNotionArticleWrite` 吃 `NotionWriteContent`
+  ＋表的 schema（`readPropertyTypes` 给的 name→type）＋列的选项表，吐出一份 `NotionWritePlan`：
+  `targets` 是能写的槽，`blocked` 是不能写的槽**各带一个原因**。原因分红是因为办法分红：
+  改列名治 `columnAbsent`，什么都治不了 `columnReadOnly`，`optionMissing` 要换的是**词**不是列。
+- **写侧比读侧窄，而且四处窄得各有理由**（`notionWritableTypesFor` 与 `notionPropertyTypesFor` 是两张表，
+  不是一张）：`tags` 只有在**恰好一个标签**时才接受 `select` 列（多选列装得下一个列表，单选列装不下）；
+  `summary` 不接受 `title` 列——读的时候接受（有人把导语存在标题里，读它是诚实的），写回去会盖掉标题，
+  所以它有自己的原因 `wouldOverwriteTitle`；`slug` 不接受 `formula`／`select`；`author` 不接受 `people`
+  （那一列要的是 Notion 身份，app 手里只有一个显示名）。
+- **计算列的名单只有一份**（`notionReadOnlyPropertyTypes`）：读侧要能读 `formula` 里的 slug，写侧必须拒绝
+  写它——同一条事实的两个方向。分开放就会在有人修其中一边时互相打脸，这是 ADR 0016 反对的东西。
+- **标题按 Notion 的标记找，不按名字**：一张表恰有一列被标为 title，schema 里认得出它（`titleColumn`）。
+  配置里写的标题名如果**不是**那一列，这一片选择拒绝写而不是"那就写到你指的那列"——把一个标题塞进
+  非标题列，Notion 会整页退回。
+- `NotionWriteContent` 不带三样东西，各有一句理由：`Blog.summary` 可能是 app 从开头截的（把机器截的句子
+  写回作者名下，是 app 冒充了作者），`blog.id` 在 no-wave 是 slug、在 Notion 是 page id（两个事实，
+  不是一个东西的两个名字），而**发布与否根本不是这个类型的字段**——`isDraft` 来自一张属于工作区的
+  status 选项，而 status 的选项无法通过 API 新增，编一个词正是 ADR 0016 拒绝的猜测。
+- 选项这道闸门是**真实的**：2026-12-13 又用只读 connector 核了一次这本表（`01331af0-…`，"Bottom Think"），
+  `Tags` 是 multi_select，只有 其他／诗歌／小说 三个选项，`Published` 是 checkbox，`Excerpt` 才是那段导语，
+  标题列叫 `Page`。所以按默认映射写回这张表，只有**标题与已在表里的标签词**落得下去，日期与摘要都落不下去；
+  把 `Date`／`Excerpt`／`Slug` 指对之后，五个槽才通。测试里就把这本表当夹具用（列名、类型、选项，不含内容）。
+- **哪些是 CI 说过的，哪些是本地说过的**：`analyze / flutter-analyze` 抓到三处 `String?` 传给
+  `String`（我把「是不是标题」和「有没有列名」挤在同一个变量上，流程分析证明不出来），`test / flutter-test`
+  把这 22 条断言跑绿（PR #469，run 49074984589，2026-12-13，13/13）。这一句记在这里是因为本地那道
+  静态闸（imports / symbols / package types）**不会**告诉你这件事：它们查的是文件看得见什么，
+  不是类型推不推得出来。沙箱里没有 SDK，凡是「测试跑过了」的断言只能来自 CI。
+- **仍然没做，而且刻意不做**：不新增任何 `NotionClient` 写方法、不开 `notionReadOnly` 之外的能力位、
+  界面上没有一句"能不能写"——app 目前根本不写 Notion，先说"写回去会怎样"是把没走的路说得像走通了。
+  正文（blocks）不在这份计划里，那是另一张映射表（`hydrateFromNotion` 的镜像，属于写入那片的第二半）。
+  `readPropertyTypes` 现在**丢掉了选项**，所以任何 select/status 写回在它之上都只能被拒绝而不是被承诺；
+  下一片要么让它带上选项，要么改读整份 schema——这道选择留在那一片，因为它是 API 契约的改动。
+
 **P2 剩下的**：Notion 写入、OAuth 授权流程。DI 装配、切换目标泛化与设置页已随第一片
-落地。**表结构这一半已经用只读 connector 核对过一次真实工作区**（列名与类型，不含内容，12-06）：
+落地。**表结构这一半已经两次用只读 connector 核对真实工作区**（列名与类型，不含内容：12-06 与 12-13）：
 正是那一次核对暴露了上面那个 checkbox。App 自己拿 token 跑一遍真工作区仍然**未验证**——
 没有可用凭据，界面那几格照旧写「未验证」。
 
