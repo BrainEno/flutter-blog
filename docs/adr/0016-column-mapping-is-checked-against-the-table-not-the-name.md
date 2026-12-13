@@ -1,6 +1,6 @@
 # 0016 别人表里的列名：命中不等于读得动
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-13 @ 73172a4d
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-13 @ 6ea30bfa
 
 本决策：accepted ｜ 日期：2026-12-06 ｜ 相关：[0003 内容源用能力声明](0003-capability-declared-content-sources.md)、
 [0013 运行时切换内容源](0013-runtime-content-source-switch-with-a-target.md)、
