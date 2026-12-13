@@ -1,6 +1,6 @@
 # 多来源、本地优先：程序评估与分期计划
 
-> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-13 @ ffb2ea9d
+> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-13 @ 8ca8ce7d
 
 本页回答一个问题：**「把本 App 升级成支持 no-wave / Notion / 本地三种独立内容源的统一
 写作客户端」这件事，在当前代码里到底缺什么、什么已经在了、什么必须 owner 先决定**。
@@ -484,6 +484,43 @@
 - **这片之后仍然没有写入**：不开能力位、不发请求。下一步是序列化（把 `NotionWritePlan` 变成 payload）
   与 blocks 那张映射表；`optionWords` 现在有两个消费点（写侧闸门、以及一个能把「这本表只有这三个标签」
   说给读者听的界面），界面上那一格还没做。
+
+**P2 的第七片已落地**（2026-12-13，写侧的序列化：一份计划 → 一个 `properties`）。
+这片只回答一件事——**计划允许的那些槽，Notion 的 JSON 长什么样**——仍然不发请求、不要 token。
+
+- 落在 `data/notion/notion_write_payload.dart`（`notionWriteProperties(plan:, content:)`）。
+  为什么不是 `NotionClient`：`check_core_dependencies` 把 `lib/core/` 放在 feature 之下，
+  client 不能引用领域类型；把序列化塞进去就得让 client 重新收一份「哪个槽是什么」的参数，
+  那条规则就搬了家。为什么不是领域：领域的产物是**决定**（能不能写、为什么不能），
+  而 payload 是**词汇**（`{"multi_select": [{"name": …}]}`）——它是 Notion 的话，不是 app 的话。
+- **payload 的键就是列的类型**：`{"Tags": {"multi_select": [...]}}`，而写侧类型表 admits 的每一个类型
+  本来就与它自己的键同名。所以 `NotionWriteTarget.type` 不是调用方要记住的细节，**它就是那个键**。
+  序列化器若改成按字段名硬编码，就等于把类型表抄了第二份——正是 ADR 0016 反对的那种 drift。
+- **计划没批准的槽，body 里不许出现**：默认映射下 `Published` 与 `Summary` 都被拒，
+  于是它们连键都没有。一个会绕过计划自己塞列的序列化器，等于告诉读者「那道闸门是装饰」。
+- **rich_text 按 Notion 的上限切，不截断**：一个 rich text 对象最多 2000 个 UTF-16 单位
+  （emoji 算 2 —— 与 Dart 的 `String.length` 同一种数法），超了就切第二项，
+  且**绝不把一对 surrogate 劈成两半**（半个字符不是字符，Notion 会整条退回）。
+  切分是无损的：数组本身就是文本，按顺序读回来一样。
+- **标签按列自己的形状写**：`multi_select` → `[{"name": …}]`；`select` → `{"name": …}`
+  （只有恰好一个标签时才走得到，多选会被计划挡住）；`rich_text` → 逗号加空格连起来，
+  因为 `NotionArticleMapper._tagsOf` 读这一列时就是 `split(',')` 再 trim——**写回的形状必须能被同一个读者读回来**，
+  这条由测试直接钉住（见下）。
+- **日期写「哪一天」，不写「哪一刻」**：`{"date": {"start": "YYYY-MM-DD"}}`，取本地日历日——
+  因为 `Blog.updatedAt` 是一个顶替文章日期列的时间戳，写回一个时刻是给了表一份它从没提供过的精度；
+  而本地那一天，正是读者在屏幕上看到的那一天。
+- **一个会丢字的 body 宁可抛错**：计划给了标题列而内容没有标题 → `ArgumentError`（Notion 会安静地建一个
+  无名页，那比一次失败更糟）；计划批准了某槽而内容没有值 → 也抛错，因为这两者本该由同一个
+  `carries` 决定，走到这一步说明它们已经分家，安静地少写一列会把这件事藏起来。
+- **写形状与读形状是同一件事的两面——这条现在有一条测试证明**：把序列化器产出的 payload
+  补上 Notion 回答时才会加的 `type` 与 `plain_text`，喂给 `NotionArticleMapper().map(page:)`，
+  标题／标签／摘要／slug 原样读回，且 `propertyIssues` 为空（我们自己写的 body 不会是类型抱怨的来源）。
+  那个补形状的小工具是**fixture**，不是对 API 的断言——它镜像的是 2026-12-13 从真工作区读到的读形状。
+- **仍然没有写入**：`NotionClient` 一个写方法都没加，能力位仍是 `notionReadOnly`，界面上没有一处
+  暗示 app 会写。剩下的两步是**正文 blocks 的映射表**（`hydrateFromNotion` 的镜像）与
+  **真正发请求那一片**（它才需要写作用域、冲突处理与「改哪一列」的确认）。
+  还有一件小的没解决：**`create` 与 `update` 是不同的动词**——同一个 payload 在前者会创建无名页、
+  在后者只是不改；这片只写 properties，动词留给下一片决定。
 
 **P2 剩下的**：Notion 写入、OAuth 授权流程。DI 装配、切换目标泛化与设置页已随第一片
 落地。**表结构这一半已经三次用只读 connector 核对真实工作区**（12-06、12-13 两次是列名与类型，
