@@ -323,29 +323,30 @@ NotionWritePlan planNotionArticleWrite({
   for (final field in notionPropertyFields) {
     if (!content.carries(field)) continue;
 
-    final name = field == 'title' ? map.title : map.nameFor(field);
-    if (field != 'title' && (name == null || name.isEmpty)) continue;
-
+    // The title is asked for first and separately, because it is the one slot
+    // whose column the map does not have to name: Notion marks it.
     if (field == 'title') {
-      final misnamed = name != null && name.isNotEmpty && name != titleColumn;
+      final named = map.title;
+      // Either the map named the marked column or it named nothing at all.
+      final atMark = named == null || named.isEmpty || named == titleColumn;
       if (titleColumn == null) {
         blocked.add(
           NotionWriteBlock(
             field: 'title',
-            name: name,
+            name: named,
             reason: NotionWriteBlockReason.columnAbsent,
           ),
         );
-      } else if (misnamed) {
+      } else if (!atMark) {
         // The workspace was told one column is the title and its table marks
         // another. Writing to the named one would put a title in a place the
         // table does not read as one, and Notion would reject the page.
         blocked.add(
           NotionWriteBlock(
             field: 'title',
-            name: name,
+            name: named,
             reason: NotionWriteBlockReason.columnWrongType,
-            foundType: columnTypes[name],
+            foundType: columnTypes[named],
           ),
         );
       } else {
@@ -356,12 +357,18 @@ NotionWritePlan planNotionArticleWrite({
       continue;
     }
 
-    final type = columnTypes[name];
+    // Every other slot is written where the workspace said to write it, or not
+    // at all. An unconfigured name is nothing to write - not a column to blame,
+    // which is the rule `checkNotionPropertyMap` applies from the other side.
+    final column = map.nameFor(field);
+    if (column == null || column.isEmpty) continue;
+
+    final type = columnTypes[column];
     if (type == null) {
       blocked.add(
         NotionWriteBlock(
           field: field,
-          name: name,
+          name: column,
           reason: NotionWriteBlockReason.columnAbsent,
         ),
       );
@@ -371,7 +378,7 @@ NotionWritePlan planNotionArticleWrite({
       blocked.add(
         NotionWriteBlock(
           field: field,
-          name: name,
+          name: column,
           reason: NotionWriteBlockReason.columnReadOnly,
           foundType: type,
         ),
@@ -381,7 +388,7 @@ NotionWritePlan planNotionArticleWrite({
 
     final wrong = _wrongType(
       field: field,
-      name: name,
+      name: column,
       type: type,
       content: content,
     );
@@ -391,7 +398,7 @@ NotionWritePlan planNotionArticleWrite({
     }
 
     final missing = _missingOptions(
-      name: name,
+      name: column,
       type: type,
       content: content,
       columnOptions: columnOptions,
@@ -400,7 +407,7 @@ NotionWritePlan planNotionArticleWrite({
       blocked.add(
         NotionWriteBlock(
           field: field,
-          name: name,
+          name: column,
           reason: NotionWriteBlockReason.optionMissing,
           foundType: type,
           words: missing,
@@ -409,7 +416,7 @@ NotionWritePlan planNotionArticleWrite({
       continue;
     }
 
-    targets.add(NotionWriteTarget(field: field, name: name, type: type));
+    targets.add(NotionWriteTarget(field: field, name: column, type: type));
   }
 
   return NotionWritePlan(
