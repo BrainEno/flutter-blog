@@ -46,6 +46,21 @@ final class BlogLoaded extends BlogState {
   /// Local continuation for this latest/network session, or null for offset.
   final String? nextCursor;
 
+  /// What the loaded rows say about the source's own columns.
+  ///
+  /// Counted across every row read so far in this session, so a second page
+  /// adds to the number instead of adding a line. Empty means the mapping read
+  /// everything it was told to read, which is the usual case and why the
+  /// notice below it is not a permanent fixture of the page.
+  final List<NotionMappingFinding> mappingFindings;
+
+  /// The source's own reason for saying this list may be missing entries.
+  ///
+  /// A capped query is not a failed one: the rows are real, and the reader only
+  /// needs to know the end they reached is not the end of the table. Null means
+  /// the source said the page was complete.
+  final String? incompleteReason;
+
   const BlogLoaded({
     super.kind,
     super.viewerId,
@@ -56,8 +71,14 @@ final class BlogLoaded extends BlogState {
     this.isLoadingMore = false,
     this.depthLimited = false,
     this.nextCursor,
+    this.mappingFindings = const [],
+    this.incompleteReason,
   });
 
+  /// [nextCursor] is deliberately not a parameter: a copy is either a momentary
+  /// state of the same session, which must not lose the findings it is showing,
+  /// or the end of the session, and the cursor is re-read from the page that
+  /// ends it.
   BlogLoaded copyWith({
     List<Blog>? blogs,
     BlogFeedSource? source,
@@ -65,6 +86,8 @@ final class BlogLoaded extends BlogState {
     bool? hasReachedMax,
     bool? isLoadingMore,
     bool? depthLimited,
+    List<NotionMappingFinding>? mappingFindings,
+    String? incompleteReason,
   }) {
     return BlogLoaded(
       kind: kind,
@@ -76,6 +99,8 @@ final class BlogLoaded extends BlogState {
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
       depthLimited: depthLimited ?? this.depthLimited,
       nextCursor: nextCursor,
+      mappingFindings: mappingFindings ?? this.mappingFindings,
+      incompleteReason: incompleteReason ?? this.incompleteReason,
     );
   }
 }

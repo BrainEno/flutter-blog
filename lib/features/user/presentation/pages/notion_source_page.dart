@@ -13,8 +13,8 @@ import 'package:belog/core/notion/notion_client.dart';
 import 'package:belog/core/notion/notion_credential_store.dart';
 import 'package:belog/core/notion/notion_source_settings.dart';
 import 'package:belog/core/utils/app_logger.dart';
-import 'package:belog/features/blog/domain/notion/notion_article_mapper.dart';
 import 'package:belog/features/blog/domain/notion/notion_property_mapping.dart';
+import 'package:belog/features/blog/presentation/notion/mapping_words.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 
@@ -415,19 +415,6 @@ class _NotionSourcePageState extends State<NotionSourcePage> {
     return fields;
   }
 
-  /// The field's name in the reader's language, for a sentence about it.
-  String _fieldLabel(String field) {
-    final l10n = context.l10n;
-    return switch (field) {
-      'date' => l10n.notionSourceFieldDate,
-      'tags' => l10n.notionSourceFieldTags,
-      'status' => l10n.notionSourceFieldStatus,
-      'summary' => l10n.notionSourceFieldSummary,
-      'slug' => l10n.notionSourceFieldSlug,
-      _ => field,
-    };
-  }
-
   /// Saves the column names.
   Future<void> _saveMapping() async {
     final settings = _settings;
@@ -481,19 +468,11 @@ class _NotionSourcePageState extends State<NotionSourcePage> {
         map: notionPropertyMapFromFields(_mappingFields),
       );
       if (!mounted) return;
+      // The wording lives in one file, because the list page reports the same
+      // problems with the same sentence and a reader has to be able to tell the
+      // two reports are the one fact (ADR 0016).
       final lines = [
-        for (final issue in issues)
-          switch (issue.problem) {
-            NotionPropertyProblem.absent => l10n.notionSourceIssueAbsent(
-              _fieldLabel(issue.field),
-              issue.name,
-            ),
-            NotionPropertyProblem.wrongType => l10n.notionSourceIssueType(
-              _fieldLabel(issue.field),
-              issue.name,
-              issue.foundType ?? '',
-            ),
-          },
+        for (final issue in issues) notionIssueSentence(l10n, issue),
       ];
       setState(() {
         _busy = false;

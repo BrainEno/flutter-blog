@@ -98,6 +98,26 @@ class NotionPropertyMap {
 
   /// The name of the property holding the author's name.
   final String? author;
+
+  /// The column this map reads [field] from, or null when it reads nothing.
+  ///
+  /// The one place that answers "which name did the workspace pick for this
+  /// slot", added because a page-level report knows only the **name** it
+  /// failed on (`unmappedProperties` is a list of names) and a reader needs
+  /// the slot back to do anything about it. Every field in
+  /// [notionPropertyFields] has a case here, and an unknown field answers
+  /// null rather than guessing: a name attributed to a field that was never
+  /// configured would report a problem the reader cannot fix.
+  String? nameFor(String field) => switch (field) {
+    'title' => title,
+    'slug' => slug,
+    'date' => date,
+    'tags' => tags,
+    'status' => status,
+    'summary' => summary,
+    'author' => author,
+    _ => null,
+  };
 }
 
 /// Why a configured column name did not become the field it was named for.

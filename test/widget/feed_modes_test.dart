@@ -5,6 +5,8 @@ import 'package:belog/core/design/components/no_wave_sliding_tabs.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/entities/blog_feed_page.dart';
+import 'package:belog/features/blog/domain/notion/notion_article_mapper.dart';
+import 'package:belog/features/blog/domain/notion/notion_mapping_rollup.dart';
 import 'package:belog/features/blog/domain/usecases/get_all_blogs.dart';
 import 'package:belog/features/blog/presentation/bloc/blog/blog_bloc.dart';
 import 'package:belog/features/blog/presentation/pages/blog_page.dart';
@@ -57,6 +59,10 @@ Future<void> _pumpPage(
   final router = GoRouter(
     routes: [
       GoRoute(path: '/', builder: (_, _) => const BlogPage()),
+      GoRoute(
+        path: '/notion-source',
+        builder: (_, _) => const Scaffold(body: Text('Notion source page')),
+      ),
       GoRoute(
         path: '/login',
         builder: (_, state) => Scaffold(
@@ -345,5 +351,146 @@ void main() {
       requests.every((request) => request.kind == BlogFeedKind.latest),
       isTrue,
     );
+  });
+
+  testWidgets('a table whose columns do not read says so above the list', (
+    tester,
+  ) async {
+    const locale = Locale('en');
+    final l10n = lookupAppLocalizations(locale);
+    final user = AppUserCubit();
+    final feed = BlogBloc(
+      getAllBlogs: _GetFeed((params) async {
+        return Right(
+          BlogFeedPage(
+            blogs: List.generate(4, (i) => _blog('a$i')),
+            source: BlogFeedSource.network,
+            mappingFindings: [
+              const NotionMappingFinding(
+                issue: NotionPropertyIssue(
+                  field: 'date',
+                  name: 'Published',
+                  problem: NotionPropertyProblem.wrongType,
+                  foundType: 'checkbox',
+                ),
+                rows: 12,
+              ),
+            ],
+          ),
+        );
+      }),
+    );
+    addTearDown(feed.close);
+    addTearDown(user.close);
+    await _pumpPage(tester, feed: feed, user: user, locale: locale);
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.notionMappingFeedNotice(1)), findsOneWidget);
+    // The sentence is the settings page's own, and the number is the count the
+    // rows carried: one voice for one fact, in both places (ADR 0016).
+    final wrongType = l10n.notionSourceIssueType(
+      'Publication date',
+      'Published',
+      'checkbox',
+    );
+    expect(
+      find.text('$wrongType ${l10n.notionMappingFindingRows(12)}'),
+      findsOneWidget,
+    );
+
+    await tester.tap(
+      find.widgetWithText(TextButton, l10n.notionMappingFeedAction),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Notion source page'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('only three columns are named, and the rest is counted', (
+    tester,
+  ) async {
+    const locale = Locale('en');
+    final l10n = lookupAppLocalizations(locale);
+    NotionMappingFinding report(String field, String name) {
+      return NotionMappingFinding(
+        issue: NotionPropertyIssue(
+          field: field,
+          name: name,
+          problem: NotionPropertyProblem.absent,
+        ),
+        rows: 3,
+      );
+    }
+
+    final user = AppUserCubit();
+    final feed = BlogBloc(
+      getAllBlogs: _GetFeed((params) async {
+        return Right(
+          BlogFeedPage(
+            blogs: List.generate(4, (i) => _blog('a$i')),
+            source: BlogFeedSource.network,
+            mappingFindings: [
+              report('date', 'Published'),
+              report('tags', 'Tags'),
+              report('status', 'Status'),
+              report('summary', 'Summary'),
+            ],
+          ),
+        );
+      }),
+    );
+    addTearDown(feed.close);
+    addTearDown(user.close);
+    await _pumpPage(tester, feed: feed, user: user, locale: locale);
+    await tester.pumpAndSettle();
+
+    // A wall of diagnostics over a feed is a wall a reader walks past. The
+    // settings page the action leads to lists all of them.
+    expect(find.text(l10n.notionMappingFeedNotice(4)), findsOneWidget);
+    expect(find.text(l10n.notionMappingFeedMore(1)), findsOneWidget);
+    final absent = l10n.notionSourceIssueAbsent(
+      'Publication date',
+      'Published',
+    );
+    expect(
+      find.text('$absent ${l10n.notionMappingFindingRows(3)}'),
+      findsOneWidget,
+    );
+    // The fourth column of the same report is not on screen; its line is the
+    // count above, and the settings page is where all of them are listed.
+    expect(
+      find.textContaining(l10n.notionSourceIssueAbsent('Summary', 'Summary')),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a capped answer is said, and a clean table is silent', (
+    tester,
+  ) async {
+    const locale = Locale('en');
+    final l10n = lookupAppLocalizations(locale);
+    final user = AppUserCubit();
+    final feed = BlogBloc(
+      getAllBlogs: _GetFeed((params) async {
+        return Right(
+          BlogFeedPage(
+            blogs: List.generate(4, (i) => _blog('a$i')),
+            source: BlogFeedSource.network,
+            incompleteReason: 'row_limit_exceeded',
+          ),
+        );
+      }),
+    );
+    addTearDown(feed.close);
+    addTearDown(user.close);
+    await _pumpPage(tester, feed: feed, user: user, locale: locale);
+    await tester.pumpAndSettle();
+
+    // The rows are real and the list is usable; only the belief that the reader
+    // has reached the end of the table would be wrong.
+    expect(find.text(l10n.feedIncompleteNotice), findsOneWidget);
+    expect(find.textContaining(l10n.notionMappingFeedNotice(1)), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 }

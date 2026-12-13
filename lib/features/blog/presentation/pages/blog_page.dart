@@ -6,6 +6,7 @@ import 'package:belog/core/design/components/no_wave_refresh.dart';
 import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/design/components/no_wave_entrance.dart';
 import 'package:belog/core/design/components/no_wave_loading_label.dart';
+import 'package:belog/core/design/components/no_wave_notice.dart';
 import 'package:belog/core/design/components/no_wave_sliding_tabs.dart';
 import 'package:belog/core/common/widgets/no_wave_masthead.dart';
 import 'package:belog/core/common/widgets/no_wave_section_heading.dart';
@@ -20,6 +21,7 @@ import 'package:belog/core/utils/show_snackbar.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/entities/blog_feed_page.dart';
 import 'package:belog/features/blog/presentation/bloc/blog/blog_bloc.dart';
+import 'package:belog/features/blog/presentation/notion/mapping_words.dart';
 import 'package:belog/features/blog/presentation/tag_navigation.dart';
 import 'package:belog/features/blog/presentation/widgets/blog_card.dart';
 import 'package:belog/features/blog/presentation/widgets/blog_feed_skeleton.dart';
@@ -275,6 +277,63 @@ class _BlogPageState extends State<BlogPage> with WidgetsBindingObserver {
 
   Widget _contentWidth(Widget child) => NoWaveColumn(child: child);
 
+  /// What this page's source knows about its own columns, said once.
+  ///
+  /// A Notion table read with a column name it does not have, or with a column
+  /// whose type the app cannot read, becomes an article with a hole in it and
+  /// no explanation: no date, no tags, and nothing on screen saying why. The
+  /// rows report it, `NotionBlogRepository` counts it, and this says it - one
+  /// line per column, at the head of the list, next to the way to fix it
+  /// (ADR 0016).
+  ///
+  /// Three findings is the ceiling on purpose. The report is about a
+  /// configuration and not about the reader, and a wall of diagnostics over a
+  /// feed is a wall a reader learns to walk past; the settings page the action
+  /// leads to lists every one of them.
+  ///
+  /// A capped query gets its own quiet line for the same reason the cache
+  /// does: the rows are real and the list is usable, and only the belief that
+  /// the reader has reached the end of the table would be wrong.
+  List<Widget> _sourceFindings(BlogLoaded? loaded) {
+    if (loaded == null) return const [];
+    final l10n = context.l10n;
+    final findings = loaded.mappingFindings;
+    return [
+      if (findings.isNotEmpty) ...[
+        const SizedBox(height: NoWaveSpacing.small),
+        NoWaveNotice(
+          message: l10n.notionMappingFeedNotice(findings.length),
+          tone: NoWaveNoticeTone.warning,
+          actionLabel: l10n.notionMappingFeedAction,
+          onAction: () => context.push(RoutePaths.notionSource),
+        ),
+        for (final finding in findings.take(3))
+          Padding(
+            padding: const EdgeInsets.only(top: NoWaveSpacing.xs),
+            child: Text(
+              notionFindingSentence(l10n, finding),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        if (findings.length > 3)
+          Padding(
+            padding: const EdgeInsets.only(top: NoWaveSpacing.xs),
+            child: Text(
+              l10n.notionMappingFeedMore(findings.length - 3),
+              style: NoWaveTypography.metaLabel(context),
+            ),
+          ),
+      ],
+      if (loaded.incompleteReason != null) ...[
+        const SizedBox(height: NoWaveSpacing.small),
+        NoWaveNotice(
+          message: l10n.feedIncompleteNotice,
+          tone: NoWaveNoticeTone.info,
+        ),
+      ],
+    ];
+  }
+
   Widget _statusList(Widget status, BlogFeedKind kind) => ListView(
     physics: const AlwaysScrollableScrollPhysics(),
     padding: const EdgeInsets.fromLTRB(
@@ -356,6 +415,7 @@ class _BlogPageState extends State<BlogPage> with WidgetsBindingObserver {
       );
     }
 
+    final loaded = state is BlogLoaded ? state : null;
     final loadingMore =
         state is BlogLoaded && state.isLoadingMore && !state.hasReachedMax;
     final reachedMax = state is BlogLoaded && state.hasReachedMax;
@@ -394,6 +454,7 @@ class _BlogPageState extends State<BlogPage> with WidgetsBindingObserver {
                         ),
                       ),
                     ],
+                    ..._sourceFindings(loaded),
                   ],
                 ),
               ),

@@ -1,6 +1,7 @@
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/entities/blog_feed_page.dart';
+import 'package:belog/features/blog/domain/notion/notion_mapping_rollup.dart';
 import 'package:belog/features/blog/domain/usecases/get_all_blogs.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -107,6 +108,8 @@ class BlogBloc extends Bloc<BlogEvent, BlogState> {
                     result.source == BlogFeedSource.network
                 ? result.nextCursor
                 : null,
+            mappingFindings: result.mappingFindings,
+            incompleteReason: result.incompleteReason,
           ),
         );
       },
@@ -245,6 +248,15 @@ class BlogBloc extends Bloc<BlogEvent, BlogState> {
                     result.source == BlogFeedSource.network
                 ? result.nextCursor
                 : null,
+            // The next page is more rows of the same table read with the same
+            // map, so its complaints join the count rather than starting a new
+            // list: the reader sees one line per column at every scroll depth.
+            mappingFindings: mergeNotionMappingFindings(
+              latest.mappingFindings,
+              result.mappingFindings,
+            ),
+            incompleteReason:
+                result.incompleteReason ?? latest.incompleteReason,
           ),
         );
       },
