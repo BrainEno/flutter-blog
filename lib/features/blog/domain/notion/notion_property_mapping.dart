@@ -24,18 +24,13 @@ List<NotionPropertyIssue> checkNotionPropertyMap({
   required Map<String, String> columnTypes,
   NotionPropertyMap map = const NotionPropertyMap(),
 }) {
-  final named = <String, String>{
-    'title': map.title ?? '',
-    'slug': map.slug ?? '',
-    'date': map.date ?? '',
-    'tags': map.tags ?? '',
-    'status': map.status ?? '',
-    'summary': map.summary ?? '',
-    'author': map.author ?? '',
-  };
+  // The names come from the map itself rather than from a list written out
+  // again here: `NotionPropertyMap.nameFor` is the one answer to "which column
+  // did this workspace pick for this slot", and a second copy of the seven
+  // names is a second thing to forget when an eighth slot arrives.
   final issues = <NotionPropertyIssue>[];
   for (final field in notionPropertyFields) {
-    final name = named[field];
+    final name = map.nameFor(field);
     if (name == null || name.isEmpty) continue;
     final type = columnTypes[name];
     if (type == null) {

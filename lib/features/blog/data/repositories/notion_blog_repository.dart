@@ -11,6 +11,7 @@ import 'package:belog/features/blog/domain/entities/deleted_blog.dart';
 import 'package:belog/features/blog/domain/entities/tag_ref.dart';
 import 'package:belog/features/blog/domain/notion/notion_article_mapper.dart';
 import 'package:belog/features/blog/domain/notion/notion_block.dart';
+import 'package:belog/features/blog/domain/notion/notion_mapping_rollup.dart';
 import 'package:belog/features/blog/domain/offline_library/offline_library.dart';
 import 'package:belog/features/blog/domain/repositories/blog_repository.dart';
 import 'package:fpdart/fpdart.dart';
@@ -35,6 +36,12 @@ import 'package:fpdart/fpdart.dart';
 /// reading the blocks of a hundred rows would be a hundred requests - and it
 /// would be slow for the reader and rude to the workspace besides. The body
 /// is read when the article is opened, which is the one moment it is needed.
+///
+/// **A row that reads badly is reported, once per column.** The mapper says
+/// which configured name did not become which field, and the page that comes
+/// back carries that counted (`mappingFindings`), because a list of thirty
+/// articles with one wrong column name is one fact and not thirty complaints
+/// (ADR 0016).
 ///
 /// The namespace this source's rows are filed under is the data source's, not
 /// an origin's: every Notion workspace answers on the same API origin, so
@@ -81,12 +88,18 @@ class NotionBlogRepository implements BlogRepository {
         cursor: cursor,
       );
       final blogs = <Blog>[];
+      final read = <NotionMappedArticle>[];
       for (final row in answer.results) {
         final mapped = mapper.map(page: row);
         // A page whose status says it is a draft is not published, so it does
         // not belong in a list of articles - the same rule the no-wave
         // backend applies to its own drafts.
-        if (mapped == null || mapped.article.isDraft) continue;
+        if (mapped == null) continue;
+        // A draft row is kept for the count below. What its columns hold is a
+        // fact about the table, and a number that counted only the rows a
+        // reader is allowed to see would move whenever a filter moves.
+        read.add(mapped);
+        if (mapped.article.isDraft) continue;
         blogs.add(mapped.article);
       }
       return right(
@@ -100,6 +113,13 @@ class NotionBlogRepository implements BlogRepository {
           // says so too rather than letting the reader believe they reached
           // the end of the table.
           incompleteReason: answer.incompleteReason,
+          // One line per column that did not read, instead of one per row:
+          // the list has the same map for every row, so an uncounted report
+          // would repeat itself as many times as there are articles.
+          mappingFindings: rollUpNotionMappingIssues(
+            read,
+            properties: mapper.properties,
+          ),
         ),
       );
     } on NotionApiException catch (error) {

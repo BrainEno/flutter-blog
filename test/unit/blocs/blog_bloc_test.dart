@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/entities/blog_feed_page.dart';
+import 'package:belog/features/blog/domain/notion/notion_article_mapper.dart';
+import 'package:belog/features/blog/domain/notion/notion_mapping_rollup.dart';
 import 'package:belog/features/blog/domain/usecases/get_all_blogs.dart';
 import 'package:belog/features/blog/presentation/bloc/blog/blog_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -823,5 +825,107 @@ void main() {
         await bloc.close();
       },
     );
+  });
+
+  group('what the source says about its own columns', () {
+    NotionMappingFinding report(String field, String name, int rows) {
+      return NotionMappingFinding(
+        issue: NotionPropertyIssue(
+          field: field,
+          name: name,
+          problem: NotionPropertyProblem.wrongType,
+          foundType: 'checkbox',
+        ),
+        rows: rows,
+      );
+    }
+
+    test('a first page hands the counted columns to the list', () async {
+      // The reminder needs the count on the state, not on the page: the reader
+      // keeps scrolling, and the notice is about the list they are looking at.
+      final bloc = BlogBloc(
+        getAllBlogs: _FakeFeed((params) async {
+          return Right(
+            BlogFeedPage(
+              blogs: List.generate(kBlogPageSize, (i) => _blog('a$i')),
+              source: BlogFeedSource.network,
+              mappingFindings: [report('date', 'Published', 3)],
+              incompleteReason: 'row_limit_exceeded',
+            ),
+          );
+        }),
+      );
+      bloc.add(const BlogFetchFirstPage());
+      await Future<void>.delayed(Duration.zero);
+      await bloc.close();
+
+      final loaded = bloc.state as BlogLoaded;
+      expect(loaded.mappingFindings, hasLength(1));
+      expect(loaded.mappingFindings.single.field, 'date');
+      expect(loaded.mappingFindings.single.rows, 3);
+      expect(loaded.incompleteReason, 'row_limit_exceeded');
+    });
+
+    test('the next page adds rows to the same line', () async {
+      final bloc = BlogBloc(
+        getAllBlogs: _FakeFeed((params) async {
+          return Right(
+            BlogFeedPage(
+              blogs: List.generate(
+                kBlogPageSize,
+                (i) => _blog('p${params.page}-$i'),
+              ),
+              source: BlogFeedSource.network,
+              mappingFindings: [report('date', 'Published', params.page)],
+            ),
+          );
+        }),
+      );
+      final states = <BlogState>[];
+      final sub = bloc.stream.listen(states.add);
+      bloc.add(const BlogFetchFirstPage());
+      await Future<void>.delayed(Duration.zero);
+      bloc.add(const BlogLoadMore());
+      await Future<void>.delayed(Duration.zero);
+      await bloc.close();
+      await sub.cancel();
+
+      // One line, counted over both pages - the alternative is a report that
+      // grows a paragraph every time the reader scrolls (ADR 0016).
+      final loaded = states.whereType<BlogLoaded>().last;
+      expect(loaded.mappingFindings, hasLength(1));
+      expect(loaded.mappingFindings.single.rows, 3);
+    });
+
+    test('a copy of the state keeps the report it is showing', () async {
+      // `isLoadingMore` flips through copyWith, and a notice that vanished for
+      // the length of one request would flash on every scroll.
+      final bloc = BlogBloc(
+        getAllBlogs: _FakeFeed((params) async {
+          return Right(
+            BlogFeedPage(
+              blogs: List.generate(kBlogPageSize, (i) => _blog('a$i')),
+              source: BlogFeedSource.network,
+              mappingFindings: [report('date', 'Published', 3)],
+              incompleteReason: 'row_limit_exceeded',
+            ),
+          );
+        }),
+      );
+      final states = <BlogState>[];
+      final sub = bloc.stream.listen(states.add);
+      bloc.add(const BlogFetchFirstPage());
+      await Future<void>.delayed(Duration.zero);
+      bloc.add(const BlogLoadMore());
+      await Future<void>.delayed(Duration.zero);
+      final loading = states.whereType<BlogLoaded>().firstWhere(
+        (state) => state.isLoadingMore,
+      );
+      await bloc.close();
+      await sub.cancel();
+
+      expect(loading.mappingFindings, hasLength(1));
+      expect(loading.incompleteReason, 'row_limit_exceeded');
+    });
   });
 }

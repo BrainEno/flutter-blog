@@ -36,6 +36,20 @@ Map<String, dynamic> _page({
   },
 };
 
+/// A date column.
+Map<String, dynamic> _date(String value) => {
+  'id': 'dt',
+  'type': 'date',
+  'date': {'start': value, 'end': null},
+};
+
+/// A checkbox column, which is what a publish flag usually is.
+Map<String, dynamic> _checkbox(bool value) => {
+  'id': 'cb',
+  'type': 'checkbox',
+  'checkbox': value,
+};
+
 /// A block as Notion writes it.
 Map<String, dynamic> _paragraph(String text) => {
   'id': 'b1',
@@ -208,6 +222,118 @@ void main() {
 
       expect(answer.isLeft(), isTrue);
       expect(_failureOf(answer)?.code, NotionApiException.codeRateLimited);
+    });
+
+    test('counts what the rows could not read, once per column', () async {
+      // The list is where a wrong column name costs the reader: an article
+      // with no date and no line saying why. So the page answers with the
+      // complaint counted, not repeated per row (ADR 0016).
+      final repository = _repositoryFor(
+        _transport(
+          rows: [
+            _page(id: 'a', properties: {'Published': _checkbox(true)}),
+            _page(id: 'b', properties: {'Published': _checkbox(false)}),
+          ],
+        ),
+      );
+
+      final findings = _valueOf(
+        await repository.getAllBlogs(page: 1),
+      ).mappingFindings;
+
+      final date = findings.firstWhere((f) => f.field == 'date');
+      expect(date.name, 'Published');
+      expect(date.problem, NotionPropertyProblem.wrongType);
+      expect(date.foundType, 'checkbox');
+      expect(date.rows, 2);
+    });
+
+    test('a draft is out of the list and still in the count', () async {
+      // What a column holds is a fact about the table, and the reader of the
+      // report is the person who configured it: leaving unpublished rows out
+      // would make the number move with a filter instead of meaning anything.
+      final repository = _repositoryFor(
+        _transport(
+          rows: [
+            _page(id: 'a', properties: {'Published': _checkbox(true)}),
+            _page(
+              id: 'b',
+              title: '草稿',
+              properties: {
+                'Published': _checkbox(true),
+                'Status': {
+                  'id': 'st',
+                  'type': 'select',
+                  'select': {'id': 'd', 'name': 'Draft'},
+                },
+              },
+            ),
+          ],
+        ),
+      );
+
+      final page = _valueOf(await repository.getAllBlogs(page: 1));
+
+      expect(page.blogs.map((blog) => blog.title), ['第一篇']);
+      final date = page.mappingFindings.firstWhere((f) => f.field == 'date');
+      expect(date.rows, 2);
+    });
+
+    test('a row that never became an article contributes nothing', () async {
+      // A page with no title is not an article, and the mapper answers null
+      // before it reports anything - so the count is over the rows that were
+      // read, which is the honest denominator and a known limit of this
+      // report rather than a claim about the whole table.
+      final untitled = <String, dynamic>{
+        'id': 'page-2',
+        'object': 'page',
+        'created_by': {'id': 'user-1'},
+        'last_edited_time': '2026-12-01T00:00:00.000Z',
+        'properties': {
+          'Name': {
+            'id': 'title',
+            'type': 'title',
+            'title': <Object?>[],
+          },
+        },
+      };
+      final repository = _repositoryFor(
+        _transport(
+          rows: [
+            _page(id: 'page-1', properties: {'Published': _checkbox(true)}),
+            untitled,
+          ],
+        ),
+      );
+
+      final page = _valueOf(await repository.getAllBlogs(page: 1));
+
+      expect(page.blogs, hasLength(1));
+      final date = page.mappingFindings.firstWhere((f) => f.field == 'date');
+      expect(date.rows, 1);
+    });
+
+    test('reports nothing when every asked-for column reads', () async {
+      // The empty case is the one the reminder must never invent: a workspace
+      // whose columns are named as mapped gets no notice at all, so the notice
+      // stays a signal rather than furniture.
+      final row = _page(
+        properties: {'Published': _date('2026-12-01')},
+      );
+      final repository = _repositoryFor(
+        _transport(rows: [row]),
+        properties: const NotionPropertyMap(
+          date: 'Published',
+          tags: '',
+          status: '',
+          summary: '',
+        ),
+      );
+
+      final page = _valueOf(await repository.getAllBlogs(page: 1));
+
+      expect(page.blogs, hasLength(1));
+      expect(page.mappingFindings, isEmpty);
     });
   });
 
