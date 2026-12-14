@@ -33,6 +33,8 @@
 /// **The screen's answer is required, and enforced here.** When
 /// [NotionWriteAccount.asksToConfirm] is true, `readerConfirmed: false` is a
 /// refusal. A rule that lives in a widget is a rule the next widget can forget.
+library;
+
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/notion/notion_api_error.dart';
 import 'package:belog/core/notion/notion_client.dart';

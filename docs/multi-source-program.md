@@ -664,9 +664,16 @@ Notion 的能力；同时**没有任何一处界面打得开它**，能力位仍
   差一格、`stopped` 与 `refused` 用混、一个没有依据的 `bodyBytes.length > body.length`、以及
   `accountOf()` 默认没有日期所以那一栏根本不在清单里。写这片的过程又一次确认：**这片程序里最贵的错误
   一直是测试自己错**，因为绿的测试会让人以为代码被读过。
-- **本地闸**：`tool/ci/` 那 12 个全绿（含 278 条 Python 断言，其中 `test_check_localizations.py` 是 ARB 契约），
-  格式化用 wasm 版 `dart format` 逐个文件验过可解析与无改动。**这个沙箱没有 Dart/Flutter SDK**：
-  `flutter analyze`、`flutter test`、goldens、Android/iOS 编译都只能等 CI，所以本片**不声称**任何 CI 结论。
+- **本地闸**：`tool/ci/` 那 12 个全绿（含 278 条 Python 断言，其中 `test_check_localizations.py` 是 ARB 契约）。
+  **这个沙箱没有 Dart/Flutter SDK**：`flutter test`、goldens 与两端编译只能等 CI。
+- **本地那个 wasm 版 `dart format` 不能顶替 `flutter analyze`，第一次推送就被证明了**：11 个文件报「无改动」，
+  CI 的 format 作业仍然判出一处——`expect(a, [ … ], reason: …)` 这种「集合字面量当末位实参」的换行方式，
+  wasm 版与真版的取向**相反**（真版把 `expect(` 拆成 `expect(client.calls, [` 并把 `reason` 挪到收拢行）。
+  analyze 作业另外判出 7 条 info：五个新文件开头的 `///` 块缺 `library;`（dangling library doc comment，
+  本 repo 已有 5 个文件用 `library;` 立着这个写法）、界面里 `if (rebrowse != null) rebrowse` 该写成
+  `?rebrowse`（null-aware element）、以及测试里一个**局部函数**用了 `_` 前缀（`no_leading_underscores_for_local_identifiers`）。
+  三条都在第二次推送前改掉。**教训不是「多跑一遍格式化」，而是：只要 analyzer 不在本地跑，
+  「格式化已过」这句话就只能说成「本地格式化器没有意见」——它是那台机器的一个方言，不是 Dart 的。**
 - **ARB 的一个坑（本轮第一次犯）**：往 `app_zh.arb` 插入文案的脚本喂进去的是**英文**字符串，文件仍然是
   合法 JSON、键集与占位符仍然全对、`test_check_localizations.py` 仍然绿——只有打开文件读的人才看得见
   「中文界面里躺着一句英文」。修完之后这次加了一条 widget 断言顶住它：中文 locale 下渲染出的每一个 `Text`

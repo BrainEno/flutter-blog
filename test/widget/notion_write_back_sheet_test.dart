@@ -143,7 +143,7 @@ void main() {
   /// Recomputed from the account's own numbers rather than handed around by the
   /// tests: a screen shown a different body than the quote describes is the exact
   /// mistake this file exists to catch, so the helper cannot be allowed to make it.
-  List<ArticleBlock> _blocksFor(NotionWriteAccount account) => [
+  List<ArticleBlock> blocksFor(NotionWriteAccount account) => [
     for (var i = 0; i < account.blocksSent; i++) paragraph('第 $i 段'),
   ];
 
@@ -244,7 +244,7 @@ void main() {
         tester,
         account: account,
         locale: locale,
-        blocks: _blocksFor(account),
+        blocks: blocksFor(account),
         onRebrowse: rebrowsed,
       );
       await tester.tap(find.byKey(const ValueKey('notion-write-confirm')));

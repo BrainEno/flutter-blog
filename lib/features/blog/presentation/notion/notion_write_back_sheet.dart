@@ -25,6 +25,8 @@
 ///   honest - read the row, or send the remaining batches - and which one is offered
 ///   first depends on whether Notion is *known* to have rejected that request
 ///   ([NotionWriteCauseSafety.requestWasDefinitelyRejected]).
+library;
+
 import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/error/failures.dart';
@@ -340,7 +342,11 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
               onPressed: widget.onRebrowse,
             );
       return [
-        if (rebrowse != null) rebrowse,
+        // The `?` is the analyzer's own suggestion, and it is the shorter way to say
+        // "a refusal has nothing to offer here": both buttons are absent rather than
+        // drawn and disabled, so a reader cannot press a button that only repeats the
+        // refusal or re-sends a batch that may already have landed.
+        ?rebrowse,
         if (resume != null) ...[
           const SizedBox(height: NoWaveSpacing.small),
           resume,

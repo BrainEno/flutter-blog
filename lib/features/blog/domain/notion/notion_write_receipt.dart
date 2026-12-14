@@ -15,6 +15,8 @@
 /// reason the write report does (`notion_write_outcome.dart`) and the same reason
 /// the read side models Notion's JSON in `notion_block.dart`: modelling an
 /// answer is not the same job as asking for one.
+library;
+
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/features/blog/domain/notion/notion_write_account.dart';
 

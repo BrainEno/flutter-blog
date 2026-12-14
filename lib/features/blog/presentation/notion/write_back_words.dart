@@ -11,6 +11,8 @@
 /// that only says "failed" sends them to press the same button again, which for the
 /// ambiguous causes (`unavailable`, `unreachable`, `unexpectedAnswer`) is how one
 /// paragraph ends up twice in the author's page.
+library;
+
 import 'package:belog/features/blog/domain/notion/notion_write_account.dart';
 import 'package:belog/features/blog/domain/notion/notion_write_receipt.dart';
 import 'package:belog/l10n/app_localizations.dart';

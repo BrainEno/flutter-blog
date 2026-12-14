@@ -17,6 +17,8 @@
 /// anything under `features/*/data/`. That rule is what forces the sending to be
 /// declared before it is built, which is the right order for a feature whose
 /// failures leave the author's page changed.
+library;
+
 import 'package:belog/features/blog/domain/entities/article_document.dart';
 import 'package:belog/features/blog/domain/notion/notion_write_account.dart';
 import 'package:belog/features/blog/domain/notion/notion_write_plan.dart';
