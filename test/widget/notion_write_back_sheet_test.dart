@@ -403,6 +403,39 @@ void main() {
       expect(repository.calls.last.confirmed, isTrue);
     });
 
+    testWidgets('a press during an in-flight write sends nothing', (
+      tester,
+    ) async {
+      final account = accountOf();
+      final gate = Completer<NotionWriteOutcome>();
+      repository.gate = gate;
+      await pump(tester, account: account);
+
+      await tester.tap(find.byKey(const ValueKey('notion-write-confirm')));
+      await tester.pump();
+      // The button is disabled from here on; a press that gets through anyway
+      // must still not send the same write twice.
+      await tester.tap(
+        find.byKey(const ValueKey('notion-write-confirm')),
+        warnIfMissed: false,
+      );
+      await tester.pump();
+
+      expect(repository.calls, hasLength(1));
+
+      gate.complete(
+        NotionWriteCompleted(
+          NotionWriteReceipt(
+            requestsSent: account.requestsTotal,
+            columnsWritten: 0,
+            blocksAppended: 0,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(repository.calls, hasLength(1));
+    });
+
     testWidgets('answers in Chinese when the app is Chinese', (tester) async {
       // tool/ci/test_check_localizations.py is the ARB contract the repository has:
       // same keys in both files, every value non-empty, every placeholder declared by

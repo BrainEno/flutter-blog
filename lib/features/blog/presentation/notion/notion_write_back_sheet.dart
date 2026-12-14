@@ -106,7 +106,17 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
 
   bool get _sending => _stage == NotionWriteBackStage.sending;
 
+  /// True from the first synchronous step of a send until its outcome arrives.
+  ///
+  /// The buttons are disabled through `_sending`, but that only takes effect at
+  /// the next rebuild. A second press that lands before the rebuild would start a
+  /// second write from the same receipt, and that is how a body gets appended
+  /// twice. The resume button has no `_sending` check of its own, so this guard
+  /// is the one that covers it.
+  bool _inFlight = false;
+
   Future<void> _send() async {
+    if (_inFlight) return;
     // Resuming starts where the receipt says the write got to, so a stop that
     // answered "rejected" cannot send the batch that was already refused twice -
     // and a stop that answered nothing at all cannot re-count columns that landed.
@@ -115,21 +125,7 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
       _stage = NotionWriteBackStage.sending;
       _failure = null;
     });
-    final outcome = await widget.repository.writeArticle(
-      pageId: widget.pageId,
-      content: widget.content,
-      plan: widget.plan,
-      account: widget.account,
-      // The reader is pressing the button that this line is under.
-      readerConfirmed: true,
-      blocks: widget.blocks,
-      webBaseUrl: widget.webBaseUrl,
-      alreadySent: alreadySent,
-      onProgress: (progress) {
-        if (!mounted) return;
-        setState(() => _receipt = progress);
-      },
-    );
+    final outcome = await _write(alreadySent);
     if (!mounted) return;
     setState(() {
       _receipt = outcome.receipt;
@@ -145,6 +141,32 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
       };
     });
     widget.onFinished?.call(outcome);
+  }
+
+  /// The one place the repository is called from the sheet, so the in-flight flag
+  /// is set before the first await and cleared when the outcome is back - a stop
+  /// must stay resumable, so the flag cannot outlive the call.
+  Future<NotionWriteOutcome> _write(int alreadySent) async {
+    _inFlight = true;
+    try {
+      return await widget.repository.writeArticle(
+        pageId: widget.pageId,
+        content: widget.content,
+        plan: widget.plan,
+        account: widget.account,
+        // The reader is pressing the button that this line is under.
+        readerConfirmed: true,
+        blocks: widget.blocks,
+        webBaseUrl: widget.webBaseUrl,
+        alreadySent: alreadySent,
+        onProgress: (progress) {
+          if (!mounted) return;
+          setState(() => _receipt = progress);
+        },
+      );
+    } finally {
+      _inFlight = false;
+    }
   }
 
   @override
