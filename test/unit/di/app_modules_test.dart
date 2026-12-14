@@ -26,6 +26,7 @@ import 'package:belog/di/dependency_context.dart';
 import 'package:belog/di/device_identity_bridge.dart';
 import 'package:belog/di/launch_storage.dart';
 import 'package:belog/di/scope_names.dart';
+import 'package:belog/features/blog/domain/repositories/notion_write_repository.dart';
 import 'package:belog/features/local_library/data/sqlite_local_article_store.dart';
 import 'package:belog/features/local_library/domain/local_article_export.dart';
 import 'package:belog/features/local_library/domain/local_article_import.dart';
@@ -246,6 +247,7 @@ const Map<String, _Row<Object>> _resolutions = {
   // The Notion data source id: configuration, not a credential, so it lives
   // in the app's own metadata.
   'NotionSourceSettings': _Row<NotionSourceSettings>(),
+  'NotionWriteRepository': _Row<NotionWriteRepository>(),
   // The name of the source the reader pointed the app at.
   'ContentSourceTargetStore': _Row<ContentSourceTargetStore>(),
   // The switch between two sources. It lives in the root container, because

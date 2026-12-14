@@ -118,24 +118,27 @@ void main() {
       final outcome = await write(account: account);
 
       expect(outcome.isComplete, isTrue);
-      expect(client.calls, [
-        'properties:4',
-      ], reason: 'title, slug, summary and tags all have a column here');
+      expect(
+        client.calls,
+        ['properties:4'],
+        reason: 'title, slug, summary and tags all have a column here',
+      );
       expect(outcome.receipt.columnsWritten, 4);
       expect(outcome.receipt.blocksAppended, 0);
     });
 
-    test(
-      'walks the account in its order: columns first, then the body',
-      () async {
-        final account = accountOf(blocks: paragraphs(3));
-        final outcome = await write(account: account);
+    test('walks the account in its order: columns first, then the body', () async {
+      final blocks = paragraphs(3);
+      final account = accountOf(blocks: blocks);
+      // The blocks are handed to the write as well as to the account: a sender given
+      // the quote for a body and no body of its own stops at the mismatch, which is
+      // a different test further down.
+      final outcome = await write(account: account, blocks: blocks);
 
-        expect(client.calls, ['properties:4', 'children:3']);
-        expect(outcome.receipt.requestsSent, 2);
-        expect(outcome.receipt.blocksAppended, 3);
-      },
-    );
+      expect(client.calls, ['properties:4', 'children:3']);
+      expect(outcome.receipt.requestsSent, 2);
+      expect(outcome.receipt.blocksAppended, 3);
+    });
 
     test(
       'cuts the body where the account said, and not anywhere else',
@@ -474,7 +477,8 @@ void main() {
         // the same account with a plan that names nothing, which is the drift the
         // sender has to catch rather than send.
         final account = accountOf(blocks: const []);
-        final empty = NotionWriteRepositoryImpl(client: _FakeClient());
+        final local = _FakeClient();
+        final empty = NotionWriteRepositoryImpl(client: local);
         final outcome = await empty.writeArticle(
           pageId: 'page-1',
           content: const NotionWriteContent(title: '一首诗'),
@@ -487,14 +491,18 @@ void main() {
           readerConfirmed: true,
         );
 
-        // A stop and not a refusal: the columns really were changed by the first
-        // request, so the receipt has to say one request went out.
+        // A stop and not a refusal, because the account really did promise a column
+        // write - and nothing went out, because the sender checks the payload against
+        // the list before it asks. A receipt claiming one request here would be the
+        // screen saying a row changed when the workspace never heard about it.
         final stopped = outcome as NotionWriteStopped;
-        expect(stopped.receipt.requestsSent, 1);
+        expect(stopped.receipt.requestsSent, 0);
+        expect(stopped.receipt.columnsWritten, 0);
+        expect(stopped.receipt.stoppedOn, account.requests[0]);
         expect(stopped.receipt.cause, NotionWriteCause.refusedLocally);
         expect(stopped.failure.code, 'notion.write.empty_properties');
         expect(
-          client.calls,
+          local.calls,
           isEmpty,
           reason: 'the transport was never asked to patch',
         );

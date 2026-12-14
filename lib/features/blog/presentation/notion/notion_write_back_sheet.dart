@@ -245,22 +245,27 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
         key: const ValueKey('notion-write-cost'),
       ),
       const SizedBox(height: NoWaveSpacing.medium),
+      // The lines themselves carry no keys, on purpose. Two siblings in this list would
+      // then share one ValueKey, and a list with duplicate keys is what
+      // `Element.updateChildren` refuses - which is not a problem until the screen
+      // rebuilds, i.e. exactly when a write finishes and the quote is redrawn. A test
+      // that wants a line asks for its text; the headings, which are one each, are keyed.
       if (carried.isNotEmpty) ...[
         Text(
           l10n.notionWriteCarriedHeading,
+          key: const ValueKey('notion-write-carried-heading'),
           style: Theme.of(context).textTheme.labelLarge,
         ),
-        for (final line in carried)
-          Text(line, key: const ValueKey('notion-write-carried')),
+        for (final line in carried) Text(line),
       ],
       if (missing.isNotEmpty) ...[
         const SizedBox(height: NoWaveSpacing.small),
         Text(
           l10n.notionWriteMissingHeading,
+          key: const ValueKey('notion-write-missing-heading'),
           style: Theme.of(context).textTheme.labelLarge,
         ),
-        for (final line in missing)
-          Text(line, key: const ValueKey('notion-write-missing')),
+        for (final line in missing) Text(line),
       ],
     ];
   }

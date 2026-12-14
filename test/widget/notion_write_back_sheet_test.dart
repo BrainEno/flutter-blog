@@ -136,6 +136,11 @@ void main() {
         ),
       ),
     );
+    // A build exception inside the first frame would otherwise reach the log only as
+    // a stack: tool/ci/annotate_failure.sh keeps the lines matching Expected:/Actual:/
+    // overflowed/Bad state, and an exception's own sentence is none of those. Asked for
+    // as an expectation, the same sentence comes back in a line the annotator keeps.
+    expect(tester.takeException(), isNull);
   }
 
   /// The blocks an account was built from, for the sheet under test.
@@ -159,8 +164,16 @@ void main() {
       // The tag that has nowhere to go is on screen before the button is pressed,
       // under the heading that says so.
       expect(find.text(_en.notionWriteMissingHeading), findsOneWidget);
+      // Built from the same label the screen uses, because the field's word in the
+      // sentence is a translation (`notionFieldLabel`), not the literal `tags`.
       expect(
-        find.text(_en.notionWriteWhyOptionMissing('tags', 'Tags', '散文')),
+        find.text(
+          _en.notionWriteWhyOptionMissing(
+            _en.notionSourceFieldTags,
+            'Tags',
+            '散文',
+          ),
+        ),
         findsOneWidget,
       );
       expect(button(tester, 'notion-write-confirm').onPressed, isNotNull);
@@ -348,16 +361,16 @@ void main() {
       final limit = AppLimits.notionBlockChildrenPerRequest;
       final blocks = [for (var i = 0; i < limit + 7; i++) paragraph('第 $i 段')];
       final account = accountOf(blocks: blocks);
-      // Three columns (the title, the slug and the summary: no date in this content,
-      // and the tag has nowhere to go) plus two body batches, because Notion takes at
-      // most notionBlockChildrenPerRequest children per request.
-      expect(account.requestsTotal, 5);
-      expect(account.bodyChunks, 2);
+      // One properties request - the columns ride together in a single PATCH, and
+      // `items` on that request is how many there are - plus two body batches, because
+      // Notion takes at most notionBlockChildrenPerRequest children per call.
+      expect(account.requestsTotal, 3);
+      expect(account.bodyChunks.length, 2);
       await stopWith(
         tester,
         cause: NotionWriteCause.shapeRefused,
         account: account,
-        requestsSent: 4,
+        requestsSent: 2,
         blocksAppended: limit,
       );
 
