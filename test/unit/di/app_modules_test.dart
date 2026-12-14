@@ -26,6 +26,7 @@ import 'package:belog/di/dependency_context.dart';
 import 'package:belog/di/device_identity_bridge.dart';
 import 'package:belog/di/launch_storage.dart';
 import 'package:belog/di/scope_names.dart';
+import 'package:belog/features/blog/domain/repositories/notion_article_writer.dart';
 import 'package:belog/features/blog/domain/repositories/notion_write_repository.dart';
 import 'package:belog/features/local_library/data/sqlite_local_article_store.dart';
 import 'package:belog/features/local_library/domain/local_article_export.dart';
@@ -247,6 +248,12 @@ const Map<String, _Row<Object>> _resolutions = {
   // The Notion data source id: configuration, not a credential, so it lives
   // in the app's own metadata.
   'NotionSourceSettings': _Row<NotionSourceSettings>(),
+  // The write-back a person watches: the ledger below wrapped in the agreement the
+  // confirmation screen was built from. Scope-only for the same reason - it borrows the
+  // scope's sender, and through it the workspace's credential, so a root-container
+  // resolve would be a writer outliving the workspace it was meant for. Its lifecycle is
+  // asserted in notion_scope_test.dart.
+  'NotionArticleWriter': _Row<NotionArticleWriter>(scopeOnly: true),
   'NotionWriteRepository': _Row<NotionWriteRepository>(scopeOnly: true),
   // The name of the source the reader pointed the app at.
   'ContentSourceTargetStore': _Row<ContentSourceTargetStore>(),

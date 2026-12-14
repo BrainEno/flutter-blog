@@ -7,9 +7,10 @@ import 'package:belog/features/blog/data/notion/notion_write_blocks.dart';
 import 'package:belog/features/blog/domain/entities/article_document.dart';
 import 'package:belog/features/blog/domain/notion/notion_article_mapper.dart';
 import 'package:belog/features/blog/domain/notion/notion_write_account.dart';
+import 'package:belog/features/blog/domain/notion/notion_write_back.dart';
 import 'package:belog/features/blog/domain/notion/notion_write_plan.dart';
 import 'package:belog/features/blog/domain/notion/notion_write_receipt.dart';
-import 'package:belog/features/blog/domain/repositories/notion_write_repository.dart';
+import 'package:belog/features/blog/domain/repositories/notion_article_writer.dart';
 import 'package:belog/features/blog/presentation/notion/notion_write_back_sheet.dart';
 import 'package:belog/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -88,9 +89,9 @@ void main() {
     );
   }
 
-  late _FakeRepository repository;
+  late _FakeWriter repository;
 
-  setUp(() => repository = _FakeRepository());
+  setUp(() => repository = _FakeWriter());
 
   Future<void> pump(
     WidgetTester tester, {
@@ -110,27 +111,30 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: NotionWriteBackSheet(
-            repository: repository,
-            pageId: 'page-1',
-            content: const NotionWriteContent(
-              title: '一首诗',
-              slug: 'yi-shou',
-              summary: '关于春天',
-              tags: ['散文'],
-            ),
-            plan: planNotionArticleWrite(
+            writer: repository,
+            ask: NotionWriteAsk(
               content: const NotionWriteContent(
                 title: '一首诗',
                 slug: 'yi-shou',
                 summary: '关于春天',
                 tags: ['散文'],
               ),
-              columnTypes: table,
-              columnOptions: options,
-              map: map,
+              plan: planNotionArticleWrite(
+                content: const NotionWriteContent(
+                  title: '一首诗',
+                  slug: 'yi-shou',
+                  summary: '关于春天',
+                  tags: ['散文'],
+                ),
+                columnTypes: table,
+                columnOptions: options,
+                map: map,
+              ),
+              account: account,
+              pageId: 'page-1',
+              tableId: 'table-1',
+              blocks: blocks,
             ),
-            account: account,
-            blocks: blocks,
             onRebrowse: onRebrowse,
           ),
         ),
@@ -206,7 +210,7 @@ void main() {
     ) async {
       final blocks = [paragraph('第一段'), paragraph('第二段')];
       final account = accountOf(blocks: blocks);
-      repository.outcome = NotionWriteCompleted(
+      repository.outcome = NotionWriteBackDone(
         NotionWriteReceipt(
           requestsSent: account.requestsTotal,
           columnsWritten: 3,
@@ -239,7 +243,8 @@ void main() {
       Locale locale = const Locale('en'),
       void Function()? rebrowsed,
     }) async {
-      repository.outcome = NotionWriteStopped(
+      repository.outcome = NotionWriteBackStopped(
+        cause: cause,
         receipt: NotionWriteReceipt(
           requestsSent: requestsSent,
           columnsWritten: 3,
@@ -333,9 +338,9 @@ void main() {
       // button that can only produce the same refusal - so both are checked away here.
       // The way out is the one that closes the sheet.
       final account = accountOf();
-      repository.outcome = const NotionWriteRefused(
-        NotionWriteReceipt.none(),
-        Failure(
+      repository.outcome = const NotionWriteBackRefused(
+        NotionWriteBackRefusal.ledgerRefused,
+        failure: Failure(
           '这次写回要先让作者过一遍。',
           kind: FailureKind.validation,
           code: 'notion.write.needs_confirmation',
@@ -388,7 +393,7 @@ void main() {
         account: account,
         requestsSent: 1,
       );
-      repository.outcome = NotionWriteCompleted(
+      repository.outcome = NotionWriteBackDone(
         NotionWriteReceipt(
           requestsSent: account.requestsTotal,
           columnsWritten: 0,
@@ -461,9 +466,9 @@ void main() {
 
   group('while it runs', () {
     testWidgets('reports how far it got, per accepted request', (tester) async {
-      final gate = Completer<NotionWriteOutcome>();
+      final gate = Completer<NotionWriteBackResult>();
       final account = accountOf(blocks: [paragraph('第一段')]);
-      repository.outcome = NotionWriteCompleted(
+      repository.outcome = NotionWriteBackDone(
         NotionWriteReceipt(
           requestsSent: 2,
           columnsWritten: 3,
@@ -515,40 +520,45 @@ class _Call {
   final NotionWriteAccount account;
 }
 
-class _FakeRepository implements NotionWriteRepository {
+/// The sender the sheet runs, recorded rather than real.
+///
+/// The sheet's own port is a stream of events, so this fake answers in those terms:
+/// [emit] is one request the workspace confirmed, [outcome] the terminal answer, and
+/// [gate] the pause a test needs to look at the screen while a write is still running.
+/// The mapping from the ledger's answer to these events is the writer's own test's
+/// business, not this screen's.
+class _FakeWriter implements NotionArticleWriter {
   final List<_Call> calls = [];
 
-  NotionWriteOutcome? outcome;
+  NotionWriteBackResult? outcome;
 
   /// When set, the write waits on this until the test completes it.
-  Completer<NotionWriteOutcome>? gate;
+  Completer<NotionWriteBackResult>? gate;
 
-  void Function(NotionWriteReceipt)? _progress;
+  void Function(NotionWriteBackResult)? _emit;
 
-  void emit(NotionWriteReceipt receipt) => _progress?.call(receipt);
+  void emit(NotionWriteReceipt receipt) =>
+      _emit?.call(NotionWriteBackProgress(receipt));
 
   @override
-  Future<NotionWriteOutcome> writeArticle({
-    required String pageId,
-    required NotionWriteContent content,
-    required NotionWritePlan plan,
-    required NotionWriteAccount account,
-    required bool readerConfirmed,
-    List<ArticleBlock> blocks = const [],
-    String? webBaseUrl,
-    int alreadySent = 0,
-    void Function(NotionWriteReceipt progress)? onProgress,
-  }) async {
+  Stream<NotionWriteBackResult> write(NotionWriteAsk ask) {
     calls.add(
       _Call(
-        confirmed: readerConfirmed,
-        alreadySent: alreadySent,
-        blocks: blocks,
-        account: account,
+        confirmed: ask.readerConfirmed,
+        alreadySent: ask.alreadySent,
+        blocks: ask.blocks,
+        account: ask.account,
       ),
     );
-    _progress = onProgress;
-    final settled = gate == null ? outcome! : await gate!.future;
-    return settled;
+    final results = StreamController<NotionWriteBackResult>();
+    _emit = (result) {
+      if (!results.isClosed) results.add(result);
+    };
+    () async {
+      final settled = gate == null ? outcome! : await gate!.future;
+      if (!results.isClosed) results.add(settled);
+      await results.close();
+    }();
+    return results.stream;
   }
 }

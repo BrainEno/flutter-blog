@@ -187,6 +187,7 @@ class ContentSourceCapabilities {
     this.messages = false,
     this.guestReadingHistory = false,
     this.copyToLocalLibrary = false,
+    this.writeBackToSource = false,
     this.feedKinds = const <BlogFeedKind>{},
   });
 
@@ -319,6 +320,21 @@ class ContentSourceCapabilities {
   /// "which one wins when both changed" that no screen has yet.
   final bool copyToLocalLibrary;
 
+  /// An article of this source can be sent *back* into the row it came from.
+  ///
+  /// This is the write half of [copyToLocalLibrary], and the two are the same
+  /// fact seen from opposite ends: a source whose rows have a home on this
+  /// device can also have that home written back, because the device row is
+  /// where the author's edits are. Saying it that way is what keeps the
+  /// entry point honest - a copy is the only thing this app has an *edit* of,
+  /// and a row it merely cached is a row nobody changed.
+  ///
+  /// The bit does not decide whether a write is possible: the target table, the
+  /// copy's provenance record and the reader's confirmation all get to refuse
+  /// first, each in its own words. It decides only that the app offers the
+  /// question at all (ADR 0003).
+  final bool writeBackToSource;
+
   /// The orders the source's feed can be read in.
   ///
   /// "Latest" is the source's own list; "featured" and "popular" are orders
@@ -432,6 +448,11 @@ class ContentSourceCapabilities {
         // A workspace has no account, so the only history it can keep is the
         // device's own.
         guestReadingHistory: true,
+        // The page on screen has a page id, which is the one thing a write
+        // needs to know where to go. Whether the table can receive this
+        // article is a second question, answered by the plan and shown by the
+        // screen rather than hidden by this bit.
+        writeBackToSource: true,
         // The workspace writes nothing to this device, so a reader who wants
         // to keep a page has exactly one way to do it: copy it out.
         copyToLocalLibrary: true,

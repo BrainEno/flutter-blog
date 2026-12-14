@@ -26,6 +26,19 @@ abstract interface class ArticleProvenanceStore {
     required String originNamespace,
   });
 
+  /// The record of the device row [localArticleId], when it is a copy.
+  ///
+  /// The reverse of [copyRecordOf], and the question a *write* has to ask: an
+  /// article open on screen is named by its device row, and the page to write
+  /// back to is a fact stored about that row. The forward question needs a page
+  /// id the caller does not have - a reader who edited a copy on the device is
+  /// looking at the copy, not at the workspace it came from.
+  ///
+  /// Null when the row is the device's own. That is an answer, not a failure: it
+  /// means there is no page this text belongs to, which is the case an app that
+  /// writes back must say out loud rather than guess a row for.
+  Future<ArticleProvenance?> copyRecordOfLocalArticle(String localArticleId);
+
   /// Remembers that [provenance]'s device row came from that article.
   ///
   /// One record per origin: recording the same origin again replaces the
