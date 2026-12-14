@@ -5,6 +5,8 @@ import 'package:belog/core/notion/notion_source_settings.dart';
 import 'package:belog/di/notion_scope.dart';
 import 'package:belog/di/scope_names.dart';
 import 'package:belog/features/blog/data/repositories/notion_blog_repository.dart';
+import 'package:belog/features/blog/data/notion/notion_write_repository_impl.dart';
+import 'package:belog/features/blog/domain/repositories/notion_write_repository.dart';
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/features/blog/domain/repositories/blog_repository.dart';
 import 'package:belog/features/blog/domain/notion/notion_article_mapper.dart';
@@ -87,6 +89,26 @@ void main() {
     openWorkspace();
 
     expect(locator<BlogRepository>(), isA<NotionBlogRepository>());
+  });
+
+  test('the writer comes with the scope it borrows', () async {
+    // The write-back is registered here rather than in a module of its own because it
+    // is not a second owner of anything: it asks the same client, which reads the same
+    // token, and the scope is what releases that client. A registration outside the
+    // scope would outlive the workspace it writes into.
+    openWorkspace();
+
+    expect(locator<NotionWriteRepository>(), isA<NotionWriteRepositoryImpl>());
+    // A factory, like the reader's repository: the writer holds no state between calls,
+    // so two resolutions being different objects is the promise, not an accident.
+    expect(
+      locator<NotionWriteRepository>(),
+      isNot(same(locator<NotionWriteRepository>())),
+    );
+
+    await dropNotionScope(locator);
+
+    expect(locator.isRegistered<NotionWriteRepository>(), isFalse);
   });
 
   test('closing the scope brings the backend back', () async {

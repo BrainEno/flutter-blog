@@ -7,9 +7,11 @@ import 'package:belog/core/error/failures.dart';
 /// reader's message is chosen by, and what a log line says. The message is
 /// display-safe Chinese, like every other failure in this app.
 ///
-/// Nothing here carries the token, the request body or the raw response: a
-/// Notion response can echo the integration's own content, and this object
-/// ends up in a log a human reads.
+/// Nothing here carries the token, the request body or the raw response's
+/// prose: a Notion response can echo the integration's own content, and this
+/// object ends up in a log a human reads. Notion's own *machine code* is the
+/// one part that travels, because it names a cause without quoting anybody
+/// ([notionCode]).
 class NotionApiException implements Exception {
   const NotionApiException({
     required this.code,
@@ -17,7 +19,17 @@ class NotionApiException implements Exception {
     required this.kind,
     this.statusCode,
     this.retryAfter,
+    this.notionCode,
   });
+
+  /// The app refused its own request before asking.
+  ///
+  /// Notion's limits are known here (`100` children per append), so a request
+  /// that is over one is a bug in the caller and not a fact about the
+  /// workspace. Saying so locally costs nothing and reads better than the 400
+  /// the API would have answered with - and a caller that never asked cannot
+  /// have left a half-written batch in the author's page.
+  static const String codeRefusedLocally = 'notion.refused_locally';
 
   /// The token is missing, or Notion did not accept it.
   ///
@@ -84,6 +96,22 @@ class NotionApiException implements Exception {
   ///
   /// Null means Notion did not say, and the client used its own backoff.
   final Duration? retryAfter;
+
+  /// Notion's own machine code for this answer, when the body carried one.
+  ///
+  /// `validation_error`, `object_not_found`, `rate_limited`, `unsupported_request`
+  /// - the documented vocabulary, which is stable and names a cause. It is the
+  /// one part of an error body this app keeps: the sibling `message` is free
+  /// text that quotes the rejected value back, and an exception object of this
+  /// class ends up in a log a human reads and in a screen a reader sees. So the
+  /// reason is carried as a code and the *app's own* knowledge of what it sent
+  /// says which field broke - the write account already names every column and
+  /// every block it was carrying, and it names them in the reader's language
+  /// rather than in Notion's.
+  ///
+  /// Only a token-shaped value survives the read (`[a-z][a-z0-9_]*`), so a
+  /// response that puts prose in this field contributes nothing here.
+  final String? notionCode;
 
   /// The failure this exception becomes.
   Failure toFailure() => Failure(message, kind: kind, code: code);

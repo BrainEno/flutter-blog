@@ -1,6 +1,8 @@
 import 'package:belog/core/notion/notion_client.dart';
 import 'package:belog/features/blog/data/repositories/notion_blog_repository.dart';
+import 'package:belog/features/blog/data/notion/notion_write_repository_impl.dart';
 import 'package:belog/features/blog/domain/notion/notion_article_mapper.dart';
+import 'package:belog/features/blog/domain/repositories/notion_write_repository.dart';
 import 'package:belog/features/blog/domain/repositories/blog_repository.dart';
 import 'package:belog/features/blog/domain/usecases/get_all_blogs.dart';
 import 'package:belog/features/blog/domain/usecases/get_blog_by_id.dart';
@@ -53,11 +55,19 @@ class NotionScopeContext {
 /// registrations win - and the other source's registrations are still there,
 /// untouched, underneath.
 ///
-/// Only the *reading* half is registered. The Notion repository answers
-/// `source.unsupported` for everything the no-wave backend can do and Notion
-/// cannot (publishing, liking, commenting), so the usecases that wrap it
-/// need no Notion-specific versions: they ask the repository and get the
-/// answer the capability declaration already promised.
+/// The reading half is what the app asks the container for today. The
+/// Notion repository answers `source.unsupported` for everything the no-wave
+/// backend can do and Notion cannot (publishing, liking, commenting), so the
+/// usecases that wrap it need no Notion-specific versions: they ask the
+/// repository and get the answer the capability declaration already promised.
+///
+/// The writer is registered too, and that is not the same as the app being
+/// able to write. Nothing asks the container for `NotionWriteRepository`
+/// yet - no screen is routed to it - and the source's `publish` capability is
+/// still false, so the write path stays behind both a gate and an unbuilt
+/// call site. It is registered because it belongs to the scope: it borrows
+/// the scope's client and its credential, and a second owner of either would
+/// be a second place for a token to outlive the workspace.
 void registerNotionModule(GetIt locator, NotionScopeContext context) {
   locator
     // The repository the app reads from while this scope is open. A factory,
@@ -68,6 +78,12 @@ void registerNotionModule(GetIt locator, NotionScopeContext context) {
     // client is made before the scope is opened and released when the scope
     // is dropped, so its connections never outlive the source the app is
     // reading - and a second registration of it would be a second owner.
+    // Writing one row of this table back. Same client, same credential, and
+    // deliberately no route that reaches it yet: the confirmation screen exists,
+    // the source page does not open it.
+    ..registerFactory<NotionWriteRepository>(
+      () => NotionWriteRepositoryImpl(client: context.client),
+    )
     ..registerFactory<BlogRepository>(
       () => NotionBlogRepository(
         client: context.client,
