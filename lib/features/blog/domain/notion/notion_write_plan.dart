@@ -284,6 +284,14 @@ Set<String> get notionReadOnlyPropertyTypes => const <String>{
   'last_edited_by',
 };
 
+/// The words tags become when they land in a text column.
+///
+/// It lives with the plan rather than with the serializer because it is part of
+/// the answer to "what does this column receive", and the write account has to
+/// count the characters a write sends. A rule duplicated between the two is a
+/// number shown to a reader that the payload then contradicts.
+const String notionTextTagSeparator = ', ';
+
 /// Which types a slot may be written into, when the value fits.
 ///
 /// The sibling of [notionPropertyTypesFor] and deliberately not the same set:

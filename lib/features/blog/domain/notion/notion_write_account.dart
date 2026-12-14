@@ -1,6 +1,5 @@
 import 'package:belog/core/config/app_limits.dart';
-import 'package:belog/features/blog/data/notion/notion_write_blocks.dart';
-import 'package:belog/features/blog/data/notion/notion_write_payload.dart';
+import 'package:belog/features/blog/domain/notion/notion_write_outcome.dart';
 import 'package:belog/features/blog/domain/entities/article_document.dart';
 import 'package:belog/features/blog/domain/notion/notion_write_plan.dart';
 
@@ -25,10 +24,13 @@ import 'package:belog/features/blog/domain/notion/notion_write_plan.dart';
 // request count they were never shown, so the count has to exist before the
 // screen does. This file is where it exists.
 //
-// This is the layer that *composes* the other three, which is why it is allowed
-// to import the blocks file and the plan while neither imports the other. It
-// adds no knowledge of Notion's shapes of its own - every field name and every
-// limit it reports comes from below - and it makes no request.
+// This is the layer that *composes* the other three. It reads the plan, the
+// content, and the body write's report (`notion_write_outcome.dart`); it does not
+// import the payload files, because `scripts/tests/test_platform_configs.py` forbids
+// a domain file from depending on feature data, and the rule is right: a preview of a
+// write is a decision, and a decision has to be reviewable without reading the
+// transport. What that costs is that every number here is read off the report the
+// data layer made - the account keeps no second copy of a rule to recompute from.
 
 /// Whether the write names a row that exists or asks the table for a new one.
 enum NotionWriteIntent {
@@ -282,17 +284,17 @@ final class NotionRequestPlan {
 
 /// The write account: what goes in, what stays out, and what it costs.
 ///
-/// Built from the three layers below it, and validated against them:
-/// the property targets come from a [NotionWritePlan], the body blocks from a
-/// [NotionBlocksWrite], the request sizes from the limits that file
-/// [AppLimits.notionBlockChildrenPerRequest]. It holds no payload of its own, so
-/// it cannot drift from what is sent - and it cannot be used to *send*
-/// anything, which is the point of building it before the transport exists.
+/// Built from the layers below it: the property lines come from a
+/// [NotionWritePlan], the body lines, the chunk sizes and the text totals from a
+/// [NotionBlocksWrite], the request cap from
+/// [AppLimits.notionBlockChildrenPerRequest]. It holds no payload of its own, so it
+/// cannot drift from what is sent - and it cannot be used to *send* anything, which
+/// is the point of building it before the transport exists.
 final class NotionWriteAccount {
   /// Describes the write from its parts.
   ///
-  /// [blocks] is the article body the app holds, and [body] is that body mapped
-  /// by [notionBlockChildren] - both are taken because the account has to report
+  /// [blocks] is the article body the app holds, and [body] is that body as the
+  /// blocks file mapped it - both are taken because the account has to report
   /// what was dropped, which only the mapping knows, and where the chunks fall,
   /// which only the original list can say. Passing one and deriving the other
   /// would put the mapping inside this layer, and the mapping is the
@@ -453,7 +455,7 @@ final class NotionWriteAccount {
       // per-row complaints in a list of thirty articles. The blocks file keeps
       // each loss with its own block index for a screen that wants to point at
       // the paragraph; this account keeps the count.
-      for (final loss in _rollUpLosses(body.losses).entries) {
+      for (final loss in body.lossCounts.entries) {
         items.add(
           NotionAccountItem(
             kind: NotionAccountItemKind.body,
@@ -484,7 +486,7 @@ final class NotionWriteAccount {
       blocksTotal: blocks.length,
       blocksSent: bodyWritten,
       propertyUnits: _propertyUnits(content, propertyTargets),
-      bodyUnits: _bodyUnits(body),
+      bodyUnits: body?.richTextUnits ?? 0,
       titleColumn: titleColumn,
     );
   }
@@ -703,24 +705,13 @@ NotionAccountItem? _coverItem({
   );
 }
 
-/// The body's losses, counted per kind, in the order the first of each appeared.
-///
-/// Order is kept because the reader's eye follows the body: a heading clamp that
-/// happens first should be the first line, whatever the grouping did to the rest.
-Map<NotionBlockLossKind, int> _rollUpLosses(List<NotionBlockLoss> losses) {
-  final counts = <NotionBlockLossKind, int>{};
-  for (final loss in losses) {
-    counts[loss.kind] = (counts[loss.kind] ?? 0) + 1;
-  }
-  return counts;
-}
-
 /// The characters the property columns carry, as the serializer will send them.
 ///
-/// This is the same sum the payload would make of its rich-text items, and it is
-/// computed from the content rather than from the payload because this layer may
-/// not depend on the data layer. The rules that make them equal are tested in
-/// the quote test against the real payload.
+/// This is the same sum the payload makes of its rich-text items, and it is computed
+/// from the content rather than from the payload because this layer may not depend on
+/// the data layer - which is also why the tag join rule is a domain constant
+/// ([notionTextTagSeparator]) rather than a private detail of the serializer. The
+/// quote test adds the emitted payload up and compares.
 int _propertyUnits(
   NotionWriteContent content,
   List<NotionWriteTarget> targets,
@@ -741,29 +732,6 @@ int _propertyUnits(
       'date' => 0,
       _ => 0,
     };
-  }
-  return units;
-}
-
-/// The characters the body's blocks carry.
-///
-/// Walks the same rich-text arrays [notionBlockChildren] produced, counting what
-/// the ceiling is applied to.
-int _bodyUnits(NotionBlocksWrite? body) {
-  if (body == null) return 0;
-  var units = 0;
-  for (final child in body.children) {
-    final inner = child[child['type']];
-    if (inner is! Map) continue;
-    final items = inner['rich_text'];
-    if (items is! List) continue;
-    for (final item in items) {
-      if (item is! Map) continue;
-      final text = item['text'];
-      if (text is! Map) continue;
-      final content = text['content'];
-      if (content is String) units += content.length;
-    }
   }
   return units;
 }

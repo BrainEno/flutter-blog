@@ -1,4 +1,5 @@
 import 'package:belog/features/blog/data/notion/notion_write_blocks.dart';
+import 'package:belog/features/blog/domain/notion/notion_write_outcome.dart';
 import 'package:belog/features/blog/domain/authoring/article_markdown.dart';
 import 'package:belog/features/blog/domain/entities/article_document.dart';
 import 'package:belog/features/blog/domain/notion/notion_block.dart';

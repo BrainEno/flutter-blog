@@ -577,6 +577,18 @@
   与一份 `NotionRequestPlan` 清单（properties 一次，正文每 ≤`AppLimits.notionBlockChildrenPerRequest`
   个块一次 append，按发送顺序）。配 `presentation/notion/write_account_words.dart` 说人话
   （26 个 ARB 键，两语目录同步，`test_check_localizations.py` 绿）。
+- **域的账本不能引用 data：这道闸把我拦下了一次**（`scripts/tests/test_platform_configs.py` 的
+  `test_presentation_and_domain_do_not_import_feature_data`）。第一版的 account 直接 import 了
+  `data/notion/notion_write_blocks.dart` 与 `notion_write_payload.dart`——「合三层」听起来天经地义，
+  而本地那 12 个 `tool/ci/` 闸全绿，是 CI 的这条架构测试把它判回去的。改法不是放宽闸，而是把**报告**
+  搬到域里：`NotionBlocksWrite` / `NotionBlockLoss` / `NotionBlockLossKind` 移到
+  `domain/notion/notion_write_outcome.dart`，data 那个 builder 反过来 import 它（允许的方向）。
+  读侧早就这么分了——`domain/notion/notion_block.dart` 建模的就是 Notion 的 block JSON——因为
+  「这个块是什么、还剩没剩 children」是决定，不是线缆格式。顺带把标签连句的分隔符从 payload 的私有常量
+  移成域里的 `notionTextTagSeparator`：account 要按它数字数，而域不能为了一个常量去 import data。
+- **计数跟着报告走，不再自己算**：`NotionBlocksWrite.lossCounts`（按种类合计）与
+  `NotionBlocksWrite.richTextUnits`（读自己 payload 里的 `text.content`）都由报告自己提供。
+  这两件事原先写在 account 里，等于把「怎么算丢失、怎么算字数」抄了第二份——搬完之后再抄就是第三个真相。
 - **为什么「要几次请求」是这一片的核心而不是脚注**：工作区的配额是全工作区共享的（本文 P2 的读侧
   因此一直按约 3 req/s 自律）。200 个块分 2 次追加，与「一个块一次请求」的 200 次，是同一篇文章的两种
   写法——而**读者只能批准他被显示的那个数字**。所以 `canWrite` 直接读 `requests.isNotEmpty`：确认界面

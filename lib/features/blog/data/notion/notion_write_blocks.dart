@@ -20,7 +20,11 @@
 //     (20000) units - ten items. A block that needs a second array cannot come
 //     from this model, so there is no splitting-across-blocks rule to write and
 //     no case to test.
-//   * **A shape Notion has no field for is named, not quietly dropped.**
+//   * **A shape Notion has no field for is named, not quietly dropped.** The
+//     report of that (`NotionBlocksWrite`, `NotionBlockLoss`) is declared in
+//     `domain/notion/notion_write_outcome.dart`, because the file that has to
+//     read it - the write account - is a domain file, and a domain file may not
+//     depend on this layer.
 //     Notion has no quote attribution, no image alt text, and no fourth
 //     heading level. Those become [NotionBlockLoss] entries beside the
 //     payload: `editableBodyOf` already refuses to *open* an article whose
@@ -30,55 +34,7 @@ import 'package:belog/core/utils/article_resource_url.dart';
 import 'package:belog/features/blog/data/notion/notion_write_payload.dart';
 import 'package:belog/features/blog/domain/authoring/article_markdown.dart';
 import 'package:belog/features/blog/domain/entities/article_document.dart';
-
-/// Something in one body block that the payload could not carry.
-enum NotionBlockLossKind {
-  /// A quote's attribution: Notion's quote block has no field for it.
-  attributionNotWritten,
-
-  /// An image's alt text: Notion's image block has a caption and no alt.
-  imageAltNotWritten,
-
-  /// A heading deeper than Notion's third level, written as its third.
-  headingLevelClamped,
-
-  /// A picture whose address could not be made absolute, so the block was
-  /// left out rather than written broken.
-  imageUrlNotAbsolute,
-}
-
-/// One loss, naming the body block it came from (counting from zero).
-class NotionBlockLoss {
-  const NotionBlockLoss({
-    required this.blockIndex,
-    required this.kind,
-    required this.detail,
-  });
-
-  final int blockIndex;
-  final NotionBlockLossKind kind;
-
-  /// What the payload does not say: the words, or the address. Short, because
-  /// a screen shows these beside the block they belong to.
-  final String detail;
-
-  @override
-  String toString() => '${kind.name}@$blockIndex:$detail';
-}
-
-/// The children of one body write, and what they leave out.
-class NotionBlocksWrite {
-  const NotionBlocksWrite({required this.children, required this.losses});
-
-  /// The `children` array, in reading order.
-  final List<Map<String, dynamic>> children;
-
-  /// What the body carried that the payload could not, in body order.
-  final List<NotionBlockLoss> losses;
-
-  /// Whether the body crossed into Notion whole.
-  bool get isClean => losses.isEmpty;
-}
+import 'package:belog/features/blog/domain/notion/notion_write_outcome.dart';
 
 /// The body [markdown] as Notion child blocks: the entry a caller holding
 /// `Blog.content` wants.
