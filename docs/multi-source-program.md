@@ -1,6 +1,6 @@
 # 多来源、本地优先：程序评估与分期计划
 
-> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-14 @ 7aa367b0
+> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-14 @ 3aaebf7b
 
 本页回答一个问题：**「把本 App 升级成支持 no-wave / Notion / 本地三种独立内容源的统一
 写作客户端」这件事，在当前代码里到底缺什么、什么已经在了、什么必须 owner 先决定**。
@@ -25,7 +25,7 @@
 | Markdown 原生编辑 | 已成立 | `lib/features/blog/domain/authoring/article_markdown.dart` 与自研渲染器（`pubspec.yaml` 注释说明了为什么不用第三方 markdown widget） |
 | 正文的无损转换边界 | 已成立，且方向正确 | `lib/features/blog/domain/entities/article_document.dart` + `Blog.editableBody`：**只有**「解析回去得到完全相同的 block 列表」才允许旧编辑器改；否则明确「不可编辑」而不是猜 |
 | 「内容源」这个概念 | **地基已有**（12-01），**第二个远端源的读路径已落地**（12-09），**能力位开始真的在读**（12-11） | `lib/core/content_source/`：`ContentSourceId`（稳定 wire name）、`ContentSourceCapabilities`、`ContentSource.namespace`，以及由组合根派生的 `ContentSourceRegistry`（ADR 0009）。12-11 起能力位不再是摆设：路由按能力注册（不支持的路径注册成「这个源没有这一页」而不是 404）、viewer 按文章所属源的能力决定**要不要建** like/comment 的 provider、Profile 与底栏按能力隐藏条目、阅读标记跟着活动源走。仍**不完整**：能力位只覆盖共享入口点，源自己的入口点还没有自己的位 |
-| Notion 作为运行时内容源 | **装配已落地**（12-10，issue #458） | 读路径（源模型、客户端、令牌安全存储、属性映射、blocks→Markdown、只读仓储）在 12-09 落地；12-10 补上装配：目标由「来源 + 身份」组成（`ContentSourceTarget`）、多来源注册表与活动目标、`notion` 作用域（`lib/di/notion_scope.dart`）、令牌校验与 data source 设置页（`lib/features/user/presentation/pages/notion_source_page.dart`）、换源服务与启动恢复。**还没有**：Notion 写入、OAuth 授权流程、真实工作区实测 |
+| Notion 作为运行时内容源 | **装配已落地**（12-10，issue #458） | 读路径（源模型、客户端、令牌安全存储、属性映射、blocks→Markdown、只读仓储）在 12-09 落地；12-10 补上装配：目标由「来源 + 身份」组成（`ContentSourceTarget`）、多来源注册表与活动目标、`notion` 作用域（`lib/di/notion_scope.dart`）、令牌校验与 data source 设置页（`lib/features/user/presentation/pages/notion_source_page.dart`）、换源服务与启动恢复。**还没有**：让写入可达的界面（写侧的传输、发送端与确认界面在 12-14 已落地，但没有一条路由打开它，能力位仍 `notionReadOnly`）、OAuth 授权流程、真实工作区的写入实测 |
 | Notion OAuth / token 存储 | **存储已有，授权流程没有** | `NotionCredentialStore` 用 `flutter_secure_storage`（key `notion_token_v1`）；OAuth 授权流程需要 owner 提供 integration 的 client id 与 redirect URI，仍不存在 |
 | DOCX 导出 / 导入 | **写侧已落地，读侧按内容拒绝**（12-06，ADR 0015） | `domain/local_docx_package.dart` 手写 OPC 容器、`domain/local_docx_document.dart` 做 Markdown→WordprocessingML 映射，**`pubspec.yaml` 未增依赖**（deflate 来自 `dart:io`）；四个导出形状 `backup`/`markdown`/`text`/`docx`，`LocalExportFile.contents` 因此是 `Uint8List`。导入选到 Word 文件时给的是「这是 Word 文件，还读不回来」（`looksLikeLocalDocx` 看内容不看扩展名）。**未在真实 Word/LibreOffice 里打开过**，见下面 §三 C.16 |
 | 读别人写的归档 | **已泛化出 Notion 语义**（12-12） | `lib/core/archive/zip_archive.dart` 是不可信归档的唯一读取入口（目录闭合、条目上限由调用方给、长度与 CRC-32 都要兑现、解压边解边截断），`lib/core/archive/zip_format.dart` 是被写侧与读侧共用的一份格式数字；`notion_zip.dart` 只剩 Notion 自己的选择（哪些扩展名算内容、`__MACOSX`、分片包嵌套深度、页数与字节预算、错误词表）。**这不是 `.docx` 的读支持**，只是它的前提 |
@@ -623,7 +623,56 @@
   `NotionClient` 仍然只有读方法，能力位仍是 `notionReadOnly`，`blog_notion` 仍默认关闭，真工作区
   **一次也没有写过**，所以这一片所有关于成本的数字都是**按 API 文档算出来的**，不是量出来的。
 
-**P2 剩下的**：确认界面（下一步：它将是 `NotionWriteAccount` 与那份文案的第一个调用者）、真正发请求那一片（create/update 动词、按批次续送、错误归因）、OAuth 授权流程。DI 装配、切换目标泛化与设置页已随第一片
+**P2 的第十片已落地**（2026-12-14，真正发请求那一片 + 它的确认界面）。这片第一次让 app **具备**写
+Notion 的能力；同时**没有任何一处界面打得开它**，能力位仍是 `notionReadOnly`，真工作区一次也没有被写过。
+
+- **传输层只加两个动词**：`NotionClient.updatePageProperties({pageId, properties})` 走
+  `PATCH /v1/pages/{id}`，`appendBlockChildren({blockId, children, afterBlockId})` 走
+  `PATCH /v1/blocks/{id}/children`。三个决定钉在线缆上而不是留给调用者：body 里**只出现 `properties`**
+  （多一个键 Notion 就 400）、100 块的上限**在发请求之前**用 `AppLimits` 切掉（不指望服务端替我们守规矩）、
+  写请求**只重试 429**——`_isRetryable` 现在收 `writing:`，500 一律不重试，因为 append 没有幂等键，
+  重试一个可能已经落地的批次就是在作者页面里多出一批重复块。`writing` 只换措辞不换错误码：403 在写的时候
+  要说「这个共享可能是只读的」，但它仍然是 `permission`，别处的分支不该因为动词不同而分裂。
+- **发送端走的就是第九片那份清单**：`NotionWriteRepositoryImpl` 只读 `account.requests`，续送点取
+  `receipt.requestsSent`，永远停在批边界；收据里的列数与块数从清单自身推导，界面显示的数与走掉的数
+  是同一个列表。一次请求失败用 record `(cause, failure)` 返回而不是抛异常——`finally` 会忘记一次请求，
+  `return` 不会。
+- **六个「一个请求都不发」的拒绝**：没有行、不是 update、无可写栏、没被确认、续送点不在清单里、清单要的
+  正文块与手上带的对不上。写完界面后**这片自己抓到两处说谎**，都是先有代码再有界面才看得见的：
+  1. 拒绝被画成「停在第 1 个请求，共 2 个」——可它一次都没有出发，屏幕上等于凭空造了一个可以怪的请求。
+     现在 `cause == null` 就不画那一行，也不给「续送」按钮：能让它变得不一样的是编辑文章或改映射，不是再按一次。
+  2. **`http.Request.body` 按 content type 的字符集编码**，而这个客户端故意不带 `charset`，于是默认
+     latin-1，而 `latin1.encode('关于春天')` 直接抛异常。也就是说**任何中文标题都发不出去**，读侧一个带
+     中文值的过滤器同样会炸。改成 `request.bodyBytes = utf8.encode(jsonEncode(body))`，与 `_decode` 那句
+     「不管响应头怎么写都按 UTF-8 读」对称。这条是写传输测试时顺手断言请求体才暴露的：**前九片没有这条
+     断言**，因为读侧从来不发 body——一个只被测过一半的客户端，另一半的错等了九片才被发现。
+- **确认界面 `presentation/notion/notion_write_back_sheet.dart` 不带任何自己的数字**：press 之前的文案全部
+  来自第九片的 `write_account_words.dart`，press 之后来自 `write_back_words.dart`（20 个新键 × 2 语）。
+  停止之后**第一个按钮**由 `NotionWriteCause.requestWasDefinitelyRejected` 决定：确定被拒（401/403/404/400/429、
+  以及本地拒绝）→「续送」是主按钮；没听见回答（5xx、断线、看不懂的应答）→「重读这一行」才是主按钮，
+  续送降为次按钮，因为重发一个可能已经落地的批次就是让一段话出现两次。`PopScope(canPop: true)`：请求已经在
+  线上，扣着人不让走是把界面当成事务。
+- **装配**：`registerNotionModule` 注册了 `NotionWriteRepository`——同一个 client、同一个令牌，不该有第二个
+  持有者。**注册不等于可用**：没有一条路由打开这片界面，`blog_notion` 的 `publish` 仍是 false，所以真机
+  上今天仍然写不出任何东西。把界面接到文章页、以及把能力位翻过来，是下一片的事（而它必须先于任何
+  「app 能写」的说法）。
+- **这一片按要求只做只读核对**：本轮用 connector 读了真工作区（列名与类型、行数、正文块的形状），
+  **没有创建或修改任何页面**。所以 100（单次 children）与 2000（单个 rich_text）两个数字仍然来自
+  connector 的工具 schema 与 API 文档，**不是量出来的**。
+- **测试里的错是自己写的断言，不是被代码抓住的**：这片新增三个文件（传输、发送端、界面），改代码之前先
+  改了五条断言——拒绝的先后顺序（`not_update` 在 `needs_confirmation` 之前答）、失败后 `requestsSent`
+  差一格、`stopped` 与 `refused` 用混、一个没有依据的 `bodyBytes.length > body.length`、以及
+  `accountOf()` 默认没有日期所以那一栏根本不在清单里。写这片的过程又一次确认：**这片程序里最贵的错误
+  一直是测试自己错**，因为绿的测试会让人以为代码被读过。
+- **本地闸**：`tool/ci/` 那 12 个全绿（含 278 条 Python 断言，其中 `test_check_localizations.py` 是 ARB 契约），
+  格式化用 wasm 版 `dart format` 逐个文件验过可解析与无改动。**这个沙箱没有 Dart/Flutter SDK**：
+  `flutter analyze`、`flutter test`、goldens、Android/iOS 编译都只能等 CI，所以本片**不声称**任何 CI 结论。
+- **ARB 的一个坑（本轮第一次犯）**：往 `app_zh.arb` 插入文案的脚本喂进去的是**英文**字符串，文件仍然是
+  合法 JSON、键集与占位符仍然全对、`test_check_localizations.py` 仍然绿——只有打开文件读的人才看得见
+  「中文界面里躺着一句英文」。修完之后这次加了一条 widget 断言顶住它：中文 locale 下渲染出的每一个 `Text`
+  都必须含汉字。**一句关于本地化的闸只查键与占位符，就等于没查内容**。
+
+**P2 剩下的**：把确认界面接到文章页（它是 `NotionWriteAccount` 与那份文案的第一个**生产**调用者，今天只有测试在调它）、`create` 一个新行（这片只发 update，新建行的 parent、标题列形状、正文落到哪一行都不同）、封面图的 `file_upload` 通路（账上那格 `imageNotWritable` 等的就是它）、OAuth 授权流程。DI 装配、切换目标泛化与设置页已随第一片
 落地。**表结构这一半已经三次用只读 connector 核对真实工作区**（12-06、12-13 两次是列名与类型，
 12-13 又一次拿到的是原始回答，含选择列的选项；三次都不含内容行）：
 正是那一次核对暴露了上面那个 checkbox。App 自己拿 token 跑一遍真工作区仍然**未验证**——

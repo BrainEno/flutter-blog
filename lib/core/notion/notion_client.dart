@@ -453,6 +453,139 @@ class NotionClient {
     return _blockPageOf(answer, 'results');
   }
 
+  /// Writes a page's properties, leaving the body alone.
+  ///
+  /// `PATCH /v1/pages/{id}` with only a `properties` key: Notion merges the
+  /// columns named and keeps every other column as it was, which is the whole
+  /// reason this app can write a poem's tag without rewriting its title. The
+  /// body of a page is not this request's business - a write that changed the
+  /// properties and the blocks in one call could not say which half failed, and
+  /// the account plans them as separate requests for exactly that reason.
+  ///
+  /// [properties] is the payload this app's own serializer builds from a
+  /// [NotionWritePlan] (`notionWriteProperties`), so the columns named here are
+  /// the columns the plan said would take the value: a name Notion does not
+  /// have in this data source is a bug above this client, and it comes back as
+  /// a 400 whose cause the reader is told through [NotionApiException.notionCode]
+  /// rather than through Notion's quoted prose.
+  Future<Map<String, dynamic>> updatePageProperties({
+    required String pageId,
+    required Map<String, dynamic> properties,
+  }) async {
+    final id = pageId.trim();
+    if (id.isEmpty) {
+      throw const NotionApiException(
+        code: NotionApiException.codeRefusedLocally,
+        message: '写回需要页面的编号',
+        kind: FailureKind.validation,
+      );
+    }
+    if (properties.isEmpty) {
+      // An empty properties object is accepted and does nothing, which is a
+      // request spent to say nothing. The account already refuses a write with
+      // no columns to carry; this is the same rule at the transport.
+      throw const NotionApiException(
+        code: NotionApiException.codeRefusedLocally,
+        message: '写回没有任何要写的栏',
+        kind: FailureKind.validation,
+      );
+    }
+    final answer = await _send(
+      'PATCH',
+      '/v1/pages/$id',
+      body: <String, dynamic>{'properties': properties},
+      writing: true,
+    );
+    return _objectOf(answer, 'page');
+  }
+
+  /// Appends a batch of blocks to the end of a page or block.
+  ///
+  /// `PATCH /v1/blocks/{id}/children`. Notion gives an append no idempotency
+  /// key, so the batch a caller sends is a batch the caller has to be able to
+  /// name again: [children] arrives in reading order and the caller resumes at
+  /// a whole batch, never at half of one (docs/multi-source-program.md, P2 的
+  /// 第九片). [afterBlockId] inserts after that block instead of at the end.
+  ///
+  /// The cap is enforced here, before the request: Notion accepts at most
+  /// [AppLimits.notionBlockChildrenPerRequest] children per call, and a caller
+  /// that sent more would learn it from a 400 - after which it could not tell
+  /// whether the workspace had already taken the first hundred. Refusing
+  /// locally keeps that question answerable.
+  Future<NotionBlockPage> appendBlockChildren({
+    required String blockId,
+    required List<Map<String, dynamic>> children,
+    String? afterBlockId,
+  }) async {
+    final id = blockId.trim();
+    if (id.isEmpty) {
+      throw const NotionApiException(
+        code: NotionApiException.codeRefusedLocally,
+        message: '追加正文需要父块的编号',
+        kind: FailureKind.validation,
+      );
+    }
+    if (children.isEmpty) {
+      throw const NotionApiException(
+        code: NotionApiException.codeRefusedLocally,
+        message: '追加正文没有任何要写的块',
+        kind: FailureKind.validation,
+      );
+    }
+    final limit = AppLimits.notionBlockChildrenPerRequest;
+    if (children.length > limit) {
+      throw NotionApiException(
+        code: NotionApiException.codeRefusedLocally,
+        message: '一次追加最多 $limit 个块，这次带了 ${children.length} 个',
+        kind: FailureKind.validation,
+      );
+    }
+    final after = afterBlockId?.trim();
+    final body = <String, dynamic>{
+      'children': children,
+      if (after != null && after.isNotEmpty)
+        'position': <String, dynamic>{
+          'type': 'after_block',
+          'after_block': <String, dynamic>{'id': after},
+        },
+    };
+    final answer = await _send(
+      'PATCH',
+      '/v1/blocks/$id/children',
+      body: body,
+      writing: true,
+    );
+    return _blockPageOf(answer, 'results');
+  }
+
+  /// The one object an answer names, or a parse failure saying it was not one.
+  ///
+  /// A write's answer is only read for its `object` and `id`: the app has to be
+  /// able to say "the row exists and answered", and the values it now holds are
+  /// read back through the reader when the screen wants them. Echoing a write's
+  /// whole answer into the domain would be a second, worse mapper.
+  Map<String, dynamic> _objectOf(Object? answer, String field) {
+    if (answer is! Map) {
+      throw const NotionApiException(
+        code: NotionApiException.codeParse,
+        message: 'Notion 的回答不是预期格式',
+        kind: FailureKind.server,
+      );
+    }
+    // The answer's own `object` field is what decides: Notion replies to a page
+    // patch with `page` and to an append with `list`, so a caller that expected
+    // one and got the other was pointed at the wrong endpoint - which is worth
+    // noticing here rather than three layers up.
+    if (answer['object'] != field) {
+      throw const NotionApiException(
+        code: NotionApiException.codeParse,
+        message: 'Notion 的回答不是预期格式',
+        kind: FailureKind.server,
+      );
+    }
+    return Map<String, dynamic>.from(answer);
+  }
+
   /// The size to ask for, capped at what the API accepts.
   int _pageSize(int? asked) {
     final wanted = asked ?? AppLimits.notionPageSize;
@@ -539,6 +672,7 @@ class NotionClient {
     String path, {
     Map<String, dynamic>? body,
     Map<String, String>? query,
+    bool writing = false,
   }) async {
     final token = await _readToken();
     if (token == null || token.isEmpty) {
@@ -559,7 +693,7 @@ class NotionClient {
       if (response.statusCode >= 200 && response.statusCode < 300) {
         return _decode(response.bodyBytes);
       }
-      final failure = _failureFor(response);
+      final failure = _failureFor(response, writing: writing);
       final isLast = attempt == AppLimits.notionMaxAttempts;
       if (isLast || !_isRetryable(failure)) throw failure;
       final wait = _waitFor(failure);
@@ -583,6 +717,15 @@ class NotionClient {
   /// is spent - which is what a 429 and a 529 both mean here, so they share
   /// one code. A wrong token or a missing share is not going to change, and
   /// asking again would only waste the reader's time.
+  ///
+  /// This is also why the client dares to retry a **write**. A 429 and a 529 are
+  /// answered before the body is processed, so the batch that was refused was
+  /// not applied, and sending it again is the same single write rather than the
+  /// two that a blind retry of a 500 could leave in the author's page - Notion
+  /// gives an append no idempotency key to tell them apart with. A 500, which
+  /// says nothing about whether the write landed, is therefore never retried:
+  /// the reader is told it stopped, and the resume is the account's whole-batch
+  /// `remainingAfter`.
   bool _isRetryable(NotionApiException failure) =>
       failure.code == NotionApiException.codeRateLimited;
 
@@ -660,7 +803,14 @@ class NotionClient {
     request.headers['Notion-Version'] = kNotionApiVersion;
     if (body != null) {
       request.headers['Content-Type'] = 'application/json';
-      request.body = jsonEncode(body);
+      // The bytes, not `request.body`. `http.Request.body` encodes with the
+      // charset named in `Content-Type` and falls back to **latin-1** when there
+      // is none, and `latin1.encode('关于春天')` throws - so the one line that
+      // looked like the simplest in this file was a write that could not carry a
+      // Chinese title. JSON is UTF-8 by definition (RFC 8259), which is also why
+      // the header carries no charset parameter: the mirror of [_decode], which
+      // reads the answer as UTF-8 for the same reason.
+      request.bodyBytes = utf8.encode(jsonEncode(body));
     }
     return request;
   }
@@ -693,66 +843,119 @@ class NotionClient {
   /// needs. The wait is capped: a workspace whose quota is spent for an hour
   /// must not hold the reader's screen for an hour, so past the cap the
   /// client gives up and says the quota is spent.
-  NotionApiException _failureFor(http.Response response) {
+  /// Turns an answer into the exception the app reports.
+  ///
+  /// [writing] changes the *sentence*, not the code: a 403 on a read means the
+  /// integration was never shared the table, and a 403 on a write means it was
+  /// shared for reading only - which is the same table with a different setting,
+  /// and a reader who is told to "share the data source" has already done it.
+  /// Notion's own machine code rides along on every branch
+  /// ([NotionApiException.notionCode]) because the code is what tells a write's
+  /// 400 apart: `validation_error` on a properties write and the same code on a
+  /// children write are different broken things, and the account says which one
+  /// was in flight.
+  NotionApiException _failureFor(
+    http.Response response, {
+    bool writing = false,
+  }) {
     final status = response.statusCode;
+    final notionCode = _notionCodeOf(response);
+    NotionApiException fail({
+      required String code,
+      required String message,
+      required FailureKind kind,
+      Duration? retryAfter,
+    }) => NotionApiException(
+      code: code,
+      message: message,
+      kind: kind,
+      statusCode: status,
+      retryAfter: retryAfter,
+      notionCode: notionCode,
+    );
     if (status == 401) {
-      return NotionApiException(
+      return fail(
         code: NotionApiException.codeUnauthorized,
         message: 'Notion 令牌无效或已失效',
         kind: FailureKind.auth,
-        statusCode: status,
       );
     }
     if (status == 403) {
-      return NotionApiException(
+      return fail(
         code: NotionApiException.codeForbidden,
-        message: '这个 Notion 集成没有权限读取该内容',
+        message: writing
+            // Sharing a table for reading and sharing it for writing are two
+            // settings, and a reader told to "share it" has usually done the
+            // first one already. Notion says this as `restricted_resource`.
+            ? '这个 Notion 集成只能读这张表，写不进去'
+            : '这个 Notion 集成没有权限读取该内容',
         kind: FailureKind.permission,
-        statusCode: status,
       );
     }
     if (status == 404) {
-      return NotionApiException(
+      return fail(
         code: NotionApiException.codeNotFound,
-        message: '找不到这个 Notion 数据源',
+        message: writing
+            // Either the row was deleted in the workspace or the integration
+            // lost its share of it; both mean the same to the writer: the
+            // thing this write was addressed to is not there to address.
+            ? '要写的那个页面或块已经不在这张表里了'
+            : '找不到这个 Notion 数据源',
         kind: FailureKind.validation,
-        statusCode: status,
       );
     }
     if (status == 406) {
       // Notion answers 406 when the query asked for more rows than one
       // answer may hold. The rows are real, and they are not all of them.
-      return NotionApiException(
+      return fail(
         code: NotionApiException.codeIncomplete,
         message: '这次查询的结果不完整，Notion 限制了单次返回的条数',
         kind: FailureKind.validation,
-        statusCode: status,
       );
     }
     if (status == 429 || status == 529) {
-      final retryAfter = _retryAfterOf(response);
-      return NotionApiException(
+      return fail(
         code: NotionApiException.codeRateLimited,
         message: 'Notion 的请求额度暂时用尽，请稍后再试',
         kind: FailureKind.server,
-        statusCode: status,
-        retryAfter: retryAfter,
+        retryAfter: _retryAfterOf(response),
       );
     }
     if (status >= 500) {
-      return NotionApiException(
+      return fail(
         code: NotionApiException.codeServerError,
         message: 'Notion 服务暂时不可用，请稍后重试',
         kind: FailureKind.server,
-        statusCode: status,
       );
     }
-    return NotionApiException(
+    return fail(
       code: NotionApiException.codeBadRequest,
-      message: 'Notion 拒绝了这次请求',
+      message: writing ? 'Notion 拒绝了这次写入' : 'Notion 拒绝了这次请求',
       kind: FailureKind.validation,
-      statusCode: status,
     );
+  }
+
+  /// Notion's own machine code out of an error body, if it is one.
+  ///
+  /// Notion answers a refusal with `{"object":"error","code":"...",
+  /// "message":"..."}`. Only the code is read, and only in the shape a code has
+  /// (`validation_error`, `object_not_found`, `rate_limited`, …): the message
+  /// next to it quotes the rejected value back, and an exception that carries
+  /// it would carry a piece of the author's article into every log line. A body
+  /// that is not JSON, has no code, or puts prose where the code goes yields
+  /// null - which is what the reader gets today, and no worse.
+  String? _notionCodeOf(http.Response response) {
+    final Object? decoded;
+    try {
+      decoded = _decode(response.bodyBytes);
+    } on Object {
+      return null;
+    }
+    if (decoded is! Map) return null;
+    if (decoded['object'] != 'error') return null;
+    final code = decoded['code'];
+    if (code is! String) return null;
+    return RegExp(r'^[a-z][a-z0-9_]{0,63}$').hasMatch(code) ? code : null;
   }
 
   /// How long Notion asked the client to wait.
