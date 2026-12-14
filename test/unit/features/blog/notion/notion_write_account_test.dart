@@ -270,10 +270,17 @@ void main() {
         'date',
         'tags',
       ]);
-      // The date column is there in the plan; the units counted are the words.
       final plan = planOf(content: datedContent);
       expect(plan.targets.map((target) => target.field), contains('date'));
-      expect(account.propertyUnits, '一首诗'.length + '诗歌'.length);
+      // A date costs no characters, and neither does a `multi_select`: the tag words
+      // live in the column's own options rather than in a text item, so the figure
+      // the reader is shown counts the title alone. That is the whole point of the
+      // quote - it counts what leaves the app, not what the article contains.
+      expect(
+        plan.targets.firstWhere((target) => target.field == 'tags').type,
+        'multi_select',
+      );
+      expect(account.propertyUnits, '一首诗'.length);
     });
 
     test('a clean update of every slot needs no confirmation', () {
@@ -351,6 +358,10 @@ void main() {
       final account = accountOf(
         content: const NotionWriteContent(
           title: '一首诗',
+          // A slug, so the read-only column has a value to refuse: a slot the article
+          // does not fill is skipped by the plan, and a fixture that means to name
+          // every reason has to reach every one of them.
+          slug: 'yi-shou',
           tags: ['诗歌'],
           authorName: 'Brain Eno',
           summary: '关于春天',

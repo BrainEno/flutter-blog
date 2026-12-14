@@ -78,15 +78,23 @@ void main() {
     // One account that touches as many reasons as it can, so the loop below is a
     // real sweep of the switch and not a sample.
     final busy = account(
+      // A slug too: the read-only column refuses a value it is given and skips a
+      // slot the article left empty, so without one this fixture silently stops
+      // covering the reason it exists to exercise.
       content: const NotionWriteContent(
         title: '一首诗',
+        slug: 'yi-shou',
         tags: ['散文'],
         authorName: 'Brain Eno',
         summary: '关于春天',
       ),
+      // `Tags` is a selecting column on purpose. A `rich_text` one is a writable
+      // tags column - the tags go out joined with a comma - so this fixture would
+      // have refused nothing at all there and the sweep would have quietly covered
+      // one reason less than its comment claims.
       columns: const {
         'Page': 'title',
-        'Tags': 'rich_text',
+        'Tags': 'multi_select',
         'Excerpt': 'rich_text',
         'People': 'people',
         'Slug': 'formula',
