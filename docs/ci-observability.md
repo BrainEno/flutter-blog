@@ -1,6 +1,6 @@
 # CI Validation and Observability
 
-> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-13 @ 8ca8ce7d
+> 状态：active ｜ 类别：contract ｜ 最后核对：2026-12-13 @ 6ea30bfa
 
 ## Validation layers
 
@@ -225,7 +225,55 @@ Standard CI APKs are debug-signed QA artifacts; the personal-package PR check in
 
 No live no-wave login/list query is performed by these jobs: a PR must never use production secrets or production user data. Real-network smoke tests require a dedicated test backend and a separately reviewed, secret-safe design. Android jobs explicitly check APK ZIP/native-library 16 KiB alignment; compilation alone would not establish it, nor does it prove installation or on-device functionality.
 
+## 一条 info 级 lint 与一条文档引用：#471 的两条红（2026-12-13）
+
+同一轮里 CI 报了三型红，都不是产品代码错了，都值得记形状。
+
+**1. `analyze / flutter-analyze` 只报了一个 `info` 就退 1。**
+
+```
+info • Use the null-aware marker '?' rather than a null check via an 'if'.
+     Try using '?' • lib/…/notion_write_payload.dart:196:9 • use_null_aware_elements
+```
+
+`flutter analyze` 在这个仓库里把 info 也当失败——**severity 不是门槛，issue 数是**。所以看到
+「只是个 info」时不要争级别，去看树里有没有既有的写法：`notion_client.dart` 早就写着
+`'filter': ?filter`，我把 `if (annotations != null) 'annotations': annotations` 换成
+`'annotations': ?annotations` 就绿了。**一条 lint 常常是在指一个已经存在的 house 写法**，
+而不是在跟你讨论风格。同一处不能照搬的还有 `'link'`：那里的判断是「null 或空」，
+null-aware 元素只表达 null，写成它就是在说一件假事。
+
+**2. `docs_contract_test.dart: every file the documents name still exists` 把我的一个例子当成了文件。**
+
+```
+Expected: empty
+  Actual: ['docs/multi-source-program.md: /uploads/x.png']
+```
+
+那条闸扫的是反引号里带扩展名的 token（`.dart`、`.png`、`.yml`… 一整列），而 `resolves()` 是
+**按后缀匹配仓库里的路径**——所以裸文件名（`notion_write_blocks.dart`）没问题，一个带前导斜杠的
+「运行时站内路径」就成了一句话的文件承诺。修法不是往 `_externalReferences` 里塞一个假路径：那道闸说的
+就是**文档不该点名不存在的路径**，而我真正想说的是「以斜杠开头的站内地址」，写清楚就好。
+**判别线索**：红里出现的若是 `docs/` 下某文件的某个反引号 token，先问「这句话是在承诺一个文件，
+还是在描述一个形状」——后者要改措辞，前者要改代码。
+
+**3. 三条测试红在 `Null check operator used on a null value`，栈停在测试自己的 helper 上。**
+
+```
+test/unit/…/notion_write_blocks_test.dart 270:49  main.<fn>.<fn>
+```
+
+`bodyOf(child)` 已经做了 `child[child['type']]`，我再 `['image']` 一层，拿到 null 然后 `!`。
+**payload 是对的**：同一条测试里 `isClean` 与 `losses` 的断言都过了，只有取形状那行红——
+「同一测试的其余断言绿」是「错在读法不是错在写法」的第一个线索。按 `AGENTS.md:71` 的分工，
+这属于夹具/断言的 bug，改测试；不要为了它去动产品代码，也不要把 `!` 换成 `?` 让断言变得什么都能过。
+
+---
+
 ## Debugging a failure
+
+上一节那三条红的形状（一条 info、一个文档 token、一次双重解包）都在里面：
+**先看红落在哪一侧（测试 / 文档 / 产品），再看有没有既有的 house 写法可抄**。
 
 1. Open the failed job and locate the first actionable error, not just the last summary line.
 2. Download the corresponding artifact if the job uploaded one.

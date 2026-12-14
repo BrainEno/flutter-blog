@@ -1,6 +1,6 @@
 # 多来源、本地优先：程序评估与分期计划
 
-> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-13 @ 12a77ed8
+> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-13 @ 6ea30bfa
 
 本页回答一个问题：**「把本 App 升级成支持 no-wave / Notion / 本地三种独立内容源的统一
 写作客户端」这件事，在当前代码里到底缺什么、什么已经在了、什么必须 owner 先决定**。
@@ -519,12 +519,57 @@
   标题／标签／摘要／slug 原样读回，且 `propertyIssues` 为空（我们自己写的 body 不会是类型抱怨的来源）。
   那个补形状的小工具是**fixture**，不是对 API 的断言——它镜像的是 2026-12-13 从真工作区读到的读形状。
 - **仍然没有写入**：`NotionClient` 一个写方法都没加，能力位仍是 `notionReadOnly`，界面上没有一处
-  暗示 app 会写。剩下的两步是**正文 blocks 的映射表**（`hydrateFromNotion` 的镜像）与
-  **真正发请求那一片**（它才需要写作用域、冲突处理与「改哪一列」的确认）。
+  暗示 app 会写。剩下的两步是**正文 blocks 的映射表**（`notionBlocksToMarkdown` 的镜像，已落在
+  下一片）与**真正发请求那一片**（它才需要写作用域、冲突处理与「改哪一列」的确认）。
   还有一件小的没解决：**`create` 与 `update` 是不同的动词**——同一个 payload 在前者会创建无名页、
   在后者只是不改；这片只写 properties，动词留给下一片决定。
 
-**P2 剩下的**：Notion 写入、OAuth 授权流程。DI 装配、切换目标泛化与设置页已随第一片
+**P2 的第八片已落地**（2026-12-13，正文：一段本地 Markdown → Notion 的 `children`）。
+第七片写的是**列**，这片写的是**正文**；两者都仍然不发请求。
+
+- 落在 `data/notion/notion_write_blocks.dart`（`notionBlockChildren(blocks:)` 与
+  `notionBlockChildrenFromMarkdown(markdown:)`），返回 `NotionBlocksWrite{children, losses}`。
+- **解析用 app 自己那个解析器**（`parseArticleMarkdown`）。这片要处理的是**编辑器的方言**：
+  反斜杠转遍所有 ASCII 标点、`#` 被 clamp 成 level 2、列表靠 `_parseList` 的续行规则成组、
+  `- [ ] x` 这种 checkbox 在本地 dialect 里根本不是 checkbox。在这片里再写一个 Markdown 解析器，
+  就是把这套规则抄第二份——ADR 0016 反对的正是这个。
+- **入口是 `List<ArticleBlock>`，Markdown 只是便利层**：这条是被测试逼出来的。`renderArticleMarkdown`
+  不写 attribution（`editableBodyOf` 因此对带出处的引用**直接拒绝打开**），所以从 Markdown 进来的正文
+  永远不会有 attribution 这一格——第一版我把「引用出处写不进 Notion」这条报告写成了一条**永远走不到**的
+  分支。改成接住 typed blocks 之后，它是版本化文档带进来的真事实，而 `…FromMarkdown` 那个入口在 doc 里
+  就把这件事说清楚。
+- **标题等级表由读侧决定，不由排版口味决定**：`notionBlocksToMarkdown` 把 `heading_1/2/3` 写成
+  `#/##/###`，而 `parseArticleMarkdown` 把它们读回 **2/2/3**（它自己的范围是 2..4）。
+  所以只有 `heading_2` 与 `heading_3` 是「写出去什么级、读回来什么级」；app 的 level 4 在 Notion 没有对应块，
+  写为 `heading_3` 并**报告**。用 `_headingType(level) = heading_level` 那张看似最自然的表，会把 level 3
+  读回成 level 2——这条是 round-trip 测试抓出来的，不是推出来的。
+- **三种形状 Notion 没有栏位，全部进 `losses`**：引用的出处（`attributionNotWritten`）、图片的 alt
+  （`imageAltNotWritten`，Notion 的 image 只有 caption）、以及第四级标题（`headingLevelClamped`）。
+  出处不折进引文里：**把字塞进别人的引号**比少一行字更糟，而 `editableBodyOf` 早就用同一条理由拒绝打开。
+- **站内相对地址的图片不会被写出去**：`isValidArticleResourceUrl` 允许以斜杠开头的站内路径
+  （网站自己会拿 origin 去补，所以那些字不是这个仓库里的文件，docs 的引用闸也不该把它们当成文件），
+  Notion 不行。`resolveArticleResourceUrl(src, webBaseUrl:)` 补成绝对地址就写；补不到就**跳过该块并报告**，
+  因为 author 自己工作区里那张坏图比少一张图更气人。`webBaseUrl` 由调用方给（测试里传 `''` 才是
+  「没配站点」这个确定状态——不传就会落到 `AppSecrets`，那条断言会变成环境的函数）。
+- **Notion 的两个数组上限在这片里够不到，所以不写代码**：一个 `rich_text` 数组最多 100 项
+  （每项 2000 单位），而 app 自己留住的正文块最长 `AppLimits.articleBlockMaxTextLength` = 20000 单位 =
+  **10 项**。所以没有「跨块拆文本」这条规则，也没有它的测试。这两个数字来自本轮读到的 Notion connector
+  工具 schema（`maxItems: 100`、`maxLength: 2000`），**未**向真 API 核对。
+- **标记是单向的**：本地五种 mark（bold/italic/underline/strikethrough/code）与 Notion 的
+  `annotations` 一一同名，所以不需要翻译表；但 `notionRichTextToMarkdown` 只读 `plain_text`——
+  从这个 app 写过去的粗体在工作区里是粗体，在 app 里读回来是白字。这不是 bug，是本机阅读器一直以来的
+  选择，测试把它钉住，免得日后被当成新的发现。
+- **两面性再证明一次**：正文的那条 round-trip 测试把 `children` 交给**真的读侧**——`NotionBlock` +
+  `notionBlocksToMarkdown` → `parseArticleMarkdown` → `sameArticleBlocks` 与原文一致（段落、两种标题、
+  两种列表、代码、引用、图片）。fixture 只补 Notion 回答时才有的 `plain_text`/`href`（写入 shape 不能自己
+  发明读侧字段——这条与上一片同一条规矩）。
+- **仍未验证 / 仍未做**：`code` 的 `language` 是 Notion 的约 90 个值之一（connector 给的例子是
+  `abap, abc, agda, arduino, ascii art, assembly`），**本 repo 没有那份清单**，所以这片把围栏标签**原样传出**；
+  app 的默认标签是 `text`，它很可能不在那份词表里——发送那一片必须准备把这个 400 说成「哪一块、哪个标签」。
+  同理，`children` 每次请求最多 100 个块也是分批的事，这片只产出完整数组。**没有新增任何写方法**，
+  能力位仍是 `notionReadOnly`，界面上仍然没有任何一处暗示 app 会写。
+
+**P2 剩下的**：真正发请求那一片（create/update 动词、分批、错误归因）、OAuth 授权流程。DI 装配、切换目标泛化与设置页已随第一片
 落地。**表结构这一半已经三次用只读 connector 核对真实工作区**（12-06、12-13 两次是列名与类型，
 12-13 又一次拿到的是原始回答，含选择列的选项；三次都不含内容行）：
 正是那一次核对暴露了上面那个 checkbox。App 自己拿 token 跑一遍真工作区仍然**未验证**——
