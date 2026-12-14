@@ -247,7 +247,7 @@ const Map<String, _Row<Object>> _resolutions = {
   // The Notion data source id: configuration, not a credential, so it lives
   // in the app's own metadata.
   'NotionSourceSettings': _Row<NotionSourceSettings>(),
-  'NotionWriteRepository': _Row<NotionWriteRepository>(),
+  'NotionWriteRepository': _Row<NotionWriteRepository>(scopeOnly: true),
   // The name of the source the reader pointed the app at.
   'ContentSourceTargetStore': _Row<ContentSourceTargetStore>(),
   // The switch between two sources. It lives in the root container, because
@@ -310,7 +310,17 @@ const Map<String, _Row<Object>> _resolutions = {
 
 /// One registered type: resolves it, or asks whether it is registered at all.
 class _Row<T extends Object> {
-  const _Row();
+  const _Row({this.scopeOnly = false});
+
+  /// True for the types that exist **only while a source's own scope is open**.
+  ///
+  /// This container is built from the launch's modules, which is the root plus a
+  /// remote scope - the workspace scope is not open here, because opening it needs a
+  /// credential this test has no business inventing. So such a row cannot be resolved
+  /// from the root, and saying so is not a loophole: the row still has to exist for the
+  /// both-directions test below (a registration with no row is still caught), and the
+  /// scope that owns it resolves it in `test/unit/di/notion_scope_test.dart`.
+  final bool scopeOnly;
 
   T resolve(GetIt locator) => locator<T>();
 
@@ -433,6 +443,10 @@ void main() {
     final failures = <String>[];
     final built = <Object>[];
     for (final entry in _resolutions.entries) {
+      if (entry.value.scopeOnly) {
+        // Registered inside a scope that is not open in this container; see [_Row].
+        continue;
+      }
       try {
         built.add(entry.value.resolve(locator));
       } catch (error) {
