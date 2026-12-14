@@ -35,7 +35,12 @@ import 'package:belog/features/blog/domain/notion/notion_write_plan.dart';
 /// trimming each piece, so joining with `, ` round-trips: it is what the reader
 /// would have to say to produce the same list. A workspace owner reading the
 /// cell sees prose, not a JSON fragment.
-const String _textTagSeparator = ', ';
+/// The words tags become when they land in a text column.
+///
+/// Public because the write account has to count the characters a write sends,
+/// and a join rule counted wrong is a number shown to a reader that the payload
+/// then contradicts.
+const String notionTextTagSeparator = ', ';
 
 /// The `properties` object a write plan says to send.
 ///
@@ -147,7 +152,7 @@ Object _tagsValue(NotionWriteTarget target, NotionWriteContent content) {
       // have to drop one, so this is the whole list and not the first of it.
       return <String, dynamic>{'name': tags.single};
     default:
-      return notionRichTextItems(tags.join(_textTagSeparator));
+      return notionRichTextItems(tags.join(notionTextTagSeparator));
   }
 }
 

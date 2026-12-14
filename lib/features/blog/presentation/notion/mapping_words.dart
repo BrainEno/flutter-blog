@@ -13,12 +13,20 @@ import 'package:belog/l10n/app_localizations.dart';
 // The functions take `AppLocalizations` rather than a `BuildContext` so they
 // can be called from a bloc or a test as well as from a widget.
 
-/// The name of one slot of the map, in the reader's language.
+/// The name of one slot, in the reader's language.
 ///
-/// A field with no wording of its own is answered with the app's own key rather
-/// than guessed at: `title` and `author` have no settings box, so a reader who
-/// sees them is reading a report about a slot they cannot configure, and
-/// inventing a label would suggest a control that is not there.
+/// The configurable slots come first, and a field with no wording of its own is
+/// still answered with the app's own key rather than guessed at - inventing a
+/// label for a name nobody chose would point a reader at a control that is not
+/// there.
+///
+/// `title`, `author`, `image` and `body` were left out until the write account.
+/// The reading screens never report them (the mapper has no author slot, and a
+/// title column is found by Notion's own mark rather than by the map), so the
+/// omission cost nothing there; a confirmation before a write reports all four,
+/// and there the label names a part of the article rather than a box on the
+/// settings page. A field that is named in one screen and shown as a raw key in
+/// another is the "one sentence per problem" rule broken in the other direction.
 String notionFieldLabel(AppLocalizations l10n, String field) {
   return switch (field) {
     'date' => l10n.notionSourceFieldDate,
@@ -26,6 +34,10 @@ String notionFieldLabel(AppLocalizations l10n, String field) {
     'status' => l10n.notionSourceFieldStatus,
     'summary' => l10n.notionSourceFieldSummary,
     'slug' => l10n.notionSourceFieldSlug,
+    'title' => l10n.notionSourceFieldTitle,
+    'author' => l10n.notionSourceFieldAuthor,
+    'image' => l10n.notionSourceFieldImage,
+    'body' => l10n.notionSourceFieldBody,
     _ => field,
   };
 }

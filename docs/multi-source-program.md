@@ -569,7 +569,49 @@
   同理，`children` 每次请求最多 100 个块也是分批的事，这片只产出完整数组。**没有新增任何写方法**，
   能力位仍是 `notionReadOnly`，界面上仍然没有任何一处暗示 app 会写。
 
-**P2 剩下的**：真正发请求那一片（create/update 动词、分批、错误归因）、OAuth 授权流程。DI 装配、切换目标泛化与设置页已随第一片
+**P2 的第九片已落地**（2026-12-14，写侧的账：这次写入带什么、缺什么、要请 Notion 做几次）。
+第八片产出 `children`，这片**第一次把计划、正文、序列化三层合到一起**；仍然一个请求都不发。
+
+- 落在 `domain/notion/notion_write_account.dart`：`NotionWriteAccount.from(content:, plan:, blocks:,
+  body:, imageFileName:, intent:)`，给出一批 `NotionAccountItem`（written / blocked / degraded 三态）
+  与一份 `NotionRequestPlan` 清单（properties 一次，正文每 ≤`AppLimits.notionBlockChildrenPerRequest`
+  个块一次 append，按发送顺序）。配 `presentation/notion/write_account_words.dart` 说人话
+  （26 个 ARB 键，两语目录同步，`test_check_localizations.py` 绿）。
+- **为什么「要几次请求」是这一片的核心而不是脚注**：工作区的配额是全工作区共享的（本文 P2 的读侧
+  因此一直按约 3 req/s 自律）。200 个块分 2 次追加，与「一个块一次请求」的 200 次，是同一篇文章的两种
+  写法——而**读者只能批准他被显示的那个数字**。所以 `canWrite` 直接读 `requests.isNotEmpty`：确认界面
+  显示的成本与发送端要走的那份清单是同一个列表，两者不可能各说各话。写这片的过程中我自己先违反了这条
+  （注释里写着「两个视图必须一致，测试会钉住」，而代码在无标题列时仍留着请求清单），是那句注释把它抓出来的。
+- **断点只能是整批**：`remainingAfter(sent)` 给出剩下的请求，续送点永远是批边界而不是块号——Notion 的
+  append 没有幂等键，重发半个批次就是作者页面里多出一批重复块。这条决定下一片（发送）只能按请求计数续，
+  不能按块计数续，所以它先落在预览这一层，而不是等发送端来补。
+- **`AppLimits.notionBlockChildrenPerRequest` = 100 是新键**，与既有的 `notionPageSize` 同数不同义：
+  一个是列表回答多少行，一个是单次追加能吃多少块。合用一个常数的话，哪天其中一个动了，分批就悄悄错了
+  ——这条写在键自己的 doc 里。数字来源仍是本轮读到的 Notion connector 工具 schema，**未**向真 API 核对。
+- **`optionMissing` 在计划里拆成两个值**（`optionMissing` / `optionsNeverRead`）。第五片的 enum 注释原本
+  写着「这两格对读者也是一个答案」——前半对（app 都是拒绝写），**后半错**：一个改标签能治，另一个要让 app
+  把表重读一遍才能治，合成一句就把读者送去改一个从来没错的标签。这次是被确认界面的文案逼出来的，
+  所以类型与措辞两处一起改，第五片那段注释同时改掉（本 ADR 0016 也补了一条：**同一种拒绝若有两种治法，
+  就得有两种名字**）。
+- **图片这一格不许含糊**：app 手上只有 URL 或只有本地文件，两种都**填不进 `files` 列**——今天没有上传通路。
+  于是账上是一行 `imageNotWritable`：正文里带出去了图（degraded，`count` 是几张）与正文里也没图（blocked）
+  是两句话；有本地文件时 blocked，detail 带那个文件名。**报价里不含 file_upload 请求**，因为那是一段
+  没有代码能发的请求——把发不到的东西算成成本给读者看，比不报更坏。
+- **正文的丢失按种类合计数**，不是每块一行：五处引用出处是**一件**要知道的事，不是五行。块号仍在
+  `NotionBlocksWrite.losses` 里，界面上要指到那一段时取得到。
+- **`notionFieldLabel` 补了 title/author/image/body 四个标签**：读侧那几屏从来不会报这四格（作者没有映射
+  槽，标题靠 Notion 的标记而不是靠名字），所以第五片那句「没有设置框就不该编名字」当时没有代价；写侧的
+  确认会报这四格，漏一个键就在中文界面上留一个 `author`。标签说的是文章里的字段，不是设置页上的控件——
+  那句注释照此改了。
+- **与序列化层对齐的那个数**：`propertyUnits` 是从 `NotionWriteContent` 算的，而测试拿**真的**
+  `notionWriteProperties` 递归加和每个 `text.content` 去对；标签连成一句用的分隔符因此改成公开的
+  `notionTextTagSeparator` —— 抄一份字面量就是把「显示的数」与「发出去的数」养成两个真相。
+- **仍未做 / 仍未验证**：**这片也没有生产调用者**——`write_account_words.dart` 目前只被测试调用，确认界面
+  是下一片（`NotionWriteAccount.asksToConfirm` 已经替它把「什么时候必须问」定死，免得界面自己放宽）。
+  `NotionClient` 仍然只有读方法，能力位仍是 `notionReadOnly`，`blog_notion` 仍默认关闭，真工作区
+  **一次也没有写过**，所以这一片所有关于成本的数字都是**按 API 文档算出来的**，不是量出来的。
+
+**P2 剩下的**：确认界面（下一步：它将是 `NotionWriteAccount` 与那份文案的第一个调用者）、真正发请求那一片（create/update 动词、按批次续送、错误归因）、OAuth 授权流程。DI 装配、切换目标泛化与设置页已随第一片
 落地。**表结构这一半已经三次用只读 connector 核对真实工作区**（12-06、12-13 两次是列名与类型，
 12-13 又一次拿到的是原始回答，含选择列的选项；三次都不含内容行）：
 正是那一次核对暴露了上面那个 checkbox。App 自己拿 token 跑一遍真工作区仍然**未验证**——
