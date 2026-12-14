@@ -6,6 +6,7 @@ import 'package:belog/core/notion/notion_client.dart';
 import 'package:belog/core/notion/notion_source_settings.dart';
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/features/blog/data/notion/notion_article_writer_impl.dart';
+import 'package:belog/features/blog/domain/entities/article_document.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/notion/notion_article_mapper.dart';
 import 'package:belog/features/blog/domain/notion/notion_write_account.dart';
