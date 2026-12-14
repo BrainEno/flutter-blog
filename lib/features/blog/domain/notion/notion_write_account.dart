@@ -682,7 +682,7 @@ NotionAccountItem? _coverItem({
   final picturesInBody = children
       .where((child) => child['type'] == 'image')
       .length;
-  final picturesHeld = blocks.where((block) => block.type == 'image').length;
+  final picturesHeld = blocks.whereType<ArticleImageBlock>().length;
   if (imageFileName == null && picturesInBody == 0 && picturesHeld == 0) {
     return null;
   }

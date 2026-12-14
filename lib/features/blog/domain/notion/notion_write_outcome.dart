@@ -14,7 +14,6 @@
 // losses are two lists to keep in step - the exact drift ADR 0016 is about.
 //
 // Nothing in this file builds a payload. The builders are in the data file.
-import 'package:belog/features/blog/domain/entities/article_document.dart';
 
 /// Something in one body block that the payload could not carry.
 enum NotionBlockLossKind {
@@ -86,7 +85,7 @@ class NotionBlocksWrite {
   /// Counted from the payload's own arrays rather than from the article's blocks,
   /// because what a write costs is a fact about what it sends: a run the payload
   /// cut at the item ceiling is not units the workspace will receive. The walk is
-  /// the mirror image of [ArticleBlock]: it reads only `type` and `rich_text`, so
+  /// the mirror image of `ArticleBlock`: it reads only `type` and `rich_text`, so
   /// a block shape that stops being understood reports zero instead of throwing.
   int get richTextUnits {
     var units = 0;

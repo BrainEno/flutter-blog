@@ -385,12 +385,13 @@ void main() {
     test(
       'a column of the right type but the wrong name is absent, not wrong',
       () {
+        // The real workspace's own tag words, filed under a column name this
+        // table does not have: the refusal must land on the name, and the options
+        // must not get a chance to look like the reason.
         final account = accountOf(
           content: const NotionWriteContent(title: '一首诗', tags: ['诗歌']),
           columns: const {'Page': 'title', '类别': 'multi_select'},
-          options: const {
-            '类别': {'诗歌'},
-          },
+          options: realOptions,
           map: const NotionPropertyMap(tags: 'Tags'),
         );
 
@@ -788,7 +789,8 @@ void main() {
         intent: NotionWriteIntent.update,
       );
 
-      final remaining = account.remainingAfter(1);
+      // Two requests are already out: the properties, and the first append.
+      final remaining = account.remainingAfter(2);
       expect(remaining.first.purpose, NotionRequestPurpose.bodyChunk);
       // Block 100, not block 37: Notion gives an append no idempotency key, so a
       // part-sent chunk re-sent is the same blocks twice in the author's page.

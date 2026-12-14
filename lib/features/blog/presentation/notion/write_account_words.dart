@@ -24,7 +24,7 @@ import 'package:belog/l10n/app_localizations.dart';
 
 /// The headline of a confirmation: what kind of write this is.
 ///
-/// A create and an update are different decisions to make, and [unknown] is answered
+/// A create and an update are different decisions to make, and `unknown` is answered
 /// with a sentence of its own instead of being rounded to either. That is the whole
 /// reason the intent is a three-value enum: a screen that promised "this changes your
 /// row" and added a duplicate instead would teach the reader that nothing on this
