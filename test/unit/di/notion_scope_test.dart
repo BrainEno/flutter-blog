@@ -6,6 +6,8 @@ import 'package:belog/di/notion_scope.dart';
 import 'package:belog/di/scope_names.dart';
 import 'package:belog/features/blog/data/repositories/notion_blog_repository.dart';
 import 'package:belog/features/blog/data/notion/notion_write_repository_impl.dart';
+import 'package:belog/features/blog/data/notion/notion_article_writer_impl.dart';
+import 'package:belog/features/blog/domain/repositories/notion_article_writer.dart';
 import 'package:belog/features/blog/domain/repositories/notion_write_repository.dart';
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/features/blog/domain/repositories/blog_repository.dart';
@@ -99,6 +101,10 @@ void main() {
     openWorkspace();
 
     expect(locator<NotionWriteRepository>(), isA<NotionWriteRepositoryImpl>());
+    // The watchable write-back rides along with the ledger it drives, so it is in the
+    // scope too - and this is the positive half of the `_Row.scopeOnly` excuse the DI
+    // contract test makes: the type is resolvable *while the workspace is open*.
+    expect(locator<NotionArticleWriter>(), isA<NotionArticleWriterImpl>());
     // A factory, like the reader's repository: the writer holds no state between calls,
     // so two resolutions being different objects is the promise, not an accident.
     expect(
@@ -109,6 +115,7 @@ void main() {
     await dropNotionScope(locator);
 
     expect(locator.isRegistered<NotionWriteRepository>(), isFalse);
+    expect(locator.isRegistered<NotionArticleWriter>(), isFalse);
   });
 
   test('closing the scope brings the backend back', () async {

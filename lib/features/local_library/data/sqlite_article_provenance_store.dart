@@ -54,6 +54,31 @@ class SqliteArticleProvenanceStore implements ArticleProvenanceStore {
     return null;
   }
 
+  /// The record of a device row, by that row's id.
+  ///
+  /// [local_article_id] is the table's primary key, so this is a one-row lookup:
+  /// a device row came from at most one article, which is the same constraint
+  /// [record] writes.
+  @override
+  Future<ArticleProvenance?> copyRecordOfLocalArticle(
+    String localArticleId,
+  ) async {
+    LocalArticleIds.ensureLocalId(localArticleId);
+    final rows = await _db
+        .customSelect(
+          'SELECT * FROM article_provenance WHERE local_article_id = ?',
+          variables: [Variable<String>(localArticleId)],
+        )
+        .get();
+    for (final row in rows) {
+      // The one case where a row exists and the answer is null: the record names
+      // a source this build does not know. It is not "no copy" - the row *is* a
+      // copy - it is a copy this app cannot act on. See [_fromRow].
+      return _fromRow(row);
+    }
+    return null;
+  }
+
   /// Points the origin at [provenance]'s row, and drops any older point.
   ///
   /// Explicit rather than `INSERT OR REPLACE`: the unique origin index alone

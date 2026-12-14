@@ -1,7 +1,9 @@
 import 'package:belog/core/notion/notion_client.dart';
 import 'package:belog/features/blog/data/repositories/notion_blog_repository.dart';
+import 'package:belog/features/blog/data/notion/notion_article_writer_impl.dart';
 import 'package:belog/features/blog/data/notion/notion_write_repository_impl.dart';
 import 'package:belog/features/blog/domain/notion/notion_article_mapper.dart';
+import 'package:belog/features/blog/domain/repositories/notion_article_writer.dart';
 import 'package:belog/features/blog/domain/repositories/notion_write_repository.dart';
 import 'package:belog/features/blog/domain/repositories/blog_repository.dart';
 import 'package:belog/features/blog/domain/usecases/get_all_blogs.dart';
@@ -61,11 +63,13 @@ class NotionScopeContext {
 /// usecases that wrap it need no Notion-specific versions: they ask the
 /// repository and get the answer the capability declaration already promised.
 ///
-/// The writer is registered too, and that is not the same as the app being
-/// able to write. Nothing asks the container for `NotionWriteRepository`
-/// yet - no screen is routed to it - and the source's `publish` capability is
-/// still false, so the write path stays behind both a gate and an unbuilt
-/// call site. It is registered because it belongs to the scope: it borrows
+/// The writer is registered too, and that is not the same as every article being
+/// writable. `NotionArticleWriter` is what the reader's write-back button asks the
+/// container for, and only while this scope is open: outside it the type is not
+/// registered at all, so the entry point says the workspace is not connected rather
+/// than reaching past the source that owns the credential. Whether one article can
+/// be written is decided again after that, by the copy's provenance record and by
+/// the table's own columns. It is registered because it belongs to the scope: it borrows
 /// the scope's client and its credential, and a second owner of either would
 /// be a second place for a token to outlive the workspace.
 void registerNotionModule(GetIt locator, NotionScopeContext context) {
@@ -83,6 +87,13 @@ void registerNotionModule(GetIt locator, NotionScopeContext context) {
     // the source page does not open it.
     ..registerFactory<NotionWriteRepository>(
       () => NotionWriteRepositoryImpl(client: context.client),
+    )
+    // The write-back a person watches: the ledger above, wrapped in the agreement the
+    // confirmation screen was built from. Registered in the scope because it borrows the
+    // scope's sender, and the sender borrows the scope's client and credential - which
+    // is the only reason a write cannot outlive the workspace it was meant for.
+    ..registerFactory<NotionArticleWriter>(
+      () => NotionArticleWriterImpl(ledger: locator<NotionWriteRepository>()),
     )
     ..registerFactory<BlogRepository>(
       () => NotionBlogRepository(

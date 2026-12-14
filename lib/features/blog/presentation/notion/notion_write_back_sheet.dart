@@ -13,11 +13,11 @@
 /// which paragraphs are already there.
 ///
 /// Deliberately not here:
-/// - **An entry point.** The Notion source's capability still says `publish: false`, so
-///   nothing in the app opens this sheet yet, and it should stay that way until the
-///   write has been run against a real workspace once by hand (ADR 0003: a button that
-///   always fails is worse than no button). Building the screen first is safe precisely
-///   because the screen cannot be reached.
+/// - **Finding the row.** That is `notion_write_back_flow.dart`, and it is the reason
+///   this sheet takes one [NotionWriteAsk] instead of five parts: a page id, a table id
+///   and a copy record have to be settled *before* an author is asked to approve a
+///   number, and a screen that could reach the container to look one up is a screen that
+///   could approve one thing and write another.
 /// - **Deciding whether to ask.** That is [NotionWriteAccount.asksToConfirm]'s rule, and
 ///   the repository refuses a `readerConfirmed: false` write when it is true, so a
 ///   screen that got lazy could not skip the question.
@@ -31,11 +31,10 @@ import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/l10n/l10n.dart';
-import 'package:belog/features/blog/domain/entities/article_document.dart';
 import 'package:belog/features/blog/domain/notion/notion_write_account.dart';
-import 'package:belog/features/blog/domain/notion/notion_write_plan.dart';
+import 'package:belog/features/blog/domain/notion/notion_write_back.dart';
 import 'package:belog/features/blog/domain/notion/notion_write_receipt.dart';
-import 'package:belog/features/blog/domain/repositories/notion_write_repository.dart';
+import 'package:belog/features/blog/domain/repositories/notion_article_writer.dart';
 import 'package:belog/features/blog/presentation/notion/write_account_words.dart';
 import 'package:belog/features/blog/presentation/notion/write_back_words.dart';
 import 'package:belog/l10n/app_localizations.dart';
@@ -52,6 +51,9 @@ enum NotionWriteBackStage {
   /// Some requests went out and one did not.
   stopped,
 
+  /// Nothing went out: the sender refused this agreement before opening a request.
+  refused,
+
   /// Everything the account promised went out.
   done,
 }
@@ -60,40 +62,39 @@ enum NotionWriteBackStage {
 class NotionWriteBackSheet extends StatefulWidget {
   const NotionWriteBackSheet({
     super.key,
-    required this.repository,
-    required this.pageId,
-    required this.content,
-    required this.plan,
-    required this.account,
-    this.blocks = const [],
-    this.webBaseUrl,
+    required this.writer,
+    required this.ask,
     this.onRebrowse,
+    this.onEditLocally,
     this.onFinished,
   });
 
   /// The write-back this sheet runs.
-  final NotionWriteRepository repository;
+  final NotionArticleWriter writer;
 
-  /// The row to write into.
-  final String pageId;
-
-  /// The article, and the plan and account built from it.
-  final NotionWriteContent content;
-  final NotionWritePlan plan;
-  final NotionWriteAccount account;
-
-  /// The body blocks, in reading order - the same list the account chunked.
-  final List<ArticleBlock> blocks;
-
-  /// What a relative image address is relative to, as the blocks builder wants it.
-  final String? webBaseUrl;
+  /// The agreement being approved: the account it quotes, the row it addresses, and
+  /// what the device knew when it was built.
+  ///
+  /// One object rather than the five it is made of, because the sheet must not be able
+  /// to show a price and send a different one. The ask is what the entry point built
+  /// from the live table and the located page, and the only thing this screen is
+  /// allowed to change about it is the author's answer ([NotionWriteAsk.confirmed]).
+  final NotionWriteAsk ask;
 
   /// Reads the row again. Offered as the first step after a stop whose batch may have
   /// landed anyway; null when the host cannot re-read (a preview, a test).
   final VoidCallback? onRebrowse;
 
-  /// Called once with the outcome, so a host can close the sheet and refresh.
-  final ValueChanged<NotionWriteOutcome>? onFinished;
+  /// Takes the author to the device's own copy of this article.
+  ///
+  /// Offered while the agreement is still unapproved, because that is the only moment a
+  /// price can still be changed: an author who reads "3 columns, and your tags are not
+  /// among them" and wants to fix it fixes the article, not the table. Null when this
+  /// page is not a copy on this device - a workspace page has no local row to open.
+  final VoidCallback? onEditLocally;
+
+  /// Called once with the terminal answer, so a host can close the sheet and refresh.
+  final ValueChanged<NotionWriteBackResult>? onFinished;
 
   @override
   State<NotionWriteBackSheet> createState() => _NotionWriteBackSheetState();
@@ -103,54 +104,74 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
   NotionWriteBackStage _stage = NotionWriteBackStage.reviewing;
   NotionWriteReceipt? _receipt;
   Failure? _failure;
+  NotionWriteBackRefusal? _refusal;
 
   bool get _sending => _stage == NotionWriteBackStage.sending;
 
+  // Set synchronously before the first await: disabling the button only takes
+  // effect after a rebuild, so this also closes the double-tap window.
+  bool _inFlight = false;
+
+  /// Sends the agreement, and keeps counting while it goes.
+  ///
+  /// The resume starts where the receipt says the write got to, so a stop that
+  /// answered "rejected" cannot send the batch that was already refused twice - and a
+  /// stop that answered nothing at all cannot re-count columns that landed. [sent] is
+  /// stamped onto a *new* ask rather than mutated on the old one: the numbers on
+  /// screen are the ones the author approved, and the sender runs the same list.
   Future<void> _send() async {
-    // Resuming starts where the receipt says the write got to, so a stop that
-    // answered "rejected" cannot send the batch that was already refused twice -
-    // and a stop that answered nothing at all cannot re-count columns that landed.
-    final alreadySent = _receipt?.requestsSent ?? 0;
-    setState(() {
-      _stage = NotionWriteBackStage.sending;
-      _failure = null;
-    });
-    final outcome = await widget.repository.writeArticle(
-      pageId: widget.pageId,
-      content: widget.content,
-      plan: widget.plan,
-      account: widget.account,
-      // The reader is pressing the button that this line is under.
-      readerConfirmed: true,
-      blocks: widget.blocks,
-      webBaseUrl: widget.webBaseUrl,
-      alreadySent: alreadySent,
-      onProgress: (progress) {
-        if (!mounted) return;
-        setState(() => _receipt = progress);
-      },
-    );
-    if (!mounted) return;
-    setState(() {
-      _receipt = outcome.receipt;
-      _stage = switch (outcome) {
-        NotionWriteCompleted() => NotionWriteBackStage.done,
-        NotionWriteStopped() => NotionWriteBackStage.stopped,
-        NotionWriteRefused() => NotionWriteBackStage.stopped,
-      };
-      _failure = switch (outcome) {
-        NotionWriteStopped(:final failure) => failure,
-        NotionWriteRefused(:final failure) => failure,
-        NotionWriteCompleted() => null,
-      };
-    });
-    widget.onFinished?.call(outcome);
+    if (_inFlight) return;
+    _inFlight = true;
+    try {
+      final alreadySent = _receipt?.requestsSent ?? 0;
+      setState(() {
+        _stage = NotionWriteBackStage.sending;
+        _failure = null;
+        _refusal = null;
+      });
+      NotionWriteBackResult? terminal;
+      // `await for` and not `forEach`: the events are the sender's, in the order the
+      // workspace confirmed them. A screen that timed its own progress would be drawing
+      // a number no request produced.
+      await for (final result in widget.writer.write(
+        widget.ask.confirmed(sent: alreadySent),
+      )) {
+        terminal = result;
+        if (!mounted) continue;
+        // An unmounted sheet still drains the stream, which is the whole point: the
+        // sender keeps running whether or not anyone is watching, and the next thing the
+        // author reads has to be the receipt, not a guess at it.
+        setState(() {
+          switch (result) {
+            case NotionWriteBackProgress():
+              _receipt = result.receipt;
+            case NotionWriteBackDone():
+              _receipt = result.receipt;
+              _stage = NotionWriteBackStage.done;
+            case NotionWriteBackStopped():
+              _receipt = result.receipt;
+              _failure = result.failure;
+              _stage = NotionWriteBackStage.stopped;
+            case NotionWriteBackRefused():
+              // No receipt: nothing was sent, and a screen that kept the previous
+              // attempt's count here would be reporting requests this write did not make.
+              _failure = result.failure;
+              _refusal = result.refusal;
+              _stage = NotionWriteBackStage.refused;
+          }
+        });
+      }
+      if (!mounted) return;
+      if (terminal != null) widget.onFinished?.call(terminal);
+    } finally {
+      _inFlight = false;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final account = widget.account;
+    final account = widget.ask.account;
     return PopScope(
       // Closing mid-write is allowed - the requests are already on the wire and the
       // reader may want the app for something else - but it pops with the receipt
@@ -220,7 +241,10 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
           when receipt != null && receipt.cause != null =>
         notionWriteCauseSentence(l10n, receipt.cause!),
       NotionWriteBackStage.stopped => _failure?.message ?? '',
-      _ => notionWriteHeadline(l10n, widget.account),
+      NotionWriteBackStage.refused when _refusal != null =>
+        notionWriteBackRefusalSentence(l10n, _refusal!, failure: _failure),
+      NotionWriteBackStage.refused => l10n.notionWriteBlockLedger,
+      _ => notionWriteHeadline(l10n, widget.ask.account),
     };
     return Semantics(
       liveRegion: _sending,
@@ -258,6 +282,7 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
         ),
         for (final line in carried) Text(line),
       ],
+      ..._caveatLines(l10n),
       if (missing.isNotEmpty) ...[
         const SizedBox(height: NoWaveSpacing.small),
         Text(
@@ -267,6 +292,30 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
         ),
         for (final line in missing) Text(line),
       ],
+    ];
+  }
+
+  /// What the app did not check, and what it checked and did not like.
+  ///
+  /// These belong beside the price rather than under it: an author deciding whether to
+  /// send needs to read the caveats *before* the number is agreed to, and the honest
+  /// ones here are the two the app cannot promise away - the body this write leaves
+  /// alone, and the page that has been edited by someone else since the copy was taken.
+  List<Widget> _caveatLines(AppLocalizations l10n) {
+    final ask = widget.ask;
+    final lines = notionWriteBackCaveatLines(
+      l10n,
+      checkedRemote: ask.remoteEditedAt != null,
+      remoteMoved: ask.remoteMovedSinceCopy,
+      bodyUntouched: !ask.hasBlockChanges,
+    );
+    if (lines.isEmpty) return const [];
+    return [
+      const SizedBox(height: NoWaveSpacing.small),
+      // No keys on these either, for the reason the account lines give: the sheet
+      // rebuilds on every progress event, and a duplicated sibling key is what makes
+      // the whole screen fail to update.
+      for (final line in lines) Text(line),
     ];
   }
 
@@ -311,6 +360,15 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
           onPressed: () => Navigator.of(context).pop(),
         ),
       ];
+    }
+
+    if (_stage == NotionWriteBackStage.refused) {
+      // Nothing was sent, and nothing about the article changed by that answer: a
+      // button that sends again produces the same refusal, and a button that
+      // re-reads the row reads a row this app never touched. The way out is the way
+      // out of any refusal - go back, and change the article, the column map, or the
+      // table the app is reading.
+      return [cancel];
     }
 
     if (_stage == NotionWriteBackStage.stopped && receipt != null) {
@@ -361,7 +419,19 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
       ];
     }
 
+    final editLocally = widget.onEditLocally == null
+        ? null
+        : NoWaveButton(
+            key: const ValueKey('notion-write-edit'),
+            label: l10n.notionWriteEditAction,
+            variant: NoWaveButtonVariant.quiet,
+            onPressed: _sending ? null : widget.onEditLocally,
+          );
     return [
+      if (editLocally != null) ...[
+        editLocally,
+        const SizedBox(height: NoWaveSpacing.small),
+      ],
       NoWaveButton(
         key: const ValueKey('notion-write-confirm'),
         label: l10n.notionWriteConfirmAction,
