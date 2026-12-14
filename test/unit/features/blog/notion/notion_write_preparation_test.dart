@@ -97,8 +97,7 @@ void main() {
       expect(
         after.account.blocked.any(
           (item) =>
-              item.field == 'tags' &&
-              item.why == NotionAccountWhy.columnAbsent,
+              item.field == 'tags' && item.why == NotionAccountWhy.columnAbsent,
         ),
         isTrue,
         reason: 'a stale plan would still say the tags are written',
