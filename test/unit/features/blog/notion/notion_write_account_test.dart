@@ -264,7 +264,12 @@ void main() {
 
     test('a date column is carried, and costs no text', () {
       final account = accountOf(content: datedContent);
-      expect(account.written.map((item) => item.field), ['title', 'tags']);
+      // In the plan's field order, and the date is carried like any other column.
+      expect(account.written.map((item) => item.field), [
+        'title',
+        'date',
+        'tags',
+      ]);
       // The date column is there in the plan; the units counted are the words.
       final plan = planOf(content: datedContent);
       expect(plan.targets.map((target) => target.field), contains('date'));
