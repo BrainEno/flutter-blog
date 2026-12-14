@@ -62,6 +62,16 @@ abstract final class AppLimits {
   /// the app would read a short page and wonder why.
   static const int notionPageSize = 100;
 
+  /// How many blocks one append to a page accepts.
+  ///
+  /// The same number as [notionPageSize] by coincidence and not by kinship: one
+  /// is how many rows a list hands back, this is how many children one write
+  /// takes. Kept apart because a caller that chunked by the page size would stop
+  /// being correct the day either limit moved, and because a body of 100 blocks
+  /// is 1 request at this limit and 1 request at that one by accident - which is
+  /// the kind of fact worth being able to point at on its own.
+  static const int notionBlockChildrenPerRequest = 100;
+
   /// How many times one Notion request may be sent.
   ///
   /// The first attempt plus one more, and the second one only after Notion

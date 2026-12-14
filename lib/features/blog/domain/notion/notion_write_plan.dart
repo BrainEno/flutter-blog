@@ -24,9 +24,11 @@ import 'package:belog/features/blog/domain/notion/notion_article_mapper.dart';
 /// The reasons stay apart because the cures stay apart, which is the same
 /// argument that split `NotionPropertyProblem` in two: a rename cures
 /// [NotionWriteBlockReason.columnAbsent], nothing cures
-/// [NotionWriteBlockReason.columnReadOnly], and
+/// [NotionWriteBlockReason.columnReadOnly],
 /// [NotionWriteBlockReason.optionMissing] is cured by typing a different word
-/// rather than by pointing at a different column.
+/// rather than by pointing at a different column, and
+/// [NotionWriteBlockReason.optionsNeverRead] is cured by the app reading the
+/// table again - a thing the reader can ask for and the writer cannot do alone.
 enum NotionWriteBlockReason {
   /// The table has no column of that name.
   columnAbsent,
@@ -42,13 +44,26 @@ enum NotionWriteBlockReason {
   columnWrongType,
 
   /// The column selects from words the table knows (`select`, `status`,
-  /// `multi_select`) and the word to write is not among them - or the app never
-  /// read which words it offers.
+  /// `multi_select`) and the word to write is not among them.
   ///
-  /// Those two are one answer for a writer: it cannot promise the write lands.
-  /// They are not one answer for a reader, which is why the caller hands over
-  /// the options it read instead of an empty map.
+  /// The cure is a different word, which only the writer can choose. Where each
+  /// word came from is carried in [words], because that list is the reader's
+  /// answer and not a detail of it.
   optionMissing,
+
+  /// The column selects from words, and the app never read which words it
+  /// offers - so no word can be promised, including the one it was asked to
+  /// write.
+  ///
+  /// This is its own value and not a second copy of [optionMissing], and the
+  /// reason is the cure: nothing the writer types fixes it, while reading the
+  /// table again does. The first version of this enum said the two were "one
+  /// answer for a reader", and that was true of the answer the app gives (it
+  /// refuses to write either way) and false of the step the reader takes next.
+  /// The claim failed when a confirmation screen had to be worded: one sentence
+  /// covering both would have sent a reader to retype a tag that was never the
+  /// problem, so the split landed in the type as well as in the wording.
+  optionsNeverRead,
 
   /// The column wants a Notion identity (`people`) and the app is holding a
   /// display name.
@@ -269,6 +284,14 @@ Set<String> get notionReadOnlyPropertyTypes => const <String>{
   'last_edited_by',
 };
 
+/// The words tags become when they land in a text column.
+///
+/// It lives with the plan rather than with the serializer because it is part of
+/// the answer to "what does this column receive", and the write account has to
+/// count the characters a write sends. A rule duplicated between the two is a
+/// number shown to a reader that the payload then contradicts.
+const String notionTextTagSeparator = ', ';
+
 /// Which types a slot may be written into, when the value fits.
 ///
 /// The sibling of [notionPropertyTypesFor] and deliberately not the same set:
@@ -409,9 +432,9 @@ NotionWritePlan planNotionArticleWrite({
         NotionWriteBlock(
           field: field,
           name: column,
-          reason: NotionWriteBlockReason.optionMissing,
+          reason: missing.reason,
           foundType: type,
-          words: missing,
+          words: missing.words,
         ),
       );
       continue;
@@ -476,8 +499,13 @@ NotionWriteBlock? _wrongType({
   );
 }
 
-/// The words a selecting column would reject, or null when the write is safe.
-List<String>? _missingOptions({
+/// What a selecting column would reject, or null when the write is safe.
+///
+/// The reason travels with the words. Whether a word is absent or the column was
+/// never read is a fact this function is best placed to know - it is the one
+/// place holding `columnOptions` - and a caller that had to re-derive it would be
+/// answering from outside, which is how the two got conflated here once.
+({NotionWriteBlockReason reason, List<String> words})? _missingOptions({
   required String name,
   required String type,
   required NotionWriteContent content,
@@ -489,11 +517,12 @@ List<String>? _missingOptions({
   final offered = columnOptions[name];
   if (offered == null) {
     // Never read, so never promiseable: every word is at stake.
-    return wanted;
+    return (reason: NotionWriteBlockReason.optionsNeverRead, words: wanted);
   }
   final missing = [
     for (final word in wanted)
       if (!offered.contains(word)) word,
   ];
-  return missing.isEmpty ? null : missing;
+  if (missing.isEmpty) return null;
+  return (reason: NotionWriteBlockReason.optionMissing, words: missing);
 }

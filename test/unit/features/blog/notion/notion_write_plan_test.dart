@@ -203,8 +203,22 @@ void main() {
       );
 
       final tags = plan.blocked.firstWhere((b) => b.field == 'tags');
-      expect(tags.reason, NotionWriteBlockReason.optionMissing);
+      // The reason used to be `optionMissing`, which said "the table has no such
+      // word" about a table nobody had asked. The confirmation copy needs the two
+      // apart - retyping the tag cures one and nothing the other - so the value
+      // split, and this test now pins which half the never-read case is.
+      expect(tags.reason, NotionWriteBlockReason.optionsNeverRead);
       expect(tags.words, ['诗歌']);
+      // And the other half is still reachable: a word the options did arrive for.
+      final rejected = planNotionArticleWrite(
+        content: const NotionWriteContent(title: '一篇', tags: ['散文']),
+        columnTypes: _realTable,
+        columnOptions: _realTagOptions,
+      );
+      expect(
+        rejected.blocked.firstWhere((b) => b.field == 'tags').reason,
+        NotionWriteBlockReason.optionMissing,
+      );
     });
   });
 
@@ -530,7 +544,12 @@ void main() {
         columnOptions: schema.optionWords,
       );
 
-      expect(plan.blocked.single.reason, NotionWriteBlockReason.optionMissing);
+      // The same refusal from the never-read side, not the rejected-word side:
+      // nothing arrived, so nothing is promised, and the fix is to read the table.
+      expect(
+        plan.blocked.single.reason,
+        NotionWriteBlockReason.optionsNeverRead,
+      );
     });
   });
 }

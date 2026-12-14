@@ -43,8 +43,8 @@
 - [0013 运行时切换内容源：目标由「来源 + 身份」组成](adr/0013-runtime-content-source-switch-with-a-target.md)（contract，最后核对 2026-12-10）（accepted）。
 - [0014 跨源复制：副本是本机的一篇普通文章](adr/0014-copying-across-sources-into-the-device-library.md)（contract，最后核对 2026-12-11）（proposed，代码已落地、待 owner 认可）。
 - [0015 写 Word 文档，但拒绝读它](adr/0015-writing-a-word-document-and-refusing-to-read-it.md)（contract，最后核对 2026-12-06）（proposed，写侧已落地、读侧明确拒绝，未在真实 Word 里验证）。
-- [0016 别人表里的列名：命中不等于读得动](adr/0016-column-mapping-is-checked-against-the-table-not-the-name.md)（contract，最后核对 2026-12-06）（accepted，Notion 列名的类型核对与诊断已落地；逐页诊断仍未接到界面，真实 App 端到端未验证）。
-- [多来源、本地优先：程序评估与分期计划](multi-source-program.md)（draft，最后核对 2026-12-11）：23 条验收按「谁能做」
+- [0016 别人表里的列名：命中不等于读得动](adr/0016-column-mapping-is-checked-against-the-table-not-the-name.md)（contract，最后核对 2026-12-14）（accepted，Notion 列名的类型核对与诊断已落地；逐页诊断仍未接到界面，真实 App 端到端未验证）。
+- [多来源、本地优先：程序评估与分期计划](multi-source-program.md)（draft，最后核对 2026-12-14）：23 条验收按「谁能做」
   分堆、旧评估 8 个前置的复核结果、P0–P4 分期，以及需要 owner 提供的五项外部输入。
 - [朗读功能](read-aloud.md)（contract，最后核对 2026-11-16）：操作、平台语音和设备/隐私边界。
 - [密码恢复](password-recovery.md)（contract，最后核对 2026-11-16）：匿名恢复接口、邮件链接及客户端处理范围。
