@@ -118,11 +118,9 @@ void main() {
       final outcome = await write(account: account);
 
       expect(outcome.isComplete, isTrue);
-      expect(
-        client.calls,
-        ['properties:4'],
-        reason: 'title, slug, summary and tags all have a column here',
-      );
+      expect(client.calls, [
+        'properties:4',
+      ], reason: 'title, slug, summary and tags all have a column here');
       expect(outcome.receipt.columnsWritten, 4);
       expect(outcome.receipt.blocksAppended, 0);
     });
