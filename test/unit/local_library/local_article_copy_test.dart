@@ -501,6 +501,11 @@ class _FakeProvenanceStore implements ArticleProvenanceStore {
   }) async => found;
 
   @override
+  Future<ArticleProvenance?> copyRecordOfLocalArticle(
+    String localArticleId,
+  ) async => found?.localArticleId == localArticleId ? found : null;
+
+  @override
   Future<void> record(ArticleProvenance provenance) async {
     recorded.add(provenance);
     found = provenance;
