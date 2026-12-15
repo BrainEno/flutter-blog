@@ -1,6 +1,6 @@
 # 多来源、本地优先：程序评估与分期计划
 
-> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-14 @ 3aaebf7b
+> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-14 @ b1b9deb2
 
 本页回答一个问题：**「把本 App 升级成支持 no-wave / Notion / 本地三种独立内容源的统一
 写作客户端」这件事，在当前代码里到底缺什么、什么已经在了、什么必须 owner 先决定**。
@@ -695,7 +695,29 @@ Notion 的能力；同时**没有任何一处界面打得开它**，能力位仍
   「中文界面里躺着一句英文」。修完之后这次加了一条 widget 断言顶住它：中文 locale 下渲染出的每一个 `Text`
   都必须含汉字。**一句关于本地化的闸只查键与占位符，就等于没查内容**。
 
-**P2 剩下的**：把确认界面接到文章页（它是 `NotionWriteAccount` 与那份文案的第一个**生产**调用者，今天只有测试在调它）、`create` 一个新行（这片只发 update，新建行的 parent、标题列形状、正文落到哪一行都不同）、封面图的 `file_upload` 通路（账上那格 `imageNotWritable` 等的就是它）、OAuth 授权流程。DI 装配、切换目标泛化与设置页已随第一片
+**P2 的第十一片已落地**（2026-12-14，把写回接进真实文章页）。这片的目标不是再加一层能力，而是让第十片那个界面**有一个入口**：一个读者真的能按到的按钮，以及它按下去之后必须先答完的那三个问题——哪一行、这是谁的副本、约定还成立吗。
+
+- **页面 ID 只有三个来源，而三个来源都不是 slug**。`presentation/notion/notion_write_back_flow.dart` 里：  ①文章自带 `source == notion` → `blog.id` 就是页面 ID（读侧 `NotionArticleMapper` 用 page 对象的 `id` 建 `Blog`，  这里是原样取用，不推导、不重编码）；②文章是本机副本 → 页面 ID 只准来自 `ArticleProvenance.origin.id`，  而为了拿到它，`ArticleProvenanceStore` 补了**反查**方法 `copyRecordOfLocalArticle(localArticleId)`  （原来的 `copyRecordOf` 是「这一页我复制过吗」，写回要问的是「这一行是从哪一页来的」——  前者需要一个调用方手里没有的页面 ID）；③其他一切 → 直接拒。  判定用的是**文章的来源**而不是 id 的形状：no-wave 的 slug 与 Notion 的页面 ID 都是任意字符串，  一个恰好长得像 uuid 的 slug 是最危险的那一个，`ArticleRef.serverId` 也不是页面 ID。  测试里钉的就是这一条：拿一个真 uuid 形状的 no-wave slug 走 `prepare()`，答案仍是 `originNotNotion`。
+- **副本不许盲覆盖，靠的是已经存着的那两个时间戳**。`ArticleProvenance.originUpdatedAt` 是复制那一刻页面自己的  `last_edited_time`；入口再 `GET /v1/pages/{id}` 读一次现在的值，两者一比就是「你复制之后这一页又被人改过」  ——这条判断有数据依据，而不是许愿。它翻进 `NotionWriteAsk.asksToConfirm`，于是确认按钮必须被人按第二次。  同一个请求还带回 `parent.data_source_id`：页面已经挪到别的表时，手上的列名就是另一张表的，  Notion 会拒——而且可能是**送掉第一个请求之后**才拒，所以这一次读值得花。读不到页面/表 → `remoteUnreadable`，  一个请求都不发。
+- **`NotionWriteAsk` 是那份约定的对象形态**，不是再算一遍账：它装着第九片的 content/plan/account，  加上页面 ID、表 ID、副本记录、本机 revision、远端时间戳，以及 `readerConfirmed`/`alreadySent`。  界面唯一被允许做的修改是 `confirmed(sent:)`——**复制**出一份新约定而不是就地改动，  这样「屏幕上那些数」与「发送端走的那串」在任何时刻都是同一个列表。  `stillAgreesAboutThisPage` 一次比三样（origin、namespace、localArticleId）再比 revision：  两个工作区共用一个 API origin，少比任何一样都会把另一张表的副本当成自己的（ADR 0013）。
+- **发送端不重写第二遍**。`NotionArticleWriterImpl` 把第十片的 `NotionWriteRepository` 包起来，  只补两件事：发送前的目标拒绝（没页面、没表、页面已挪走、清单为空——这四种**一次都不碰 ledger**，测试直接断言  `ledger.calls` 为空），以及把一次性回答摊成**事件流**（每个 `onProgress` 变成一个 `NotionWriteBackProgress`，  终止事件带收据）。第十片那六个机器码回读成本片的拒绝种类，认不出的码**不编一句自信的文案**，  原样带着 sender 自己的句子交给界面（`ledgerRefused`）。
+- **界面因此改了构造函数**：不再收 `pageId/content/plan/account/blocks` 五件套，只收一份 `NotionWriteAsk`  与一个 `NotionArticleWriter`。五件套的界面可以显示一个价、送出另一个价；一份约定不行。  新增第五个阶段 `refused`（什么都没发出去时**只有「离开」可按**：重复按只会得到同一次拒绝，  重读则读到的是这个 app 从未碰过的一行），以及三行 caveat：正文这次不动、没有拿回改动时间所以无从比较、  复制之后页面被改过。另加「先改这份稿子」——它是报价还没被同意之前唯一还能改变价格的入口，  只在存在本机行时才出现。ARB 两个语言各加 18 个键。
+- **能力位 `writeBackToSource`**：`notionReadOnly` 翻成 true，no-wave 与 `unrestricted` 仍是 false  （后者的契约是「和 capability 出现之前一样」，开新位会把它塞给半成品启动，包括结构 goldens）。  阅读栏那个按钮只是**第一道**闸：来源、副本记录、表格列名、读者的确认都还有否决权，各自有各自的句子。
+- **这一片没有把正文写回去，这是边界而不是遗漏**：算正文块清单要用 `notionBlockChildren`，它在 data 层，  而账目必须由**同一份映射**算出来（屏幕显示的数与发送端走的数不许是两个来源）。  presentation 去 import data 是能跑通的，但那正好拆掉「映射可审」这条规矩。  所以下一片的正确形状是在 data 层建一份约定、由 domain 端口递给界面。  本机副本的写回入口（`prepareCopy`）已经写好并测过，缺的是把它接到本地编辑器那条路由上。
+- **这一片把按钮真的接上了**：能力位一翻，读者在 Notion 文章页就能按到它，所以**第一次真写的门槛已经不存在**——
+  拦住它的只剩确认界面（没按第二次就一个请求都不发）、只写栏不写正文、以及发送前那两次预读。
+  上一片那句「先手工对真工作区跑一次再接界面」被本片**越过了**，越过的理由只有「本轮任务要求接进真实页面」；
+  这条越界写在这里，而不是写成已完成的前提。
+- **本轮没有碰真工作区**：一次写也没有，一次读也没有（上一轮那些只读核对是本片设计的依据，不是本片的验证）。`GET /v1/pages/{id}` 与 `readPropertyColumns` 这两次预检  **没有在真表上跑过**，`parent` 里 `database_id` 那条备用读法同样只有测试里的假应答。
+
+**P2 的第十一片返工（2026-12-14，三处安全性修正）**：#475 的 CI 12 绿 1 红（红的是 macos 编译作业**跑到 45 分钟上限被砍**，不是代码判错），评审同时指出三处会让写回说谎的地方，都改了。
+
+- **异常路径的收据以前是硬写零**。`NotionArticleWriterImpl` 捕获 ledger 抛出的异常时，自己 `new` 了一个 `requestsSent: 0, columnsWritten: 0, blocksAppended: 0` 的终止事件——可是 ledger 在被砍之前**已经通过 `onProgress` 确认过请求落地了**。结果是屏幕上写着「什么都没送出去」，而那一行其实已经改了三个栏，而下面的「续送」按钮会把那三个栏再送一次。现在发送端把**最后一个真实确认过的 progress 收据**存下来，异常终止事件从它推导（`requestsSent`／列数／块数照抄，`stoppedOn` 取清单里**在飞的那一个** `requests[sent]`，越界则为 null），一次都没落地时才回零。测试补三条：先落一批再抛（断言 `requestsSent: 1, columnsWritten: 3`、`isComplete` false、`stoppedOn` 是第二个请求）、落地前就抛（仍为 0，且指向第一个请求）、以及**从这份收据续送时 `alreadySent` 必须等于已落地数**（清单里已经落地的请求不许再发一次；「发了但不重发」这件事本身是第十片发送端的断言，在 `notion_write_repository_impl_test.dart`）。
+- **`LocalArticle.updatedAt` 不是创作日期**，这片以前把它当创作日期用。查了模型（字段**连注释都没有**）、`app_database.dart` 的 `local_articles` 表（`updated_at INTEGER NOT NULL`，就是个写入时间戳）、以及**每一个**写这行的地方：编辑器每次保存 `updatedAt: now`、复制那一刻 `updatedAt: now`、导入 codec `now.toUtc()`。它是「本机什么时候动过这行」，与作者何时无关。于是：`prepareCopy` 不再传 `date`；`prepare` 也不再走 `NotionWriteContent.fromBlog`（那个构造把 `Blog.updatedAt` 塞进日期槽，而读侧的 `updatedAt` 是**日期栏的值或页面的 `last_edited_time`**，mapper 在前者缺失时自动取后者，而 `Blog` 不带任何一句「这次取的是哪个」——把编辑时间写回发布日期，就是替作者发明一个他从未填过的日期）。日期栏确实存在且可写时，`NotionWriteAsk.dateColumnSkipped` 为 true，界面多一行明说「日期栏保持不变，这个应用没有创作日期，只有本机保存时间」；表里根本没有日期栏时这行不出现（不许描述一个读者找不到的问题）。模型字段补了 doc，把这条结论留在**下一个想用的人必经的地方**，而不是只留在 PR 里。
+- **parent 校验以前是「没 contradicted 就算过」**。`_parentTableOf` 对缺失、形状不认识、`type` 是 `workspace`/`block_id` 的父级一律返回 null，而调用方写的条件是 `if (remoteParentId != null && != tableId)`——**沉默被当成了同意**，页面属于哪张表都不知道，就带着另一张表的列名去打 `PATCH /v1/pages/{id}`。现在：只有解析出 `type == 'data_source_id'` 或（本 app 读侧支持的旧式）`type == 'database_id'` 且 id 非空，才算**确认**；其余全部拒绝，新增一个拒绝种类 `parentUnknown`（与 `pageInAnotherTable` 分开，因为读者的下一步不同：一个是「这一页搬走了」，一个是「工作区没说这一页在哪」）。规则同时落在两处：入口在建约定之前就拒（`NotionWriteBackBlocked`），发送端在碰 ledger 之前再拒一次（`NotionWriteAsk.parentConfirmed` 进了 `canWrite`，`_refusalOf` 先查 unknown 再查 disagrees）——**界面收到一份没有确认过 parent 的约定时，一个请求都不许发**。测试覆盖 data_source_id 通过、database_id 通过、workspace/block_id/未知 type/有 type 无 id/id 全空白/整个 parent 缺失六种形状全部拒绝。
+- **一片一次也没写正文，界面也这么写**：`dateColumnSkipped` 之外，`notionWriteCaveatBodyUntouched`（「正文保持 Notion 上的样子，这次只改上面列出的栏位」）在 `!ask.hasBlockChanges` 时总会出现，而这片建出来的约定永远不带 blocks——所以那句话是**恒真**的界面文案，不是可选的安慰。
+
+**P2 剩下的**：把约定挪到 data 层以便正文也能写回、把副本写回接到本地编辑器、`create` 一个新行（这片只发 update，新建行的 parent、标题列形状、正文落到哪一行都不同）、封面图的 `file_upload` 通路（账上那格 `imageNotWritable` 等的就是它）、OAuth 授权流程。DI 装配、切换目标泛化与设置页已随第一片
 落地。**表结构这一半已经三次用只读 connector 核对真实工作区**（12-06、12-13 两次是列名与类型，
 12-13 又一次拿到的是原始回答，含选择列的选项；三次都不含内容行）：
 正是那一次核对暴露了上面那个 checkbox。App 自己拿 token 跑一遍真工作区仍然**未验证**——

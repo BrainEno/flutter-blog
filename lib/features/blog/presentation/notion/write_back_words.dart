@@ -14,7 +14,9 @@
 library;
 
 import 'package:belog/features/blog/domain/notion/notion_write_account.dart';
+import 'package:belog/features/blog/domain/notion/notion_write_back.dart';
 import 'package:belog/features/blog/domain/notion/notion_write_receipt.dart';
+import 'package:belog/core/error/failures.dart';
 import 'package:belog/l10n/app_localizations.dart';
 
 /// Where a running write has got to, in requests and blocks.
@@ -86,3 +88,65 @@ String notionWriteCauseSentence(
   NotionWriteCause.unexpectedAnswer => l10n.notionWriteCauseUnexpectedAnswer,
   NotionWriteCause.refusedLocally => l10n.notionWriteCauseRefusedLocally,
 };
+
+/// What a write-back that never started has to say.
+///
+/// Total over [NotionWriteBackRefusal] on purpose, and shared by the two places that
+/// need it: the entry point, which answers in a snack bar before any sheet opens, and
+/// the sheet, which answers after the author pressed send and nothing went out. One
+/// switch means one list of sentences; two switches on one enum is how a reason ends
+/// up with words on one screen and a blank line on another.
+String notionWriteBackRefusalSentence(
+  AppLocalizations l10n,
+  NotionWriteBackRefusal refusal, {
+  Failure? failure,
+}) => switch (refusal) {
+  NotionWriteBackRefusal.pageUnknown => l10n.notionWriteBlockNoPage,
+  NotionWriteBackRefusal.tableUnknown => l10n.notionWriteBlockNoTable,
+  NotionWriteBackRefusal.notConfigured => l10n.notionWriteBlockNotConfigured,
+  NotionWriteBackRefusal.sourceNotActive =>
+    l10n.notionWriteBlockSourceNotActive,
+  NotionWriteBackRefusal.localNotCopy => l10n.notionWriteBlockLocalNotCopy,
+  NotionWriteBackRefusal.originNotNotion =>
+    l10n.notionWriteBlockOriginNotNotion,
+  NotionWriteBackRefusal.otherWorkspace => l10n.notionWriteBlockOtherWorkspace,
+  NotionWriteBackRefusal.pageInAnotherTable => l10n.notionWriteBlockMovedTable,
+  // Read apart from the line above on purpose: one means "this page lives in another
+  // table now", the other means the workspace would not say where the page lives, and
+  // the second is fixed by reading again rather than by re-pointing the map.
+  NotionWriteBackRefusal.parentUnknown => l10n.notionWriteBlockParentUnknown,
+  NotionWriteBackRefusal.remoteUnreadable => l10n.notionWriteBlockUnreadable(
+    failure?.message ?? '',
+  ),
+  NotionWriteBackRefusal.nothingToWrite => l10n.notionWriteBlockNothingToWrite,
+  NotionWriteBackRefusal.copyMoved => l10n.notionWriteBlockCopyMoved,
+  // A code nobody has worded is shown as the sender's own sentence, because that
+  // sentence is the only fact available - and it is Chinese-written by the layer that
+  // refused, not invented here.
+  NotionWriteBackRefusal.ledgerRefused =>
+    failure?.message ?? l10n.notionWriteBlockLedger,
+};
+
+/// What the screen knows about the page on the other side of this write.
+///
+/// Four sentences, and they are the difference between an author approving a number
+/// and approving a fact: whether the app looked at the page's stamp at all, whether
+/// that stamp moved after the copy was taken, and whether the body stays where it is.
+/// Null means nothing to say, so the caller can spread a list without an empty line.
+List<String> notionWriteBackCaveatLines(
+  AppLocalizations l10n, {
+  required bool checkedRemote,
+  required bool remoteMoved,
+  required bool bodyUntouched,
+  required bool dateSkipped,
+}) => [
+  if (remoteMoved) l10n.notionWriteCaveatMoved,
+  if (!checkedRemote && !remoteMoved) l10n.notionWriteCaveatUnchecked,
+  if (bodyUntouched) l10n.notionWriteCaveatBodyUntouched,
+  // The date slot is the one column this app refuses to fill from a clock. The
+  // account's own list never mentions it - a slot with no value is nothing to write,
+  // not a blocked slot - so without this line the author reads a table that has a
+  // date column, sees no date in the list, and has no way to learn the omission was
+  // deliberate.
+  if (dateSkipped) l10n.notionWriteCaveatDateSkipped,
+];

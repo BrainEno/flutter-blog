@@ -8,11 +8,14 @@ import 'package:belog/core/l10n/failure_l10n.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/utils/article_share.dart';
 import 'package:belog/core/utils/show_snackbar.dart';
+import 'package:belog/features/blog/presentation/notion/notion_write_back_flow.dart';
 import 'package:belog/features/blog/presentation/viewer/article_copy_draft.dart';
 import 'package:belog/features/blog/presentation/viewer/reader_copy_sheet.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/presentation/bloc/blog_liked/blog_liked_bloc.dart';
 import 'package:belog/features/local_library/domain/local_article_copy.dart';
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -142,6 +145,19 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
             tooltip: context.l10n.localCopyTooltip,
             icon: const Icon(Icons.library_add_outlined),
             onPressed: () => _copyToLocal(context),
+          ),
+        // Sending the article back to the row it came from, for a source that has
+        // rows the app can address. Off for the no-wave backend: its `blog.id` is a
+        // public slug and its `serverId` a work id, and neither is a Notion page id -
+        // so the capability is not the only gate, it is the first one. The flow
+        // refuses again on the article's source, on the copy's record, and on the
+        // table's columns, each with its own sentence (`notion_write_back_flow.dart`).
+        if (capabilities.writeBackToSource && !blog.isDraft)
+          IconButton(
+            key: const ValueKey('reader-write-back'),
+            tooltip: context.l10n.notionWriteBackTooltip,
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: () => unawaited(openNotionWriteBack(context, blog)),
           ),
         if (capabilities.likes && !blog.isDraft)
           BlocConsumer<BlogLikedBloc, BlogLikedState>(

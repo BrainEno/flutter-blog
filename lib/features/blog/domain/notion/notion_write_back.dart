@@ -1,0 +1,365 @@
+// The agreement an article page makes with its author before it writes, and the
+// news that comes back after the write is sent.
+//
+// The tenth slice built two halves of this: [NotionWriteAccount], which says what
+// a write costs, and [NotionWriteOutcome], which says what the workspace did.
+// Neither one is the thing a page has to hold, because a page has to answer three
+// questions the transport never asks:
+//
+// * **Which row is this?** Notion's own page id, and the table it belongs to. An
+//   app that addressed a row by the no-wave slug or by its own device id would be
+//   naming a row the workspace never had - `ArticleRef.id` is "the public slug for
+//   a remote source, the device id for the local library", and neither of those is
+//   a page id (ADR 0013, ADR 0016).
+// * **Whose copy of it is this?** A local article that came out of a workspace is
+//   a copy with a record of where it came from and what the page had said when it
+//   was taken. That record is the only honest way to tell "write this back to the
+//   page I copied" apart from "write this back to whatever page has a similar
+//   name", and the difference is what ADR 0014 was settled on.
+// * **Did anything move since the agreement was made?** The confirmation screen
+//   quotes a price; a write that charges a different one is a broken promise, and
+//   the only cure is to check the numbers the agreement was built from again.
+//
+// So this file is the composition: one ask, and the result family the screen and
+// the sender both talk in. The ask is a value, not a builder - it holds the parts
+// the tenth slice's account was computed from, so a sender that walks
+// [NotionWriteAsk.requests] is walking the list the reader approved.
+import 'package:belog/core/content_source/article_provenance.dart';
+import 'package:belog/core/error/failures.dart';
+import 'package:belog/features/blog/domain/entities/article_document.dart';
+import 'package:belog/features/blog/domain/notion/notion_write_account.dart';
+import 'package:belog/features/blog/domain/notion/notion_write_plan.dart';
+import 'package:belog/features/blog/domain/notion/notion_write_receipt.dart';
+
+/// What the app is about to change, and where.
+final class NotionWriteAsk {
+  const NotionWriteAsk({
+    required this.content,
+    required this.plan,
+    required this.account,
+    required this.pageId,
+    required this.tableId,
+    this.blocks = const [],
+    this.webBaseUrl,
+    this.localArticleId,
+    this.localRevision,
+    this.originRecord,
+    this.readerConfirmed = false,
+    this.alreadySent = 0,
+    this.dateColumnSkipped = false,
+    this.remoteEditedAt,
+    this.remoteParentId,
+  });
+
+  /// The fields to write. Never a summary the app cut itself - the content type
+  /// says why.
+  final NotionWriteContent content;
+
+  /// What the configured map and the table's live schema say about those fields.
+  final NotionWritePlan plan;
+
+  /// The price the author was shown. [requests] is read off it, so a write cannot
+  /// make a request the screen did not count.
+  final NotionWriteAccount account;
+
+  /// The page this write goes to, **in Notion's own form**.
+  ///
+  /// Empty means the app never found one, and that is an answer the screen shows
+  /// rather than a write the sender attempts.
+  final String pageId;
+
+  /// The data source that page belongs to, as the app was told to read it.
+  ///
+  /// Kept beside [pageId] because the two are one fact: writing a page of table A
+  /// through the column names of table B lands values in columns that do not
+  /// exist, which Notion answers with a refusal - after the author pressed confirm.
+  /// [remoteParentId] is what the workspace says the parent really is.
+  final String tableId;
+
+  /// Whether a person has approved this exact agreement.
+  ///
+  /// Carried on the ask rather than passed at the last moment, because the screen
+  /// that gets the approval and the ask it approved are the same object: a bool a
+  /// caller forgets to flip is a write sent without a reader, and the sender checks
+  /// this against [NotionWriteAccount.asksToConfirm] before its first request.
+  final bool readerConfirmed;
+
+  /// Requests already sent, for a write that is being resumed.
+  ///
+  /// Zero for a fresh agreement. The ledger counts these as sent without sending them,
+  /// which is what lets a receipt say how far the row got after a stop - and why a
+  /// resume may not be handed an index outside the list.
+  final int alreadySent;
+
+  /// The same agreement, with the reader's answer and a resume point.
+  ///
+  /// Copy rather than mutate: the screen quotes [NotionWriteAsk] and the sender runs
+  /// what the screen was shown, so the only way the two can disagree is a second ask
+  /// built from the first.
+  NotionWriteAsk confirmed({int sent = 0}) => NotionWriteAsk(
+    content: content,
+    plan: plan,
+    account: account,
+    pageId: pageId,
+    tableId: tableId,
+    blocks: blocks,
+    webBaseUrl: webBaseUrl,
+    localArticleId: localArticleId,
+    localRevision: localRevision,
+    originRecord: originRecord,
+    remoteEditedAt: remoteEditedAt,
+    remoteParentId: remoteParentId,
+    dateColumnSkipped: dateColumnSkipped,
+    readerConfirmed: true,
+    alreadySent: sent,
+  );
+
+  /// The body as the app holds it, or empty when this write leaves the body alone.
+  final List<ArticleBlock> blocks;
+
+  /// The site address a relative picture path is resolved against.
+  final String? webBaseUrl;
+
+  /// The device row this page came from, when it is a copy.
+  final String? localArticleId;
+
+  /// The revision of that row the agreement was read from.
+  final int? localRevision;
+
+  /// Whether this write left the table's date column alone on purpose.
+  ///
+  /// True when the column exists and would have accepted a value, but the app is
+  /// holding no *authored* date for the article. An app that filled a publication
+  /// date with "the minute this row was last saved on this device" would be writing
+  /// a fact nobody authored, and the workspace has no way to tell that later.
+  ///
+  /// Kept as a stated fact on the ask rather than left to the screen, because the
+  /// screen's job is to say what the write does - and "nothing" is the one thing a
+  /// list of targets never shows.
+  final bool dateColumnSkipped;
+
+  /// The copy's record, when this page is a copy.
+  ///
+  /// Whole rather than a timestamp, because "is this row the copy of that page"
+  /// needs the origin, its namespace and the device id together: two workspaces
+  /// share one API origin, so any subset can name a different copy (ADR 0013).
+  final ArticleProvenance? originRecord;
+
+  /// The page's own last-edited stamp, read when this agreement was made.
+  ///
+  /// Null means nobody looked. A screen that hides the question is worse than one
+  /// that admits it did not ask, so the null case is said out loud.
+  final DateTime? remoteEditedAt;
+
+  /// The data source the workspace named as the page's parent, when it was read.
+  ///
+  /// Compared with [tableId] before writing: a page that has been moved to another
+  /// table between reading and writing would take the first table's column names
+  /// and be refused for them.
+  final String? remoteParentId;
+
+  /// The requests the author approved, in send order.
+  List<NotionRequestPlan> get requests => account.requests;
+
+  /// Whether this write touches the page's body at all.
+  ///
+  /// The difference matters twice over: it is a smaller price, and it is the
+  /// honest answer to "did this app rewrite my prose", because a page sent out of
+  /// Markdown arrives as blocks the app chose.
+  bool get hasBlockChanges => account.blocksSent > 0;
+
+  /// Whether there is a row, a table, and something to send to either.
+  bool get canWrite =>
+      pageId.trim().isNotEmpty &&
+      tableId.trim().isNotEmpty &&
+      parentConfirmed &&
+      requests.isNotEmpty;
+
+  /// Whether the page's parent is known and does not match the configured table.
+  bool get parentDisagrees => !parentUnknown && !parentConfirmed;
+
+  /// Whether the workspace confirmed this page belongs to [tableId].
+  ///
+  /// **Confirmed**, not "did not contradict": the write addresses the page through
+  /// column names that belong to one particular table, and a page whose parent was
+  /// missing, unparseable, or of a type this app does not read is a page in an
+  /// unknown table. Silence is not a match, and an ask that treated it as one would
+  /// let a pre-flight read that answered nothing become permission to write.
+  bool get parentConfirmed =>
+      remoteParentId != null &&
+      remoteParentId!.trim().isNotEmpty &&
+      remoteParentId!.trim() == tableId.trim();
+
+  /// Whether the parent could not be read as a table at all.
+  ///
+  /// A blank id is unknown, not a match: not one table is named by an empty string,
+  /// and a comparison that trimmed only one side would let a page whose parent answered
+  /// `"   "` through as if the workspace had confirmed it.
+  bool get parentUnknown =>
+      remoteParentId == null || remoteParentId!.trim().isEmpty;
+
+  /// Whether the row moved on the device since the agreement was read.
+  ///
+  /// [record] is what the device believes about this article's origin *now*, and
+  /// [currentLocalRevision] the revision of its row now. A record naming a
+  /// different device row is not this article's provenance - which is itself the
+  /// answer: something rewrote the copy relation after this screen was built.
+  bool stillAgreesAboutThisPage({
+    required ArticleProvenance? record,
+    required int? currentLocalRevision,
+  }) {
+    if (originRecord == null) return record == null;
+    final sameRecord =
+        record != null &&
+        record.localArticleId == originRecord!.localArticleId &&
+        record.origin == originRecord!.origin &&
+        record.originNamespace == originRecord!.originNamespace;
+    if (!sameRecord) return false;
+    if (localRevision == null || currentLocalRevision == null) return true;
+    return localRevision == currentLocalRevision;
+  }
+
+  /// Whether Notion's page has been edited since the copy was taken.
+  ///
+  /// True only when both stamps are known. The question is asked for a copy,
+  /// because [ArticleProvenance.originUpdatedAt] is the page's stamp at the moment
+  /// it was copied - the one number that makes "the page moved after you took this
+  /// copy" a fact rather than a guess. For a page opened straight from a workspace
+  /// the app holds no such stamp, and the screen says it did not check.
+  bool get remoteMovedSinceCopy =>
+      originRecord != null &&
+      remoteEditedAt != null &&
+      remoteEditedAt!.isAfter(originRecord!.originUpdatedAt);
+
+  /// Whether this agreement has to be confirmed by hand.
+  ///
+  /// The account's own reasons (an image dropped, a heading clamped, a body
+  /// replaced) plus the two this file adds: a page that moved since the copy was
+  /// taken, and a page whose parent is not the table the map reads.
+  bool get asksToConfirm =>
+      account.asksToConfirm || remoteMovedSinceCopy || parentDisagrees;
+}
+
+/// Why a write never started.
+///
+/// Each one is a sentence the author can act on, which is why they are kept apart;
+/// a single "cannot write" would leave a reader staring at a table they cannot
+/// tell apart from a broken token.
+enum NotionWriteBackRefusal {
+  /// The app has no Notion page id for this article, in any of the three ways it
+  /// looks one up. The page came from somewhere the app cannot point at.
+  pageUnknown,
+
+  /// No table is configured as the current reading source, so there is nothing to
+  /// write into and no column names to use.
+  tableUnknown,
+
+  /// The page the app was about to write is not in the table the map reads - it was
+  /// moved, or it was reached from another workspace.
+  pageInAnotherTable,
+
+  /// The page's parent could not be read as a table this app understands: no parent,
+  /// a parent of a type it does not handle, or one whose id field was empty.
+  ///
+  /// Its own value rather than [pageInAnotherTable], because the reader's next step
+  /// differs - one answer means "this page lives elsewhere now", the other means "the
+  /// workspace would not say where this page lives", which is a thing to go and re-read
+  /// rather than to re-point the map at.
+  parentUnknown,
+
+  /// Nothing this article holds can go into this table: every slot is blocked.
+  nothingToWrite,
+
+  /// The row on the device is no longer the copy this agreement was made about.
+  copyMoved,
+
+  /// The ledger refused for a reason this enum has no words for yet. The failure
+  /// rides along, so the screen can still say what the sender said.
+  ledgerRefused,
+
+  // The four answers an entry point finds before it can even build an agreement, and
+  // the two it finds in its own settings. They live here rather than in a second
+  // enum because "nothing was sent, because" is one question - and a screen that
+  // switched on two vocabularies for it would be two lists of sentences to keep in
+  // step, which is the thing ADR 0016 was written against.
+  //
+  // Kept apart from [tableUnknown] because they are different reader actions:
+  // [notConfigured] means the workspace was never pointed at a table (the source page
+  // is the cure), [tableUnknown] means a table is set and this write has no business
+  // in it.
+  notConfigured,
+
+  /// The app is not reading a Notion workspace right now, so there is no client, no
+  /// credential and no sender to ask.
+  sourceNotActive,
+
+  /// This device row has no copy record: the app wrote it, so no page it belongs to
+  /// is known (ADR 0014).
+  localNotCopy,
+
+  /// The article came from a source that is not a Notion workspace - a no-wave slug,
+  /// or a copy of something else. Its id is not a page id, whatever shape it has.
+  originNotNotion,
+
+  /// This copy came from a different workspace than the one the app is reading, so the
+  /// column names in hand are the wrong table's (ADR 0013).
+  otherWorkspace,
+
+  /// The table or the page could not be read before writing. Nothing was sent; the
+  /// reason is Notion's own, carried in the failure.
+  remoteUnreadable,
+}
+
+/// One moment of a write the author is watching.
+sealed class NotionWriteBackResult {
+  const NotionWriteBackResult();
+}
+
+/// A request landed.
+///
+/// The screen counts these against the number it showed. A progress line that moved
+/// without the workspace being told anything would be the app inventing time it did
+/// not spend.
+final class NotionWriteBackProgress extends NotionWriteBackResult {
+  const NotionWriteBackProgress(this.receipt);
+  final NotionWriteReceipt receipt;
+}
+
+/// Everything the agreement asked for is in the table.
+final class NotionWriteBackDone extends NotionWriteBackResult {
+  const NotionWriteBackDone(this.receipt);
+  final NotionWriteReceipt receipt;
+}
+
+/// A request was refused; what already landed stays landed.
+///
+/// Notion's append has no idempotency key and no transaction, so half a write is a
+/// real state of the author's page (ADR 0015). The receipt says how far it got.
+final class NotionWriteBackStopped extends NotionWriteBackResult {
+  const NotionWriteBackStopped({
+    required this.receipt,
+    required this.cause,
+    required this.failure,
+  });
+
+  final NotionWriteReceipt receipt;
+
+  /// Which kind of stop this is, in the reader's vocabulary. Carried rather than
+  /// read off [receipt] because a refusal that arrived locally has no cause of
+  /// Notion's, and the two need different sentences.
+  final NotionWriteCause cause;
+  final Failure failure;
+}
+
+/// The write never started, and the reason is one of the app's own.
+///
+/// A writer that answered "done" to any of these would be reporting a change it
+/// never made. Nothing was sent: the workspace is as it was.
+final class NotionWriteBackRefused extends NotionWriteBackResult {
+  const NotionWriteBackRefused(this.refusal, {this.failure});
+
+  final NotionWriteBackRefusal refusal;
+
+  /// The failure to show, when the refusal has one worth localizing.
+  final Failure? failure;
+}
