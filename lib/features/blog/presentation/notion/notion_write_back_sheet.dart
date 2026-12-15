@@ -307,7 +307,8 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
       l10n,
       checkedRemote: ask.remoteEditedAt != null,
       remoteMoved: ask.remoteMovedSinceCopy,
-      bodyUntouched: !ask.hasBlockChanges,
+      bodyOmission: ask.bodyOmission,
+      existingBodyBlocks: ask.existingBodyBlocks,
       dateSkipped: ask.dateColumnSkipped,
     );
     if (lines.isEmpty) return const [];

@@ -51,6 +51,8 @@ import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/notion/notion_client.dart';
 import 'package:belog/core/notion/notion_source_settings.dart';
 import 'package:belog/core/utils/show_snackbar.dart';
+import 'package:belog/features/blog/domain/authoring/article_markdown.dart';
+import 'package:belog/features/blog/domain/entities/article_document.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/notion/notion_article_mapper.dart';
 import 'package:belog/features/blog/domain/notion/notion_property_mapping.dart';
@@ -58,6 +60,7 @@ import 'package:belog/features/blog/domain/notion/notion_write_account.dart';
 import 'package:belog/features/blog/domain/notion/notion_write_back.dart';
 import 'package:belog/features/blog/domain/notion/notion_write_plan.dart';
 import 'package:belog/features/blog/domain/repositories/notion_article_writer.dart';
+import 'package:belog/features/blog/domain/repositories/notion_block_mapper.dart';
 import 'package:belog/features/blog/presentation/notion/notion_write_back_sheet.dart';
 import 'package:belog/features/blog/presentation/notion/write_back_words.dart';
 import 'package:belog/features/local_library/domain/article_provenance_store.dart';
@@ -96,10 +99,12 @@ class NotionWriteBackFlow {
     required ArticleProvenanceStore provenance,
     required this.writer,
     required NotionClient client,
+    required NotionBlockMapper blockMapper,
     Future<NotionPropertySchema> Function(String dataSourceId)? schema,
   }) : _settings = settings,
        _provenance = provenance,
        _client = client,
+       _blockMapper = blockMapper,
        _schema = schema;
 
   final NotionSourceSettings _settings;
@@ -111,6 +116,15 @@ class NotionWriteBackFlow {
   final NotionArticleWriter writer;
 
   final NotionClient _client;
+
+  /// The body mapping, reached through its port.
+  ///
+  /// This is what lets an agreement count body chunks at all: the request list shown
+  /// on screen and the payload the sender builds have to come from one mapping, and
+  /// that mapping lives below the layer line (`notionBlockChildren` reads Notion's
+  /// block vocabulary). Calling the port is the only way a presentation file may learn
+  /// how many requests a paragraph list costs.
+  final NotionBlockMapper _blockMapper;
 
   /// Overridable so a test can hand this flow a table without a token. Null reads the
   /// live schema through the same client the write will use.
@@ -149,6 +163,9 @@ class NotionWriteBackFlow {
       ),
       pageId: blog.id,
       tableId: tableId,
+      // A page read out of the workspace: the app holds Markdown it re-blocked for
+      // reading, so writing it back would replace paragraphs nobody edited.
+      bodyOmission: NotionWriteBodyOmission.notAsked,
     );
   }
 
@@ -178,6 +195,19 @@ class NotionWriteBackFlow {
         NotionWriteBackRefusal.otherWorkspace,
       );
     }
+    // The body: what the author has in the editor right now, as blocks. Whether it
+    // may go is a second question, answered below by what the page already holds.
+    final blocks = parseArticleMarkdown(article.body);
+    final existing = blocks.isEmpty
+        ? null
+        : await _existingBodyBlocks(record.origin.id);
+    final bodyOmission = blocks.isEmpty
+        ? NotionWriteBodyOmission.notAsked
+        : existing == null
+        ? NotionWriteBodyOmission.unknown
+        : existing > 0
+        ? NotionWriteBodyOmission.pageHasBody
+        : null;
     return _assemble(
       // The author's own fields. `summary` is offered here and not for a page read
       // from the workspace, because `LocalArticle.summary` is words the author typed
@@ -198,6 +228,9 @@ class NotionWriteBackFlow {
       tableId: tableId,
       record: record,
       localRevision: article.revision,
+      blocks: bodyOmission == null ? blocks : const [],
+      bodyOmission: bodyOmission,
+      existingBodyBlocks: existing,
     );
   }
 
@@ -212,6 +245,9 @@ class NotionWriteBackFlow {
     required String tableId,
     ArticleProvenance? record,
     int? localRevision,
+    List<ArticleBlock> blocks = const [],
+    NotionWriteBodyOmission? bodyOmission,
+    int? existingBodyBlocks,
   }) async {
     final Map<String, dynamic> page;
     final NotionPropertySchema schema;
@@ -260,9 +296,18 @@ class NotionWriteBackFlow {
     final dateName = properties.nameFor('date');
     final dateColumnSkipped =
         dateName != null && schema.types[dateName] == 'date';
+    // One mapping, used for the price the author is shown. The sender maps the same
+    // blocks again when it builds the payload; `notionBlockChildren` is pure, so the
+    // two answers are the same list - and the alternative (carrying Notion's JSON
+    // through the domain) is the thing ADR 0016 refuses.
+    final mapped = blocks.isEmpty
+        ? null
+        : _blockMapper.map(blocks: blocks, webBaseUrl: null);
     final account = NotionWriteAccount.from(
       content: content,
       plan: plan,
+      blocks: blocks,
+      body: mapped,
       intent: NotionWriteIntent.update,
     );
     final ask = NotionWriteAsk(
@@ -274,6 +319,9 @@ class NotionWriteBackFlow {
       localArticleId: record?.localArticleId,
       localRevision: localRevision,
       originRecord: record,
+      blocks: blocks,
+      bodyOmission: bodyOmission,
+      existingBodyBlocks: existingBodyBlocks,
       remoteEditedAt: _lastEditedOf(page),
       remoteParentId: remoteParentId,
       dateColumnSkipped: dateColumnSkipped,
@@ -284,6 +332,26 @@ class NotionWriteBackFlow {
       );
     }
     return NotionWriteBackReady(ask);
+  }
+
+  /// How many body blocks the page already holds, or null when that could not be read.
+  ///
+  /// One page of children answers the only question asked here - *any* - so a page with
+  /// a cursor still outstanding counts as one block rather than as zero: `hasMore`
+  /// beside an empty first page is Notion saying there is more than it showed, and the
+  /// conservative answer is the one that cannot put the author's article in twice.
+  ///
+  /// The read is worth a request: `PATCH /v1/blocks/{id}/children` **appends**. This app
+  /// has no delete verb, so a body written onto a page that already has paragraphs is a
+  /// page holding the article twice, and the only way out left to a reader is to open
+  /// Notion and delete one copy by hand - block by block.
+  Future<int?> _existingBodyBlocks(String pageId) async {
+    try {
+      final page = await _client.readBlockChildren(blockId: pageId);
+      return page.blocks.isEmpty ? (page.hasMore ? 1 : 0) : page.blocks.length;
+    } on Object {
+      return null;
+    }
   }
 
   /// The table this device points at, or null when it points at none.
@@ -356,6 +424,31 @@ Future<NotionWriteBackStart?> openNotionWriteBack(
   return _open(context, started, prepared, started.writer);
 }
 
+/// Opens the confirmation screen for a copy the author was editing on this device.
+///
+/// The local editor's entry point, and the reason [NotionWriteBackFlow.prepareCopy]
+/// exists: the row on screen is a device row, so the page it belongs to is only ever
+/// known from its provenance record, and the text to send is the text that is
+/// **saved** - the caller flushes first, because an agreement built from unsaved
+/// editor contents is a quote for words the device does not hold yet.
+Future<NotionWriteBackStart?> openNotionWriteBackForCopy(
+  BuildContext context,
+  LocalArticle article, {
+  NotionWriteBackFlow? flow,
+}) async {
+  final started = flow ?? _flowFromContainer();
+  if (started == null) {
+    showSnackBar(context, context.l10n.notionWriteBackUnavailable);
+    return const NotionWriteBackBlocked(NotionWriteBackRefusal.sourceNotActive);
+  }
+  return _open(
+    context,
+    started,
+    await started.prepareCopy(article),
+    started.writer,
+  );
+}
+
 /// The sheet for an agreement this app already built.
 ///
 /// Split from [openNotionWriteBack] because a copy's entry point lives on a different
@@ -418,6 +511,7 @@ Future<NotionWriteBackStart?> _open(
 NotionWriteBackFlow? _flowFromContainer() {
   final locator = GetIt.instance;
   if (!locator.isRegistered<NotionArticleWriter>() ||
+      !locator.isRegistered<NotionBlockMapper>() ||
       !locator.isRegistered<NotionClient>() ||
       !locator.isRegistered<NotionSourceSettings>() ||
       !locator.isRegistered<ArticleProvenanceStore>()) {
@@ -430,5 +524,6 @@ NotionWriteBackFlow? _flowFromContainer() {
     provenance: locator<ArticleProvenanceStore>(),
     writer: locator<NotionArticleWriter>(),
     client: locator<NotionClient>(),
+    blockMapper: locator<NotionBlockMapper>(),
   );
 }

@@ -40,6 +40,7 @@ List<RouteBase> localLibraryRoutes({
   required LocalArticleExporter Function() exporter,
   required LocalArticleImporter Function() importer,
   required ContentSourceStatus Function() sourceStatus,
+  LocalArticleWriteBack? Function()? writeBack,
   GlobalKey<NavigatorState>? parentNavigatorKey,
 }) => [
   GoRoute(
@@ -55,8 +56,14 @@ List<RouteBase> localLibraryRoutes({
   GoRoute(
     path: RoutePaths.localNew,
     parentNavigatorKey: parentNavigatorKey,
-    builder: (context, state) =>
-        LocalEditorPage(repository: repository(), sourceStatus: sourceStatus()),
+    builder: (context, state) => LocalEditorPage(
+      repository: repository(),
+      sourceStatus: sourceStatus(),
+      // A thunk, resolved per build: whether a workspace can receive a write-back
+      // changes inside a session, and a button that outlives the scope it points at
+      // is the "button that always fails" ADR 0003 says not to ship.
+      writeBack: writeBack,
+    ),
   ),
   GoRoute(
     path: RoutePaths.localArticlePattern,
@@ -65,6 +72,7 @@ List<RouteBase> localLibraryRoutes({
       repository: repository(),
       articleId: state.pathParameters[RouteSegments.idParam],
       sourceStatus: sourceStatus(),
+      writeBack: writeBack,
     ),
   ),
 ];

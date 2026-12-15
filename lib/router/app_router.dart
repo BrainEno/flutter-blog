@@ -21,6 +21,7 @@ import 'package:belog/features/auth/presentation/pages/password_reset_page.dart'
 import 'package:belog/features/auth/presentation/pages/signup_page.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/entities/publish_queue_entry.dart';
+import 'package:belog/features/blog/domain/repositories/notion_article_writer.dart';
 import 'package:belog/features/blog/domain/usecases/comment.dart';
 import 'package:belog/features/blog/domain/usecases/get_blog_by_id.dart';
 import 'package:belog/features/blog/presentation/bloc/blog/blog_bloc.dart';
@@ -36,6 +37,7 @@ import 'package:belog/features/blog/presentation/bloc/offline_library/offline_li
 import 'package:belog/features/blog/presentation/bloc/recycle_bin/recycle_bin_bloc.dart';
 import 'package:belog/features/blog/presentation/bloc/tag_articles/tag_articles_bloc.dart';
 import 'package:belog/features/blog/presentation/category_navigation.dart';
+import 'package:belog/features/blog/presentation/notion/notion_write_back_flow.dart';
 import 'package:belog/features/blog/presentation/pages/blog_editor_page.dart';
 import 'package:belog/features/blog/presentation/pages/blog_page.dart';
 import 'package:belog/features/blog/presentation/pages/blog_viewer_page.dart';
@@ -214,6 +216,17 @@ AppRouterHandle createAppRouter({
         sourceStatus: () => serviceLocator.isRegistered<ContentSourceRegistry>()
             ? ContentSourceStatus.of(serviceLocator<ContentSourceRegistry>())
             : ContentSourceStatus.deviceOnly,
+        // Writing a copy back, for the build that is reading a workspace right now.
+        // Null when the Notion scope is not open: the sender, the credential and the
+        // column map all live in that scope, so an offer without it would be a button
+        // that can only say "no workspace connected" - and the row would still have no
+        // page to go back to until its provenance record says so (checked again inside
+        // the flow, which is where that answer belongs).
+        writeBack: () => serviceLocator.isRegistered<NotionArticleWriter>()
+            ? (context, article) async {
+                await openNotionWriteBackForCopy(context, article);
+              }
+            : null,
         parentNavigatorKey: rootNavigatorKey,
       ),
       // The runtime backend switch (ADR 0012). Public like the About page:

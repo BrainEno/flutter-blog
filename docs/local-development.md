@@ -149,7 +149,7 @@ flutter pub get
 ```
 
 `drift`（当前精确锁定，见 `docs/sqlite-storage.md`）和 `sqlite3` 的约束都有原因：后者
-的下限是 `^3.9.2`，与 CI 锁定的那一版相同（#397 起）。之前它压到 `^3.5.2` 去迁就更旧的
+的下限是 `^3.9.3`（#478 起；#397 定的那一版是 `^3.9.2`），与 CI 锁定的那一版相同。之前它压到 `^3.5.2` 去迁就更旧的
 本地 SDK，理由与影响面见 `pubspec.yaml` 注释与 [本地启动排障](troubleshooting.md)——
 要支持更旧的 SDK 请升 SDK，别把下限降回去。`flutter_lints` 没有这类限制：2026-11 已升到 6
 （`lints` 6.1），新规则 `use_null_aware_elements`（`if (x != null) x` 写成 `?x`）与

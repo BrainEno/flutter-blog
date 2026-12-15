@@ -5,9 +5,11 @@ import 'package:belog/core/content_source/content_source_status.dart';
 import 'package:belog/core/design/components/no_wave_confirm_dialog.dart';
 import 'package:belog/core/design/components/no_wave_loading_label.dart';
 import 'package:belog/core/design/components/no_wave_notice.dart';
+import 'package:belog/core/l10n/failure_l10n.dart';
 import 'package:belog/core/design/design_tokens.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/utils/show_snackbar.dart';
+import 'package:belog/features/local_library/domain/local_article.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
 import 'package:belog/features/local_library/presentation/local_editor_cubit.dart';
 import 'package:belog/features/local_library/presentation/local_library_source_line.dart';
@@ -15,6 +17,15 @@ import 'package:belog/router/route_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+
+/// Sends one saved device row back to the source it was copied from.
+///
+/// Declared here rather than imported from the write-back's own feature: this library
+/// needs to *offer* the action and must not learn how a Notion agreement is built. The
+/// router supplies the implementation, which is the only place both features are
+/// already visible to each other.
+typedef LocalArticleWriteBack =
+    Future<void> Function(BuildContext context, LocalArticle article);
 
 /// Writes one Local article. Autosaves after a short pause and flushes when
 /// the author leaves or the app is backgrounded.
@@ -28,7 +39,19 @@ class LocalEditorPage extends StatelessWidget {
     required this.repository,
     this.articleId,
     this.sourceStatus = ContentSourceStatus.deviceOnly,
+    this.writeBack,
   });
+
+  /// Sends the saved row back to the Notion page it was copied from, or null when
+  /// nothing can receive it.
+  ///
+  /// A thunk returning a nullable action, resolved while the page builds: whether a
+  /// workspace is connected changes during a session (the reader points the app at one,
+  /// then switches away), and a flag captured when the router was created would keep
+  /// offering a button that can only fail - which ADR 0003 refuses. The action itself
+  /// lives in the blog feature, so this page stays free of another feature's
+  /// presentation layer and the router does the wiring.
+  final LocalArticleWriteBack? Function()? writeBack;
 
   final LocalArticleRepository repository;
   final String? articleId;
@@ -48,19 +71,26 @@ class LocalEditorPage extends StatelessWidget {
         articleId: articleId,
         debounce: AppDurations.localAutosaveDebounce,
       )..load(),
-      child: _LocalEditorView(sourceStatus: sourceStatus),
+      child: _LocalEditorView(
+        sourceStatus: sourceStatus,
+        writeBack: writeBack?.call(),
+      ),
     );
   }
 }
 
 class _LocalEditorView extends StatefulWidget {
-  const _LocalEditorView({required this.sourceStatus});
+  const _LocalEditorView({required this.sourceStatus, this.writeBack});
 
   /// Handed down by the page: which sources this build wired. Kept as a field
   /// on the view (not read from the container) because the editor's rule is
   /// that nothing inside it looks anything up - the same rule the list view
   /// follows for its exporter.
   final ContentSourceStatus sourceStatus;
+
+  /// Handed down by the page for the same reason the repository is: the view does not
+  /// look anything up.
+  final LocalArticleWriteBack? writeBack;
 
   @override
   State<_LocalEditorView> createState() => _LocalEditorViewState();
@@ -176,6 +206,60 @@ class _LocalEditorViewState extends State<_LocalEditorView>
     }
   }
 
+  bool _writeBackBusy = false;
+
+  /// Flushes, reads the row back off disk, and hands *that* to the write-back.
+  ///
+  /// In that order, and not with the editor's in-memory text: the confirmation screen
+  /// quotes a price computed from the article as it exists on this device, and an
+  /// agreement built from unsaved keystrokes would be a quote for words the device
+  /// does not hold - after which a crash loses them and the workspace was told they
+  /// were written.
+  Future<void> _writeBack() async {
+    if (_writeBackBusy) return;
+    // Painted as disabled, not merely refused: a button that stays bright while the row
+    // is being flushed invites a second press, and the second press is the one that
+    // would arrive at a screen already showing an agreement.
+    setState(() => _writeBackBusy = true);
+    final l10n = context.l10n;
+    try {
+      final cubit = context.read<LocalEditorCubit>();
+      final saved = await cubit.flush();
+      if (!mounted) return;
+      if (!saved) {
+        showSnackBar(context, l10n.localEditorWriteBackUnsaved);
+        return;
+      }
+      final articleId = cubit.state.articleId;
+      if (articleId == null) {
+        showSnackBar(context, l10n.localEditorWriteBackNoRow);
+        return;
+      }
+      // The row as the device stored it a moment ago - not the cubit's in-memory text.
+      // `get` answers `LocalArticle?` because the row can have been deleted between the
+      // flush and this read, and both halves of that (a failure, a missing row) have to
+      // stop here rather than reach the write-back with a null.
+      final loaded = await widget.repository.get(articleId);
+      if (!mounted) return;
+      final article = loaded.fold<LocalArticle?>((failure) {
+        showSnackBar(context, localizedFailure(l10n, failure));
+        return null;
+      }, (row) => row);
+      if (article == null) {
+        if (!mounted) return;
+        showSnackBar(context, l10n.localEditorErrorNotFound);
+        return;
+      }
+      await widget.writeBack?.call(context, article);
+    } finally {
+      if (mounted) {
+        setState(() => _writeBackBusy = false);
+      } else {
+        _writeBackBusy = false;
+      }
+    }
+  }
+
   Future<void> _delete() async {
     final l10n = context.l10n;
     final confirmed = await showNoWaveConfirmDialog(
@@ -220,6 +304,21 @@ class _LocalEditorViewState extends State<_LocalEditorView>
                 onPressed: _leave,
               ),
               actions: [
+                if (!state.loading &&
+                    !state.missing &&
+                    state.articleId != null) ...[
+                  // Writing this copy back, offered only when a workspace can receive
+                  // it. It sits beside save-and-delete because it is the third thing a
+                  // row can do: stay here, go away, or go back where it came from.
+                  IconButton(
+                    key: const ValueKey('local-editor-write-back'),
+                    tooltip: l10n.localEditorWriteBackTooltip,
+                    icon: const Icon(Icons.cloud_upload_outlined),
+                    onPressed: _writeBackBusy || widget.writeBack == null
+                        ? null
+                        : _writeBack,
+                  ),
+                ],
                 if (!state.loading && !state.missing)
                   IconButton(
                     tooltip: l10n.actionDelete,

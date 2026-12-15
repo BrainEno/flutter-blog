@@ -163,6 +163,12 @@ class NotionArticleWriterImpl implements NotionArticleWriter {
   static NotionWriteBackRefusal? _refusalOf(NotionWriteAsk ask) {
     if (ask.pageId.trim().isEmpty) return NotionWriteBackRefusal.pageUnknown;
     if (ask.tableId.trim().isEmpty) return NotionWriteBackRefusal.tableUnknown;
+    // Before any read-back of the row: an ask whose own two halves disagree cannot be
+    // repaired by asking the workspace anything, and the first request would be the body
+    // the screen said stays.
+    if (ask.bodyContradiction) {
+      return NotionWriteBackRefusal.bodyContradiction;
+    }
     // An unconfirmed parent is checked *before* a contradicted one, because the two
     // answers are different: "the workspace would not say which table this page lives
     // in" and "it says another table" send the reader to different places. Both refuse

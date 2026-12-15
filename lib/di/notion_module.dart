@@ -1,9 +1,11 @@
 import 'package:belog/core/notion/notion_client.dart';
 import 'package:belog/features/blog/data/repositories/notion_blog_repository.dart';
 import 'package:belog/features/blog/data/notion/notion_article_writer_impl.dart';
+import 'package:belog/features/blog/data/notion/notion_block_mapper_impl.dart';
 import 'package:belog/features/blog/data/notion/notion_write_repository_impl.dart';
 import 'package:belog/features/blog/domain/notion/notion_article_mapper.dart';
 import 'package:belog/features/blog/domain/repositories/notion_article_writer.dart';
+import 'package:belog/features/blog/domain/repositories/notion_block_mapper.dart';
 import 'package:belog/features/blog/domain/repositories/notion_write_repository.dart';
 import 'package:belog/features/blog/domain/repositories/blog_repository.dart';
 import 'package:belog/features/blog/domain/usecases/get_all_blogs.dart';
@@ -82,11 +84,19 @@ void registerNotionModule(GetIt locator, NotionScopeContext context) {
     // client is made before the scope is opened and released when the scope
     // is dropped, so its connections never outlive the source the app is
     // reading - and a second registration of it would be a second owner.
-    // Writing one row of this table back. Same client, same credential, and
-    // deliberately no route that reaches it yet: the confirmation screen exists,
-    // the source page does not open it.
+    // Writing one row of this table back. Same client, same credential. Reached from
+    // two places now: the reader's bar (a page read out of the workspace) and the local
+    // editor (a copy made from one), each behind its own entry point in
+    // `notion_write_back_flow.dart` rather than a route straight to this factory.
     ..registerFactory<NotionWriteRepository>(
       () => NotionWriteRepositoryImpl(client: context.client),
+    )
+    // The body mapping, behind a domain port: the write-back's confirmation screen has
+    // to count body chunks from the same mapping the sender uses, and that mapping is
+    // Notion's block vocabulary, so it belongs below the line. A singleton because it
+    // holds nothing - the mapping reads its arguments and no workspace state.
+    ..registerLazySingleton<NotionBlockMapper>(
+      () => const NotionBlockMapperImpl(),
     )
     // The write-back a person watches: the ledger above, wrapped in the agreement the
     // confirmation screen was built from. Registered in the scope because it borrows the

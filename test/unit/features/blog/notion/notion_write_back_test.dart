@@ -14,6 +14,7 @@ import 'package:belog/features/blog/domain/notion/notion_write_account.dart';
 import 'package:belog/features/blog/domain/notion/notion_write_back.dart';
 import 'package:belog/features/blog/domain/notion/notion_write_plan.dart';
 import 'package:belog/features/blog/domain/notion/notion_write_receipt.dart';
+import 'package:belog/features/blog/data/notion/notion_block_mapper_impl.dart';
 import 'package:belog/features/blog/domain/repositories/notion_write_repository.dart';
 import 'package:belog/features/blog/presentation/notion/notion_write_back_flow.dart';
 import 'package:belog/features/local_library/domain/article_provenance_store.dart';
@@ -60,6 +61,8 @@ void main() {
     bool confirmed = false,
     bool dateSkipped = false,
     List<ArticleBlock> blocks = const [],
+    NotionWriteBodyOmission? bodyOmission,
+    int? existingBodyBlocks,
   }) {
     final value = content();
     final plan = planNotionArticleWrite(
@@ -93,6 +96,8 @@ void main() {
       remoteEditedAt: remoteEditedAt,
       remoteParentId: remoteParentId,
       dateColumnSkipped: dateSkipped,
+      bodyOmission: bodyOmission,
+      existingBodyBlocks: existingBodyBlocks,
       readerConfirmed: confirmed,
     );
   }
@@ -122,10 +127,10 @@ void main() {
     localRevision: 4,
   );
 
-  LocalArticle copyOf({int revision = 4}) => LocalArticle(
+  LocalArticle copyOf({int revision = 4, String body = '正文'}) => LocalArticle(
     id: 'local:aaaa',
     title: '下一轮',
-    body: '正文',
+    body: body,
     summary: '作者写的摘要',
     tags: const ['散文'],
     createdAt: DateTime.utc(2026, 3, 1),
@@ -265,6 +270,86 @@ void main() {
         expect(confirmed.requests.length, agreement.requests.length);
       },
     );
+    test('正文的三种不写，是三种不同的约定', () {
+      // The screen reads these booleans off the ask. If `unknown` and `pageHasBody`
+      // collapsed into one answer, the author would be told to go delete blocks that may
+      // not exist - or not told to go delete ones that do. Pinned as one table rather
+      // than four tests, so a future change shows up as the row it broke.
+      const cases = <String, NotionWriteBodyOmission?>{
+        'written': null,
+        'workspace page': NotionWriteBodyOmission.notAsked,
+        'unreadable': NotionWriteBodyOmission.unknown,
+        'page has a body': NotionWriteBodyOmission.pageHasBody,
+      };
+      for (final entry in cases.entries) {
+        final omission = entry.value;
+        // Built the way the entry point builds it: an ask that leaves the body behind
+        // carries no body blocks. The contradiction case is its own test below.
+        final ask = askOf(
+          blocks: omission == null ? bodyOf(2) : const [],
+          bodyOmission: omission,
+          existingBodyBlocks: omission == NotionWriteBodyOmission.pageHasBody
+              ? 3
+              : omission == NotionWriteBodyOmission.unknown
+              ? null
+              : 0,
+        );
+        expect(ask.writesBody, omission == null, reason: entry.key);
+        expect(
+          ask.bodyLeftOnServer,
+          omission == NotionWriteBodyOmission.unknown ||
+              omission == NotionWriteBodyOmission.pageHasBody,
+          reason: entry.key,
+        );
+        // The two omissions that follow an author's own edit force a confirmation of
+        // their own; `notAsked` is the workspace page, where no edit of anybody's is
+        // being dropped, and `written` confirms on the account's own reasons only.
+        expect(
+          ask.asksToConfirm,
+          omission == NotionWriteBodyOmission.unknown ||
+              omission == NotionWriteBodyOmission.pageHasBody ||
+              ask.account.asksToConfirm,
+          reason: entry.key,
+        );
+        expect(ask.canWrite, isTrue, reason: entry.key);
+        // A copy whose body stays behind is still writable: the columns are the reason
+        // the author came here, and refusing the whole write over a limitation of the
+        // prose would punish a tag edit for something the body cannot do.
+        expect(ask.hasBlockChanges, omission == null, reason: entry.key);
+      }
+    });
+
+    test('一份自己跟自己矛盾的约定不许发出去', () async {
+      // "Your text stays on the page" beside a payload that appends three blocks is not
+      // two facts to choose between - it is one of them being false. The sender refuses
+      // rather than picking a side, and refuses before it reaches the ledger, so nothing
+      // lands in a workspace while the screen is describing another write.
+      final ask = askOf(
+        blocks: bodyOf(3),
+        bodyOmission: NotionWriteBodyOmission.pageHasBody,
+        existingBodyBlocks: 2,
+      );
+      expect(ask.bodyContradiction, isTrue);
+      expect(ask.canWrite, isFalse);
+      expect(ask.writesBody, isFalse);
+
+      final ledger = _RecordingLedger();
+      final results = await NotionArticleWriterImpl(
+        ledger: ledger,
+      ).write(ask).toList();
+      expect(ledger.calls, isEmpty);
+      final refused = results.single as NotionWriteBackRefused;
+      expect(refused.refusal, NotionWriteBackRefusal.bodyContradiction);
+    });
+
+    test('正文为空时不算矛盾，也不许说「正文也走」', () {
+      final ask = askOf();
+      expect(ask.bodyContradiction, isFalse);
+      expect(ask.writesBody, isFalse);
+      expect(ask.bodyLeftOnServer, isFalse);
+      expect(ask.bodyOmission, isNull);
+      expect(ask.existingBodyBlocks, isNull);
+    });
   });
 
   group('the sender', () {
@@ -551,6 +636,189 @@ void main() {
       },
     );
 
+    test('an empty page takes the body, and the list counts it', () async {
+      // Notion's append is the whole write, so a page with no body blocks is the one
+      // case where sending this app's paragraphs cannot duplicate anything. The request
+      // list has to show that work - a body chunk beside the columns - because the
+      // number on the screen is the number the author approved.
+      final start = await _flow(record: recordOf()).prepareCopy(copyOf());
+      final ask = (start as NotionWriteBackReady).ask;
+      expect(ask.bodyOmission, isNull);
+      expect(ask.writesBody, isTrue);
+      expect(ask.existingBodyBlocks, 0);
+      expect(
+        ask.requests.any(
+          (request) => request.purpose == NotionRequestPurpose.bodyChunk,
+        ),
+        isTrue,
+      );
+    });
+
+    test('a page that already has paragraphs keeps them, and says so', () async {
+      final start = await _flow(
+        record: recordOf(),
+        childrenJson:
+            '{"object":"list","has_more":false,"results":['
+            '{"id":"b1","type":"paragraph","paragraph":{}},'
+            '{"id":"b2","type":"paragraph","paragraph":{}}]}',
+      ).prepareCopy(copyOf());
+      final ask = (start as NotionWriteBackReady).ask;
+      expect(ask.bodyOmission, NotionWriteBodyOmission.pageHasBody);
+      expect(ask.writesBody, isFalse);
+      expect(ask.existingBodyBlocks, 2);
+      expect(ask.asksToConfirm, isTrue);
+      // The columns still have somewhere to go: refusing the whole write over the body
+      // would punish a tag edit for a limitation of the prose.
+      expect(ask.canWrite, isTrue);
+      expect(
+        ask.requests.any(
+          (request) => request.purpose == NotionRequestPurpose.bodyChunk,
+        ),
+        isFalse,
+      );
+    });
+
+    test(
+      'a page whose blocks could not be read keeps its body untouched',
+      () async {
+        // The conservative answer, and named as such: "I could not see whether this page
+        // has a body" is not the same sentence as "it has one", and appending onto an
+        // unseen body is how an article ends up in a page twice.
+        final start = await _flow(
+          record: recordOf(),
+          childrenStatus: 500,
+        ).prepareCopy(copyOf());
+        final ask = (start as NotionWriteBackReady).ask;
+        expect(ask.bodyOmission, NotionWriteBodyOmission.unknown);
+        expect(ask.writesBody, isFalse);
+        expect(ask.asksToConfirm, isTrue);
+        expect(ask.canWrite, isTrue);
+      },
+    );
+
+    test('a first page that is empty but has_more counts as a body', () async {
+      final start = await _flow(
+        record: recordOf(),
+        childrenJson: '{"object":"list","results":[],"has_more":true}',
+      ).prepareCopy(copyOf());
+      expect(
+        (start as NotionWriteBackReady).ask.bodyOmission,
+        NotionWriteBodyOmission.pageHasBody,
+      );
+    });
+
+    test('a workspace page never sends a body', () async {
+      final start = await _flow().prepare(articleOf());
+      final ask = (start as NotionWriteBackReady).ask;
+      expect(ask.bodyOmission, NotionWriteBodyOmission.notAsked);
+      expect(ask.writesBody, isFalse);
+      expect(ask.existingBodyBlocks, isNull);
+    });
+
+    test('the mapper port and the sender agree on one mapping', () {
+      // The port exists so the agreement can be *counted* in the presentation layer
+      // without importing the mapping. It must not be a second implementation of it:
+      // a preview computed from a different mapping than the payload is a price shown
+      // to a reader that the workspace then contradicts.
+      const mapper = NotionBlockMapperImpl();
+      final blocks = bodyOf(3);
+      final viaPort = mapper.map(blocks: blocks);
+      final direct = notionBlockChildren(blocks: blocks);
+      expect(viaPort.children, direct.children);
+      expect(viaPort.lossCounts, direct.lossCounts);
+      expect(viaPort.richTextUnits, direct.richTextUnits);
+    });
+
+    test('正文的形状照的是编辑器那套解析，不是重写一遍', () async {
+      // The body write is worth having only if what it sends is what the author sees.
+      // This app's dialect has headings, fenced code and lists; a write-back that
+      // flattened everything into paragraphs would send a summary of the article
+      // instead of the article, and the confirmation screen would happily quote the
+      // paragraph count back as the price.
+      final start = await _flow(record: recordOf()).prepareCopy(
+        copyOf(body: '## 小标题\n\n```dart\nvoid main() {}\n```\n\n- 第一项\n- 第二项'),
+      );
+      final ask = (start as NotionWriteBackReady).ask;
+      expect(ask.writesBody, isTrue);
+      expect(ask.blocks.length, 3);
+      final heading = ask.blocks[0] as ArticleTextBlock;
+      expect(heading.kind, ArticleTextKind.heading);
+      expect(heading.level, 2);
+      expect(ask.blocks[1], isA<ArticleCodeBlock>());
+      expect(ask.blocks[2], isA<ArticleListBlock>());
+      // The chunk the author approved is the chunk that goes: the request list counts
+      // these blocks, so a screen saying "3 blocks" cannot be answered with a payload
+      // of two paragraphs.
+      final bodyRequest = ask.requests.firstWhere(
+        (request) => request.purpose == NotionRequestPurpose.bodyChunk,
+      );
+      expect(bodyRequest.blockCount, 3);
+    });
+
+    test('一个会降级的正文形状在发送之前就说出来', () async {
+      // Notion has three heading levels; the dialect has more. The mapping is the
+      // sender's, so the *report* has to come from the same place - an account that
+      // lists only the columns would let a fourth-level heading arrive in the page as
+      // a third-level one with nobody told.
+      final start = await _flow(
+        record: recordOf(),
+      ).prepareCopy(copyOf(body: '#### 四级标题\n\n正文。'));
+      final ask = (start as NotionWriteBackReady).ask;
+      final degraded = ask.account.items.where(
+        (item) => item.state == NotionAccountItemState.degraded,
+      );
+      expect(
+        degraded.map((item) => item.why),
+        contains(NotionAccountWhy.headingLevelClamped),
+      );
+      expect(
+        degraded
+            .firstWhere(
+              (item) => item.why == NotionAccountWhy.headingLevelClamped,
+            )
+            .count,
+        1,
+      );
+    });
+
+    test('副本的正文块真的交到了发送端手上', () async {
+      // The count on the screen and the list handed to the sender are two different
+      // objects, and the bug this pins is the one that costs an author their text:
+      // an ask that carries the body for the account and hands an empty list to the
+      // ledger. Then every number the reader approved is true of a write that
+      // appends nothing.
+      final ledger = _RecordingLedger();
+      final flow = _flow(record: recordOf(), withLedger: ledger);
+      final start = await flow.prepareCopy(
+        copyOf(body: '第一段。\n\n第二段。\n\n第三段。'),
+      );
+      final ask = (start as NotionWriteBackReady).ask;
+      expect(ask.blocks.length, 3);
+      await for (final _ in NotionArticleWriterImpl(
+        ledger: ledger,
+      ).write(ask.confirmed())) {}
+      expect(ledger.calls.single.bodyBlocks, 3);
+      expect(ledger.calls.single.readerConfirmed, isTrue);
+    });
+
+    test('正文为空时清单里没有一个正文请求', () async {
+      // The omission is not only a UI sentence: an empty body must not add a chunk that
+      // appends nothing, because the request count on the screen is the number the
+      // author approved and a phantom request makes that number a lie.
+      final start = await _flow(
+        record: recordOf(),
+      ).prepareCopy(copyOf(body: ''));
+      final ask = (start as NotionWriteBackReady).ask;
+      expect(ask.writesBody, isFalse);
+      expect(ask.account.blocksSent, 0);
+      expect(
+        ask.requests.any(
+          (request) => request.purpose == NotionRequestPurpose.bodyChunk,
+        ),
+        isFalse,
+      );
+    });
+
     test('a table nobody chose is said rather than guessed', () async {
       final start = await _flow(dataSourceId: null).prepare(articleOf());
       expect(
@@ -584,16 +852,30 @@ NotionWriteBackFlow _flow({
   String? parentJson,
   bool withDateColumn = true,
   int pageStatus = 200,
+  _RecordingLedger? withLedger,
+  String? childrenJson,
+  int childrenStatus = 200,
 }) {
-  final ledger = _RecordingLedger();
+  final ledger = withLedger ?? _RecordingLedger();
   return NotionWriteBackFlow(
     settings: _FakeSettings(dataSourceId: dataSourceId),
     provenance: _FakeProvenance(record: record),
     writer: NotionArticleWriterImpl(ledger: ledger),
+    blockMapper: const NotionBlockMapperImpl(),
     client: NotionClient(
       baseUrl: Uri.parse('https://api.notion.com'),
       readToken: () async => 'token',
       httpClient: MockClient((request) async {
+        if (request.url.path.endsWith('/children')) {
+          if (childrenStatus != 200) {
+            return http.Response('{"error":"gone"}', childrenStatus);
+          }
+          return http.Response(
+            childrenJson ?? '{"object":"list","results":[],"has_more":false}',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
         if (request.url.path.startsWith('/v1/pages/')) {
           if (pageStatus != 200) {
             return http.Response('{"error":"gone"}', pageStatus);
@@ -631,9 +913,17 @@ NotionWriteBackFlow _flow({
 }
 
 class _Call {
-  _Call({required this.readerConfirmed, required this.alreadySent});
+  _Call({
+    required this.readerConfirmed,
+    required this.alreadySent,
+    this.bodyBlocks = 0,
+  });
   final bool readerConfirmed;
   final int alreadySent;
+
+  /// 交给发送端的正文块数。记这一个数字是为了钉住本片最容易悄悄退回去的地方：清单上写着
+  /// 三个正文块、真正的调用却拿到空列表——那时读者批准的是一份屏幕与线上不一致的约定。
+  final int bodyBlocks;
 }
 
 /// The tenth slice's sender, recording only what this slice has to prove: that a
@@ -660,7 +950,11 @@ class _RecordingLedger implements NotionWriteRepository {
     void Function(NotionWriteReceipt progress)? onProgress,
   }) async {
     calls.add(
-      _Call(readerConfirmed: readerConfirmed, alreadySent: alreadySent),
+      _Call(
+        readerConfirmed: readerConfirmed,
+        alreadySent: alreadySent,
+        bodyBlocks: blocks.length,
+      ),
     );
     for (final receipt in progress) {
       onProgress?.call(receipt);
