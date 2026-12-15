@@ -176,8 +176,7 @@ final class NotionWriteAsk {
       requests.isNotEmpty;
 
   /// Whether the page's parent is known and does not match the configured table.
-  bool get parentDisagrees =>
-      remoteParentId != null && remoteParentId!.trim() != tableId.trim();
+  bool get parentDisagrees => !parentUnknown && !parentConfirmed;
 
   /// Whether the workspace confirmed this page belongs to [tableId].
   ///
@@ -187,10 +186,17 @@ final class NotionWriteAsk {
   /// unknown table. Silence is not a match, and an ask that treated it as one would
   /// let a pre-flight read that answered nothing become permission to write.
   bool get parentConfirmed =>
-      remoteParentId != null && remoteParentId!.trim() == tableId.trim();
+      remoteParentId != null &&
+      remoteParentId!.trim().isNotEmpty &&
+      remoteParentId!.trim() == tableId.trim();
 
   /// Whether the parent could not be read as a table at all.
-  bool get parentUnknown => remoteParentId == null;
+  ///
+  /// A blank id is unknown, not a match: not one table is named by an empty string,
+  /// and a comparison that trimmed only one side would let a page whose parent answered
+  /// `"   "` through as if the workspace had confirmed it.
+  bool get parentUnknown =>
+      remoteParentId == null || remoteParentId!.trim().isEmpty;
 
   /// Whether the row moved on the device since the agreement was read.
   ///
