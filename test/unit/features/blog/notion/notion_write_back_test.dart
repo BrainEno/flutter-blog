@@ -740,19 +740,48 @@ void main() {
       );
       final ask = (start as NotionWriteBackReady).ask;
       expect(ask.writesBody, isTrue);
-      expect(ask.blocks.length, 3);
-      final heading = ask.blocks[0] as ArticleTextBlock;
-      expect(heading.kind, ArticleTextKind.heading);
-      expect(heading.level, 2);
-      expect(ask.blocks[1], isA<ArticleCodeBlock>());
-      expect(ask.blocks[2], isA<ArticleListBlock>());
-      // The chunk the author approved is the chunk that goes: the request list counts
-      // these blocks, so a screen saying "3 blocks" cannot be answered with a payload
-      // of two paragraphs.
+      // Asserted by shape rather than by position: whether two bullets are one list
+      // block or two is the parser's business, and a test that reads `blocks[2]` breaks
+      // on a reformat that changed nothing about what the write-back does. What must not
+      // change is that a fenced block still arrives as code, the bullets as a list, and
+      // the heading with its level - a body flattened into paragraphs would send a
+      // summary of the article instead of the article.
+      final headings = ask.blocks.whereType<ArticleTextBlock>().where(
+        (block) => block.kind == ArticleTextKind.heading,
+      );
+      expect(headings.length, 1);
+      expect(headings.single.level, 2);
+      expect(
+        ask.blocks.whereType<ArticleCodeBlock>().single.code,
+        'void main() {}',
+      );
+      expect(
+        ask.blocks.whereType<ArticleListBlock>().fold<int>(
+          0,
+          (total, block) => total + block.items.length,
+        ),
+        2,
+      );
+      expect(
+        ask.blocks.whereType<ArticleTextBlock>().where(
+          (block) => block.kind == ArticleTextKind.paragraph,
+        ),
+        isEmpty,
+      );
+      // The number the author approved is counted in **Notion's** children, not in the
+      // editor's blocks: one list of two items becomes two `bulleted_list_item` blocks,
+      // so the two numbers differ whenever a body holds a list. Pinned against the mapper itself
+      // rather than a literal, because the claim worth keeping is "the screen's number
+      // and the payload's number come from one mapping" - and a price quoted in the
+      // wrong unit is still a wrong price, whichever way the two get confused.
       final bodyRequest = ask.requests.firstWhere(
         (request) => request.purpose == NotionRequestPurpose.bodyChunk,
       );
-      expect(bodyRequest.blockCount, 3);
+      expect(
+        ask.account.blocksSent,
+        notionBlockChildren(blocks: ask.blocks).children.length,
+      );
+      expect(bodyRequest.blockCount, ask.account.blocksSent);
     });
 
     test('一个会降级的正文形状在发送之前就说出来', () async {

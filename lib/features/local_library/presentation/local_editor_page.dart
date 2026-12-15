@@ -317,17 +317,21 @@ class _LocalEditorViewState extends State<_LocalEditorView>
               actions: [
                 if (!state.loading &&
                     !state.missing &&
-                    state.articleId != null) ...[
+                    state.articleId != null &&
+                    widget.writeBack != null) ...[
                   // Writing this copy back, offered only when a workspace can receive
                   // it. It sits beside save-and-delete because it is the third thing a
                   // row can do: stay here, go away, or go back where it came from.
+                  //
+                  // Absent rather than greyed out. A dead button says "this exists and
+                  // you may not have it", which ADR 0003 rejects as worse than silence:
+                  // the local-only build has no Notion scope at all, and a permanently
+                  // disabled control there is a standing invitation to file a bug.
                   IconButton(
                     key: const ValueKey('local-editor-write-back'),
                     tooltip: l10n.localEditorWriteBackTooltip,
                     icon: const Icon(Icons.cloud_upload_outlined),
-                    onPressed: _writeBackBusy || widget.writeBack == null
-                        ? null
-                        : _writeBack,
+                    onPressed: _writeBackBusy ? null : _writeBack,
                   ),
                 ],
                 if (!state.loading && !state.missing)
