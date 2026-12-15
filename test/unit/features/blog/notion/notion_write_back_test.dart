@@ -431,7 +431,7 @@ void main() {
             blocksAppended: 0,
             cause: NotionWriteCause.quotaSpent,
           ),
-          failure: const Failure('工作区的配额用完了。', kind: FailureKind.rateLimit),
+          failure: const Failure('工作区的配额用完了。', kind: FailureKind.server),
         );
       final results = await NotionArticleWriterImpl(
         ledger: ledger,
@@ -590,7 +590,7 @@ NotionWriteBackFlow _flow({
     provenance: _FakeProvenance(record: record),
     writer: NotionArticleWriterImpl(ledger: ledger),
     client: NotionClient(
-      baseUrl: 'https://api.notion.com',
+      baseUrl: Uri.parse('https://api.notion.com'),
       readToken: () async => 'token',
       httpClient: MockClient((request) async {
         if (request.url.path.startsWith('/v1/pages/')) {

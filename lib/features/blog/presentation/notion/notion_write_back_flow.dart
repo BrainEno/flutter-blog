@@ -94,12 +94,11 @@ class NotionWriteBackFlow {
   NotionWriteBackFlow({
     required NotionSourceSettings settings,
     required ArticleProvenanceStore provenance,
-    required NotionArticleWriter writer,
+    required this.writer,
     required NotionClient client,
     Future<NotionPropertySchema> Function(String dataSourceId)? schema,
   }) : _settings = settings,
        _provenance = provenance,
-       writer = writer,
        _client = client,
        _schema = schema;
 
@@ -352,7 +351,9 @@ Future<NotionWriteBackStart?> openNotionWriteBack(
     showSnackBar(context, context.l10n.notionWriteBackUnavailable);
     return const NotionWriteBackBlocked(NotionWriteBackRefusal.sourceNotActive);
   }
-  return _open(context, started, await started.prepare(blog), started.writer);
+  final prepared = await started.prepare(blog);
+  if (!context.mounted) return prepared;
+  return _open(context, started, prepared, started.writer);
 }
 
 /// The sheet for an agreement this app already built.

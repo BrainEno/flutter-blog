@@ -538,6 +538,31 @@ void main() {
   });
 
   group('while it runs', () {
+    testWidgets('two synchronous presses start only one write', (tester) async {
+      final gate = Completer<NotionWriteBackResult>();
+      final account = accountOf();
+      repository.gate = gate;
+      repository.outcome = NotionWriteBackDone(
+        NotionWriteReceipt(
+          requestsSent: account.requestsTotal,
+          columnsWritten: 3,
+          blocksAppended: 0,
+        ),
+      );
+      await pump(tester, account: account);
+
+      // Invoke the same callback twice before Flutter can rebuild the disabled
+      // button. The synchronous guard, not the next frame, must prevent a duplicate.
+      final confirm = button(tester, 'notion-write-confirm').onPressed!;
+      confirm();
+      confirm();
+      await tester.pump();
+      expect(repository.calls, hasLength(1));
+
+      gate.complete(repository.outcome!);
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('reports how far it got, per accepted request', (tester) async {
       final gate = Completer<NotionWriteBackResult>();
       final account = accountOf(blocks: [paragraph('第一段')]);

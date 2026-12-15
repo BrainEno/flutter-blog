@@ -65,6 +65,7 @@ class NotionWriteBackSheet extends StatefulWidget {
     required this.writer,
     required this.ask,
     this.onRebrowse,
+    this.onEditLocally,
     this.onFinished,
   });
 
@@ -107,6 +108,10 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
 
   bool get _sending => _stage == NotionWriteBackStage.sending;
 
+  // Set synchronously before the first await: disabling the button only takes
+  // effect after a rebuild, so this also closes the double-tap window.
+  bool _inFlight = false;
+
   /// Sends the agreement, and keeps counting while it goes.
   ///
   /// The resume starts where the receipt says the write got to, so a stop that
@@ -115,46 +120,52 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
   /// stamped onto a *new* ask rather than mutated on the old one: the numbers on
   /// screen are the ones the author approved, and the sender runs the same list.
   Future<void> _send() async {
-    final alreadySent = _receipt?.requestsSent ?? 0;
-    setState(() {
-      _stage = NotionWriteBackStage.sending;
-      _failure = null;
-      _refusal = null;
-    });
-    NotionWriteBackResult? terminal;
-    // `await for` and not `forEach`: the events are the sender's, in the order the
-    // workspace confirmed them. A screen that timed its own progress would be drawing
-    // a number no request produced.
-    await for (final result in widget.writer.write(
-      widget.ask.confirmed(sent: alreadySent),
-    )) {
-      terminal = result;
-      if (!mounted) continue;
-      // An unmounted sheet still drains the stream, which is the whole point: the
-      // sender keeps running whether or not anyone is watching, and the next thing the
-      // author reads has to be the receipt, not a guess at it.
+    if (_inFlight) return;
+    _inFlight = true;
+    try {
+      final alreadySent = _receipt?.requestsSent ?? 0;
       setState(() {
-        switch (result) {
-          case NotionWriteBackProgress():
-            _receipt = result.receipt;
-          case NotionWriteBackDone():
-            _receipt = result.receipt;
-            _stage = NotionWriteBackStage.done;
-          case NotionWriteBackStopped():
-            _receipt = result.receipt;
-            _failure = result.failure;
-            _stage = NotionWriteBackStage.stopped;
-          case NotionWriteBackRefused():
-            // No receipt: nothing was sent, and a screen that kept the previous
-            // attempt's count here would be reporting requests this write did not make.
-            _failure = result.failure;
-            _refusal = result.refusal;
-            _stage = NotionWriteBackStage.refused;
-        }
+        _stage = NotionWriteBackStage.sending;
+        _failure = null;
+        _refusal = null;
       });
+      NotionWriteBackResult? terminal;
+      // `await for` and not `forEach`: the events are the sender's, in the order the
+      // workspace confirmed them. A screen that timed its own progress would be drawing
+      // a number no request produced.
+      await for (final result in widget.writer.write(
+        widget.ask.confirmed(sent: alreadySent),
+      )) {
+        terminal = result;
+        if (!mounted) continue;
+        // An unmounted sheet still drains the stream, which is the whole point: the
+        // sender keeps running whether or not anyone is watching, and the next thing the
+        // author reads has to be the receipt, not a guess at it.
+        setState(() {
+          switch (result) {
+            case NotionWriteBackProgress():
+              _receipt = result.receipt;
+            case NotionWriteBackDone():
+              _receipt = result.receipt;
+              _stage = NotionWriteBackStage.done;
+            case NotionWriteBackStopped():
+              _receipt = result.receipt;
+              _failure = result.failure;
+              _stage = NotionWriteBackStage.stopped;
+            case NotionWriteBackRefused():
+              // No receipt: nothing was sent, and a screen that kept the previous
+              // attempt's count here would be reporting requests this write did not make.
+              _failure = result.failure;
+              _refusal = result.refusal;
+              _stage = NotionWriteBackStage.refused;
+          }
+        });
+      }
+      if (!mounted) return;
+      if (terminal != null) widget.onFinished?.call(terminal);
+    } finally {
+      _inFlight = false;
     }
-    if (!mounted) return;
-    if (terminal != null) widget.onFinished?.call(terminal);
   }
 
   @override
