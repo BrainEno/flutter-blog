@@ -97,7 +97,7 @@ dev_dependencies:
   # sqlite3 >=3.6.0 loads its native library through a build hook - so a bump
   # here also changes what the mobile builds ship. That is why a sqlite3 change
   # is reviewed on the Android/iOS jobs, not on `flutter test` alone.
-  sqlite3: ^3.9.2
+  sqlite3: ^3.9.3
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is
