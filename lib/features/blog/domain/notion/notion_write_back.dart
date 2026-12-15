@@ -112,7 +112,6 @@ final class NotionWriteAsk {
     dateColumnSkipped: dateColumnSkipped,
     readerConfirmed: true,
     alreadySent: sent,
-    dateColumnSkipped: dateColumnSkipped,
   );
 
   /// The body as the app holds it, or empty when this write leaves the body alone.

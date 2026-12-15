@@ -103,6 +103,7 @@ void main() {
         id: 'p$i',
         kind: ArticleTextKind.paragraph,
         text: '第 $i 段正文',
+        runs: [ArticleInlineRun(text: '第 $i 段正文')],
       ),
   ];
 
