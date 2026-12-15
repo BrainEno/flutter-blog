@@ -18,14 +18,18 @@ $engine = (Get-Command powershell.exe).Source
 function Assert-True([bool]$Condition, [string]$Message) {
     if (!$Condition) { throw $Message }
 }
-function Run-Subject([string[]]$ExtraArguments, [string]$ConfigPath = $config) {
+function Run-Subject([string[]]$ExtraArguments, [string]$ConfigPath = $config, [int]$BootTimeoutSeconds = 15) {
     $oldPreference = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
         # -Width 4096 so the captured text is never wrapped: an assertion that
         # looks for a phrase in the script's own message must not depend on
         # where the console happened to break the line.
-        $output = (& $engine -NoLogo -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'scripts/run_android.ps1') -Config $ConfigPath -BootTimeoutSeconds 4 @ExtraArguments 2>&1 | Out-String -Width 4096)
+        # The registration budget is generous because launching the freshly
+        # compiled fake emulator can take seconds on a machine whose security
+        # software scans a new executable; 4 seconds made this scenario fail
+        # before the emulator had a chance to write its start marker.
+        $output = (& $engine -NoLogo -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'scripts/run_android.ps1') -Config $ConfigPath -BootTimeoutSeconds $BootTimeoutSeconds @ExtraArguments 2>&1 | Out-String -Width 4096)
         return @{ ExitCode = $LASTEXITCODE; Output = $output }
     } finally { $ErrorActionPreference = $oldPreference }
 }
@@ -92,6 +96,10 @@ public static class FakeEmulator {
             if (Environment.GetEnvironmentVariable("MOCK_FAIL_AVD_LIST") == "1") Environment.Exit(7);
             Console.WriteLine("Demo");
         } else if (args.Length > 1 && args[0] == "-avd") {
+            if (Environment.GetEnvironmentVariable("MOCK_EMULATOR_FAIL") == "1") {
+                Console.Error.WriteLine("FATAL | Your device does not have enough disk space to run avd.");
+                Environment.Exit(3);
+            }
             File.WriteAllText(Environment.GetEnvironmentVariable("BELOG_TEST_STARTED"), args[1]);
             File.WriteAllText(Environment.GetEnvironmentVariable("BELOG_TEST_PID"), Process.GetCurrentProcess().Id.ToString());
             Thread.Sleep(15000);
@@ -173,6 +181,23 @@ public static class FakeEmulator {
     Assert-True ($failedList.ExitCode -ne 0 -and $failedList.Output -match 'Could not list Android AVDs') 'AVD listing failure was ignored.'
     $env:MOCK_FAIL_AVD_LIST = ''
     $env:MOCK_NO_EMULATOR = ''
+
+    # An emulator that refuses to start (no disk space, hypervisor, broken
+    # system image) says why and exits. The launcher cannot know the reason, so
+    # it has to repeat what the emulator said instead of only reporting that it
+    # exited - the swallowed message is what made this failure unreadable.
+    Remove-Item -LiteralPath $marker -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
+    $env:MOCK_NO_EMULATOR = '1'
+    $env:MOCK_EMULATOR_FAIL = '1'
+    $failedStart = Run-Subject @()
+    Assert-True ($failedStart.ExitCode -ne 0) 'An emulator that exited during startup was treated as success.'
+    Assert-True ($failedStart.Output -match 'exited before registering with adb') "The early exit was not reported: $($failedStart.Output)"
+    Assert-True ($failedStart.Output -match 'does not have enough disk space') "The emulator's own reason was swallowed: $($failedStart.Output)"
+    Assert-True ($failedStart.Output -match 'Full log:') "The failure did not point at the captured log: $($failedStart.Output)"
+    Assert-True ((Get-Content -LiteralPath $log -Raw) -notmatch 'flutter run') 'Flutter started after the emulator refused to boot.'
+    $env:MOCK_EMULATOR_FAIL = ''
+    $env:MOCK_NO_EMULATOR = ''
     $env:MOCK_NATIVE_STDERR = ''
 
     Remove-Item -LiteralPath $log -Force
@@ -211,7 +236,8 @@ public static class FakeEmulator {
     Assert-True ($failedPub.ExitCode -ne 0) 'flutter pub get failure was ignored.'
     $env:MOCK_FAIL_PUB = ''
     $env:MOCK_NEVER_BOOT = '1'
-    $timeout = Run-Subject @()
+    # Only this scenario wants a short budget: it asserts the boot timeout.
+    $timeout = Run-Subject @() -BootTimeoutSeconds 4
     Assert-True ($timeout.ExitCode -ne 0 -and $timeout.Output -match 'timed out') 'Boot timeout was not surfaced.'
 
     # A different but still compatible SDK must not block local debugging.
@@ -286,7 +312,7 @@ public static class FakeEmulator {
         $proc = Get-Process -Id $id -ErrorAction SilentlyContinue
         if ($proc -and $proc.Path -eq $emulator) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
     }
-    foreach ($name in @('BELOG_TEST_LOG', 'BELOG_TEST_STARTED', 'BELOG_TEST_PID', 'MOCK_NO_EMULATOR', 'MOCK_NEVER_BOOT', 'MOCK_FAIL_PUB', 'MOCK_NATIVE_STDERR', 'MOCK_FAIL_ADB', 'MOCK_FAIL_AVD_LIST', 'MOCK_FLUTTER_VERSION', 'MOCK_DART_VERSION', 'BELOG_STRICT_FLUTTER_VERSION', 'BELOG_NO_PROMPT')) {
+    foreach ($name in @('BELOG_TEST_LOG', 'BELOG_TEST_STARTED', 'BELOG_TEST_PID', 'MOCK_NO_EMULATOR', 'MOCK_NEVER_BOOT', 'MOCK_FAIL_PUB', 'MOCK_NATIVE_STDERR', 'MOCK_FAIL_ADB', 'MOCK_FAIL_AVD_LIST', 'MOCK_EMULATOR_FAIL', 'MOCK_FLUTTER_VERSION', 'MOCK_DART_VERSION', 'BELOG_STRICT_FLUTTER_VERSION', 'BELOG_NO_PROMPT')) {
         Remove-Item -LiteralPath ('Env:' + $name) -ErrorAction SilentlyContinue
     }
     if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Recurse -Force }
