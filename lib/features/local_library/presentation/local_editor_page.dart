@@ -5,8 +5,9 @@ import 'package:belog/core/content_source/content_source_status.dart';
 import 'package:belog/core/design/components/no_wave_confirm_dialog.dart';
 import 'package:belog/core/design/components/no_wave_loading_label.dart';
 import 'package:belog/core/design/components/no_wave_notice.dart';
-import 'package:belog/core/l10n/failure_l10n.dart';
 import 'package:belog/core/design/design_tokens.dart';
+import 'package:belog/core/error/failures.dart';
+import 'package:belog/core/l10n/failure_l10n.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/utils/show_snackbar.dart';
 import 'package:belog/features/local_library/domain/local_article.dart';
@@ -72,6 +73,7 @@ class LocalEditorPage extends StatelessWidget {
         debounce: AppDurations.localAutosaveDebounce,
       )..load(),
       child: _LocalEditorView(
+        repository: repository,
         sourceStatus: sourceStatus,
         writeBack: writeBack?.call(),
       ),
@@ -80,7 +82,16 @@ class LocalEditorPage extends StatelessWidget {
 }
 
 class _LocalEditorView extends StatefulWidget {
-  const _LocalEditorView({required this.sourceStatus, this.writeBack});
+  const _LocalEditorView({
+    required this.repository,
+    required this.sourceStatus,
+    this.writeBack,
+  });
+
+  /// The row store, handed down rather than looked up: the view's rule is that it reads
+  /// nothing from the container, and the write-back needs the store for one specific
+  /// reason - it sends the row **as saved**, so it has to read it back after the flush.
+  final LocalArticleRepository repository;
 
   /// Handed down by the page: which sources this build wired. Kept as a field
   /// on the view (not read from the container) because the editor's rule is
@@ -241,7 +252,7 @@ class _LocalEditorViewState extends State<_LocalEditorView>
       // stop here rather than reach the write-back with a null.
       final loaded = await widget.repository.get(articleId);
       if (!mounted) return;
-      final article = loaded.fold<LocalArticle?>((failure) {
+      final article = loaded.fold<LocalArticle?>((Failure failure) {
         showSnackBar(context, localizedFailure(l10n, failure));
         return null;
       }, (row) => row);

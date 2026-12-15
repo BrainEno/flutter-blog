@@ -441,12 +441,12 @@ Future<NotionWriteBackStart?> openNotionWriteBackForCopy(
     showSnackBar(context, context.l10n.notionWriteBackUnavailable);
     return const NotionWriteBackBlocked(NotionWriteBackRefusal.sourceNotActive);
   }
-  return _open(
-    context,
-    started,
-    await started.prepareCopy(article),
-    started.writer,
-  );
+  // Prepared before the screen is opened, and the context is re-checked after: the read
+  // of the page's blocks and its parent is a round trip, and an author who left the
+  // editor while it was in flight must not have a sheet pushed onto a dead route.
+  final prepared = await started.prepareCopy(article);
+  if (!context.mounted) return prepared;
+  return _open(context, started, prepared, started.writer);
 }
 
 /// The sheet for an agreement this app already built.
