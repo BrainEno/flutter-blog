@@ -46,6 +46,7 @@ final class NotionWriteAsk {
     this.originRecord,
     this.readerConfirmed = false,
     this.alreadySent = 0,
+    this.dateColumnSkipped = false,
     this.remoteEditedAt,
     this.remoteParentId,
   });
@@ -108,8 +109,10 @@ final class NotionWriteAsk {
     originRecord: originRecord,
     remoteEditedAt: remoteEditedAt,
     remoteParentId: remoteParentId,
+    dateColumnSkipped: dateColumnSkipped,
     readerConfirmed: true,
     alreadySent: sent,
+    dateColumnSkipped: dateColumnSkipped,
   );
 
   /// The body as the app holds it, or empty when this write leaves the body alone.
@@ -123,6 +126,18 @@ final class NotionWriteAsk {
 
   /// The revision of that row the agreement was read from.
   final int? localRevision;
+
+  /// Whether this write left the table's date column alone on purpose.
+  ///
+  /// True when the column exists and would have accepted a value, but the app is
+  /// holding no *authored* date for the article. An app that filled a publication
+  /// date with "the minute this row was last saved on this device" would be writing
+  /// a fact nobody authored, and the workspace has no way to tell that later.
+  ///
+  /// Kept as a stated fact on the ask rather than left to the screen, because the
+  /// screen's job is to say what the write does - and "nothing" is the one thing a
+  /// list of targets never shows.
+  final bool dateColumnSkipped;
 
   /// The copy's record, when this page is a copy.
   ///
@@ -158,11 +173,25 @@ final class NotionWriteAsk {
   bool get canWrite =>
       pageId.trim().isNotEmpty &&
       tableId.trim().isNotEmpty &&
+      parentConfirmed &&
       requests.isNotEmpty;
 
   /// Whether the page's parent is known and does not match the configured table.
   bool get parentDisagrees =>
       remoteParentId != null && remoteParentId!.trim() != tableId.trim();
+
+  /// Whether the workspace confirmed this page belongs to [tableId].
+  ///
+  /// **Confirmed**, not "did not contradict": the write addresses the page through
+  /// column names that belong to one particular table, and a page whose parent was
+  /// missing, unparseable, or of a type this app does not read is a page in an
+  /// unknown table. Silence is not a match, and an ask that treated it as one would
+  /// let a pre-flight read that answered nothing become permission to write.
+  bool get parentConfirmed =>
+      remoteParentId != null && remoteParentId!.trim() == tableId.trim();
+
+  /// Whether the parent could not be read as a table at all.
+  bool get parentUnknown => remoteParentId == null;
 
   /// Whether the row moved on the device since the agreement was read.
   ///
@@ -223,6 +252,15 @@ enum NotionWriteBackRefusal {
   /// The page the app was about to write is not in the table the map reads - it was
   /// moved, or it was reached from another workspace.
   pageInAnotherTable,
+
+  /// The page's parent could not be read as a table this app understands: no parent,
+  /// a parent of a type it does not handle, or one whose id field was empty.
+  ///
+  /// Its own value rather than [pageInAnotherTable], because the reader's next step
+  /// differs - one answer means "this page lives elsewhere now", the other means "the
+  /// workspace would not say where this page lives", which is a thing to go and re-read
+  /// rather than to re-point the map at.
+  parentUnknown,
 
   /// Nothing this article holds can go into this table: every slot is blocked.
   nothingToWrite,

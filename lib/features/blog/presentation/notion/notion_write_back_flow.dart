@@ -136,7 +136,18 @@ class NotionWriteBackFlow {
       );
     }
     return _assemble(
-      content: NotionWriteContent.fromBlog(blog),
+      // Not `NotionWriteContent.fromBlog`: that one feeds `Blog.updatedAt` into the
+      // date slot, and for an article read out of a workspace that field is *either*
+      // the date column's value *or* the page's `last_edited_time` - the mapper picks
+      // the second whenever the first is absent, and the article carries no note about
+      // which it got. Writing an edit stamp back into a publication date would invent
+      // an authored date the workspace never had, so the slot is left empty here and
+      // `_assemble` reports the skipped column.
+      content: NotionWriteContent(
+        title: blog.title,
+        tags: blog.tags,
+        authorName: blog.posterName,
+      ),
       pageId: blog.id,
       tableId: tableId,
     );
@@ -173,11 +184,16 @@ class NotionWriteBackFlow {
       // from the workspace, because `LocalArticle.summary` is words the author typed
       // while `Blog.summary` may be a lede this app cut from the opening - and a cut
       // one sent back would make the app the source of words nobody chose.
+      // No `date`. `LocalArticle.updatedAt` is stamped with the device clock by every
+      // writer the row has - the editor on each save (`local_editor_cubit.dart`), the
+      // copier at the moment of copying, the import codec - so it is "when this device
+      // last wrote the row", not a date the author ever entered. Putting it in a
+      // workspace's publication-date column would publish the app's own clock as an
+      // authored fact, and nothing in the table could later tell the two apart.
       content: NotionWriteContent(
         title: article.title,
         tags: article.tags,
         summary: article.summary.isEmpty ? null : article.summary,
-        date: article.updatedAt,
       ),
       pageId: record.origin.id,
       tableId: tableId,
@@ -217,7 +233,13 @@ class NotionWriteBackFlow {
       );
     }
     final remoteParentId = _parentTableOf(page);
-    if (remoteParentId != null && remoteParentId != tableId) {
+    if (remoteParentId == null) {
+      // No parent, an unreadable parent shape, or a page that is not a table row. The
+      // pre-flight read succeeded, so this is not a connectivity answer - it is the
+      // workspace declining to say which table the page belongs to.
+      return const NotionWriteBackBlocked(NotionWriteBackRefusal.parentUnknown);
+    }
+    if (remoteParentId != tableId) {
       // The page has moved out from under the configured table, so the plan below
       // would be built from another table's column names. Notion refuses those -
       // possibly after a first request landed, which is the part worth spending a
@@ -226,12 +248,19 @@ class NotionWriteBackFlow {
         NotionWriteBackRefusal.pageInAnotherTable,
       );
     }
+    final properties = await _propertyMap();
     final plan = planNotionArticleWrite(
       content: content,
       columnTypes: schema.types,
       columnOptions: schema.optionWords,
-      map: await _propertyMap(),
+      map: properties,
     );
+    // The date column is reported as skipped only when it is really there and really
+    // writable: an app that announced "your date was left out" about a table with no
+    // date column would be describing a problem the reader cannot find.
+    final dateName = properties.nameFor('date');
+    final dateColumnSkipped =
+        dateName != null && schema.types[dateName] == 'date';
     final account = NotionWriteAccount.from(
       content: content,
       plan: plan,
@@ -248,6 +277,7 @@ class NotionWriteBackFlow {
       originRecord: record,
       remoteEditedAt: _lastEditedOf(page),
       remoteParentId: remoteParentId,
+      dateColumnSkipped: dateColumnSkipped,
     );
     if (!ask.canWrite) {
       return const NotionWriteBackBlocked(
@@ -283,17 +313,26 @@ class NotionWriteBackFlow {
 
   /// The table a page belongs to, from the page's own parent.
   ///
-  /// Notion answers `data_source_id` for a row of a data source and `database_id` for
-  /// one of a legacy database; both are read, because a workspace that has not migrated
-  /// shows the second while this app's reading path follows the first.
+  /// Null means **this app does not know where the page lives**, and the caller treats
+  /// that as a refusal: a write addresses the page through one table's column names, and
+  /// guessing from silence is how a property map reaches a page in another table.
+  ///
+  /// The `type` field decides, not the presence of an id key. Notion answers
+  /// `data_source_id` for a row of a data source and `database_id` for one of a legacy
+  /// database - both are supported because a workspace that has not migrated shows the
+  /// second while this app's reading path follows the first. A `workspace` or
+  /// `block_id` parent is a page that is not a row of any table at all, and an unknown
+  /// `type` (or a known one whose id is missing or empty) is a shape this file has not
+  /// been taught to read. Neither is allowed to look like permission to write.
   static String? _parentTableOf(Map<String, dynamic> page) {
     final parent = page['parent'];
     if (parent is! Map) return null;
-    for (final key in const ['data_source_id', 'database_id']) {
-      final value = parent[key];
-      if (value is String && value.trim().isNotEmpty) return value.trim();
-    }
-    return null;
+    final type = parent['type'];
+    if (type != 'data_source_id' && type != 'database_id') return null;
+    final value = parent[type];
+    if (value is! String) return null;
+    final id = value.trim();
+    return id.isEmpty ? null : id;
   }
 }
 

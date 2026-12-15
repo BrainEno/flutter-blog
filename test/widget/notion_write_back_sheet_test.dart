@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:belog/core/config/app_limits.dart';
+import 'package:belog/core/content_source/article_provenance.dart';
+import 'package:belog/core/content_source/article_ref.dart';
+import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/core/error/failures.dart';
 import 'package:belog/features/blog/data/notion/notion_write_blocks.dart';
@@ -99,6 +102,9 @@ void main() {
     Locale locale = const Locale('en'),
     List<ArticleBlock> blocks = const [],
     VoidCallback? onRebrowse,
+    bool dateSkipped = false,
+    ArticleProvenance? origin,
+    DateTime? remoteEditedAt,
   }) async {
     tester.view.physicalSize = const Size(1000, 2400);
     tester.view.devicePixelRatio = 1;
@@ -134,6 +140,15 @@ void main() {
               pageId: 'page-1',
               tableId: 'table-1',
               blocks: blocks,
+              // A checked parent, because the writer this screen drives refuses a page
+              // whose table the workspace never named. The sheet's own copy does not
+              // depend on it, and a fixture that left it out would be a fixture that
+              // could not survive the rule being tightened.
+              remoteParentId: 'table-1',
+              originRecord: origin,
+              localArticleId: origin?.localArticleId,
+              remoteEditedAt: remoteEditedAt,
+              dateColumnSkipped: dateSkipped,
             ),
             onRebrowse: onRebrowse,
           ),
@@ -181,6 +196,64 @@ void main() {
         findsOneWidget,
       );
       expect(button(tester, 'notion-write-confirm').onPressed, isNotNull);
+    });
+
+    testWidgets('says the body stays, and that the date was left on purpose', (
+      tester,
+    ) async {
+      // The slice writes properties and nothing else, and the screen has to say so:
+      // a reader who approved "3 columns" and got a rewritten page would have no way
+      // to see what the app did. Both lines are the app *admitting an omission*, which
+      // is exactly the kind of sentence a list of what-is-written can never produce.
+      final account = accountOf();
+      await pump(tester, account: account, dateSkipped: true);
+      expect(find.text(_en.notionWriteCaveatBodyUntouched), findsOneWidget);
+      expect(find.text(_en.notionWriteCaveatDateSkipped), findsOneWidget);
+    });
+
+    testWidgets('names a page that moved after the copy was taken, in Chinese', (
+      tester,
+    ) async {
+      // Two facts at once: the stamp the workspace returned is newer than the copy's,
+      // and the answer is rendered from the zh catalog. `test_check_localizations.py`
+      // checks keys and placeholders; only a rendered line can show that the Chinese
+      // file holds Chinese words.
+      final account = accountOf();
+      await pump(
+        tester,
+        account: account,
+        locale: const Locale('zh'),
+        origin: _provenance(),
+        remoteEditedAt: DateTime.utc(2026, 3, 2, 10),
+      );
+      final moved = find.text(_zh.notionWriteCaveatMoved);
+      expect(moved, findsOneWidget);
+      expect(_hasHan(tester.widget<Text>(moved).data!), isTrue);
+      // A newer stamp is the app's own reason to ask twice, not the account's.
+      expect(button(tester, 'notion-write-confirm').onPressed, isNotNull);
+    });
+
+    testWidgets('a refusal that sent nothing offers only the way out', (
+      tester,
+    ) async {
+      // An unconfirmed parent: Notion never said which table the page lives in, so
+      // the sender refused before opening a request. Pressing the same button again
+      // cannot change that answer, and "re-read this row" would re-read a row this
+      // write never touched - so neither is on screen. The one line the reader needs
+      // is the refusal itself.
+      repository.outcome = const NotionWriteBackRefused(
+        NotionWriteBackRefusal.parentUnknown,
+      );
+      await pump(tester, account: accountOf(), onRebrowse: () {});
+      await tester.tap(find.byKey(const ValueKey('notion-write-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(find.text(_en.notionWriteBlockParentUnknown), findsOneWidget);
+      expect(find.byKey(const ValueKey('notion-write-confirm')), findsNothing);
+      expect(find.byKey(const ValueKey('notion-write-resume')), findsNothing);
+      expect(find.byKey(const ValueKey('notion-write-rebrowse')), findsNothing);
+      expect(find.byKey(const ValueKey('notion-write-progress')), findsNothing);
+      expect(button(tester, 'notion-write-cancel').onPressed, isNotNull);
     });
 
     testWidgets('has no button to press when the account cannot write', (
@@ -506,6 +579,17 @@ void main() {
     });
   });
 }
+
+/// What the device recorded about a copy, for the sheet's caveats.
+ArticleProvenance _provenance({DateTime? originUpdatedAt}) => ArticleProvenance(
+  localArticleId: 'local:aaaa',
+  origin: ArticleRef(source: ContentSourceId.notion, id: 'page-1'),
+  originNamespace: 'notion:table-1',
+  originTitle: '工作区标题',
+  copiedAt: DateTime.utc(2026, 3, 1, 9),
+  originUpdatedAt: originUpdatedAt ?? DateTime.utc(2026, 3, 1, 8),
+  localRevision: 4,
+);
 
 class _Call {
   _Call({

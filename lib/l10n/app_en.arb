@@ -1663,6 +1663,8 @@
   "notionWriteWhyImageUrl": "Body: {count, plural, =1{1 picture} other{{count} pictures}} has an address that does not open outside the app, so those are left out.",
   "@notionWriteWhyImageUrl": {"placeholders": {"count": {"type": "int"}}},
   "notionWriteBackTitle": "Write this back to the row",
+  "notionWriteBlockParentUnknown": "Nothing was sent: the workspace would not say which table this page belongs to, so these column names cannot be trusted for it.",
+  "notionWriteCaveatDateSkipped": "The date column stays as it is. This app has no authored date for the article - only when it was last saved here.",
   "notionWriteBackTooltip": "Write this article back to its Notion row",
   "notionWriteBackUnavailable": "This build has no Notion workspace connected, so nothing can be written back.",
   "notionWriteBlockNoPage": "Nothing was sent: this app does not know which Notion page this article is.",

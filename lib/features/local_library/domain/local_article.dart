@@ -19,6 +19,24 @@ class LocalArticle {
   /// A folder path such as `essays/2026`, or null for the library root.
   final String? folder;
   final DateTime createdAt;
+
+  /// When **this device** last wrote the row. Not a date about the article.
+  ///
+  /// Every writer of a row stamps it with the clock: the editor on each save
+  /// (`local_editor_cubit.dart`), the copier at the moment of copying
+  /// (`local_article_copy.dart`), the import codec. It is a bookkeeping field for
+  /// the same reason `revision` is - it tells you when the device touched this row.
+  ///
+  /// It is therefore **not** an authored date, and must not be offered to anything
+  /// that wants one. A Notion table's publication-date column is the author's claim
+  /// about the article, and writing a save timestamp into it makes the claim up on
+  /// the spot: the workspace shows the article as published today, and nothing there
+  /// can later tell the two apart. The write-back path leaves that column alone and
+  /// says so on screen (`notion_write_back_flow.dart`); a future one needs a date
+  /// that arrives as authored data, which the copy flow does not keep today - the
+  /// page's own date column is read into `Blog.updatedAt` for display and is then
+  /// forgotten, while `ArticleProvenance.originUpdatedAt` holds the page's *edit*
+  /// stamp rather than its date.
   final DateTime updatedAt;
 
   /// Increments on every saved change. Writers pass the revision they read

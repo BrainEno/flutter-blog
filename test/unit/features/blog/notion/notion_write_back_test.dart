@@ -6,6 +6,7 @@ import 'package:belog/core/notion/notion_client.dart';
 import 'package:belog/core/notion/notion_source_settings.dart';
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/features/blog/data/notion/notion_article_writer_impl.dart';
+import 'package:belog/features/blog/data/notion/notion_write_blocks.dart';
 import 'package:belog/features/blog/domain/entities/article_document.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/notion/notion_article_mapper.dart';
@@ -55,8 +56,10 @@ void main() {
     ArticleProvenance? record,
     int? localRevision,
     DateTime? remoteEditedAt,
-    String? remoteParentId,
+    String? remoteParentId = table,
     bool confirmed = false,
+    bool dateSkipped = false,
+    List<ArticleBlock> blocks = const [],
   }) {
     final value = content();
     final plan = planNotionArticleWrite(
@@ -77,18 +80,31 @@ void main() {
       account: NotionWriteAccount.from(
         content: value,
         plan: plan,
+        blocks: blocks,
+        body: blocks.isEmpty ? null : notionBlockChildren(blocks: blocks),
         intent: NotionWriteIntent.update,
       ),
       pageId: pageId,
       tableId: tableId,
+      blocks: blocks,
       originRecord: record,
       localArticleId: record?.localArticleId,
       localRevision: localRevision,
       remoteEditedAt: remoteEditedAt,
       remoteParentId: remoteParentId,
+      dateColumnSkipped: dateSkipped,
       readerConfirmed: confirmed,
     );
   }
+
+  List<ArticleBlock> bodyOf(int paragraphs) => [
+    for (var i = 0; i < paragraphs; i++)
+      ArticleTextBlock(
+        id: 'p$i',
+        kind: ArticleTextKind.paragraph,
+        text: '第 $i 段正文',
+      ),
+  ];
 
   ArticleProvenance recordOf({
     String row = 'local:aaaa',
@@ -136,6 +152,20 @@ void main() {
       expect(askOf(pageId: '').canWrite, isFalse);
       expect(askOf(tableId: '  ').canWrite, isFalse);
       expect(askOf().requests, isNotEmpty);
+    });
+
+    test('an unconfirmed parent is not a writable target', () {
+      // Silence from the pre-flight read is not evidence. The old shape of this rule
+      // ("refuse only when the parent says another table") let a page whose parent was
+      // missing, unparseable, or of an unknown type through to the transport, which is
+      // the exact case where Notion refuses *after* the first request has landed.
+      expect(askOf(remoteParentId: null).parentConfirmed, isFalse);
+      expect(askOf(remoteParentId: null).parentUnknown, isTrue);
+      expect(askOf(remoteParentId: null).canWrite, isFalse);
+      expect(askOf(remoteParentId: ' ').parentUnknown, isTrue);
+      expect(askOf(remoteParentId: table).parentConfirmed, isTrue);
+      expect(askOf(remoteParentId: 'other').parentConfirmed, isFalse);
+      expect(askOf(remoteParentId: 'other').parentUnknown, isFalse);
     });
 
     test('a parent that is not the configured table is a disagreement', () {
@@ -267,6 +297,99 @@ void main() {
         expect(ledger.calls, isEmpty);
       },
     );
+
+    test(
+      'a parent the workspace never named does not reach the ledger',
+      () async {
+        final ledger = _RecordingLedger();
+        final results = await NotionArticleWriterImpl(
+          ledger: ledger,
+        ).write(askOf(remoteParentId: null, confirmed: true)).toList();
+        expect(
+          (results.single as NotionWriteBackRefused).refusal,
+          NotionWriteBackRefusal.parentUnknown,
+        );
+        expect(ledger.calls, isEmpty);
+      },
+    );
+
+    test('a throw after a landed batch reports what landed, not zero', () async {
+      // The defect this test exists for: the sender used to answer its own failure with
+      // a hand-built empty receipt. One request had already been accepted, so the
+      // screen would have said "nothing yet" over a row whose columns were written -
+      // and the resume button under it would have sent that request a second time.
+      final ledger = _RecordingLedger()
+        ..progress = const [
+          NotionWriteReceipt(
+            requestsSent: 1,
+            columnsWritten: 3,
+            blocksAppended: 0,
+          ),
+        ]
+        ..throws = StateError(
+          'the sender fell over after one accepted request',
+        );
+      // A body is part of this fixture on purpose: the agreement's request list is
+      // [properties, body chunk], so "one landed" leaves a request genuinely in flight.
+      // With columns only the list has one request and a landed batch is the whole
+      // write, which is a different answer than the one under test.
+      final agreement = askOf(confirmed: true, blocks: bodyOf(2));
+      expect(agreement.requests, hasLength(2));
+      final results = await NotionArticleWriterImpl(
+        ledger: ledger,
+      ).write(agreement).toList();
+      final halt = results.last as NotionWriteBackStopped;
+      expect(halt.receipt.requestsSent, 1);
+      expect(halt.receipt.columnsWritten, 3);
+      expect(halt.receipt.blocksAppended, 0);
+      expect(halt.receipt.isComplete, isFalse);
+      // The request named is the one that was in flight, not the one that landed.
+      expect(halt.receipt.stoppedOn, agreement.requests[1]);
+      expect(halt.cause, NotionWriteCause.unexpectedAnswer);
+      expect(results.first, isA<NotionWriteBackProgress>());
+    });
+
+    test(
+      'the resume from a throw continues where the landed batch stopped',
+      () async {
+        final ledger = _RecordingLedger()
+          ..progress = const [
+            NotionWriteReceipt(
+              requestsSent: 1,
+              columnsWritten: 3,
+              blocksAppended: 0,
+            ),
+          ]
+          ..throws = StateError('boom');
+        final writer = NotionArticleWriterImpl(ledger: ledger);
+        final first = await writer.write(askOf(confirmed: true)).toList();
+        final receipt = (first.last as NotionWriteBackStopped).receipt;
+        // The screen hands back what the receipt said, and the ledger is told to count
+        // those requests as done rather than send them again. Whether a counted request
+        // is really skipped is the tenth slice's sender's job, asserted in
+        // notion_write_repository_impl_test.dart.
+        final resumed = askOf(
+          confirmed: true,
+          blocks: bodyOf(2),
+        ).confirmed(sent: receipt.requestsSent);
+        expect(resumed.alreadySent, 1);
+        await writer.write(resumed).toList();
+        expect(ledger.calls.last.alreadySent, 1);
+        expect(ledger.calls.last.readerConfirmed, isTrue);
+      },
+    );
+
+    test('a throw before any request still reports an untouched row', () async {
+      final ledger = _RecordingLedger()
+        ..throws = StateError('nothing went out');
+      final results = await NotionArticleWriterImpl(
+        ledger: ledger,
+      ).write(askOf(confirmed: true)).toList();
+      final halt = results.single as NotionWriteBackStopped;
+      expect(halt.receipt.requestsSent, 0);
+      expect(halt.receipt.columnsWritten, 0);
+      expect(halt.receipt.stoppedOn, askOf(blocks: bodyOf(2)).requests.first);
+    });
 
     test('progress arrives before the terminal answer', () async {
       final ledger = _RecordingLedger()
@@ -457,6 +580,8 @@ NotionWriteBackFlow _flow({
   ArticleProvenance? record,
   String? dataSourceId = _table,
   String? parent = _table,
+  String? parentJson,
+  bool withDateColumn = true,
   int pageStatus = 200,
 }) {
   final ledger = _RecordingLedger();
@@ -472,20 +597,27 @@ NotionWriteBackFlow _flow({
           if (pageStatus != 200) {
             return http.Response('{"error":"gone"}', pageStatus);
           }
-          final parentJson = parent == null
-              ? ''
-              : ',"parent":{"type":"data_source_id","data_source_id":"$parent"}';
+          // `parentJson` lets a test hand back a parent shape this app has never been
+          // told to read; `parent` writes the ordinary data-source answer.
+          final rawParent =
+              parentJson ??
+              (parent == null
+                  ? ''
+                  : ',"parent":{"type":"data_source_id","data_source_id":"$parent"}');
           return http.Response(
-            '{"object":"page","id":"$_pageId"$parentJson,'
+            '{"object":"page","id":"$_pageId"$rawParent,'
             '"last_edited_time":"2026-03-01T10:00:00.000Z"}',
             200,
             headers: {'content-type': 'application/json'},
           );
         }
+        final dateColumn = withDateColumn
+            ? '"Date":{"type":"date","date":{}},'
+            : '';
         return http.Response(
           '{"object":"data_source","id":"$_table","properties":{'
           '"Page":{"type":"title","title":{}},'
-          '"Date":{"type":"date","date":{}},'
+          '$dateColumn'
           '"Tags":{"type":"multi_select","multi_select":{"options":'
           '[{"name":"其他"},{"name":"散文"}]}},'
           '"Excerpt":{"type":"rich_text","rich_text":{}}}}',
@@ -510,6 +642,10 @@ class _RecordingLedger implements NotionWriteRepository {
   List<NotionWriteReceipt> progress = const [];
   NotionWriteOutcome? outcome;
 
+  /// Set to make the sender throw after the progress receipts are delivered: the
+  /// case a write-back's own reporting has to survive.
+  Object? throws;
+
   @override
   Future<NotionWriteOutcome> writeArticle({
     required String pageId,
@@ -528,6 +664,8 @@ class _RecordingLedger implements NotionWriteRepository {
     for (final receipt in progress) {
       onProgress?.call(receipt);
     }
+    final thrown = throws;
+    if (thrown != null) throw thrown;
     return outcome ??
         const NotionWriteCompleted(
           NotionWriteReceipt(

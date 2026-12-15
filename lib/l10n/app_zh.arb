@@ -1341,6 +1341,8 @@
   "notionWriteWhyImageUrl": "正文：{count, plural, =1{1 张} other{{count} 张}}图的地址在站外打不开，那几张图就不写了。",
   "@notionWriteWhyImageUrl": {"placeholders": {"count": {"type": "int"}}},
   "notionWriteBackTitle": "把这篇写回那一行",
+  "notionWriteBlockParentUnknown": "什么都没发出去：工作区没有说这一页属于哪张表，这些列名不能拿来写它。",
+  "notionWriteCaveatDateSkipped": "日期栏保持不变。这个应用没有这篇稿子的创作日期，只有它在本机最后一次保存的时间。",
   "notionWriteBackTooltip": "把这篇写回它在 Notion 的那一行",
   "notionWriteBackUnavailable": "这个版本没有接上 Notion 工作区，所以还写不回去。",
   "notionWriteBlockNoPage": "什么都没发出去：这个应用不知道这篇文章对应 Notion 的哪一页。",

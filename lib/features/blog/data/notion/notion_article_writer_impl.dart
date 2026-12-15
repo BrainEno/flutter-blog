@@ -6,10 +6,12 @@
 /// [NotionWriteRepositoryImpl] holds and turns its one-shot answer into the stream a
 /// watching screen needs, adding only what a page knows and a ledger does not:
 ///
-/// **The target has to be a row Notion has.** [NotionWriteAsk.pageId] and
-/// [NotionWriteAsk.tableId] are Notion's own ids, resolved by the presentation half
-/// of this feature; an ask that arrived without either, or with a page whose parent
-/// is not the table the column names came from, is refused here rather than sent.
+/// **The target has to be a row Notion has, in a table Notion named.**
+/// [NotionWriteAsk.pageId] and [NotionWriteAsk.tableId] are Notion's own ids, resolved
+/// by the presentation half of this feature; an ask that arrived without either, whose
+/// page parent was never read, or whose parent is another table, is refused here rather
+/// than sent. "The pre-flight read returned nothing" is a refusal and not a pass:
+/// silence is not evidence that the page lives in the configured table.
 /// Notion would refuse it too - but by then the author has pressed confirm, and a
 /// table whose names do not match the page's parent can refuse *after* the first
 /// chunk of the body landed, which is the state nobody wanted.
@@ -35,6 +37,7 @@ library;
 import 'dart:async';
 
 import 'package:belog/core/error/failures.dart';
+import 'package:belog/features/blog/domain/notion/notion_write_account.dart';
 import 'package:belog/features/blog/domain/notion/notion_write_back.dart';
 import 'package:belog/features/blog/domain/notion/notion_write_receipt.dart';
 import 'package:belog/features/blog/domain/repositories/notion_article_writer.dart';
@@ -68,6 +71,11 @@ class NotionArticleWriterImpl implements NotionArticleWriter {
     NotionWriteAsk ask,
     StreamController<NotionWriteBackResult> results,
   ) async {
+    // The last receipt the workspace actually confirmed. Held outside the `try`
+    // because its whole job is to survive the failure below: a throw after three
+    // accepted requests that reports zero is the screen telling a reader nothing
+    // happened, and they then send those three requests a second time.
+    NotionWriteReceipt? landed;
     try {
       final outcome = await _ledger.writeArticle(
         pageId: ask.pageId,
@@ -79,6 +87,14 @@ class NotionArticleWriterImpl implements NotionArticleWriter {
         blocks: ask.blocks,
         webBaseUrl: ask.webBaseUrl,
         onProgress: (receipt) {
+          // Only a receipt that reports *more* work is worth keeping. The ledger
+          // calls this once per accepted request, but a resume starts from an
+          // `alreadySent` count that was never re-sent, and a screen that stored a
+          // lower number than it had already shown would walk its own progress
+          // backwards.
+          if (landed == null || receipt.requestsSent >= landed!.requestsSent) {
+            landed = receipt;
+          }
           if (!results.isClosed) {
             results.add(NotionWriteBackProgress(receipt));
           }
@@ -87,16 +103,18 @@ class NotionArticleWriterImpl implements NotionArticleWriter {
       if (!results.isClosed) results.add(_terminal(outcome));
     } on Object catch (error) {
       // The ledger is written to answer, not to throw. If it ever does throw, the
-      // write is reported as stopped with the count the ask was built from - the
-      // worst answer would be a screen that never hears anything and sits there.
+      // write is reported as stopped **from the last receipt it confirmed** - the
+      // worst answer would be a screen that never hears anything and sits there, and
+      // the second worst one that reports a clean row after columns landed.
       if (!results.isClosed) {
+        final sent = landed?.requestsSent ?? 0;
         results.add(
           NotionWriteBackStopped(
             receipt: NotionWriteReceipt(
-              requestsSent: 0,
-              columnsWritten: 0,
-              blocksAppended: 0,
-              stoppedOn: ask.requests.isEmpty ? null : ask.requests.first,
+              requestsSent: sent,
+              columnsWritten: landed?.columnsWritten ?? 0,
+              blocksAppended: landed?.blocksAppended ?? 0,
+              stoppedOn: _requestAfter(ask, sent),
               cause: NotionWriteCause.unexpectedAnswer,
             ),
             cause: NotionWriteCause.unexpectedAnswer,
@@ -113,6 +131,14 @@ class NotionArticleWriterImpl implements NotionArticleWriter {
       await results.close();
     }
   }
+
+  /// The request that was in flight when the write broke, if the list names one.
+  ///
+  /// Indexing the account's own list rather than inventing a plan: `stoppedOn` is
+  /// what the screen points at when it says "it stopped at request N", and a
+  /// number derived from anything else is a number the author never approved.
+  static NotionRequestPlan? _requestAfter(NotionWriteAsk ask, int sent) =>
+      sent >= 0 && sent < ask.requests.length ? ask.requests[sent] : null;
 
   /// One ledger answer, as this slice's words.
   static NotionWriteBackResult _terminal(NotionWriteOutcome outcome) =>
@@ -137,6 +163,14 @@ class NotionArticleWriterImpl implements NotionArticleWriter {
   static NotionWriteBackRefusal? _refusalOf(NotionWriteAsk ask) {
     if (ask.pageId.trim().isEmpty) return NotionWriteBackRefusal.pageUnknown;
     if (ask.tableId.trim().isEmpty) return NotionWriteBackRefusal.tableUnknown;
+    // An unconfirmed parent is checked *before* a contradicted one, because the two
+    // answers are different: "the workspace would not say which table this page lives
+    // in" and "it says another table" send the reader to different places. Both refuse
+    // here rather than at Notion, since a property map built for table B against a page
+    // in table A can be refused after the first request landed.
+    if (ask.parentUnknown) {
+      return NotionWriteBackRefusal.parentUnknown;
+    }
     if (ask.parentDisagrees) {
       return NotionWriteBackRefusal.pageInAnotherTable;
     }

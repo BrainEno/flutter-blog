@@ -111,6 +111,10 @@ String notionWriteBackRefusalSentence(
     l10n.notionWriteBlockOriginNotNotion,
   NotionWriteBackRefusal.otherWorkspace => l10n.notionWriteBlockOtherWorkspace,
   NotionWriteBackRefusal.pageInAnotherTable => l10n.notionWriteBlockMovedTable,
+  // Read apart from the line above on purpose: one means "this page lives in another
+  // table now", the other means the workspace would not say where the page lives, and
+  // the second is fixed by reading again rather than by re-pointing the map.
+  NotionWriteBackRefusal.parentUnknown => l10n.notionWriteBlockParentUnknown,
   NotionWriteBackRefusal.remoteUnreadable => l10n.notionWriteBlockUnreadable(
     failure?.message ?? '',
   ),
@@ -125,7 +129,7 @@ String notionWriteBackRefusalSentence(
 
 /// What the screen knows about the page on the other side of this write.
 ///
-/// Three sentences, and they are the difference between an author approving a number
+/// Four sentences, and they are the difference between an author approving a number
 /// and approving a fact: whether the app looked at the page's stamp at all, whether
 /// that stamp moved after the copy was taken, and whether the body stays where it is.
 /// Null means nothing to say, so the caller can spread a list without an empty line.
@@ -134,8 +138,15 @@ List<String> notionWriteBackCaveatLines(
   required bool checkedRemote,
   required bool remoteMoved,
   required bool bodyUntouched,
+  required bool dateSkipped,
 }) => [
   if (remoteMoved) l10n.notionWriteCaveatMoved,
   if (!checkedRemote && !remoteMoved) l10n.notionWriteCaveatUnchecked,
   if (bodyUntouched) l10n.notionWriteCaveatBodyUntouched,
+  // The date slot is the one column this app refuses to fill from a clock. The
+  // account's own list never mentions it - a slot with no value is nothing to write,
+  // not a blocked slot - so without this line the author reads a table that has a
+  // date column, sees no date in the list, and has no way to learn the omission was
+  // deliberate.
+  if (dateSkipped) l10n.notionWriteCaveatDateSkipped,
 ];
