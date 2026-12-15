@@ -1,6 +1,6 @@
 # 多来源、本地优先：程序评估与分期计划
 
-> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-15 @ 5b27d2eb
+> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-15 @ 34e202ed
 
 本页回答一个问题：**「把本 App 升级成支持 no-wave / Notion / 本地三种独立内容源的统一
 写作客户端」这件事，在当前代码里到底缺什么、什么已经在了、什么必须 owner 先决定**。
@@ -725,7 +725,14 @@ Notion 的能力；同时**没有任何一处界面打得开它**，能力位仍
 - **入口从阅读页挪到本地编辑器**。阅读页那个按钮对着的是**工作区那一行**（`prepare(blog)`），而编辑正文的是本地编辑器（`prepareCopy(article)`）：只有这一屏手里有作者刚刚改过的那一行。`LocalEditorPage.writeBack` 是一个**返回 thunk 的 thunk**——`serviceLocator` 在页面建立时没有 Notion 作用域就返回 null，null 就没有按钮（ADR 0003：一个只会失败的邀请比沉默更坏）。按下去的顺序是**先落盘、再回读、再建约定**：交给写回的是 repository 里那一行，不是输入框里当前那串字符；落盘失败就地停下并给一条 snackbar，而不是把上一版当成最新版送出去。`_writeBackBusy` 挡住连按，`NoWaveButton` 在忙碌时 `onPressed: null`——**这一条是本来就有的**（`_send()` 开头已有 `_inFlight` 守卫），本片核对后没有再叠第二层。
 - **顺带带上 #478**（dependabot 的 `sqlite3` 3.9.2 → 3.9.3）。#478 没被合（那是它的分支），它的改动在本分支上被完整验证，因为 `pubspec.yaml` 那句注释写的是「这条 bump 的评审场是 Android/iOS 作业」，而那两个作业只在这里跑。`docs/local-development.md` 与 `docs/troubleshooting.md` 的下限文案同批改到 `^3.9.3`——`check_doc_claims.sh` 会**因为版本 prose 落后而红**（这次是它第一次在我自己手里变红：改了约束没改文档），修法与它给的例子一致。
 
-**仍未验证的**：一次真工作区写也没有（上一轮 owner 要的是只读核对，本轮也没有再动那个决定）；`children` 那一次预检的形状只来自 connector schema 与文档；本沙箱没有 Dart/Flutter，`analyze`／`test`／`format`／结构金样只能由 CI 出示，本片连一条本地绿也没有。
+**仍未验证的**：一次真工作区写也没有（上一轮 owner 要的是只读核对，本轮也没有再动那个决定）；`children` 那一次预检的形状只来自 connector schema 与文档；本沙箱没有 Dart/Flutter，所以 `analyze`／`flutter test`／`format`／结构金样**只能由 CI 出示**。
+
+**这片被 CI 判回来的五处（三轮才绿，全部记录）**：本地 12 道形状 gate 与 314 项 python 自测**一次都没红**，五条都是到了 CI 才现形——这正是「形状 gate 不能替代 analyzer 与测试」的现场证据。
+
+- **第一轮（analyze 56 秒红，2 error + 1 info）**：① `_LocalEditorView` 没有 `repository` 字段——我把 `widget.repository` 写进了视图，而 store 只在页面上（补一个显式字段传下去，不去容器里查，因为这个视图的既有规则是「什么都不从容器读」）；② `loaded.fold<LocalArticle?>((failure) {…})` 的左支被推成 `dynamic`，传给 `localizedFailure(l10n, Failure)` 就是 `argument_type_not_assignable`；③ `openNotionWriteBackForCopy` 把 `await prepareCopy(...)` 写在实参列表里，`context` 跨了 async 间隙（`use_build_context_synchronously`）。①同时解释为什么金样与四个平台的编译作业一起红：它们都编译 `app_router.dart`。
+- **第二轮（`flutter test` 红 2 项，两条都是实现与我自己的说明相反）**：④ 说明写的是「没有 Notion 作用域就**没有按钮**」，代码写的是「按钮在、但是灰的」——ADR 0003 要的是不出现，纯本机构建里一个永久灰着的控件比沉默更坏，改成整个条目从 `actions` 里省掉；⑤ 期望 `blockCount == 3` 是错的：账户数的是 `notionBlockChildren` 产出的 **Notion 孩子**（一条两目的列表是两个 `bulleted_list_item`），屏幕上的块数与编辑器的块数**本来不同单位**。改法是断言对着同一个映射器取值（`account.blocksSent == notionBlockChildren(blocks: ask.blocks).children.length`），形状断言改为按类型找——真正要钉的失败模式（正文被拍平成段落）仍然会红，而无关重排不会误报。
+- **本轮新增的、CI 抓不到的洞（写下来而不是盖过去）**：本地编辑器 app bar 多了一个图标按钮，而 `test/support/structural_golden_screens.dart` 里**没有任何一屏渲染本地编辑器**，所以这个新按钮**没有金样覆盖**，`docs/visual-acceptance.md` 的「最后核对」因此**没有 bump**——那行章的意思是「视觉契约与代码对过」，而本片没有对过它。补覆盖的前提是先决定该屏要不要进契约。
+- **绿的是哪一轮**：#481 头 `34e202ed`，17 项 pass、2 项 skip（owner 签名键，条件跳过）。`sqlite3 3.9.3` 的求解由 Android 三条作业 + iOS + Windows/macOS 编译作业共同判定，全部通过——这就是 `pubspec.yaml` 那句注释要的评审场。
 
 **P2 剩下的**：`create` 一个新行（这片只发 update，新建行的 parent、标题列形状、正文落到哪一行都不同）、封面图的 `file_upload` 通路（账上那格 `imageNotWritable` 等的就是它）、OAuth 授权流程。DI 装配、切换目标泛化与设置页已随第一片
 落地。**表结构这一半已经三次用只读 connector 核对真实工作区**（12-06、12-13 两次是列名与类型，
