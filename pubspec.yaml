@@ -50,7 +50,7 @@ dependencies:
   # first-party picker: the system document picker on Android (no storage
   # permission) and iOS; the bytes are read in memory, never copied out.
   file_selector: ^1.1.0
-  uuid: ^4.5.1
+  uuid: ^4.7.0
   # The only database engine: Drift on SQLite. Isar was retired in #107
   # (unmaintained upstream; the one-time importer is gone). See
   # docs/sqlite-storage.md before touching the schema.
