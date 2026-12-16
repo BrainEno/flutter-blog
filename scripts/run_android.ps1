@@ -227,6 +227,28 @@ function Get-EmulatorAvd([string]$Serial) {
     return ''
 }
 
+# The emulator explains its own refusals on stderr ("Your device does not have
+# enough disk space", a missing hypervisor, a broken system image) and then
+# exits. Without capturing that, a failed launch reads as "it exited" and
+# nothing else - which is how a disk-space refusal spent a day looking like a
+# launcher bug. One stable file per AVD, truncated on every launch, keeps the
+# litter bounded and the evidence attached to the AVD that produced it.
+function Get-EmulatorLogPath([string]$Avd, [string]$Suffix) {
+    $safe = $Avd -replace '[^\w.-]', '_'
+    return Join-Path ([IO.Path]::GetTempPath()) "belog-emulator-$safe.log$Suffix"
+}
+
+function Get-LogTail([string[]]$Paths, [int]$Lines) {
+    $tail = @()
+    foreach ($path in $Paths) {
+        if (Test-Path -LiteralPath $path -PathType Leaf) {
+            $tail += @(Get-Content -LiteralPath $path -ErrorAction SilentlyContinue |
+                Where-Object { $_.Trim() } | Select-Object -Last $Lines)
+        }
+    }
+    return $tail
+}
+
 try {
     $flutterCommand = Get-Command flutter -ErrorAction SilentlyContinue
     if (!$flutterCommand) { throw 'Flutter is not on PATH. Install the pinned Flutter SDK (tool/flutter_version.txt) first.' }
@@ -371,13 +393,33 @@ try {
         if (@($avds | Where-Object { $_.Trim() -ceq $Avd }).Count -ne 1) { throw 'Selected AVD was not found. List available AVDs with emulator -list-avds.' }
         if ($Avd -match '["\r\n]') { throw 'AVD name contains an unsupported character.' }
         Write-Host "Starting Android AVD: $Avd"
-        $process = Start-Process -FilePath $emulator -ArgumentList @('-avd', ('"' + $Avd + '"')) -PassThru
+        $emulatorOutput = Get-EmulatorLogPath $Avd ''
+        $emulatorErrors = Get-EmulatorLogPath $Avd '.err'
+        $process = Start-Process -FilePath $emulator -ArgumentList @('-avd', ('"' + $Avd + '"')) -PassThru `
+            -RedirectStandardOutput $emulatorOutput -RedirectStandardError $emulatorErrors
         while ([DateTime]::UtcNow -lt $deadline -and !$serial) {
             foreach ($device in @(Get-Emulators | Where-Object { $_.State -eq 'device' })) {
                 if ((Get-EmulatorAvd $device.Serial) -ceq $Avd) { $serial = $device.Serial; break }
             }
             if (!$serial) {
-                if ($process.HasExited) { throw 'The Android emulator exited before registering with adb.' }
+                if ($process.HasExited) {
+                    # Report what the emulator said rather than restating the
+                    # symptom: the launcher cannot know why a given AVD was
+                    # refused, and guessing here would hide the real reason.
+                    # No exit code: Windows PowerShell 5.1 leaves
+                    # Process.ExitCode empty when Start-Process redirects the
+                    # output streams, so reading it here would report nothing.
+                    $status = 'The Android emulator exited before registering with adb.'
+                    $tail = @(Get-LogTail @($emulatorErrors, $emulatorOutput) 12)
+                    if ($tail.Count -gt 0) {
+                        $status += [Environment]::NewLine + 'Emulator output:' + [Environment]::NewLine +
+                            (($tail | ForEach-Object { '  ' + $_ }) -join [Environment]::NewLine)
+                    } else {
+                        $status += [Environment]::NewLine + 'The emulator printed nothing.'
+                    }
+                    $status += [Environment]::NewLine + "Full stdout log: $emulatorOutput" + [Environment]::NewLine + "Full stderr log: $emulatorErrors"
+                    throw $status
+                }
                 Start-Sleep -Seconds 2
             }
         }
