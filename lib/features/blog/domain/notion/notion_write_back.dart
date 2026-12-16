@@ -427,6 +427,15 @@ enum NotionWriteBackRefusal {
   /// it made, it just cannot yet say which one is this article's.
   rowAwaitsAdoption,
 
+  /// This device could not answer what its own storage holds, so the agreement could not
+  /// be checked against it.
+  ///
+  /// Deliberately **not** [remoteUnreadable], whose sentence blames the page or the table: a
+  /// SQLite read that threw is this app's own failure, and telling the author that Notion
+  /// could not be reached sends them to fix the wrong thing. Nothing was sent, and nothing to
+  /// re-quote will help until the device can read itself - so the screen says so and stops.
+  deviceUnreadable,
+
   /// The ledger refused for a reason this enum has no words for yet. The failure
   /// rides along, so the screen can still say what the sender said.
   ledgerRefused,

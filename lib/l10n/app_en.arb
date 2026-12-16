@@ -39,7 +39,6 @@
   "feedPopularDepthLimit": "The most-saved list stops here: it is re-ranked as saves arrive, so it has no stable place to resume from. To read further back, switch to Latest, which pages by publication date.",
   "feedPopularDepthAction": "Continue in Latest",
   "feedFollowingEmpty": "No published works from the authors you follow yet. Follow an author to see updates here.",
-
   "newPostTooltip": "Write a post",
   "readingTimeMinutes": "{count, plural, =1{About 1 minute} other{About {count} minutes}}",
   "@readingTimeMinutes": {
@@ -74,7 +73,13 @@
   "readerDraftPreviewNotice": "Draft preview. Only you can see it; saving, comments and related reading appear once it is published.",
   "readerDraftEdit": "Edit",
   "readerRunningHead": "{title}, back to top",
-  "@readerRunningHead": {"placeholders": {"title": {"type": "String"}}},
+  "@readerRunningHead": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "readerOutlineTooltip": "Contents",
   "readerOutlineTitle": "Contents",
   "readerOutlineHint": "Tap a heading to go to that section",
@@ -118,24 +123,50 @@
   "readAloudSleepTimerFifteen": "15 minutes",
   "readAloudSleepTimerThirty": "30 minutes",
   "readAloudSleepTimerActive": "Stops in {minutes} minutes",
-  "@readAloudSleepTimerActive": {"placeholders": {"minutes": {"type": "int"}}},
+  "@readAloudSleepTimerActive": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "readAloudSleepTimerFinished": "Sleep timer stopped listening",
   "readAloudFollow": "Follow text",
   "readAloudFollowHint": "Highlight the current text and scroll with playback",
   "readAloudReturn": "Back to the voice",
-  "@readAloudReturn": {"description": "Docked player action: scrolls back to the sentence being read after the reader scrolled away."},
+  "@readAloudReturn": {
+    "description": "Docked player action: scrolls back to the sentence being read after the reader scrolled away."
+  },
   "readAloudSeek": "Playback position",
   "readAloudSeekHint": "Drag to jump through the article",
   "readAloudHint": "Listen to this article",
   "readAloudListening": "Listening · {percent}%",
-  "@readAloudListening": {"placeholders": {"percent": {"type": "int"}}},
+  "@readAloudListening": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
   "readAloudPaused": "Paused · {percent}%",
-  "@readAloudPaused": {"placeholders": {"percent": {"type": "int"}}},
+  "@readAloudPaused": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
   "readAloudFinished": "Finished listening",
   "readAloudStopped": "Stopped",
   "readAloudError": "Unable to read aloud. Check your device voice settings.",
   "readAloudPercent": "{percent}%",
-  "@readAloudPercent": {"placeholders": {"percent": {"type": "int"}}},
+  "@readAloudPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
   "markdownImageFailed": "[Image failed to load]",
   "commentsTitle": "Comments",
   "commentDeleteTitle": "Delete comment",
@@ -155,7 +186,13 @@
   "commentComposerHint": "Say something…",
   "commentsLoadFailed": "Failed to load comments",
   "commentsLoadedCount": "{count} loaded",
-  "@commentsLoadedCount": {"placeholders": {"count": {"type": "String"}}},
+  "@commentsLoadedCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "commentsLoadMore": "Load more comments",
   "commentsLoadingMore": "Loading more comments…",
   "commentsPaginationUnavailable": "This server cannot continue loading comments yet.",
@@ -163,7 +200,13 @@
   "commentEdited": "Edited",
   "commentArticleAuthor": "Author",
   "commentInReplyTo": "replying to {name}",
-  "@commentInReplyTo": {"placeholders": {"name": {"type": "String"}}},
+  "@commentInReplyTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "commentEditAction": "Edit",
   "commentEditTitle": "Edit comment",
   "commentEditInput": "Comment",
@@ -201,15 +244,33 @@
   "editorRequiredFields": "Please fill in the title and the body",
   "editorCategoryTitle": "Category",
   "editorCategoryHint": "Categories are maintained by editors, so pick from the ones that already exist, up to {max}. Leaving it alone never blocks publishing.",
-  "@editorCategoryHint": {"placeholders": {"max": {"type": "int"}}},
-  "editorCategoryLoading": "Loading categories\u2026",
+  "@editorCategoryHint": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "editorCategoryLoading": "Loading categories…",
   "editorCategoryFailed": "Categories could not be loaded. You can retry, or publish without one.",
   "editorCategoryRetry": "Retry",
   "editorCategoryEmpty": "The server has no categories yet",
   "editorCategoryAtLimit": "Up to {max} categories. Clear one to pick another.",
-  "@editorCategoryAtLimit": {"placeholders": {"max": {"type": "int"}}},
+  "@editorCategoryAtLimit": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
   "editorCategoryUnknown": "{count} more categories are not in this catalog and are kept as they are.",
-  "@editorCategoryUnknown": {"placeholders": {"count": {"type": "int"}}},
+  "@editorCategoryUnknown": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "draftSaved": "Draft saved",
   "draftSaveFailed": "Could not save the draft, please try again",
   "publishDraftSafetyFailed": "The local backup could not be saved, so the article was not published. Check storage and try again.",
@@ -220,7 +281,13 @@
   "notionImportSessionChanged": "Your session changed. An import may already have written some pages to the previous account; check its articles before retrying.",
   "notionImportLoading": "Import request in progress…",
   "notionImportOmitted": "The server did not list {count} source pages separately. Check the source and reported issues before confirming.",
-  "@notionImportOmitted": {"placeholders": {"count": {"type": "int"}}},
+  "@notionImportOmitted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "notionImportReadBundle": "Read pasted text",
   "notionImportSelectionTitle": "Select pages to import",
   "notionImportSelectionHint": "Select linked English editions together. A page with a missing English target may be refused. Changing the selection requires a new preview. Parent and sub-item links are not translations.",
@@ -230,10 +297,31 @@
   "notionImportClearSelection": "Clear selection",
   "notionImportUntitledPage": "Untitled page {number}",
   "notionImportPreviewSelected": "Preview selected pages",
-  "@notionImportSelectionCount": {"placeholders": {"selected": {"type": "int"}, "total": {"type": "int"}}},
-  "@notionImportUntitledPage": {"placeholders": {"number": {"type": "int"}}},
+  "@notionImportSelectionCount": {
+    "placeholders": {
+      "selected": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@notionImportUntitledPage": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
   "notionImportPageNumber": "Source page {number}",
-  "@notionImportPageNumber": {"placeholders": {"number": {"type": "int"}}},
+  "@notionImportPageNumber": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
   "notionExportTitle": "Export Notion bundle",
   "notionExportDescription": "Export the server-saved work and available editions. Unsaved editor changes and queued edits are not included. This does not connect to or write to Notion.",
   "notionExportLoad": "Read saved work",
@@ -255,46 +343,139 @@
   "notionExportCopy": "Copy bundle JSON",
   "notionExportCopied": "Bundle copied.",
   "notionExportCopyFailed": "Could not copy the bundle.",
-  "@notionExportEdition": {"placeholders": {"locale": {"type": "String"}, "origin": {"type": "String"}}},
+  "@notionExportEdition": {
+    "placeholders": {
+      "locale": {
+        "type": "String"
+      },
+      "origin": {
+        "type": "String"
+      }
+    }
+  },
   "notionImportExportHint": "In Notion: open the page or database, ··· → Export → Markdown & CSV, then choose the ZIP here. Its images and database CSV come along; separate .md, .csv and image files work too.",
   "notionImportChooseFiles": "Choose files",
   "notionImportFilesRead": "Read {files}: {pages} pages",
-  "@notionImportFilesRead": {"placeholders": {"files": {"type": "String"}, "pages": {"type": "int"}}},
+  "@notionImportFilesRead": {
+    "placeholders": {
+      "files": {
+        "type": "String"
+      },
+      "pages": {
+        "type": "int"
+      }
+    }
+  },
   "notionImportSourceTooLarge": "The files are too large: at most 64 MiB at once, with no more than 8 MiB of Markdown and CSV. Import them in smaller batches.",
   "notionImportSourceUnsupported": "{name}: choose Markdown (.md), ZIP, or a single JSON bundle.",
-  "@notionImportSourceUnsupported": {"placeholders": {"name": {"type": "String"}}},
+  "@notionImportSourceUnsupported": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "notionImportSourceInvalidBundle": "{name} is not a valid no-wave JSON bundle.",
-  "@notionImportSourceInvalidBundle": {"placeholders": {"name": {"type": "String"}}},
+  "@notionImportSourceInvalidBundle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "notionImportSourceInvalidZip": "{name} is incomplete, encrypted or in an unsupported format. Export it again and choose the new file.",
-  "@notionImportSourceInvalidZip": {"placeholders": {"name": {"type": "String"}}},
+  "@notionImportSourceInvalidZip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "notionImportSourceTooManyEntries": "{name} holds too many files (at most 2000). Export it in parts.",
-  "@notionImportSourceTooManyEntries": {"placeholders": {"name": {"type": "String"}}},
+  "@notionImportSourceTooManyEntries": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "notionImportSourceTooManyPages": "At most 200 Markdown pages can be imported at once. Import them in smaller batches.",
   "notionImportSourceInvalidText": "{name} is not UTF-8 text.",
-  "@notionImportSourceInvalidText": {"placeholders": {"name": {"type": "String"}}},
+  "@notionImportSourceInvalidText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "notionImportSourceDuplicate": "{name} is the same page as another chosen file. Choose only one copy.",
-  "@notionImportSourceDuplicate": {"placeholders": {"name": {"type": "String"}}},
+  "@notionImportSourceDuplicate": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "notionImportSourceNoPages": "No article found: the Markdown files have neither a \"# Title\" line nor a usable file name.",
   "notionImportSourceUnreadable": "The files could not be opened. Choose them again.",
   "notionImportChosenFile": "the chosen file",
   "notionImportWarningsTitle": "What the conversion could not carry ({count})",
-  "@notionImportWarningsTitle": {"placeholders": {"count": {"type": "int"}}},
+  "@notionImportWarningsTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "notionImportWarningCount": "{count} times",
-  "@notionImportWarningCount": {"placeholders": {"count": {"type": "int"}}},
+  "@notionImportWarningCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "notionImportWarningSources": "{files} and {more} more",
-  "@notionImportWarningSources": {"placeholders": {"files": {"type": "String"}, "more": {"type": "int"}}},
+  "@notionImportWarningSources": {
+    "placeholders": {
+      "files": {
+        "type": "String"
+      },
+      "more": {
+        "type": "int"
+      }
+    }
+  },
   "notionImportWarnMissingTitle": "Skipped: no \"# Title\" line and no usable file name.",
   "notionImportWarnInvalidFileName": "Skipped: the file name is too long or unusable.",
   "notionImportWarnFileNameIdentity": "No Notion page ID in the file name: identified by the name, so a renamed file imports as a new article.",
   "notionImportWarnPastedIdentity": "Pasted text is identified by its title: change the title and it imports as a new article.",
   "notionImportWarnPropertyIgnored": "The property \"{name}\" has no field on an article and was not imported.",
-  "@notionImportWarnPropertyIgnored": {"placeholders": {"name": {"type": "String"}}},
+  "@notionImportWarnPropertyIgnored": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "notionImportWarnPublished": "Published could not be read; the page is imported as a draft.",
   "notionImportWarnDate": "The date could not be read; the default date applies.",
   "notionImportWarnRelationUnrecognized": "The page \"{name}\" points to could not be recognised.",
-  "@notionImportWarnRelationUnrecognized": {"placeholders": {"name": {"type": "String"}}},
+  "@notionImportWarnRelationUnrecognized": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "notionImportWarnRelationMissing": "The page \"{name}\" points to is not in this selection, so they cannot be linked.",
-  "@notionImportWarnRelationMissing": {"placeholders": {"name": {"type": "String"}}},
+  "@notionImportWarnRelationMissing": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "notionImportWarnInlineImage": "Images inside a line of text were left out.",
   "notionImportWarnRelativeLink": "Links to other pages of the export keep their text but not the link.",
   "notionImportWarnHeading": "Headings below the third level were raised to the third level.",
@@ -323,49 +504,184 @@
   "notionImportIssueTranslationLocale": "The translation link was not carried over.",
   "notionImportIssueWorkType": "The work type was not carried over.",
   "notionImportIssueOther": "Import note: {code}",
-  "@notionImportIssueOther": {"placeholders": {"code": {"type": "String"}}},
+  "@notionImportIssueOther": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
   "notionImportRateLimited": "Imports, previews included, are limited to 10 every 10 minutes per account. Try again shortly.",
   "notionImportRateLimitedRetry": "Imports, previews included, are limited to 10 every 10 minutes per account. Try again in about {minutes} min.",
-  "@notionImportRateLimitedRetry": {"placeholders": {"minutes": {"type": "int"}}},
+  "@notionImportRateLimitedRetry": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "notionImportSourceCsvOnly": "Only CSV files were chosen. They carry properties, not articles: choose them together with the exported .md files.",
   "notionImportWarnTitleFromFileName": "No \"# Title\" line: the file name \"{title}\" is used as the title. Check it.",
-  "@notionImportWarnTitleFromFileName": {"placeholders": {"title": {"type": "String"}}},
+  "@notionImportWarnTitleFromFileName": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "notionImportWarnDateRange": "The date is a range; only its start is kept.",
   "notionImportWarnCsvDate": "The CSV date \"{value}\" could not be read; the default date applies.",
-  "@notionImportWarnCsvDate": {"placeholders": {"value": {"type": "String"}}},
+  "@notionImportWarnCsvDate": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "notionImportWarnImageMissing": "The image \"{name}\" is not in the chosen files and was left out.",
-  "@notionImportWarnImageMissing": {"placeholders": {"name": {"type": "String"}}},
+  "@notionImportWarnImageMissing": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "notionImportWarnImageUnsupported": "The image \"{name}\" is not JPEG, PNG or WebP and was left out.",
-  "@notionImportWarnImageUnsupported": {"placeholders": {"name": {"type": "String"}}},
+  "@notionImportWarnImageUnsupported": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "notionImportWarnImageTooLarge": "The image \"{name}\" is larger than 8 MiB and was left out.",
-  "@notionImportWarnImageTooLarge": {"placeholders": {"name": {"type": "String"}}},
+  "@notionImportWarnImageTooLarge": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "notionImportWarnCsvColumns": "{table}: the columns {columns} have no article field and were not imported.",
-  "@notionImportWarnCsvColumns": {"placeholders": {"table": {"type": "String"}, "columns": {"type": "String"}}},
+  "@notionImportWarnCsvColumns": {
+    "placeholders": {
+      "table": {
+        "type": "String"
+      },
+      "columns": {
+        "type": "String"
+      }
+    }
+  },
   "notionImportWarnCsvPublished": "{table}: the column \"{column}\" holds more than yes/no values, so it does not decide publication.",
-  "@notionImportWarnCsvPublished": {"placeholders": {"table": {"type": "String"}, "column": {"type": "String"}}},
+  "@notionImportWarnCsvPublished": {
+    "placeholders": {
+      "table": {
+        "type": "String"
+      },
+      "column": {
+        "type": "String"
+      }
+    }
+  },
   "notionImportWarnCsvNoRow": "No row of the database CSV matches this page, so its properties were not filled.",
   "notionImportWarnCsvAmbiguous": "{count} CSV rows have this page's name, so none was used.",
-  "@notionImportWarnCsvAmbiguous": {"placeholders": {"count": {"type": "String"}}},
+  "@notionImportWarnCsvAmbiguous": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "notionImportWarnCsvFilled": "Filled from {table}: {columns}. Check them.",
-  "@notionImportWarnCsvFilled": {"placeholders": {"table": {"type": "String"}, "columns": {"type": "String"}}},
+  "@notionImportWarnCsvFilled": {
+    "placeholders": {
+      "table": {
+        "type": "String"
+      },
+      "columns": {
+        "type": "String"
+      }
+    }
+  },
   "notionImportWarnCsvNothing": "Checked against {table}: nothing was missing.",
-  "@notionImportWarnCsvNothing": {"placeholders": {"table": {"type": "String"}}},
+  "@notionImportWarnCsvNothing": {
+    "placeholders": {
+      "table": {
+        "type": "String"
+      }
+    }
+  },
   "notionImportWarnCsvLocalCover": "The CSV cover is a file inside the export and was not imported.",
   "notionImportImagesNote": "Previewing first uploads {count} images from the export to your media library. If you do not import, they stay there unused.",
-  "@notionImportImagesNote": {"placeholders": {"count": {"type": "int"}}},
+  "@notionImportImagesNote": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "notionImportUploadingImages": "Uploading images {done}/{total}…",
-  "@notionImportUploadingImages": {"placeholders": {"done": {"type": "int"}, "total": {"type": "int"}}},
+  "@notionImportUploadingImages": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "notionImportImagesSkipped": "{count} images could not be uploaded and were left out: {files}",
-  "@notionImportImagesSkipped": {"placeholders": {"count": {"type": "int"}, "files": {"type": "String"}}},
+  "@notionImportImagesSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "files": {
+        "type": "String"
+      }
+    }
+  },
   "notionImportImageUploadFailed": "Images could not be uploaded: {reason} Images already uploaded will not be uploaded again.",
-  "@notionImportImageUploadFailed": {"placeholders": {"reason": {"type": "String"}}},
+  "@notionImportImageUploadFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "notionImportTooManyImages": "The chosen pages use {count} images; one preview uploads at most {max}. Choose fewer pages.",
-  "@notionImportTooManyImages": {"placeholders": {"count": {"type": "int"}, "max": {"type": "int"}}},
+  "@notionImportTooManyImages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
   "notionImportPagePaired": "Source page {number} · imported together with {pages}",
-  "@notionImportPagePaired": {"placeholders": {"number": {"type": "int"}, "pages": {"type": "String"}}},
+  "@notionImportPagePaired": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
   "notionImportOpenArticle": "Open article",
   "notionImportOpenArticleOf": "Open article: {title}",
-  "@notionImportOpenArticleOf": {"placeholders": {"title": {"type": "String"}}},
+  "@notionImportOpenArticleOf": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "notionImportLandedDraft": "Saved as a draft: edit and publish it from My articles.",
   "notionImportTitle": "Import from Notion",
   "notionImportDescription": "Choose files exported from Notion, or paste a page's Markdown or a no-wave JSON bundle. Files are converted on this device. A preview writes no article, but first uploads the images the chosen pages use.",
@@ -389,7 +705,25 @@
   "notionImportConfirmPrompt": "Import this exact bundle? A connection failure may leave some pages already written.",
   "notionImportConfirm": "Confirm import",
   "notionImportOutcomeUnknown": "The import result is unknown; some pages may already have been written. Check your articles and preview again before retrying.",
-  "@notionImportSummary": {"placeholders": {"create": {"type": "int"}, "update": {"type": "int"}, "skip": {"type": "int"}, "refused": {"type": "int"}, "failed": {"type": "int"}}},
+  "@notionImportSummary": {
+    "placeholders": {
+      "create": {
+        "type": "int"
+      },
+      "update": {
+        "type": "int"
+      },
+      "skip": {
+        "type": "int"
+      },
+      "refused": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
   "editorCoverChooseFromLibrary": "Choose from media library",
   "editorCoverPick": "Choose photo",
   "editorCoverReplace": "Replace photo",
@@ -415,7 +749,16 @@
   "userMediaPickerPaginationUnavailable": "More items could not be loaded safely.",
   "userMediaPickerSessionChanged": "Your sign-in changed. Reopen the editor to choose a cover.",
   "userMediaPickerAssetSemantics": "Select image, {width} by {height} pixels",
-  "@userMediaPickerAssetSemantics": {"placeholders": {"width": {"type": "int"}, "height": {"type": "int"}}},
+  "@userMediaPickerAssetSemantics": {
+    "placeholders": {
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      }
+    }
+  },
   "fieldTitleHint": "Title",
   "editorSegmentEdit": "Edit",
   "editorSegmentPreview": "Preview",
@@ -451,7 +794,16 @@
   "authorDirectoryLoadMore": "Load more authors",
   "loadingMoreAuthors": "Loading more authors…",
   "authorDirectoryStats": "{works, plural, other{{works} works}} · {followers, plural, other{{followers} followers}}",
-  "@authorDirectoryStats": {"placeholders": {"works": {"type": "int"}, "followers": {"type": "int"}}},
+  "@authorDirectoryStats": {
+    "placeholders": {
+      "works": {
+        "type": "int"
+      },
+      "followers": {
+        "type": "int"
+      }
+    }
+  },
   "searchHint": "Search titles…",
   "searchFailed": "Search failed: {error}",
   "@searchFailed": {
@@ -611,9 +963,21 @@
   "errorPasswordUnsupported": "This server does not support changing passwords. Contact the service provider.",
   "errorPasswordInProgress": "Another password change is already in progress. Wait for its result.",
   "passwordShowField": "Show {field}",
-  "@passwordShowField": {"placeholders": {"field": {"type": "String"}}},
+  "@passwordShowField": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
   "passwordHideField": "Hide {field}",
-  "@passwordHideField": {"placeholders": {"field": {"type": "String"}}},
+  "@passwordHideField": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
   "passwordRequired": "Please enter a password!",
   "passwordMinLength": "The password needs at least 12 characters",
   "fieldRequiredPrompt": "Please enter {field}!",
@@ -644,12 +1008,30 @@
   "accountSessionsCurrent": "This session",
   "accountSessionsOther": "Session",
   "accountSessionsCreated": "Signed in: {time}",
-  "@accountSessionsCreated": {"placeholders": {"time": {"type": "String"}}},
+  "@accountSessionsCreated": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "accountSessionsRefreshed": "Last refreshed: {time}",
-  "@accountSessionsRefreshed": {"placeholders": {"time": {"type": "String"}}},
+  "@accountSessionsRefreshed": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "accountSessionsNeverRefreshed": "Last refreshed: Not recorded",
   "accountSessionsExpires": "Expires: {time}",
-  "@accountSessionsExpires": {"placeholders": {"time": {"type": "String"}}},
+  "@accountSessionsExpires": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "accountSessionsUnavailable": "This server does not provide the session list. Try again later or check the server version.",
   "accountSessionsChanged": "Your sign-in changed. Return to your profile and open this list again.",
   "accountSessionsEndThis": "End",
@@ -665,7 +1047,13 @@
   "accountSessionsAlreadyEnded": "That session was already gone; nothing else changed.",
   "accountSessionsEndedNone": "No other sessions were active.",
   "accountSessionsEndedOthers": "Ended {count} other sessions.",
-  "@accountSessionsEndedOthers": {"placeholders": {"count": {"type": "int"}}},
+  "@accountSessionsEndedOthers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "accountSessionsEndUnsupported": "This server cannot end sessions. Sign out instead, or update the server.",
   "accountSessionsEndRejected": "The server refused to end a session, and nothing was changed.",
   "accountSessionsEndUnknown": "The result is unknown: the session may already be ended. Refresh the list instead of repeating the action.",
@@ -805,25 +1193,33 @@
   "categoryBrowseSemantics": "Browse articles in {name}",
   "@categoryBrowseSemantics": {
     "placeholders": {
-      "name": { "type": "String" }
+      "name": {
+        "type": "String"
+      }
     }
   },
   "tagBrowseSemantics": "Browse articles tagged {tag}",
   "@tagBrowseSemantics": {
     "placeholders": {
-      "tag": { "type": "String" }
+      "tag": {
+        "type": "String"
+      }
     }
   },
   "tagArticlesEmpty": "No articles tagged {tag} yet",
   "@tagArticlesEmpty": {
     "placeholders": {
-      "tag": { "type": "String" }
+      "tag": {
+        "type": "String"
+      }
     }
   },
   "tagUnknown": "The tag {tag} no longer exists",
   "@tagUnknown": {
     "placeholders": {
-      "tag": { "type": "String" }
+      "tag": {
+        "type": "String"
+      }
     }
   },
   "errorNetworkOffline": "No network connection — check your settings",
@@ -937,13 +1333,31 @@
   "publishQueueStatusFailed": "Needs attention",
   "publishQueueRetry": "Retry",
   "publishQueueRetryOf": "Retry sending {title}",
-  "@publishQueueRetryOf": {"placeholders": {"title": {"type": "String"}}},
+  "@publishQueueRetryOf": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "publishQueueSendNow": "Send now",
   "publishQueueRemove": "Remove",
   "publishQueueRemoveOf": "Remove {title}",
-  "@publishQueueRemoveOf": {"placeholders": {"title": {"type": "String"}}},
+  "@publishQueueRemoveOf": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "publishQueueResumeEditingOf": "Continue editing {title}",
-  "@publishQueueResumeEditingOf": {"placeholders": {"title": {"type": "String"}}},
+  "@publishQueueResumeEditingOf": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "publishQueueRemoved": "Removed from the queue",
   "publishQueueRetryQueued": "Queued again",
   "publishQueueAttempts": "{count, plural, one{Tried once} other{Tried {count} times}}",
@@ -1030,13 +1444,31 @@
   "messagesParticipantsSearchEmpty": "No eligible authors found.",
   "messagesParticipantsSelectionLimit": "You can add at most 20 people in one update.",
   "messagesParticipantsAddSelected": "Add selected ({count})",
-  "@messagesParticipantsAddSelected": {"placeholders": {"count": {"type": "int"}}},
+  "@messagesParticipantsAddSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "messagesParticipantsAddConfirmTitle": "{count, plural, =1{Add 1 person?} other{Add {count} people?}}",
-  "@messagesParticipantsAddConfirmTitle": {"placeholders": {"count": {"type": "int"}}},
+  "@messagesParticipantsAddConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "messagesParticipantsConfirmAdd": "Add people",
   "messagesParticipantsRemoveAction": "Remove",
   "messagesParticipantsRemoveTitle": "Remove {name}?",
-  "@messagesParticipantsRemoveTitle": {"placeholders": {"name": {"type": "String"}}},
+  "@messagesParticipantsRemoveTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "messagesParticipantsRemoveBody": "They will lose access to this conversation. Their messages are not deleted. If they are added again later, they can read the full conversation history.",
   "messagesParticipantsUpdating": "Updating participants…",
   "messagesParticipantsUpdated": "Conversation participants updated.",
@@ -1140,7 +1572,13 @@
   "accountEmailInProgress": "Another account change is still running; wait for its result.",
   "emailVerifyTitle": "Verify e-mail",
   "emailVerifyVerifiedOn": "Verified on {date}",
-  "@emailVerifyVerifiedOn": {"placeholders": {"date": {"type": "String"}}},
+  "@emailVerifyVerifiedOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "emailVerifyUnverified": "Not verified yet. Nothing in the app waits for this; verifying only proves the address is yours.",
   "emailVerifySend": "Send verification link",
   "emailVerifySending": "Sending…",
@@ -1199,7 +1637,13 @@
   "categoriesUnavailable": "This server does not provide categories. Try again later or check the server version.",
   "categoryArticlesTitle": "Category",
   "categoryArticlesEmpty": "Nothing is filed under {name} yet",
-  "@categoryArticlesEmpty": {"placeholders": {"name": {"type": "String"}}},
+  "@categoryArticlesEmpty": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "myArticlesAllLocales": "All language editions",
   "myArticlesSingleLocale": "Only the current language",
   "myArticlesEditionsHint": "Up to 50 works per language, newest first; each language edition of a work is its own row.",
@@ -1225,37 +1669,81 @@
       }
     }
   },
-
   "offlineLibraryTitle": "Offline library",
   "offlineLibraryTooltip": "Open Offline Library",
   "offlineLibraryDescription": "Cached public articles on this device. Search works without a connection.",
   "offlineLibraryScope": "This server · {locale}",
-  "@offlineLibraryScope": {"placeholders": {"locale": {"type": "String"}}},
+  "@offlineLibraryScope": {
+    "placeholders": {
+      "locale": {
+        "type": "String"
+      }
+    }
+  },
   "offlineLibraryScopeHint": "Only the active server and content language are shown. Cached articles can be old or incomplete.",
   "offlineLibrarySearchHint": "Search cached articles",
   "offlineLibraryLoading": "Reading cached articles…",
   "offlineLibraryRefresh": "Refresh library",
   "offlineLibraryStats": "{count} cached articles · about {size}",
-  "@offlineLibraryStats": {"placeholders": {"count": {"type": "String"}, "size": {"type": "String"}}},
+  "@offlineLibraryStats": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "offlineLibrarySizeBytes": "{count} bytes",
-  "@offlineLibrarySizeBytes": {"placeholders": {"count": {"type": "String"}}},
+  "@offlineLibrarySizeBytes": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "offlineLibrarySizeKiB": "{count} KB",
-  "@offlineLibrarySizeKiB": {"placeholders": {"count": {"type": "String"}}},
+  "@offlineLibrarySizeKiB": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "offlineLibrarySizeMiB": "{count} MB",
-  "@offlineLibrarySizeMiB": {"placeholders": {"count": {"type": "String"}}},
+  "@offlineLibrarySizeMiB": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "offlineLibrarySizeHint": "An estimate of article text and metadata, not total device storage or downloaded image size.",
   "offlineLibraryEmpty": "No cached articles in this language",
   "offlineLibraryEmptyHint": "Open articles while connected to make them available here. This is not a complete server library.",
   "offlineLibraryNoResults": "No cached articles match every search term",
   "offlineLibraryBodyExcerpt": "Matched cached text",
   "offlineLibraryMatches": "Matches: {fields}",
-  "@offlineLibraryMatches": {"placeholders": {"fields": {"type": "String"}}},
+  "@offlineLibraryMatches": {
+    "placeholders": {
+      "fields": {
+        "type": "String"
+      }
+    }
+  },
   "offlineLibraryMatchTitle": "title",
   "offlineLibraryMatchAuthor": "author",
   "offlineLibraryMatchTags": "tags",
   "offlineLibraryMatchBody": "text",
   "offlineLibraryOpenArticle": "Open cached article: {title}",
-  "@offlineLibraryOpenArticle": {"placeholders": {"title": {"type": "String"}}},
+  "@offlineLibraryOpenArticle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "offlineLibraryClearTooltip": "Clear cached articles for this server and language",
   "offlineLibraryClearTitle": "Clear this offline library?",
   "offlineLibraryClearBody": "This removes only cached public articles for the current server and language. Drafts, local recoveries, publish queue, reading history, other languages and other servers are kept. This cannot be undone.",
@@ -1269,7 +1757,13 @@
   "offlineLibraryQueryUnclosedQuote": "Close the quoted phrase before searching.",
   "offlineLibraryQueryInvalidQuote": "Use words or complete quoted phrases to search cached articles.",
   "offlineLibraryResultLimit": "Showing the first {count} local matches. Narrow the search for more.",
-  "@offlineLibraryResultLimit": {"placeholders": {"count": {"type": "String"}}},
+  "@offlineLibraryResultLimit": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "errorArticleRevisionRequired": "This article has no verified server revision. Refresh it on a deployment that supports safe updates; your local draft is kept.",
   "errorArticleVersionConflict": "This article changed somewhere else. Your local draft is kept — review the latest version before saving.",
   "articleConflictNoticeTitle": "Changes need review",
@@ -1299,12 +1793,17 @@
   "articleConflictNoSummary": "No summary of its own (written from the body)",
   "articleConflictNoCategories": "No categories",
   "articleConflictNoCover": "No cover",
-
   "articleNotEditableInApp": "This article uses formatting the app cannot keep yet. Edit it on the no-wave website so nothing is lost.",
   "editorTitlePlaceholder": "Title",
   "editorBodyPlaceholder": "Start writing…\n\nMarkdown works here: ## heading, **bold**, *italic*, - list, > quote. The toolbar above the keyboard does the same with a tap.",
   "editorWordCount": "{count, plural, =0{No words yet} =1{1 word} other{{count} words}}",
-  "@editorWordCount": {"placeholders": {"count": {"type": "int"}}},
+  "@editorWordCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "editorFocusModeEnter": "Focus mode: hide cover, tags and categories",
   "editorFocusModeExit": "Leave focus mode",
   "editorToolUndo": "Undo",
@@ -1343,8 +1842,12 @@
   "@editorSummaryCounter": {
     "description": "Character count of the summary, shown near the limit.",
     "placeholders": {
-      "count": {"type": "int"},
-      "max": {"type": "int"}
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
     }
   },
   "featuredShelfTitle": "Featured shelf",
@@ -1356,8 +1859,12 @@
   "@featuredShelfCounter": {
     "description": "How full the featured shelf is, next to its capacity.",
     "placeholders": {
-      "used": {"type": "int"},
-      "max": {"type": "int"}
+      "used": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
     }
   },
   "featuredShelfRefresh": "Reload the shelf",
@@ -1385,7 +1892,9 @@
   "@featuredShelfTooMany": {
     "description": "Shown when the shelf is longer than the server's ceiling.",
     "placeholders": {
-      "max": {"type": "int"}
+      "max": {
+        "type": "int"
+      }
     }
   },
   "featuredShelfDuplicate": "The same work is on the shelf twice.",
@@ -1407,8 +1916,12 @@
   "@taxonomyAdminDescriptionCount": {
     "description": "Character budget next to the optional blurb field.",
     "placeholders": {
-      "used": {"type": "int"},
-      "max": {"type": "int"}
+      "used": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
     }
   },
   "taxonomyAdminAdd": "Add to the catalogue",
@@ -1486,7 +1999,6 @@
   "localExportFailed": "Nothing was written; your library is untouched.",
   "localExportEmpty": "There is nothing to export yet.",
   "localExportShareTitle": "Local article library export",
-
   "localLibraryImportAction": "Import from a file",
   "localImportTitle": "What this file would do",
   "localImportHint": "Nothing is written until you confirm, and no article of yours is deleted.",
@@ -1578,7 +2090,13 @@
   "notionSourceSaveToken": "Save the token",
   "notionSourceTokenValid": "The token works. Notion accepted it.",
   "notionSourceTokenValidNamed": "The token works. It belongs to {workspace}.",
-  "@notionSourceTokenValidNamed": {"placeholders":{"workspace":{"type":"String"}}},
+  "@notionSourceTokenValidNamed": {
+    "placeholders": {
+      "workspace": {
+        "type": "String"
+      }
+    }
+  },
   "notionSourceTokenInvalid": "Notion did not accept this token. Check that it was copied in full and has not been revoked.",
   "notionSourceTokenForbidden": "The integration may not read this workspace. Share the database with the integration in Notion and try again.",
   "notionSourceNetworkFailed": "Notion could not be reached. Check the connection and try again.",
@@ -1606,19 +2124,70 @@
   "notionSourceMappingNoDataSource": "Set the data source id first: there is no table to check.",
   "notionSourceMappingFailed": "The columns could not be read from Notion.",
   "notionSourceMappingOk": "Every named column matches this table. The table has {count, plural, =1{1 column} other{{count} columns}}.",
-  "@notionSourceMappingOk": {"placeholders": {"count": {"type": "int"}}},
+  "@notionSourceMappingOk": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "notionSourceMappingIssues": "Column names this table does not answer to ({count, plural, =1{1 problem} other{{count} problems}}):",
-  "@notionSourceMappingIssues": {"placeholders": {"count": {"type": "int"}}},
+  "@notionSourceMappingIssues": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "notionSourceIssueAbsent": "{field}: \"{name}\" is not a column of this table.",
-  "@notionSourceIssueAbsent": {"placeholders": {"field": {"type": "String"}, "name": {"type": "String"}}},
+  "@notionSourceIssueAbsent": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "notionSourceIssueType": "{field}: \"{name}\" is a {type} column, which this field cannot read.",
-  "@notionSourceIssueType": {"placeholders": {"field": {"type": "String"}, "name": {"type": "String"}, "type": {"type": "String"}}},
+  "@notionSourceIssueType": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      }
+    }
+  },
   "notionMappingFeedNotice": "{count, plural, =1{One column of this table is not read the way this app needs, so} other{{count} columns of this table are not read the way this app needs, so}} the dates, tags or summaries of these articles may be missing.",
-  "@notionMappingFeedNotice": {"placeholders": {"count": {"type": "int"}}},
+  "@notionMappingFeedNotice": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "notionMappingFindingRows": "({count, plural, =1{seen in 1 row} other{seen in {count} rows}})",
-  "@notionMappingFindingRows": {"placeholders": {"count": {"type": "int"}}},
+  "@notionMappingFindingRows": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "notionMappingFeedMore": "and {count, plural, =1{1 more column} other{{count} more columns}}, listed in full on the source settings page",
-  "@notionMappingFeedMore": {"placeholders": {"count": {"type": "int"}}},
+  "@notionMappingFeedMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "notionMappingFeedAction": "Check the column names",
   "notionSourceFieldTitle": "Title",
   "notionSourceFieldAuthor": "Author",
@@ -1630,42 +2199,195 @@
   "notionWriteStopNoTitleColumn": "This table has no title column, so the app cannot name the row to write.",
   "notionWriteStopNothingToWrite": "Nothing in this article is something this table can hold.",
   "notionWriteCost": "This asks Notion for {requests, plural, =1{one request} other{{requests} requests}}: {fields, plural, =1{one column} other{{fields} columns}} and {blocks, plural, =1{one block} other{{blocks} blocks}} of body, {units, plural, =1{one character} other{{units} characters}} of text.",
-  "@notionWriteCost": {"placeholders": {"requests": {"type": "int"}, "fields": {"type": "int"}, "blocks": {"type": "int"}, "units": {"type": "int"}}},
+  "@notionWriteCost": {
+    "placeholders": {
+      "requests": {
+        "type": "int"
+      },
+      "fields": {
+        "type": "int"
+      },
+      "blocks": {
+        "type": "int"
+      },
+      "units": {
+        "type": "int"
+      }
+    }
+  },
   "notionWriteCostChunks": "This asks Notion for {requests, plural, =1{one request} other{{requests} requests}}: {fields, plural, =1{one column} other{{fields} columns}}, and {blocks, plural, =1{one block} other{{blocks} blocks}} of body sent in {chunks, plural, =1{one batch} other{{chunks} batches}}.",
-  "@notionWriteCostChunks": {"placeholders": {"requests": {"type": "int"}, "fields": {"type": "int"}, "blocks": {"type": "int"}, "chunks": {"type": "int"}}},
+  "@notionWriteCostChunks": {
+    "placeholders": {
+      "requests": {
+        "type": "int"
+      },
+      "fields": {
+        "type": "int"
+      },
+      "blocks": {
+        "type": "int"
+      },
+      "chunks": {
+        "type": "int"
+      }
+    }
+  },
   "notionWriteWhyColumnWritten": "{field}: written to \"{name}\".",
-  "@notionWriteWhyColumnWritten": {"placeholders": {"field": {"type": "String"}, "name": {"type": "String"}}},
+  "@notionWriteWhyColumnWritten": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "notionWriteWhyBody": "Body: {count, plural, =1{1 block} other{{count} blocks}} written.",
-  "@notionWriteWhyBody": {"placeholders": {"count": {"type": "int"}}},
+  "@notionWriteWhyBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "notionWriteWhyColumnAbsent": "{field}: this table has no \"{name}\" column.",
-  "@notionWriteWhyColumnAbsent": {"placeholders": {"field": {"type": "String"}, "name": {"type": "String"}}},
+  "@notionWriteWhyColumnAbsent": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "notionWriteWhyColumnReadOnly": "{field}: \"{name}\" is a {type} column, which Notion fills in itself.",
-  "@notionWriteWhyColumnReadOnly": {"placeholders": {"field": {"type": "String"}, "name": {"type": "String"}, "type": {"type": "String"}}},
+  "@notionWriteWhyColumnReadOnly": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      }
+    }
+  },
   "notionWriteWhyColumnWrongType": "{field}: \"{name}\" is a {type} column, which cannot hold this field.",
-  "@notionWriteWhyColumnWrongType": {"placeholders": {"field": {"type": "String"}, "name": {"type": "String"}, "type": {"type": "String"}}},
+  "@notionWriteWhyColumnWrongType": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      }
+    }
+  },
   "notionWriteWhyOptionMissing": "{field}: the \"{name}\" column has no option \"{words}\".",
-  "@notionWriteWhyOptionMissing": {"placeholders": {"field": {"type": "String"}, "name": {"type": "String"}, "words": {"type": "String"}}},
+  "@notionWriteWhyOptionMissing": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "words": {
+        "type": "String"
+      }
+    }
+  },
   "notionWriteWhyOptionsNeverRead": "{field}: the app has not read which options \"{name}\" offers, so it cannot promise the write. Reading the table again on the source settings page fixes this.",
-  "@notionWriteWhyOptionsNeverRead": {"placeholders": {"field": {"type": "String"}, "name": {"type": "String"}}},
+  "@notionWriteWhyOptionsNeverRead": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "notionWriteWhyNeedsIdentity": "{field}: \"{name}\" wants a member of this workspace, and the app only holds a display name.",
-  "@notionWriteWhyNeedsIdentity": {"placeholders": {"field": {"type": "String"}, "name": {"type": "String"}}},
+  "@notionWriteWhyNeedsIdentity": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "notionWriteWhyOverwritesTitle": "{field}: \"{name}\" is this table's title column, and the title already goes there.",
-  "@notionWriteWhyOverwritesTitle": {"placeholders": {"field": {"type": "String"}, "name": {"type": "String"}}},
+  "@notionWriteWhyOverwritesTitle": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "notionWriteWhyImageLinked": "Cover image: the {count, plural, =1{1 picture} other{{count} pictures}} in the body go in as links, but the cover column stays empty.",
-  "@notionWriteWhyImageLinked": {"placeholders": {"count": {"type": "int"}}},
+  "@notionWriteWhyImageLinked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "notionWriteWhyImageNotWritten": "Cover image: the app has no way to upload a file, so this article's picture does not reach that column.",
   "notionWriteWhyHeading": "Body: {count, plural, =1{1 heading} other{{count} headings}} arrive at a different level than written - Notion has three heading levels.",
-  "@notionWriteWhyHeading": {"placeholders": {"count": {"type": "int"}}},
+  "@notionWriteWhyHeading": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "notionWriteWhyAttribution": "Body: the attribution of {count, plural, =1{1 quote} other{{count} quotes}} has nowhere to go in Notion.",
-  "@notionWriteWhyAttribution": {"placeholders": {"count": {"type": "int"}}},
+  "@notionWriteWhyAttribution": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "notionWriteWhyImageAlt": "Body: the alt text of {count, plural, =1{1 picture} other{{count} pictures}} has nowhere to go.",
-  "@notionWriteWhyImageAlt": {"placeholders": {"count": {"type": "int"}}},
+  "@notionWriteWhyImageAlt": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "notionWriteWhyImageUrl": "Body: {count, plural, =1{1 picture} other{{count} pictures}} has an address that does not open outside the app, so those are left out.",
-  "@notionWriteWhyImageUrl": {"placeholders": {"count": {"type": "int"}}},
+  "@notionWriteWhyImageUrl": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "notionWriteBackTitle": "Write this back to the row",
   "notionWriteBackTitleCreate": "Add this to the table as a new row",
   "notionWriteCaveatBodyHasBlocks": "Your edited text is not going: this page already has {count, plural, =1{1 body block} other{{count} body blocks}} in Notion, and this app cannot remove blocks yet - writing now would put the article in the page twice.",
-  "@notionWriteCaveatBodyHasBlocks": {"placeholders": {"count": {"type": "int"}}},
+  "@notionWriteCaveatBodyHasBlocks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "notionWriteCaveatBodyUnknown": "Your edited text is not going: the app could not read whether this page already has a body, and appending onto one it cannot see would duplicate your article.",
   "localEditorWriteBackTooltip": "Send this draft to Notion: into the row it came from, or as a new row",
   "localEditorWriteBackUnsaved": "Not written back: the text is not saved yet, so there is nothing on this device to send.",
@@ -1684,7 +2406,13 @@
   "notionWriteBlockOtherWorkspace": "Nothing was sent: this copy came from a different Notion table than the one being read.",
   "notionWriteBlockMovedTable": "Nothing was sent: that page now belongs to another table, so these column names do not fit it.",
   "notionWriteBlockUnreadable": "Nothing was sent, because the page or the table could not be read first. {reason}",
-  "@notionWriteBlockUnreadable": {"placeholders": {"reason": {"type": "String"}}},
+  "@notionWriteBlockUnreadable": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "notionWriteBlockNothingToWrite": "Nothing was sent: this table has no column this article could fill.",
   "notionWriteBlockCopyMoved": "Nothing was sent: this draft is no longer the copy that agreement was about. Read it again.",
   "notionWriteBlockLedger": "Nothing was sent: the write list did not match the agreement.",
@@ -1701,9 +2429,19 @@
   "notionWriteRequoteAction": "Price it again with the current draft",
   "notionWriteBlockArticleChanged": "Nothing was sent: the draft was saved again after this screen priced it, so those numbers are no longer yours to approve.",
   "notionWriteBlockRowAwaitsAdoption": "Nothing was sent: this app made a Notion row for this article earlier and has not managed to attach it, and creating a second one is the one thing it will not do. Re-open the article once the table can be read.",
+  "notionWriteBlockDeviceUnreadable": "This device could not read its own copy of this article, so the agreement could not be checked and nothing was sent. This is not a Notion problem.",
+  "@notionWriteBlockDeviceUnreadable": {
+    "description": "Refusal: the device store could not be read, so the write-back could not be checked."
+  },
   "notionWriteCaveatCreateRow": "This does not change a row, it makes one: this draft becomes a new entry in the table.",
   "notionWriteCaveatCreateTitle": "The new row is named by your title, and this app remembers it afterwards — pressing again changes that row instead of adding a second copy.",
-  "@notionWriteCreatedRowLine": {"placeholders": {"pageId": {"type": "String"}}},
+  "@notionWriteCreatedRowLine": {
+    "placeholders": {
+      "pageId": {
+        "type": "String"
+      }
+    }
+  },
   "notionWriteCaveatMoved": "Notion says this page was edited after you copied it. Writing back overwrites what is there now.",
   "notionWriteCaveatUnchecked": "No edit stamp came back for this page, so the app cannot say whether it changed after your copy.",
   "notionWriteCaveatBodyUntouched": "The body stays as it is in Notion. This write only changes the columns listed above.",
@@ -1712,16 +2450,52 @@
   "notionWriteConfirmCreateAction": "Create that row",
   "notionWriteCancelAction": "Don't write yet",
   "notionWriteSendingLine": "Sending: {sent} of {total} requests out, {blocks, plural, =1{1 body block} other{{blocks} body blocks}} so far.",
-  "@notionWriteSendingLine": {"placeholders": {"sent": {"type": "int"}, "total": {"type": "int"}, "blocks": {"type": "int"}}},
+  "@notionWriteSendingLine": {
+    "placeholders": {
+      "sent": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "blocks": {
+        "type": "int"
+      }
+    }
+  },
   "notionWriteStoppedLine": "It stopped at request {request} of {total}.",
-  "@notionWriteStoppedLine": {"placeholders": {"request": {"type": "int"}, "total": {"type": "int"}}},
+  "@notionWriteStoppedLine": {
+    "placeholders": {
+      "request": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "notionWriteResumeAction": "Send the remaining {requests, plural, =1{one request} other{{requests} requests}}",
-  "@notionWriteResumeAction": {"placeholders": {"requests": {"type": "int"}}},
+  "@notionWriteResumeAction": {
+    "placeholders": {
+      "requests": {
+        "type": "int"
+      }
+    }
+  },
   "notionWriteRereadAction": "Read the row again first",
   "notionWriteDoneLine": "Written: {fields, plural, =1{1 column} other{{fields} columns}} and {blocks, plural, =1{1 body block} other{{blocks} body blocks}} went out.",
   "notionWriteCarriedHeading": "What this carries",
   "notionWriteMissingHeading": "What it leaves out or changes",
-  "@notionWriteDoneLine": {"placeholders": {"fields": {"type": "int"}, "blocks": {"type": "int"}}},
+  "@notionWriteDoneLine": {
+    "placeholders": {
+      "fields": {
+        "type": "int"
+      },
+      "blocks": {
+        "type": "int"
+      }
+    }
+  },
   "notionWriteCauseUnauthorized": "The Notion token on this device no longer works. Set it again on the source page before sending the rest.",
   "notionWriteCauseForbidden": "This integration may read the table but not edit it. Share the data source with it as an editor in Notion.",
   "notionWriteCauseMissingRow": "The row this write was addressed to is no longer in the table - deleted, or unshared from this integration. What already went out stays in the workspace.",
@@ -1757,7 +2531,13 @@
   "sourceUnsupportedTitle": "Not available",
   "sourceUnsupportedFeature": "{feature} — not available in this source.",
   "sourceUnsupportedDetail": "The source you are reading does not offer this page. Switch sources to reach it.",
-  "@sourceUnsupportedFeature": {"placeholders": {"feature": {"type": "String"}}},
+  "@sourceUnsupportedFeature": {
+    "placeholders": {
+      "feature": {
+        "type": "String"
+      }
+    }
+  },
   "sourceFeatureAuthors": "Author pages",
   "sourceFeatureTags": "Tag lists",
   "sourceFeatureCategories": "Category lists",
@@ -1775,9 +2555,21 @@
   "localCopyLossAuthor": "The author is not copied - a library article has no author of its own.",
   "localCopyLossCover": "The cover image is not copied. A link to someone else's image would break the day they move it.",
   "localCopyLossPlaceholders": "{count, plural, =0{no placeholders to carry over} one{# spot the source could not express stays a placeholder} other{# spots the source could not express stay placeholders}}",
-  "@localCopyLossPlaceholders": {"placeholders": {"count": {"type": "int"}}},
+  "@localCopyLossPlaceholders": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "localCopyLossCategories": "{count, plural, =0{no categories to drop} one{# category is not copied - your library keeps tags and folders} other{# categories are not copied - your library keeps tags and folders}}",
-  "@localCopyLossCategories": {"placeholders": {"count": {"type": "int"}}},
+  "@localCopyLossCategories": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "localCopyLossStructured": "The article's blocks are copied as their Markdown text, so block-level structure is flattened.",
   "localCopyDoneCreated": "Copied into your library.",
   "localCopyDoneRefreshed": "Your copy was brought up to date.",

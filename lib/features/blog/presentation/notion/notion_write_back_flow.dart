@@ -706,8 +706,10 @@ class NotionWriteBackFlow {
     try {
       article = await read(localArticleId);
     } on Object {
-      // A store that will not answer is not a store that says "unchanged".
-      return NotionWriteBackRefusal.remoteUnreadable;
+      // A store that will not answer is not a store that says "unchanged". `deviceUnreadable`
+      // rather than `remoteUnreadable`: this is this app's own database failing, and a screen
+      // that said "Notion could not be read" would send the author to debug the wrong thing.
+      return NotionWriteBackRefusal.deviceUnreadable;
     }
     final record = await _provenance.copyRecordOfLocalArticle(localArticleId);
     if (article == null) {
@@ -750,7 +752,17 @@ class NotionWriteBackFlow {
     if (localArticleId == null || read == null) {
       return const NotionWriteBackBlocked(NotionWriteBackRefusal.localNotCopy);
     }
-    final article = await read(localArticleId);
+    final LocalArticle? article;
+    try {
+      article = await read(localArticleId);
+    } on Object {
+      // Same line as [stalenessOf]: a device that cannot read itself cannot re-price either,
+      // and this method runs on a screen the author is still holding - an exception escaping
+      // here would surface as a widget build error rather than as a sentence.
+      return const NotionWriteBackBlocked(
+        NotionWriteBackRefusal.deviceUnreadable,
+      );
+    }
     if (article == null) {
       return const NotionWriteBackBlocked(NotionWriteBackRefusal.copyMoved);
     }
@@ -1074,14 +1086,17 @@ NotionWriteBackFlow? _flowFromContainer() {
 
 /// The repository's answer as the one question the flow asks: what does this row say now.
 ///
-/// A failure to read is reported as `null`, which the flow reads as "the row is gone" and
-/// refuses to send - the conservative direction, since a store that will not answer is not a
-/// store that says "nothing changed".
+/// The port already separates the two answers, and this adapter must not collapse them:
+/// `right(null)` is "there is no such row" (the author deleted it, so the quote belongs to
+/// nothing - `copyMoved`), while `left(failure)` is "the device could not say". The second
+/// one is rethrown rather than returned, because a flow that read it as the first would tell
+/// the author their article is gone when what actually failed was this app's own database.
+/// [NotionWriteBackFlow.stalenessOf] catches it and answers `deviceUnreadable`.
 Future<LocalArticle?> Function(String localArticleId) _currentArticleOf(
   LocalArticleRepository repository,
 ) {
   return (String localArticleId) async {
     final found = await repository.get(localArticleId);
-    return found.fold((_) => null, (article) => article);
+    return found.fold((failure) => throw failure, (article) => article);
   };
 }

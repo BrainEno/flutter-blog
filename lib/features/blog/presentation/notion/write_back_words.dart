@@ -142,6 +142,10 @@ String notionWriteBackRefusalSentence(
   // make a second row, because the reader's own next guess is that it will.
   NotionWriteBackRefusal.rowAwaitsAdoption =>
     l10n.notionWriteBlockRowAwaitsAdoption,
+  // 「读不到」有两侧，而作者能修的那一侧不同：这一句说的是**这台设备**读不出自己那一行，
+  // 不是 Notion 的那一页或那一张表（`remoteUnreadable` 那句会把人支去查网络）。
+  NotionWriteBackRefusal.deviceUnreadable =>
+    l10n.notionWriteBlockDeviceUnreadable,
   // Three create answers, and none of them is a re-wording of a line above: a table with
   // no title column is fixed in Notion's schema, an ask sent through the wrong verb is the
   // app's own bug, and an unnamed created row is the one refusal where the writer has to be

@@ -1361,13 +1361,38 @@ void main() {
       final terminal = results.last as NotionWriteBackDone;
       expect(terminal.receipt.createdPageId, _pageId);
       expect(terminal.receipt.blocksAppended, 2);
-      expect(requests.first, 'POST /v1/pages');
-      // 正文的目的地是回答里那个编号，而不是那份约定手里空着的 pageId。
-      expect(requests.where((call) => call.startsWith('PATCH')), [
+      // 顺序就是这片的全部论点：先 POST 出一行，再把正文追加到**回答里那个编号**上。
+      // 只挑写的那两次，因为 `requests` 里还留着入口读列与读页的 GET。写成三条逐个比，
+      // 而不是把一个列表字面量塞进 `expect(` 的实参里：那是本地格式化器与 CI 的 dart_style
+      // 意见相左的形状（第十三片记下了）。
+      final writes = requests
+          .where((call) => call == 'POST /v1/pages' || call.startsWith('PATCH'))
+          .toList();
+      expect(writes.length, 2, reason: '一次新建 = 一行 + 一批正文，不多不少');
+      expect(writes.first, 'POST /v1/pages');
+      expect(
+        writes.last,
         'PATCH /v1/blocks/$_pageId/children',
-      ]);
-      // 建完之后设备记住了这一行，下一次按就是改它而不是再多一行。
-      expect(requests.last, 'GET /v1/pages/$_pageId');
+        reason: '正文的目的地是回答里那个编号，而不是那份约定手里空着的 pageId',
+      );
+      expect(
+        requests.any((call) => call == 'PATCH /v1/pages/$_pageId'),
+        isFalse,
+        reason: '新建不许顺手改动一页',
+      );
+      // 第十四片新加的一条，也是这条端到端存在的理由：**设备在被问「正文送哪一行」之前，
+      // 就已经知道自己建出了哪一行**。编号的记录落在正文的 PATCH 之前，所以正文那一支就算
+      // 崩在半路，这一行也不会变成一台设备认不出的孤儿。
+      final posted = requests.indexOf('POST /v1/pages');
+      final stamped = requests.indexOf('GET /v1/pages/$_pageId');
+      final patched = requests.indexOf('PATCH /v1/blocks/$_pageId/children');
+      expect(posted, greaterThan(-1));
+      expect(stamped, greaterThan(posted), reason: '编号只能从新建的回答里回来');
+      expect(
+        stamped,
+        lessThan(patched),
+        reason: '先记账、再送正文：反过来就有一段「有行而无人认领」的窗口',
+      );
     });
 
     test('空标题的稿子在入口就被挡住', () async {
