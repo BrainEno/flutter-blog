@@ -417,7 +417,7 @@ try {
                     } else {
                         $status += [Environment]::NewLine + 'The emulator printed nothing.'
                     }
-                    $status += [Environment]::NewLine + "Full log: $emulatorOutput"
+                    $status += [Environment]::NewLine + "Full stdout log: $emulatorOutput" + [Environment]::NewLine + "Full stderr log: $emulatorErrors"
                     throw $status
                 }
                 Start-Sleep -Seconds 2
