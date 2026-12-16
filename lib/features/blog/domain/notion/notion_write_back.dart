@@ -47,6 +47,8 @@ final class NotionWriteAsk {
     this.readerConfirmed = false,
     this.alreadySent = 0,
     this.dateColumnSkipped = false,
+    this.bodyOmission,
+    this.existingBodyBlocks,
     this.remoteEditedAt,
     this.remoteParentId,
   });
@@ -110,6 +112,8 @@ final class NotionWriteAsk {
     remoteEditedAt: remoteEditedAt,
     remoteParentId: remoteParentId,
     dateColumnSkipped: dateColumnSkipped,
+    bodyOmission: bodyOmission,
+    existingBodyBlocks: existingBodyBlocks,
     readerConfirmed: true,
     alreadySent: sent,
   );
@@ -137,6 +141,20 @@ final class NotionWriteAsk {
   /// screen's job is to say what the write does - and "nothing" is the one thing a
   /// list of targets never shows.
   final bool dateColumnSkipped;
+
+  /// Why the page's body was left alone, or null when this write sends it.
+  ///
+  /// The omission needs its own reason rather than one shared sentence, because the
+  /// two cases have different cures and different authors to blame: one is this app
+  /// declining to rewrite prose it only ever re-blocked for reading, the other is the
+  /// workspace already holding paragraphs this build cannot remove.
+  final NotionWriteBodyOmission? bodyOmission;
+
+  /// How many body blocks the page had when the agreement was read.
+  ///
+  /// Shown with [NotionWriteBodyOmission.pageHasBody] so the author can find the
+  /// paragraphs on screen. Null when nobody counted.
+  final int? existingBodyBlocks;
 
   /// The copy's record, when this page is a copy.
   ///
@@ -168,11 +186,36 @@ final class NotionWriteAsk {
   /// Markdown arrives as blocks the app chose.
   bool get hasBlockChanges => account.blocksSent > 0;
 
+  /// Whether the author's edited prose is going to the workspace with this write.
+  bool get writesBody => account.blocksSent > 0 && bodyOmission == null;
+
+  /// Whether the page's own paragraphs are staying, and the reader has to be told.
+  ///
+  /// Both remaining omissions count, not just the one with evidence: an app that could
+  /// not read the page's blocks is in exactly the same position as one that read them -
+  /// the author's edited prose is not going out. Saying "left on the server" only for
+  /// `pageHasBody` would let a failed read slide past the confirmation screen, which is
+  /// the difference between an author approving an omission and discovering one.
+  bool get bodyLeftOnServer =>
+      bodyOmission == NotionWriteBodyOmission.pageHasBody ||
+      bodyOmission == NotionWriteBodyOmission.unknown;
+
+  /// Whether this agreement contradicts itself about the body.
+  ///
+  /// The entry point cannot build one by accident - the omission and the blocks come
+  /// from the same three lines of `prepareCopy` - but an ask that says "the page keeps
+  /// its body" while carrying blocks would send prose the screen promised to leave
+  /// alone, and Notion's append cannot be taken back from this app (there is no delete
+  /// verb). Refused on its own sentence rather than reconciled by dropping either half:
+  /// silently ignoring the blocks would be the same lie with a different shape.
+  bool get bodyContradiction => bodyOmission != null && blocks.isNotEmpty;
+
   /// Whether there is a row, a table, and something to send to either.
   bool get canWrite =>
       pageId.trim().isNotEmpty &&
       tableId.trim().isNotEmpty &&
       parentConfirmed &&
+      !bodyContradiction &&
       requests.isNotEmpty;
 
   /// Whether the page's parent is known and does not match the configured table.
@@ -236,8 +279,32 @@ final class NotionWriteAsk {
   /// The account's own reasons (an image dropped, a heading clamped, a body
   /// replaced) plus the two this file adds: a page that moved since the copy was
   /// taken, and a page whose parent is not the table the map reads.
+  /// The body case: an author who edited the copy on this device and is about to be
+  /// told their edits are not going must confirm that, not just the columns.
   bool get asksToConfirm =>
-      account.asksToConfirm || remoteMovedSinceCopy || parentDisagrees;
+      account.asksToConfirm ||
+      remoteMovedSinceCopy ||
+      parentDisagrees ||
+      bodyLeftOnServer;
+}
+
+/// Why the page's body is not part of this write.
+enum NotionWriteBodyOmission {
+  /// This entry point never asked: the page was read out of the workspace, and the app
+  /// is holding a re-blocking of what Notion already has. Sending it would replace
+  /// paragraphs nobody edited with near-identical ones.
+  notAsked,
+
+  /// The app could not read whether the page has body blocks. Left out rather than
+  /// guessed: the guess that costs an author's prose is the one that says "empty" and
+  /// then appends a second copy of the article onto the first.
+  unknown,
+
+  /// The page already has body blocks, and Notion's append **adds** rather than
+  /// replaces. Without a delete verb this app cannot write an edited body over an
+  /// existing one - it can only put the article in the page twice, which no amount of
+  /// confirmation turns into what the author asked for.
+  pageHasBody,
 }
 
 /// Why a write never started.
@@ -269,6 +336,13 @@ enum NotionWriteBackRefusal {
 
   /// Nothing this article holds can go into this table: every slot is blocked.
   nothingToWrite,
+
+  /// The agreement says the body stays on the page and also carries body blocks.
+  ///
+  /// Its own value because the reader's action is "this was the app's mistake, send
+  /// nothing" - there is nothing in the workspace to fix, and re-reading the page will
+  /// not change the answer. See [NotionWriteAsk.bodyContradiction].
+  bodyContradiction,
 
   /// The row on the device is no longer the copy this agreement was made about.
   copyMoved,

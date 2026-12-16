@@ -7,6 +7,8 @@ import 'package:belog/di/scope_names.dart';
 import 'package:belog/features/blog/data/repositories/notion_blog_repository.dart';
 import 'package:belog/features/blog/data/notion/notion_write_repository_impl.dart';
 import 'package:belog/features/blog/data/notion/notion_article_writer_impl.dart';
+import 'package:belog/features/blog/data/notion/notion_block_mapper_impl.dart';
+import 'package:belog/features/blog/domain/repositories/notion_block_mapper.dart';
 import 'package:belog/features/blog/domain/repositories/notion_article_writer.dart';
 import 'package:belog/features/blog/domain/repositories/notion_write_repository.dart';
 import 'package:belog/core/storage/app_database.dart';
@@ -105,6 +107,12 @@ void main() {
     // scope too - and this is the positive half of the `_Row.scopeOnly` excuse the DI
     // contract test makes: the type is resolvable *while the workspace is open*.
     expect(locator<NotionArticleWriter>(), isA<NotionArticleWriterImpl>());
+    // The body mapping, which the confirmation screen needs in order to count the same
+    // blocks the sender will send. Held as a port so nothing in `presentation` has to
+    // reach into `data/notion` for it, and registered as a singleton because the mapping
+    // reads its arguments and no workspace state - two resolutions are the same object.
+    expect(locator<NotionBlockMapper>(), isA<NotionBlockMapperImpl>());
+    expect(locator<NotionBlockMapper>(), same(locator<NotionBlockMapper>()));
     // A factory, like the reader's repository: the writer holds no state between calls,
     // so two resolutions being different objects is the promise, not an accident.
     expect(
@@ -116,6 +124,7 @@ void main() {
 
     expect(locator.isRegistered<NotionWriteRepository>(), isFalse);
     expect(locator.isRegistered<NotionArticleWriter>(), isFalse);
+    expect(locator.isRegistered<NotionBlockMapper>(), isFalse);
   });
 
   test('closing the scope brings the backend back', () async {

@@ -119,6 +119,11 @@ String notionWriteBackRefusalSentence(
     failure?.message ?? '',
   ),
   NotionWriteBackRefusal.nothingToWrite => l10n.notionWriteBlockNothingToWrite,
+  // Named rather than folded into the line above: "this table cannot receive anything
+  // from this article" and "this agreement contradicts itself" are different sentences
+  // to a reader, and the second one is the app's own fault.
+  NotionWriteBackRefusal.bodyContradiction =>
+    l10n.notionWriteBlockBodyContradiction,
   NotionWriteBackRefusal.copyMoved => l10n.notionWriteBlockCopyMoved,
   // A code nobody has worded is shown as the sender's own sentence, because that
   // sentence is the only fact available - and it is Chinese-written by the layer that
@@ -137,12 +142,23 @@ List<String> notionWriteBackCaveatLines(
   AppLocalizations l10n, {
   required bool checkedRemote,
   required bool remoteMoved,
-  required bool bodyUntouched,
+  required NotionWriteBodyOmission? bodyOmission,
+  int? existingBodyBlocks,
   required bool dateSkipped,
 }) => [
   if (remoteMoved) l10n.notionWriteCaveatMoved,
   if (!checkedRemote && !remoteMoved) l10n.notionWriteCaveatUnchecked,
-  if (bodyUntouched) l10n.notionWriteCaveatBodyUntouched,
+  // The body line is *three* sentences and not one, because the three cases leave the
+  // reader with three different jobs. Saying "your text is not going" without saying
+  // why - the app's choice, the page's own paragraphs, or a read that failed - is the
+  // kind of line that gets skimmed, and an author who skims it publishes a page whose
+  // body is still the old one.
+  if (bodyOmission == NotionWriteBodyOmission.pageHasBody)
+    l10n.notionWriteCaveatBodyHasBlocks(existingBodyBlocks ?? 1),
+  if (bodyOmission == NotionWriteBodyOmission.unknown)
+    l10n.notionWriteCaveatBodyUnknown,
+  if (bodyOmission == NotionWriteBodyOmission.notAsked)
+    l10n.notionWriteCaveatBodyUntouched,
   // The date slot is the one column this app refuses to fill from a clock. The
   // account's own list never mentions it - a slot with no value is nothing to write,
   // not a blocked slot - so without this line the author reads a table that has a

@@ -35,8 +35,8 @@
   是 `scripts/run_android.cmd`：它在哈希不符时向官方源重试一次。
 - **`flutter pub get` 版本求解失败（`sqlite3` / `hooks` / `record_use` / `meta`）**：
   `sqlite3 >=3.6.0` 经 `hooks` → `record_use` 要求 `meta ^1.19.0`。dev-only 的
-  `sqlite3` 下限现在就是 `^3.9.2`，与 `pubspec.lock` 锁定的那一个版本相同——这是 2026-12
-  起有意的选择。在此之前它被压到 `^3.5.2`，只是为了让更旧的本地 SDK 也能求解，
+  `sqlite3` 下限现在就是 `^3.9.3`，与 `pubspec.lock` 锁定的那一个版本相同——这是 2026-12
+  起有意的选择（#397 定下限，#478 把它跟着 dependabot 的补丁号往上挪了一格）。在此之前它被压到 `^3.5.2`，只是为了让更旧的本地 SDK 也能求解，
   代价是换来一个 CI 从来没跑过的组合。上限这条不会挡任何人：`sqlite3` 3.9.2 要求
   `sdk >=3.10.0`，而本仓库的 `environment.sdk` 下限也是 `>=3.10.0`，能构建这个 app 的
   SDK 就能装它。所以遇到求解失败请升级 Flutter/Dart SDK，**不要**把下限改回去。

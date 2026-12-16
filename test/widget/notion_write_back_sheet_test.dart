@@ -103,6 +103,8 @@ void main() {
     List<ArticleBlock> blocks = const [],
     VoidCallback? onRebrowse,
     bool dateSkipped = false,
+    NotionWriteBodyOmission? bodyOmission = NotionWriteBodyOmission.notAsked,
+    int? existingBodyBlocks,
     ArticleProvenance? origin,
     DateTime? remoteEditedAt,
   }) async {
@@ -149,6 +151,8 @@ void main() {
               localArticleId: origin?.localArticleId,
               remoteEditedAt: remoteEditedAt,
               dateColumnSkipped: dateSkipped,
+              bodyOmission: bodyOmission,
+              existingBodyBlocks: existingBodyBlocks,
             ),
             onRebrowse: onRebrowse,
           ),
@@ -209,6 +213,34 @@ void main() {
       await pump(tester, account: account, dateSkipped: true);
       expect(find.text(_en.notionWriteCaveatBodyUntouched), findsOneWidget);
       expect(find.text(_en.notionWriteCaveatDateSkipped), findsOneWidget);
+    });
+
+    testWidgets('says which kind of body omission this is', (tester) async {
+      // Three omissions, three sentences, because the reader's next step differs: one
+      // is the app's own choice, one is the page already holding paragraphs this build
+      // cannot remove, one is a read that failed. A single line for all three would tell
+      // an author their text is not going and leave them to guess whose fault it is -
+      // and only the middle one carries a number they can check in Notion.
+      await pump(tester, account: accountOf());
+      expect(find.text(_en.notionWriteCaveatBodyUntouched), findsOneWidget);
+      expect(find.text(_en.notionWriteCaveatBodyHasBlocks(2)), findsNothing);
+
+      await pump(
+        tester,
+        account: accountOf(),
+        bodyOmission: NotionWriteBodyOmission.pageHasBody,
+        existingBodyBlocks: 2,
+      );
+      expect(find.text(_en.notionWriteCaveatBodyHasBlocks(2)), findsOneWidget);
+      expect(find.text(_en.notionWriteCaveatBodyUntouched), findsNothing);
+
+      await pump(
+        tester,
+        account: accountOf(),
+        bodyOmission: NotionWriteBodyOmission.unknown,
+      );
+      expect(find.text(_en.notionWriteCaveatBodyUnknown), findsOneWidget);
+      expect(find.text(_en.notionWriteCaveatBodyHasBlocks(2)), findsNothing);
     });
 
     testWidgets('names a page that moved after the copy was taken, in Chinese', (

@@ -27,6 +27,7 @@ import 'package:belog/di/device_identity_bridge.dart';
 import 'package:belog/di/launch_storage.dart';
 import 'package:belog/di/scope_names.dart';
 import 'package:belog/features/blog/domain/repositories/notion_article_writer.dart';
+import 'package:belog/features/blog/domain/repositories/notion_block_mapper.dart';
 import 'package:belog/features/blog/domain/repositories/notion_write_repository.dart';
 import 'package:belog/features/local_library/data/sqlite_local_article_store.dart';
 import 'package:belog/features/local_library/domain/local_article_export.dart';
@@ -253,6 +254,10 @@ const Map<String, _Row<Object>> _resolutions = {
   // scope's sender, and through it the workspace's credential, so a root-container
   // resolve would be a writer outliving the workspace it was meant for. Its lifecycle is
   // asserted in notion_scope_test.dart.
+  // The body mapping the confirmation screen counts its price from: it is Notion's block
+  // vocabulary, so it lives in the data layer behind a domain port, and it is registered
+  // with the scope because that is where the write-back's own objects are.
+  'NotionBlockMapper': _Row<NotionBlockMapper>(scopeOnly: true),
   'NotionArticleWriter': _Row<NotionArticleWriter>(scopeOnly: true),
   'NotionWriteRepository': _Row<NotionWriteRepository>(scopeOnly: true),
   // The name of the source the reader pointed the app at.

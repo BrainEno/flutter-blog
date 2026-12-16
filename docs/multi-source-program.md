@@ -1,6 +1,6 @@
 # 多来源、本地优先：程序评估与分期计划
 
-> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-14 @ b1b9deb2
+> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-15 @ 34e202ed
 
 本页回答一个问题：**「把本 App 升级成支持 no-wave / Notion / 本地三种独立内容源的统一
 写作客户端」这件事，在当前代码里到底缺什么、什么已经在了、什么必须 owner 先决定**。
@@ -715,9 +715,26 @@ Notion 的能力；同时**没有任何一处界面打得开它**，能力位仍
 - **异常路径的收据以前是硬写零**。`NotionArticleWriterImpl` 捕获 ledger 抛出的异常时，自己 `new` 了一个 `requestsSent: 0, columnsWritten: 0, blocksAppended: 0` 的终止事件——可是 ledger 在被砍之前**已经通过 `onProgress` 确认过请求落地了**。结果是屏幕上写着「什么都没送出去」，而那一行其实已经改了三个栏，而下面的「续送」按钮会把那三个栏再送一次。现在发送端把**最后一个真实确认过的 progress 收据**存下来，异常终止事件从它推导（`requestsSent`／列数／块数照抄，`stoppedOn` 取清单里**在飞的那一个** `requests[sent]`，越界则为 null），一次都没落地时才回零。测试补三条：先落一批再抛（断言 `requestsSent: 1, columnsWritten: 3`、`isComplete` false、`stoppedOn` 是第二个请求）、落地前就抛（仍为 0，且指向第一个请求）、以及**从这份收据续送时 `alreadySent` 必须等于已落地数**（清单里已经落地的请求不许再发一次；「发了但不重发」这件事本身是第十片发送端的断言，在 `notion_write_repository_impl_test.dart`）。
 - **`LocalArticle.updatedAt` 不是创作日期**，这片以前把它当创作日期用。查了模型（字段**连注释都没有**）、`app_database.dart` 的 `local_articles` 表（`updated_at INTEGER NOT NULL`，就是个写入时间戳）、以及**每一个**写这行的地方：编辑器每次保存 `updatedAt: now`、复制那一刻 `updatedAt: now`、导入 codec `now.toUtc()`。它是「本机什么时候动过这行」，与作者何时无关。于是：`prepareCopy` 不再传 `date`；`prepare` 也不再走 `NotionWriteContent.fromBlog`（那个构造把 `Blog.updatedAt` 塞进日期槽，而读侧的 `updatedAt` 是**日期栏的值或页面的 `last_edited_time`**，mapper 在前者缺失时自动取后者，而 `Blog` 不带任何一句「这次取的是哪个」——把编辑时间写回发布日期，就是替作者发明一个他从未填过的日期）。日期栏确实存在且可写时，`NotionWriteAsk.dateColumnSkipped` 为 true，界面多一行明说「日期栏保持不变，这个应用没有创作日期，只有本机保存时间」；表里根本没有日期栏时这行不出现（不许描述一个读者找不到的问题）。模型字段补了 doc，把这条结论留在**下一个想用的人必经的地方**，而不是只留在 PR 里。
 - **parent 校验以前是「没 contradicted 就算过」**。`_parentTableOf` 对缺失、形状不认识、`type` 是 `workspace`/`block_id` 的父级一律返回 null，而调用方写的条件是 `if (remoteParentId != null && != tableId)`——**沉默被当成了同意**，页面属于哪张表都不知道，就带着另一张表的列名去打 `PATCH /v1/pages/{id}`。现在：只有解析出 `type == 'data_source_id'` 或（本 app 读侧支持的旧式）`type == 'database_id'` 且 id 非空，才算**确认**；其余全部拒绝，新增一个拒绝种类 `parentUnknown`（与 `pageInAnotherTable` 分开，因为读者的下一步不同：一个是「这一页搬走了」，一个是「工作区没说这一页在哪」）。规则同时落在两处：入口在建约定之前就拒（`NotionWriteBackBlocked`），发送端在碰 ledger 之前再拒一次（`NotionWriteAsk.parentConfirmed` 进了 `canWrite`，`_refusalOf` 先查 unknown 再查 disagrees）——**界面收到一份没有确认过 parent 的约定时，一个请求都不许发**。测试覆盖 data_source_id 通过、database_id 通过、workspace/block_id/未知 type/有 type 无 id/id 全空白/整个 parent 缺失六种形状全部拒绝。
-- **一片一次也没写正文，界面也这么写**：`dateColumnSkipped` 之外，`notionWriteCaveatBodyUntouched`（「正文保持 Notion 上的样子，这次只改上面列出的栏位」）在 `!ask.hasBlockChanges` 时总会出现，而这片建出来的约定永远不带 blocks——所以那句话是**恒真**的界面文案，不是可选的安慰。
+- **一片一次也没写正文，界面也这么写**：`dateColumnSkipped` 之外，`notionWriteCaveatBodyUntouched`（「正文保持 Notion 上的样子，这次只改上面列出的栏位」）在 `!ask.hasBlockChanges` 时总会出现，而这片建出来的约定永远不带 blocks——所以那句话是**恒真**的界面文案，不是可选的安慰。（下一片让正文能走之后，这句从恒真降级为三种情况之一，见第十二片。）
 
-**P2 剩下的**：把约定挪到 data 层以便正文也能写回、把副本写回接到本地编辑器、`create` 一个新行（这片只发 update，新建行的 parent、标题列形状、正文落到哪一行都不同）、封面图的 `file_upload` 通路（账上那格 `imageNotWritable` 等的就是它）、OAuth 授权流程。DI 装配、切换目标泛化与设置页已随第一片
+**P2 的第十二片已落地**（2026-12-15，副本的正文写回 + 编辑器入口 + 带上 #478 的依赖）。这片**没有**新建一条正文通路，而是把已经铺好的那条**接上**——这一点本身就是本片的第一个纠正。
+
+- **上一片的说法有一处是错的**：#475 的正文说「block 映射器留给下一片」「发送端从不填 blocks」。核对之后：`NotionWriteAsk.blocks` 一直是 `List<ArticleBlock>`（应用自己的正文模型，不是 Notion 的 JSON），`NotionArticleWriterImpl` 一直是把它连同 `webBaseUrl` 交给 ledger 的，而 `notion_write_repository_impl.dart` 早就调 `notionBlockChildren` 映射、按 `AppLimits.notionBlockChildrenPerRequest` 分块、发 `PATCH /v1/blocks/{id}/children`。**缺的只有一件事**：入口建约定时没把正文解析成 blocks。于是一片「新做正文写回」会变成把同一套映射写第二遍——正是 ADR 0016 拦的事。这条写在这里，因为「上一片说还差 X」是下一片读代码之前的地图，地图错了人就照着画第二条路。
+- **正文只在页面本来没有正文时才写**。Notion 的 children 接口是**追加**，本应用还没有删块的能力，所以往一篇已有正文的页面上写等于把文章放两遍，而读者唯一的出路是去 Notion 里一块一块手删。`prepareCopy` 因此多发一次 `GET /v1/blocks/{pageId}/children`，三种结果三种说法，界面上**不合并成一句**：`pageHasBody`（页面已有 N 个正文块，正文不动，栏位照写）、`unknown`（读不到，正文不动——「看不见」不等于「没有」）、null（空页，正文照写）。第一页为空但 `has_more` 为真时**算 1**，因为那是 Notion 说「还有我没给你看的」，保守的那一侧才不会重复。三种情况都令 `asksToConfirm` 为真：读者本来要批准的是「正文也走」，实际发生的是「正文不走」，这个落差必须他同意。
+- **降级由账户报，不由界面数**。`NotionWriteAccount.from(body: notionBlockChildren(...))` 已经把 `headingLevelClamped`／`attributionNotWritten`／`imageAltNotWritten`／`imageUrlNotAbsolute` 四类按种类数好放进 `items`（`write_account_words.dart` 早就有这四句文案），本片只补了一条**空正文不许产生正文请求**的断言：屏幕上的请求数是读者批准的那个数，一个「追加 0 块」的幽灵请求就让它对不上。
+- **入口从阅读页挪到本地编辑器**。阅读页那个按钮对着的是**工作区那一行**（`prepare(blog)`），而编辑正文的是本地编辑器（`prepareCopy(article)`）：只有这一屏手里有作者刚刚改过的那一行。`LocalEditorPage.writeBack` 是一个**返回 thunk 的 thunk**——`serviceLocator` 在页面建立时没有 Notion 作用域就返回 null，null 就没有按钮（ADR 0003：一个只会失败的邀请比沉默更坏）。按下去的顺序是**先落盘、再回读、再建约定**：交给写回的是 repository 里那一行，不是输入框里当前那串字符；落盘失败就地停下并给一条 snackbar，而不是把上一版当成最新版送出去。`_writeBackBusy` 挡住连按，`NoWaveButton` 在忙碌时 `onPressed: null`——**这一条是本来就有的**（`_send()` 开头已有 `_inFlight` 守卫），本片核对后没有再叠第二层。
+- **顺带带上 #478**（dependabot 的 `sqlite3` 3.9.2 → 3.9.3）。#478 没被合（那是它的分支），它的改动在本分支上被完整验证，因为 `pubspec.yaml` 那句注释写的是「这条 bump 的评审场是 Android/iOS 作业」，而那两个作业只在这里跑。`docs/local-development.md` 与 `docs/troubleshooting.md` 的下限文案同批改到 `^3.9.3`——`check_doc_claims.sh` 会**因为版本 prose 落后而红**（这次是它第一次在我自己手里变红：改了约束没改文档），修法与它给的例子一致。
+
+**仍未验证的**：一次真工作区写也没有（上一轮 owner 要的是只读核对，本轮也没有再动那个决定）；`children` 那一次预检的形状只来自 connector schema 与文档；本沙箱没有 Dart/Flutter，所以 `analyze`／`flutter test`／`format`／结构金样**只能由 CI 出示**。
+
+**这片被 CI 判回来的五处（三轮才绿，全部记录）**：本地 12 道形状 gate 与 314 项 python 自测**一次都没红**，五条都是到了 CI 才现形——这正是「形状 gate 不能替代 analyzer 与测试」的现场证据。
+
+- **第一轮（analyze 56 秒红，2 error + 1 info）**：① `_LocalEditorView` 没有 `repository` 字段——我把 `widget.repository` 写进了视图，而 store 只在页面上（补一个显式字段传下去，不去容器里查，因为这个视图的既有规则是「什么都不从容器读」）；② `loaded.fold<LocalArticle?>((failure) {…})` 的左支被推成 `dynamic`，传给 `localizedFailure(l10n, Failure)` 就是 `argument_type_not_assignable`；③ `openNotionWriteBackForCopy` 把 `await prepareCopy(...)` 写在实参列表里，`context` 跨了 async 间隙（`use_build_context_synchronously`）。①同时解释为什么金样与四个平台的编译作业一起红：它们都编译 `app_router.dart`。
+- **第二轮（`flutter test` 红 2 项，两条都是实现与我自己的说明相反）**：④ 说明写的是「没有 Notion 作用域就**没有按钮**」，代码写的是「按钮在、但是灰的」——ADR 0003 要的是不出现，纯本机构建里一个永久灰着的控件比沉默更坏，改成整个条目从 `actions` 里省掉；⑤ 期望 `blockCount == 3` 是错的：账户数的是 `notionBlockChildren` 产出的 **Notion 孩子**（一条两目的列表是两个 `bulleted_list_item`），屏幕上的块数与编辑器的块数**本来不同单位**。改法是断言对着同一个映射器取值（`account.blocksSent == notionBlockChildren(blocks: ask.blocks).children.length`），形状断言改为按类型找——真正要钉的失败模式（正文被拍平成段落）仍然会红，而无关重排不会误报。
+- **本轮新增的、CI 抓不到的洞（写下来而不是盖过去）**：本地编辑器 app bar 多了一个图标按钮，而 `test/support/structural_golden_screens.dart` 里**没有任何一屏渲染本地编辑器**，所以这个新按钮**没有金样覆盖**，`docs/visual-acceptance.md` 的「最后核对」因此**没有 bump**——那行章的意思是「视觉契约与代码对过」，而本片没有对过它。补覆盖的前提是先决定该屏要不要进契约。
+- **绿的是哪一轮**：#481 头 `34e202ed`，17 项 pass、2 项 skip（owner 签名键，条件跳过）。`sqlite3 3.9.3` 的求解由 Android 三条作业 + iOS + Windows/macOS 编译作业共同判定，全部通过——这就是 `pubspec.yaml` 那句注释要的评审场。
+
+**P2 剩下的**：`create` 一个新行（这片只发 update，新建行的 parent、标题列形状、正文落到哪一行都不同）、封面图的 `file_upload` 通路（账上那格 `imageNotWritable` 等的就是它）、OAuth 授权流程。DI 装配、切换目标泛化与设置页已随第一片
 落地。**表结构这一半已经三次用只读 connector 核对真实工作区**（12-06、12-13 两次是列名与类型，
 12-13 又一次拿到的是原始回答，含选择列的选项；三次都不含内容行）：
 正是那一次核对暴露了上面那个 checkbox。App 自己拿 token 跑一遍真工作区仍然**未验证**——
@@ -760,6 +777,30 @@ Notion 的能力；同时**没有任何一处界面打得开它**，能力位仍
   读不动才退回开头 8 KiB 的粗判。**下一片仍然不是解析**：没有 WordprocessingML 的子集定义就不许解析
   （静默改写比拒绝更坏），而子集定义要等 §三 C.16 的真实样本。
 - *仍未验证*：真实 Word/LibreOffice 的排版保真（§三 C.16）。
+
+**功能完成度的参考数（2026-12-15）**：owner 问「按现在的仓库，一件事能做到什么程度」。下面这张表**不是进度条**，分母是 §三 里那 17 条编号线（原始需求的 23 条验收在上面被重分成 17 条，所以任何拿 23 当分母的数都是编的），每条给一个判断加一句能当场核对的判据。
+
+| §三 编号 | 判断 | 判据（可以在仓库里查的那一件事） |
+| --- | --- | --- |
+| 1 本地数据 + 三源 | 要绕一步 | 离线可编辑、重启仍在、迁移与备份恢复都有测试；「对三源并存也成立」靠 `test/integration/multi_source_matrix_test.dart` 那几组，命名空间泛化后未再逐条补 |
+| 2 Local 读侧 | 能用 | 列表/搜索/标签/删除前确认/编辑恢复都在 `lib/features/local_library/presentation/`，有 widget 测试 |
+| 3 备份导出/导入 | 要绕一步 | 导出（JSON/Markdown/TXT + 损失说明）已落地；导入的**撞库策略与冲突 UI 没有**，`decodeBackup` 能解但没人解完之后有地方放 |
+| 4 能力声明按能力渲染 | 能用 | `ContentSourceCapabilities.writeBackToSource` 本片又多一个按它隐藏的入口（本地编辑器的写回按钮）；仍缺源自己的入口点能力位 |
+| 5 `ArticleRef` 身份 | 能用 | `{source, id}` 三层都能命名；缓存/阅读历史带来源并在装载时筛掉别源 |
+| 6 认证隔离可测部分 | 能用 | 启动/登出/切换/离线四组真 SQLite；**真机与真服务端仍未验**（这条的判据本来就只到「可测部分」） |
+| 7 回归网 | 能用 | 上面那份矩阵 + K 场景 + 消息作用域守卫 |
+| 8 运行时切换 | 能用 | ADR 0012 已定并落地：编译期白名单内切、切前落盘、会话自带 origin |
+| 9 有名字的 `local` 构建 | 还没有 | `scripts/` 仍拒绝空 origin，离线只存在于开发者的 `flutter run` |
+| 10 Notion 写入 | 要绕一步 | 副本改栏位 + 空页正文已闭环（入口→账户→确认→分批发送→续送）；**页面已有正文时正文写不进去**（只能手改），新建一行还没做 |
+| 11 `Copy / Publish / Sync` | 要绕一步 | `Copy` 完整可用；`Publish` 未开；`Sync` 按 §三 B.11 关着 |
+| 12 冲突策略 | 要绕一步 | 拒绝写 + 两份文本都留下（ADR 0005 最小形状）；「让用户选」那一步没有界面 |
+| 13 Notion OAuth | 还没有 | 需要 Notion 侧注册，仓库里只有 token 读取的一条通路 |
+| 14 动态读 schema | 能用 | `readPropertyColumns` + `planNotionArticleWrite`，且**三次只读 connector 核对过真实工作区**（12-06、12-13 两次） |
+| 15 签名 URL / 限流真实表现 | 还没有 | 代码里有节流与上限，但没有一次真工作区的观测；本片连一次真读也没有 |
+| 16 DOCX | 要绕一步 | 写侧能用且自证（容器 + OPC 契约），读侧**明确拒绝**；排版保真在仓库内无从判定 |
+| 17 真机无障碍 | 还没有 | 无真机（#365） |
+
+数一下：**能用 8 条，要绕一步 7 条，还没有 4 条**（8+7+4=17）。折算时把「要绕一步」记 0.5，这条线的完成度是 **(8 + 7×0.5) / 17 ≈ 0.68**。这个数只说明一件事：**剩下的 4 条全部卡在仓库外面**（外部凭据、真机、owner 的决定），继续在仓库里加功能会先把分子推向 15/17，而推不动那 4 条——所以下一片值不值得开，取决于 owner 能不能给 §三 C 那五项里的任何一项（OAuth 注册、DOCX 样本、真机），而不是取决于还能写多少代码。
 
 ## 五、明确不做 / 不在本程序里
 
