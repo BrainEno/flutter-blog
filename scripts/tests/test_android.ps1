@@ -194,7 +194,14 @@ public static class FakeEmulator {
     Assert-True ($failedStart.ExitCode -ne 0) 'An emulator that exited during startup was treated as success.'
     Assert-True ($failedStart.Output -match 'exited before registering with adb') "The early exit was not reported: $($failedStart.Output)"
     Assert-True ($failedStart.Output -match 'does not have enough disk space') "The emulator's own reason was swallowed: $($failedStart.Output)"
-    Assert-True ($failedStart.Output -match 'Full log:') "The failure did not point at the captured log: $($failedStart.Output)"
+    $stdoutLog = Join-Path ([IO.Path]::GetTempPath()) 'belog-emulator-Demo.log'
+    $stderrLog = "$stdoutLog.err"
+    Assert-True ($failedStart.Output -match 'Full stdout log:') "The failure did not point at the captured stdout log: $($failedStart.Output)"
+    Assert-True ($failedStart.Output -match 'Full stderr log:') "The failure did not point at the captured stderr log: $($failedStart.Output)"
+    Assert-True ($failedStart.Output.Contains($stdoutLog)) "The stdout log path was missing or incorrect: $($failedStart.Output)"
+    Assert-True ($failedStart.Output.Contains($stderrLog)) "The stderr log path was missing or incorrect: $($failedStart.Output)"
+    Assert-True (Test-Path -LiteralPath $stdoutLog) 'The stdout log file was not created.'
+    Assert-True (Test-Path -LiteralPath $stderrLog) 'The stderr log file was not created.'
     Assert-True ((Get-Content -LiteralPath $log -Raw) -notmatch 'flutter run') 'Flutter started after the emulator refused to boot.'
     $env:MOCK_EMULATOR_FAIL = ''
     $env:MOCK_NO_EMULATOR = ''
