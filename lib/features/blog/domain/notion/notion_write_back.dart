@@ -289,16 +289,25 @@ final class NotionWriteAsk {
     required ArticleProvenance? record,
     required int? currentLocalRevision,
   }) {
+    // The revision is compared for **every** ask that stamped one, not only for a copy. A
+    // create is the case that matters most: the sheet quoted the draft at revision 4, the
+    // editor saved again, and the POST would put revision 4's text in the table while the
+    // author is looking at revision 5 on screen. "No copy relation can have moved" is not an
+    // argument for sending a document nobody priced.
+    final priced = localRevision;
+    if (priced != null) {
+      final now = currentLocalRevision;
+      // Missing on either side is a refusal, not a pass: an agreement this app cannot check is
+      // an agreement it did not check.
+      if (now == null || priced != now) return false;
+    } else if (originRecord != null) {
+      return false;
+    }
     if (originRecord == null) return record == null;
-    final sameRecord =
-        record != null &&
+    return record != null &&
         record.localArticleId == originRecord!.localArticleId &&
         record.origin == originRecord!.origin &&
         record.originNamespace == originRecord!.originNamespace;
-    if (!sameRecord) return false;
-    final priced = localRevision;
-    if (priced == null || currentLocalRevision == null) return false;
-    return priced == currentLocalRevision;
   }
 
   /// Whether Notion's page has been edited since the copy was taken.

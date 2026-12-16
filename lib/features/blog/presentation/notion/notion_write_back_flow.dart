@@ -724,17 +724,17 @@ class NotionWriteBackFlow {
     )) {
       return null;
     }
-    // Which of the two moved decides the sentence. A record that appeared, vanished or began
-    // naming another row is `copyMoved`: the copy relation this quote was built on is gone.
-    // A record that only got a newer revision is `articleChanged`: the relation stands and the
-    // *text* moved. A create that has acquired a record is the second kind, not the first -
-    // nothing broke, the app simply learned that a row exists - and calling that a moved copy
-    // would send the author off to fix a relation that is in fact now correct.
-    final recordChanged = (ask.originRecord == null && record != null)
-        ? false
-        : (record?.localArticleId) != (ask.originRecord?.localArticleId) ||
-              (record?.origin.id) != (ask.originRecord?.origin.id) ||
-              (record?.originNamespace) != (ask.originRecord?.originNamespace);
+    // Which of the two moved decides the sentence, and the two sentences send the author to
+    // different places. `articleChanged` means the relation stands and only the *text* moved -
+    // the fix is to re-price this draft, which the sheet can do in place. `copyMoved` means the
+    // relation this quote was built on is gone - which includes a create whose article has
+    // *acquired* a record while the sheet was open: the row now exists, so the verb this
+    // agreement carries ("make one") is no longer the truth, and saying "the draft was saved
+    // again" would describe a change that did not happen.
+    final recordChanged =
+        (record?.localArticleId) != (ask.originRecord?.localArticleId) ||
+        (record?.origin.id) != (ask.originRecord?.origin.id) ||
+        (record?.originNamespace) != (ask.originRecord?.originNamespace);
     return recordChanged
         ? NotionWriteBackRefusal.copyMoved
         : NotionWriteBackRefusal.articleChanged;

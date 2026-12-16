@@ -113,15 +113,40 @@ class NotionWriteBackSheet extends StatefulWidget {
 }
 
 class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
+  /// A different agreement arriving in this same slot voids everything this screen learned
+  /// about the attempt it was showing.
+  ///
+  /// Without this, an author who re-quoted once and then closed and re-opened the sheet (or a
+  /// test that pumps a second agreement into the same State) would inherit a receipt, an
+  /// "I checked the table", and a re-quote marker from a write that is no longer the one on
+  /// screen - the same class of mistake as quoting one document and sending another.
+  @override
+  void didUpdateWidget(NotionWriteBackSheet oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(oldWidget.ask, widget.ask)) return;
+    _requotedAsk = null;
+    _stage = NotionWriteBackStage.reviewing;
+    _receipt = null;
+    _failure = null;
+    _refusal = null;
+    _provenanceFate = NotionProvenanceFate.notApplicable;
+    _createAbsentConfirmed = false;
+  }
+
   /// The agreement this screen is showing, which is the widget's until the sender proves it
   /// stale and the author asks for a new one.
   ///
-  /// Held in state rather than read from the widget every time, because a re-quoted sheet *is*
-  /// a different agreement: the numbers, the request list and the verb all come from the current
-  /// device row. Keeping one mutable field and pointing every read at it is what makes "the
-  /// screen showed A and sent B" unrepresentable here - a screen that read `widget.ask` in one
-  /// place and a local copy in another is the two-source bug wearing a new hat.
-  late NotionWriteAsk _ask = widget.ask;
+  /// **Read through one getter, never a frozen copy.** A re-quoted sheet *is* a different
+  /// agreement - the numbers, the request list and the verb all come from the current device
+  /// row - so the replacement has to live somewhere, and every read has to go through it,
+  /// because a screen that reads `widget.ask` in one place and a local copy in another is the
+  /// two-source bug wearing a new hat. It is an *override* rather than a snapshot for the other
+  /// half of the same reason: this sheet is routinely shown a new agreement in the same widget
+  /// slot (a re-open, and in this file's own tests several pumps into one State), and state
+  /// that kept the first `ask` would then quote a document the author is no longer looking at.
+  NotionWriteAsk? _requotedAsk;
+
+  NotionWriteAsk get _ask => _requotedAsk ?? widget.ask;
 
   NotionWriteBackStage _stage = NotionWriteBackStage.reviewing;
   NotionWriteReceipt? _receipt;
@@ -171,9 +196,9 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
   /// into a different failure.
   bool _createAbsentConfirmed = false;
 
-  /// Set once the author let this screen re-price the article after the sender refused a stale
-  /// quote, so the screen can say what it did rather than silently showing new numbers.
-  bool _requoted = false;
+  /// Whether the agreement on screen is one this screen re-priced after the sender refused a
+  /// stale quote - which the screen says out loud rather than showing new numbers silently.
+  bool get _requoted => _requotedAsk != null;
 
   /// Rebuilds the agreement from the device's current row and shows it.
   ///
@@ -187,14 +212,14 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
     final fresh = await rebuild(_ask);
     if (!mounted || fresh == null) return;
     setState(() {
-      _ask = fresh;
+      _requotedAsk = fresh;
       _stage = NotionWriteBackStage.reviewing;
       _receipt = null;
       _failure = null;
       _refusal = null;
       _provenanceFate = NotionProvenanceFate.notApplicable;
       _createAbsentConfirmed = false;
-      _requoted = true;
+      // `_requoted` is read off `_requotedAsk`, so setting that above is the whole statement.
     });
   }
 

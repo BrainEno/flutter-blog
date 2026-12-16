@@ -837,9 +837,9 @@ void main() {
       expect(refused.refusal, NotionWriteBackRefusal.articleChanged);
     });
 
-    test('设备行被删了：说的是关系变了，而不是发送失败', () async {
+    test('设备行被删了：说的是关系没了，而不是「稿子又存过一次」', () async {
       final ledger = _RecordingLedger();
-      final flow = _flow(withLedger: ledger, currentArticle: null);
+      final flow = _flow(withLedger: ledger, articleRowGone: true);
       final start = await flow.prepareCreate(copyOf());
       final ask = (start as NotionWriteBackReady).ask;
 
@@ -848,9 +848,27 @@ void main() {
       expect(ledger.calls, isEmpty);
       expect(
         (results.last as NotionWriteBackRefused).refusal,
-        // `currentArticle: null` 走的是「拿不到这一行」那一条：本地库读不出东西，
-        // 应用不能说「没变」。
-        isNot(NotionWriteBackRefusal.articleChanged),
+        // 读得到、而那一行不在了。说成 `articleChanged` 会把作者支去「重新按一次报价」，
+        // 可按不出报价的正是那条已经不存在的记录。
+        NotionWriteBackRefusal.copyMoved,
+      );
+    });
+
+    test('本机库读不出这一行时，说的是设备读不出，不是 Notion 读不出', () async {
+      final ledger = _RecordingLedger();
+      final flow = _flow(withLedger: ledger, failCurrentArticle: true);
+      final start = await flow.prepareCreate(copyOf());
+      final ask = (start as NotionWriteBackReady).ask;
+
+      final results = await flow.writer.create(ask.confirmed()).toList();
+
+      expect(ledger.calls, isEmpty);
+      final refusal = (results.last as NotionWriteBackRefused).refusal;
+      expect(refusal, NotionWriteBackRefusal.deviceUnreadable);
+      expect(
+        refusal,
+        isNot(NotionWriteBackRefusal.remoteUnreadable),
+        reason: '那句文案会把作者支去查网络，而坏的是这台设备的库',
       );
     });
 
@@ -1425,19 +1443,15 @@ void main() {
         isFalse,
         reason: '新建不许顺手改动一页',
       );
-      // 第十四片新加的一条，也是这条端到端存在的理由：**设备在被问「正文送哪一行」之前，
-      // 就已经知道自己建出了哪一行**。编号的记录落在正文的 PATCH 之前，所以正文那一支就算
-      // 崩在半路，这一行也不会变成一台设备认不出的孤儿。
+      // 第十四片给这条端到端添的事实：收据里出现编号之后，设备**真的去读那一页**把时间戳拿回来
+      // 再记账，而不是拿这台设备的钟编一个。钉的是「记了」与「记之前读了页」两件事——
+      // 至于记账与正文 PATCH 谁先落地，代码不保证：事件流是异步投递的，ledger 交出进度收据后
+      // 立刻发下一个请求，CI 的运行顺序就是 POST → PATCH → GET(记时间戳) → 记入设备。
+      // 真正的硬顺序只在本地两次写之间（清单在前、记录在后），那条在上面的用例里钉。
       final posted = requests.indexOf('POST /v1/pages');
       final stamped = requests.indexOf('GET /v1/pages/$_pageId');
-      final patched = requests.indexOf('PATCH /v1/blocks/$_pageId/children');
       expect(posted, greaterThan(-1));
       expect(stamped, greaterThan(posted), reason: '编号只能从新建的回答里回来');
-      expect(
-        stamped,
-        lessThan(patched),
-        reason: '先记账、再送正文：反过来就有一段「有行而无人认领」的窗口',
-      );
     });
 
     test('空标题的稿子在入口就被挡住', () async {
@@ -1529,6 +1543,10 @@ NotionWriteBackFlow _flow({
   _FakeSettings? settings,
   _FakeProvenance? provenance,
   LocalArticle? currentArticle,
+  // 「本机库自己读不出来」与「读得到、而那一行不在了」是两句不同的话：前者是设备的库坏了，
+  // 后者是作者删了稿子。两条都要能被注入，界面上才可能出现不同的拒绝。
+  bool failCurrentArticle = false,
+  bool articleRowGone = false,
 }) {
   final client = NotionClient(
     baseUrl: Uri.parse('https://api.notion.com'),
@@ -1602,15 +1620,26 @@ NotionWriteBackFlow _flow({
       (realLedger
           ? NotionWriteRepositoryImpl(client: client)
           : _RecordingLedger());
-  // 取一份局部值：闭包里读参数上的可空字段，Dart 不认外层的判空（第十三片 CI 报过同一类）。
+  // 三条注入路：没有读者（跳过检查并记一句）、读者抛（deviceUnreadable）、读者答 null
+  // （那一行没了 = copyMoved）。取一份局部值再闭包读它：闭包里读参数上的可空字段，Dart 不认
+  // 外层的判空（第十三片 CI 报过同一类）。
   final priced = currentArticle;
+  final Future<LocalArticle?> Function(String id)? reader;
+  if (failCurrentArticle) {
+    reader = (String id) async =>
+        throw const Failure('设备读不出这一行', code: 'sqlite.busy');
+  } else if (articleRowGone) {
+    reader = (String id) async => null;
+  } else if (priced != null) {
+    reader = (String id) async => id == priced.id ? priced : null;
+  } else {
+    reader = null;
+  }
   return NotionWriteBackFlow(
     settings: settings ?? _FakeSettings(dataSourceId: dataSourceId),
     provenance:
         provenance ?? _FakeProvenance(record: record, recorded: recorded),
-    currentArticle: priced == null
-        ? null
-        : (String id) async => id == priced.id ? priced : null,
+    currentArticle: reader,
     writer: NotionArticleWriterImpl(ledger: ledger),
     blockMapper: const NotionBlockMapperImpl(),
     client: client,

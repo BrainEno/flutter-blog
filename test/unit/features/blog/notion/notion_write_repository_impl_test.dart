@@ -138,9 +138,11 @@ void main() {
       // 这个形状是 CI 的 dart_style 定下的（本地那份 JS dart_style 会把三个实参各拆一行，
       // 于是 format 判红）：集合字面量贴着调用名展开，尾随实参跟在收尾那一行。见 #483 记下的
       // 「格式合同的权威是 CI 那套 dart_style，不是手头的格式化器」。
-      expect(client.calls, [
-        'properties:4',
-      ], reason: 'title, slug, summary and tags all have a column here');
+      expect(
+        client.calls,
+        ['properties:4'],
+        reason: 'title, slug, summary and tags all have a column here',
+      );
       expect(outcome.receipt.columnsWritten, 4);
       expect(outcome.receipt.blocksAppended, 0);
     });
@@ -657,6 +659,7 @@ void main() {
     // 被压成「成功 / 失败」两种，而「说不清」恰恰是唯一会多出重复行的那一种——所以每种都要
     // 同时钉住收据的 createOutcome 与「还可不可以再问一次」。
     test('说不清时不许再问：超时不是「没建成」', () async {
+      client.failCreateOn = 1;
       client.thrown = const NotionApiException(
         code: NotionApiException.codeTimeout,
         message: '请求超时，请稍后重试',
@@ -678,6 +681,7 @@ void main() {
     });
 
     test('说不清时不许再问：5xx 也不等于没建成', () async {
+      client.failCreateOn = 1;
       client.thrown = const NotionApiException(
         code: NotionApiException.codeServerError,
         message: 'Notion 服务暂时不可用，请稍后重试',
@@ -699,6 +703,7 @@ void main() {
     test('明确被拒时可以再问：400 说这一行没建出来', () async {
       // 与被超时那一支成对：Notion 在动手之前就答「不行」，所以再发只多花一次请求，
       // 不会多出一行。这条区别是整个第十四片的落点。
+      client.failCreateOn = 1;
       client.thrown = const NotionApiException(
         code: NotionApiException.codeBadRequest,
         message: 'Notion 不接受这个请求的形状',
@@ -719,6 +724,7 @@ void main() {
     });
 
     test('额度用尽也是明确被拒，再问不会多一行', () async {
+      client.failCreateOn = 1;
       client.thrown = const NotionApiException(
         code: NotionApiException.codeRateLimited,
         message: 'Notion 的请求额度暂时用尽，请稍后再试',
