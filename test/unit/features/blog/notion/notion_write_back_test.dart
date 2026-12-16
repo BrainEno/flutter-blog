@@ -623,9 +623,17 @@ void main() {
 
     test('待认清单先写、记录后写：中途崩了也留得下编号', () async {
       // 顺序就是这条用例的全部内容：如果先写 provenance 再写暂存，那么进程正好落在两次
-      // await 之间时，Notion 已经有行而设备一无所知——那才是重复发布的入口。
-      final settings = _FakeSettings(dataSourceId: table);
+      // await 之间时，Notion 已经有行而设备一无所知——那才是重复发布的入口。两个观察者
+      // 把顺序读出来，而不是靠代码注释声称。
       final order = <String>[];
+      final settings = _FakeSettings(
+        dataSourceId: table,
+        onPendingWrite: () => order.add('pending'),
+      );
+      final provenance = _FakeProvenance(
+        failRecord: true,
+        onRecord: () => order.add('record'),
+      );
       final ledger = _RecordingLedger()
         ..outcome = const NotionWriteCompleted(
           NotionWriteReceipt(
@@ -637,8 +645,7 @@ void main() {
         );
       final flow = _flow(
         settings: settings,
-        provenance: _FakeProvenance(recorded: order == null ? [] : [])
-          ..recordHook = () => order.add('record'),
+        provenance: provenance,
         withLedger: ledger,
       );
       final start = await flow.prepareCreate(copyOf());
@@ -647,6 +654,44 @@ void main() {
       await flow.writer.create(ask.confirmed()).toList();
 
       expect(order, ['pending', 'record']);
+      expect(settings.pending?.pageId, page);
+    });
+
+    test('连备忘都写不下时，仍然不许报成干净的成功', () async {
+      // 最坏的一格：Notion 有那一行，而设备连「有这一行」都存不住。这一支必须由屏幕说
+      // lost，而不是因为 record 没跑就沉默——但清单写不下去，也确实没有东西可以留给下一次。
+      final order = <String>[];
+      final settings = _FakeSettings(
+        dataSourceId: table,
+        failPending: true,
+        onPendingWrite: () => order.add('pending'),
+      );
+      final provenance = _FakeProvenance(onRecord: () => order.add('record'));
+      final ledger = _RecordingLedger()
+        ..outcome = const NotionWriteCompleted(
+          NotionWriteReceipt(
+            requestsSent: 1,
+            columnsWritten: 1,
+            blocksAppended: 0,
+            createdPageId: page,
+          ),
+        );
+      final flow = _flow(
+        settings: settings,
+        provenance: provenance,
+        withLedger: ledger,
+      );
+      final start = await flow.prepareCreate(copyOf());
+      final ask = (start as NotionWriteBackReady).ask;
+
+      final results = await flow.writer.create(ask.confirmed()).toList();
+
+      expect(
+        (results.last as NotionWriteBackDone).provenance,
+        NotionProvenanceFate.lost,
+      );
+      expect(provenance.recorded, isEmpty, reason: '暂存都写不进，不该接着改设备的账');
+      expect(order, ['pending'], reason: 'record 一次都不该跑');
     });
 
     test('下一次打开这一篇：认下那一行，当改动处理，不再 POST', () async {
@@ -700,7 +745,7 @@ void main() {
         (start as NotionWriteBackBlocked).block,
         NotionWriteBackRefusal.rowAwaitsAdoption,
       );
-      expect(settings.pending.pageId, page, reason: '拒了也不能把唯一线索丢掉');
+      expect(settings.pending?.pageId, page, reason: '拒了也不能把唯一线索丢掉');
     });
 
     test('同一个新建事件报两次，只落一条记录', () async {

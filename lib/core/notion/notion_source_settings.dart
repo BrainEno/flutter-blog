@@ -191,8 +191,9 @@ class NotionSourceSettings {
 
   Future<Map<String, NotionPendingCreatedRow>> _readPendingCreatedRows() async {
     final raw = await database.readMetadata(pendingCreatedRowsKey);
-    if (raw == null || raw.trim().isEmpty)
+    if (raw == null || raw.trim().isEmpty) {
       return <String, NotionPendingCreatedRow>{};
+    }
     final Object? decoded;
     try {
       decoded = jsonDecode(raw);
@@ -208,7 +209,11 @@ class NotionSourceSettings {
     final out = <String, NotionPendingCreatedRow>{};
     for (final entry in decoded.entries) {
       final row = NotionPendingCreatedRow.fromStored(entry.key, entry.value);
-      if (row != null && row.isUsable) out[entry.key] = row;
+      // Keyed by the row's own id rather than by `entry.key`: the decoded map's keys are
+      // `dynamic`, this app's analyzer rejects an implicit dynamic downcast (`strict-casts`),
+      // and the trimmed id is the one `writePendingCreatedRow` writes with - so the two ends
+      // of the queue cannot drift apart on a stray space.
+      if (row != null && row.isUsable) out[row.localArticleId] = row;
     }
     return out;
   }

@@ -138,15 +138,10 @@ void main() {
       expect(seen.single.method, 'POST');
       expect(seen.single.url.path, '/v1/pages');
       final body = jsonDecode(seen.single.body) as Map<String, dynamic>;
-      // 一项一条断言，而不是把一个字面量映射塞进 `expect(` 的实参里：那正是本地格式化器与
-      // CI 的 dart_style 意见相左的形状（第十三片踩过）。拆开还顺带让失败自己报出是哪一项。
-      final parent = body['parent'] as Map<String, dynamic>;
-      expect(parent['type'], 'data_source_id');
-      expect(
-        parent['data_source_id'],
-        'data-source-1',
-        reason: '表的一行必须挂在 data source 上，不是 database 上',
-      );
+      expect(body['parent'], {
+        'type': 'data_source_id',
+        'data_source_id': 'data-source-1',
+      }, reason: '表的一行必须挂在 data source 上，不是 database 上');
     });
 
     test('一个没有编号的成功回答是 null，不是异常', () async {
@@ -309,7 +304,7 @@ void main() {
       final harness = _Harness.create(
         MockClient((request) async {
           calls++;
-          throw const http.ClientException('connection closed mid-request');
+          throw http.ClientException('connection closed mid-request');
         }),
       );
 

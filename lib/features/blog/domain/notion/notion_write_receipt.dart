@@ -156,8 +156,9 @@ final class NotionWriteReceipt {
   NotionCreateOutcome createOutcomeFor({required bool creating}) {
     if (!creating) return NotionCreateOutcome.notApplicable;
     final id = createdPageId;
-    if (id != null && id.trim().isNotEmpty)
+    if (id != null && id.trim().isNotEmpty) {
       return NotionCreateOutcome.confirmedSuccess;
+    }
     if (!createAsked) return NotionCreateOutcome.confirmedFailure;
     final reason = cause;
     if (reason == null) return NotionCreateOutcome.confirmedFailure;

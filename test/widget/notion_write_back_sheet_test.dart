@@ -801,92 +801,6 @@ void main() {
       expect(find.byKey(const ValueKey('notion-write-close')), findsOneWidget);
     });
   });
-}
-
-/// What the device recorded about a copy, for the sheet's caveats.
-ArticleProvenance _provenance({DateTime? originUpdatedAt}) => ArticleProvenance(
-  localArticleId: 'local:aaaa',
-  origin: ArticleRef(source: ContentSourceId.notion, id: 'page-1'),
-  originNamespace: 'notion:table-1',
-  originTitle: '工作区标题',
-  copiedAt: DateTime.utc(2026, 3, 1, 9),
-  originUpdatedAt: originUpdatedAt ?? DateTime.utc(2026, 3, 1, 8),
-  localRevision: 4,
-);
-
-class _Call {
-  _Call({
-    required this.confirmed,
-    required this.alreadySent,
-    required this.blocks,
-    required this.account,
-    this.creates = false,
-  });
-  final bool confirmed;
-  final int alreadySent;
-  final List<ArticleBlock> blocks;
-  final NotionWriteAccount account;
-
-  /// 走的是新建那一支。屏幕自己挑动词，所以这个数就是「挑对了吗」唯一能钉的证据。
-  final bool creates;
-}
-
-/// The sender the sheet runs, recorded rather than real.
-///
-/// The sheet's own port is a stream of events, so this fake answers in those terms:
-/// [emit] is one request the workspace confirmed, [outcome] the terminal answer, and
-/// [gate] the pause a test needs to look at the screen while a write is still running.
-/// The mapping from the ledger's answer to these events is the writer's own test's
-/// business, not this screen's.
-class _FakeWriter implements NotionArticleWriter {
-  final List<_Call> calls = [];
-
-  NotionWriteBackResult? outcome;
-
-  /// When set, the write waits on this until the test completes it.
-  Completer<NotionWriteBackResult>? gate;
-
-  void Function(NotionWriteBackResult)? _emit;
-
-  void emit(NotionWriteReceipt receipt) =>
-      _emit?.call(NotionWriteBackProgress(receipt));
-
-  @override
-  Stream<NotionWriteBackResult> write(NotionWriteAsk ask) =>
-      _run(ask, creates: false);
-
-  /// A create is recorded as one, because the screen's two most important create claims —
-  /// no resume button once a row exists, and a line naming that row — are both about which
-  /// verb ran. A fake that only ever saw [write] could not be made to prove them.
-  @override
-  Stream<NotionWriteBackResult> create(NotionWriteAsk ask) =>
-      _run(ask, creates: true);
-
-  Stream<NotionWriteBackResult> _run(
-    NotionWriteAsk ask, {
-    required bool creates,
-  }) {
-    calls.add(
-      _Call(
-        confirmed: ask.readerConfirmed,
-        alreadySent: ask.alreadySent,
-        blocks: ask.blocks,
-        account: ask.account,
-        creates: creates,
-      ),
-    );
-    final results = StreamController<NotionWriteBackResult>();
-    _emit = (result) {
-      if (!results.isClosed) results.add(result);
-    };
-    () async {
-      final settled = gate == null ? outcome! : await gate!.future;
-      if (!results.isClosed) results.add(settled);
-      await results.close();
-    }();
-    return results.stream;
-  }
-
   group('a create whose result is unknown', () {
     // 与上面那组同名的小助手：放在组里是因为「新建」这个动词要能从账号上读出来，
     // 而不是从测试的名字上。
@@ -1004,7 +918,9 @@ class _FakeWriter implements NotionArticleWriter {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('notion-write-resume')), findsNothing);
 
-      await tester.tap(find.byKey(const ValueKey('notion-write-create-absent')));
+      await tester.tap(
+        find.byKey(const ValueKey('notion-write-create-absent')),
+      );
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('notion-write-resume')), findsOneWidget);
@@ -1074,10 +990,15 @@ class _FakeWriter implements NotionArticleWriter {
 
       expect(tester.takeException(), isNull);
       expect(find.text(_en.notionWriteStaleQuoteLine), findsOneWidget);
-      expect(find.byKey(const ValueKey('notion-write-confirm')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('notion-write-confirm')),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('with no way to re-quote, it says so and stops', (tester) async {
+    testWidgets('with no way to re-quote, it says so and stops', (
+      tester,
+    ) async {
       final account = created(blocks: [paragraph('第一段')]);
       repository.outcome = const NotionWriteBackRefused(
         NotionWriteBackRefusal.copyMoved,
@@ -1096,4 +1017,89 @@ class _FakeWriter implements NotionArticleWriter {
       expect(find.byKey(const ValueKey('notion-write-cancel')), findsOneWidget);
     });
   });
+}
+
+/// What the device recorded about a copy, for the sheet's caveats.
+ArticleProvenance _provenance({DateTime? originUpdatedAt}) => ArticleProvenance(
+  localArticleId: 'local:aaaa',
+  origin: ArticleRef(source: ContentSourceId.notion, id: 'page-1'),
+  originNamespace: 'notion:table-1',
+  originTitle: '工作区标题',
+  copiedAt: DateTime.utc(2026, 3, 1, 9),
+  originUpdatedAt: originUpdatedAt ?? DateTime.utc(2026, 3, 1, 8),
+  localRevision: 4,
+);
+
+class _Call {
+  _Call({
+    required this.confirmed,
+    required this.alreadySent,
+    required this.blocks,
+    required this.account,
+    this.creates = false,
+  });
+  final bool confirmed;
+  final int alreadySent;
+  final List<ArticleBlock> blocks;
+  final NotionWriteAccount account;
+
+  /// 走的是新建那一支。屏幕自己挑动词，所以这个数就是「挑对了吗」唯一能钉的证据。
+  final bool creates;
+}
+
+/// The sender the sheet runs, recorded rather than real.
+///
+/// The sheet's own port is a stream of events, so this fake answers in those terms:
+/// [emit] is one request the workspace confirmed, [outcome] the terminal answer, and
+/// [gate] the pause a test needs to look at the screen while a write is still running.
+/// The mapping from the ledger's answer to these events is the writer's own test's
+/// business, not this screen's.
+class _FakeWriter implements NotionArticleWriter {
+  final List<_Call> calls = [];
+
+  NotionWriteBackResult? outcome;
+
+  /// When set, the write waits on this until the test completes it.
+  Completer<NotionWriteBackResult>? gate;
+
+  void Function(NotionWriteBackResult)? _emit;
+
+  void emit(NotionWriteReceipt receipt) =>
+      _emit?.call(NotionWriteBackProgress(receipt));
+
+  @override
+  Stream<NotionWriteBackResult> write(NotionWriteAsk ask) =>
+      _run(ask, creates: false);
+
+  /// A create is recorded as one, because the screen's two most important create claims —
+  /// no resume button once a row exists, and a line naming that row — are both about which
+  /// verb ran. A fake that only ever saw [write] could not be made to prove them.
+  @override
+  Stream<NotionWriteBackResult> create(NotionWriteAsk ask) =>
+      _run(ask, creates: true);
+
+  Stream<NotionWriteBackResult> _run(
+    NotionWriteAsk ask, {
+    required bool creates,
+  }) {
+    calls.add(
+      _Call(
+        confirmed: ask.readerConfirmed,
+        alreadySent: ask.alreadySent,
+        blocks: ask.blocks,
+        account: ask.account,
+        creates: creates,
+      ),
+    );
+    final results = StreamController<NotionWriteBackResult>();
+    _emit = (result) {
+      if (!results.isClosed) results.add(result);
+    };
+    () async {
+      final settled = gate == null ? outcome! : await gate!.future;
+      if (!results.isClosed) results.add(settled);
+      await results.close();
+    }();
+    return results.stream;
+  }
 }
