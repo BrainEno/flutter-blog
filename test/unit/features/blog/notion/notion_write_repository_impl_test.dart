@@ -407,9 +407,11 @@ void main() {
       expect(client.calls, isEmpty);
     });
 
-    test('a row that is not in the table yet is refused outright', () async {
-      // Sending an update's requests against a row the workspace does not have would
-      // answer 404 having written nothing, after promising a new row.
+    test('a create agreement is refused by the update verb, and says so', () async {
+      // Thirteenth slice: a create is no longer an unimplemented thing, it is the other
+      // verb. So an ask built as a create that reaches *this* method is a routing mistake,
+      // and it gets its own code - because the screen's sentence for `not_update` is
+      // "no page was named", which describes a problem the reader never had.
       final account = accountOf(
         blocks: const [],
         intent: NotionWriteIntent.create,
@@ -420,7 +422,7 @@ void main() {
       expect(outcome, isA<NotionWriteRefused>());
       expect(
         (outcome as NotionWriteRefused).failure.code,
-        'notion.write.not_update',
+        'notion.write.wants_create',
       );
       expect(client.calls, isEmpty);
     });
@@ -571,10 +573,13 @@ void main() {
       },
     );
 
-    test('makes no row in a table whose columns name none', () async {
-      // Without a title column the POST still succeeds - and what arrives in the table is
-      // an untitled entry this app can never find again. Refusing costs the author nothing;
-      // creating an unnameable row costs them a cleanup in Notion by hand.
+    test('makes no row at all in a table that has no title column', () async {
+      // What I expected here was wrong, and the wrongness is the interesting part: I
+      // wrote the assertion for `notion.create.no_title`, but a table with no title column
+      // never gets that far. `NotionWriteAccount.from` builds **no requests** under a table
+      // it cannot address (its own words: the title column "both names a row and identifies
+      // one"), so `canWrite` is false and the ledger refuses with its ordinary
+      // nothing-asked answer. The create inherits that rule instead of adding a weaker one.
       const untitled = <String, String>{
         'Date': 'date',
         'Tags': 'multi_select',
@@ -593,19 +598,55 @@ void main() {
         blocks: const [],
         intent: NotionWriteIntent.create,
       );
+      expect(account.requests, isEmpty);
+      expect(account.canWrite, isFalse);
 
-      // The untitled plan, not this file's default one: the ledger reads the title column
-      // off the plan it is handed, so a test that built an account over one table and sent
-      // another would be pinning nothing.
       final outcome = await create(account: account, plan: plan);
 
-      // `stopped` with a local cause, not `refused`: the request list exists and the walk
-      // gets as far as the create before discovering it cannot name the row. The distinction
-      // matters one layer up, where a stop keeps a receipt and a refusal keeps none.
+      expect(outcome, isA<NotionWriteRefused>());
+      expect(
+        (outcome as NotionWriteRefused).failure.code,
+        'notion.write.nothing_asked',
+      );
+      expect(client.calls, isEmpty);
+    });
+
+    test('makes no row when the map points the title slot at another column', () async {
+      // The case `notion.create.no_title` is actually written for: the table *has* a title
+      // column, so the account can address a row and builds a list - but the configured
+      // title name points elsewhere, so the properties carry no title, and the row the POST
+      // would create has no name in it. Stopping there is the whole difference between a
+      // refusal the reader can fix in the map and an "Untitled" entry they have to delete
+      // by hand in Notion.
+      final plan = planNotionArticleWrite(
+        content: content,
+        columnTypes: table,
+        columnOptions: options,
+        map: const NotionPropertyMap(
+          title: 'Caption',
+          date: 'Date',
+          tags: 'Tags',
+          summary: 'Excerpt',
+          slug: 'Slug',
+        ),
+      );
+      expect(plan.titleColumn, 'Page', reason: '表自己标了哪一列是标题');
+      final account = NotionWriteAccount.from(
+        content: content,
+        plan: plan,
+        blocks: const [],
+        intent: NotionWriteIntent.create,
+      );
+      expect(account.canWrite, isTrue);
+
+      final outcome = await create(account: account, plan: plan);
+
       expect(outcome, isA<NotionWriteStopped>());
-      expect(outcome.receipt.cause, NotionWriteCause.refusedLocally);
-      expect(outcome.receipt.createdPageId, isNull);
-      expect(outcome.receipt.requestsSent, 0);
+      final stopped = outcome as NotionWriteStopped;
+      expect(stopped.failure.code, 'notion.create.no_title');
+      expect(stopped.receipt.cause, NotionWriteCause.refusedLocally);
+      expect(stopped.receipt.requestsSent, 0);
+      expect(stopped.receipt.createdPageId, isNull);
       expect(client.calls, isEmpty);
     });
 
