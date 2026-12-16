@@ -344,7 +344,11 @@ class NotionWriteRepositoryImpl implements NotionWriteRepository {
           if (failure != null) {
             return stopped(request, failure.$1, failure.$2);
           }
-          if (newId == null || newId.isEmpty) {
+          // Copied out of the nullable cell before use: `newId` is assigned inside a
+          // closure, so Dart will not promote it, and `newId.isEmpty` below would be read
+          // as an unconditional access on a possibly-null value.
+          final born = newId;
+          if (born == null || born.isEmpty) {
             // The row exists in the table and this app cannot name it: nothing can undo
             // that from here, and a retry would make a second one. So the receipt says
             // nothing was created (it cannot say which row) while the failure tells the
@@ -360,8 +364,8 @@ class NotionWriteRepositoryImpl implements NotionWriteRepository {
               ),
             );
           }
-          target = newId;
-          createdPageId = newId;
+          target = born;
+          createdPageId = born;
           sent = index + 1;
           columnsWritten = request.items;
           onProgress?.call(receipt(null, null));

@@ -135,11 +135,9 @@ void main() {
       final outcome = await write(account: account);
 
       expect(outcome.isComplete, isTrue);
-      expect(
-        client.calls,
-        ['properties:4'],
-        reason: 'title, slug, summary and tags all have a column here',
-      );
+      expect(client.calls, [
+        'properties:4',
+      ], reason: 'title, slug, summary and tags all have a column here');
       expect(outcome.receipt.columnsWritten, 4);
       expect(outcome.receipt.blocksAppended, 0);
     });
@@ -505,9 +503,10 @@ void main() {
       final blocks = paragraphs(2);
       client.failChildrenOn = 1;
       client.thrown = const NotionApiException(
-        code: 'object_not_found',
-        message: '那一页已经不在了。',
-        kind: NotionFailureKind.missing,
+        code: NotionApiException.codeNotFound,
+        message: '那一行已经不在这张表里了。',
+        kind: FailureKind.server,
+        notionCode: 'object_not_found',
       );
 
       final outcome = await create(
@@ -595,7 +594,10 @@ void main() {
         intent: NotionWriteIntent.create,
       );
 
-      final outcome = await create(account: account);
+      // The untitled plan, not this file's default one: the ledger reads the title column
+      // off the plan it is handed, so a test that built an account over one table and sent
+      // another would be pinning nothing.
+      final outcome = await create(account: account, plan: plan);
 
       // `stopped` with a local cause, not `refused`: the request list exists and the walk
       // gets as far as the create before discovering it cannot name the row. The distinction

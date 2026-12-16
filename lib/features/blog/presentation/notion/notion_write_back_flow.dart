@@ -506,7 +506,7 @@ class NotionWriteBackFlow {
     await _provenance.record(
       ArticleProvenance(
         localArticleId: localArticleId,
-        origin: const ArticleRef(source: ContentSourceId.notion, id: pageId),
+        origin: ArticleRef(source: ContentSourceId.notion, id: pageId),
         originNamespace: ContentSourceTarget.notion(ask.tableId).namespace,
         originTitle: ask.content.title,
         copiedAt: now,

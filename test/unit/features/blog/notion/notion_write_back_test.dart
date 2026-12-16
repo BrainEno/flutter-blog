@@ -7,6 +7,7 @@ import 'package:belog/core/notion/notion_source_settings.dart';
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/features/blog/data/notion/notion_article_writer_impl.dart';
 import 'package:belog/features/blog/data/notion/notion_write_blocks.dart';
+import 'package:belog/features/blog/data/notion/notion_write_repository_impl.dart';
 import 'package:belog/features/blog/domain/entities/article_document.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/notion/notion_article_mapper.dart';
@@ -1083,6 +1084,35 @@ void main() {
       );
     });
 
+    test('新建真的走 POST /v1/pages，正文随后落到那一新行', () async {
+      // 端到端的一条：真的 ledger、真的 NotionClient、真的 properties 序列化。上面那些
+      // 断言用的是记账 ledger，所以「请求到底长什么样」只有 ledger 自己的单元测看过——
+      // 而这片最要紧的事实正是**编号从回答里回来，后面的正文块改用那个编号**。
+      final requests = <String>[];
+      final flow = _flow(realLedger: true, requests: requests);
+      final start = await flow.prepareCreate(copyOf(body: '第一段。\n\n第二段。'));
+      final ask = (start as NotionWriteBackReady).ask;
+
+      final results = await flow.writer.create(ask.confirmed()).toList();
+
+      final terminal = results.last as NotionWriteBackDone;
+      expect(terminal.receipt.createdPageId, _pageId);
+      expect(terminal.receipt.blocksAppended, 2);
+      // 顺序就是这片的全部论点：先 POST 出一行，再把正文追加到**回答里那个编号**上。
+      // 只挑写的那两次，因为 `requests` 里还留着入口读列与读页的 GET。
+      expect(
+        requests.where(
+          (call) => call == 'POST /v1/pages' || call.startsWith('PATCH'),
+        ),
+        ['POST /v1/pages', 'PATCH /v1/blocks/$_pageId/children'],
+      );
+      expect(
+        requests.any((call) => call == 'PATCH /v1/pages/$_pageId'),
+        isFalse,
+        reason: '新建不许顺手改动一页',
+      );
+    });
+
     test('空标题的稿子在入口就被挡住', () async {
       final start = await _flow().prepareCreate(copyOf(title: '   '));
       expect(
@@ -1141,7 +1171,13 @@ void main() {
 const _table = '01331af0-b39c-4c76-991c-a2d67804c5ca';
 const _pageId = '425315cb-0ec8-80f7-96a6-ee5136b92d72';
 
-/// A flow over a stub of the API: one answer for the page, one for the table.
+/// The same table, page and children, answered from a stub: one flow object to test.
+///
+/// The client is built first and handed to *both* halves - the flow's pre-flight reads and
+/// the ledger the writer drives - because the point of `realLedger` is to send a write
+/// through the transport the app actually uses. With the recording ledger alone, the shape
+/// of `POST /v1/pages` (parent type, body keys, and what the app does with an answer that
+/// has no id in it) would only ever be read back from the ledger's own unit test.
 NotionWriteBackFlow _flow({
   ArticleProvenance? record,
   String? dataSourceId = _table,
@@ -1155,82 +1191,91 @@ NotionWriteBackFlow _flow({
   _RecordingLedger? withLedger,
   String? childrenJson,
   int childrenStatus = 200,
-  String? createdPageId,
+  // null 让 `POST /v1/pages` 回一个 400：那一支也要能被拒绝，不然「建不成」这条路径
+  // 在这个文件里从来没被走过。
+  String? createdPageId = _pageId,
   List<String>? requests,
   List<ArticleProvenance>? recorded,
+  bool realLedger = false,
 }) {
-  final ledger = withLedger ?? _RecordingLedger();
+  final client = NotionClient(
+    baseUrl: Uri.parse('https://api.notion.com'),
+    readToken: () async => 'token',
+    httpClient: MockClient((request) async {
+      requests?.add('${request.method} ${request.url.path}');
+      // A create is addressed to the table and answered with the row it made, so it needs
+      // its own branch ahead of the page branch: `POST /v1/pages` has no id in its path,
+      // and letting it fall through to the data-source answer would hand this app a
+      // `data_source` object where a page is expected - which is a fixture's mistake that
+      // looks exactly like a code bug, the most expensive kind in a file like this.
+      if (request.method == 'POST' && request.url.path == '/v1/pages') {
+        return http.Response(
+          createdPageId == null
+              ? '{"object":"error","code":"validation_error"}'
+              : '{"object":"page","id":"$createdPageId",'
+                    '"parent":{"type":"data_source_id","data_source_id":"$_table"},'
+                    '"last_edited_time":"2026-03-06T08:00:00.000Z"}',
+          createdPageId == null ? 400 : 200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path.endsWith('/children')) {
+        if (childrenStatus != 200) {
+          return http.Response('{"error":"gone"}', childrenStatus);
+        }
+        return http.Response(
+          childrenJson ?? '{"object":"list","results":[],"has_more":false}',
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path.startsWith('/v1/pages/')) {
+        if (pageStatus != 200) {
+          return http.Response('{"error":"gone"}', pageStatus);
+        }
+        // `parentJson` lets a test hand back a parent shape this app has never been
+        // told to read; `parent` writes the ordinary data-source answer.
+        final rawParent =
+            parentJson ??
+            (parent == null
+                ? ''
+                : ',"parent":{"type":"data_source_id","data_source_id":"$parent"}');
+        return http.Response(
+          '{"object":"page","id":"$_pageId"$rawParent,'
+          '"last_edited_time":"2026-03-01T10:00:00.000Z"}',
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      final dateColumn = withDateColumn
+          ? '"Date":{"type":"date","date":{}},'
+          : '';
+      final titleColumn = withTitleColumn
+          ? '"Page":{"type":"title","title":{}},'
+          : '';
+      return http.Response(
+        '{"object":"data_source","id":"$_table","properties":{'
+        '$titleColumn'
+        '$dateColumn'
+        '"Tags":{"type":"multi_select","multi_select":{"options":'
+        '[{"name":"其他"},{"name":"散文"}]}},'
+        '"Excerpt":{"type":"rich_text","rich_text":{}}}}',
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    }),
+  );
+  final ledger =
+      withLedger ??
+      (realLedger
+          ? NotionWriteRepositoryImpl(client: client)
+          : _RecordingLedger());
   return NotionWriteBackFlow(
     settings: _FakeSettings(dataSourceId: dataSourceId),
     provenance: _FakeProvenance(record: record, recorded: recorded),
     writer: NotionArticleWriterImpl(ledger: ledger),
     blockMapper: const NotionBlockMapperImpl(),
-    client: NotionClient(
-      baseUrl: Uri.parse('https://api.notion.com'),
-      readToken: () async => 'token',
-      httpClient: MockClient((request) async {
-        requests?.add('${request.method} ${request.url.path}');
-        // A create is addressed to the table and answered with the row it made, so it needs
-        // its own branch ahead of the page branch: `POST /v1/pages` has no id in its path,
-        // and letting it fall through to the data-source answer would hand this app a
-        // `data_source` object where a page is expected.
-        if (request.method == 'POST' && request.url.path == '/v1/pages') {
-          return http.Response(
-            createdPageId == null
-                ? '{"object":"error","code":"validation_error"}'
-                : '{"object":"page","id":"$createdPageId",'
-                      '"parent":{"type":"data_source_id","data_source_id":"$_table"},'
-                      '"last_edited_time":"2026-03-06T08:00:00.000Z"}',
-            createdPageId == null ? 400 : 200,
-            headers: {'content-type': 'application/json'},
-          );
-        }
-        if (request.url.path.endsWith('/children')) {
-          if (childrenStatus != 200) {
-            return http.Response('{"error":"gone"}', childrenStatus);
-          }
-          return http.Response(
-            childrenJson ?? '{"object":"list","results":[],"has_more":false}',
-            200,
-            headers: {'content-type': 'application/json'},
-          );
-        }
-        if (request.url.path.startsWith('/v1/pages/')) {
-          if (pageStatus != 200) {
-            return http.Response('{"error":"gone"}', pageStatus);
-          }
-          // `parentJson` lets a test hand back a parent shape this app has never been
-          // told to read; `parent` writes the ordinary data-source answer.
-          final rawParent =
-              parentJson ??
-              (parent == null
-                  ? ''
-                  : ',"parent":{"type":"data_source_id","data_source_id":"$parent"}');
-          return http.Response(
-            '{"object":"page","id":"$_pageId"$rawParent,'
-            '"last_edited_time":"2026-03-01T10:00:00.000Z"}',
-            200,
-            headers: {'content-type': 'application/json'},
-          );
-        }
-        final dateColumn = withDateColumn
-            ? '"Date":{"type":"date","date":{}},'
-            : '';
-        final titleColumn = withTitleColumn
-            ? '"Page":{"type":"title","title":{}},'
-            : '';
-        return http.Response(
-          '{"object":"data_source","id":"$_table","properties":{'
-          '$titleColumn'
-          '$dateColumn'
-          '"Tags":{"type":"multi_select","multi_select":{"options":'
-          '[{"name":"其他"},{"name":"散文"}]}},'
-          '"Excerpt":{"type":"rich_text","rich_text":{}}}}',
-          200,
-          headers: {'content-type': 'application/json'},
-        );
-      }),
-    ),
+    client: client,
   );
 }
 
