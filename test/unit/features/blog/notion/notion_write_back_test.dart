@@ -884,8 +884,11 @@ void main() {
 
       final fresh = await flow.requote(ask);
 
+      // `NotionWriteBackBlocked` 上那个字段叫 `block`（`refusal` 是 `NotionWriteBackRefused`
+      // 的）：两条路径把同一个枚举装在两个类型里，名字不一样。上一版我在这里写了
+      // `.refusal`，被 analyze 判回——写断言前先读一遍那个类的字段。
       expect(
-        (fresh as NotionWriteBackBlocked).refusal,
+        (fresh as NotionWriteBackBlocked).block,
         NotionWriteBackRefusal.deviceUnreadable,
       );
     });
