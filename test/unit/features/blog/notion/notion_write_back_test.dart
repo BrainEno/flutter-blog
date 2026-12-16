@@ -872,6 +872,24 @@ void main() {
       );
     });
 
+    test('重算时设备读不出自己：回到一句 refusal，不是抛出异常', () async {
+      // 这张屏幕是在作者手里还拿着的时候被按下的，`onRequote` 又是从 build 里调出去的：
+      // 让异常从这里逃出去，屏幕上看到的是一个 widget build error，而不是一句话。
+      final flow = _flow(
+        currentArticle: copyOf(revision: 4),
+        failCurrentArticle: true,
+      );
+      final start = await flow.prepareCreate(copyOf(revision: 4));
+      final ask = (start as NotionWriteBackReady).ask;
+
+      final fresh = await flow.requote(ask);
+
+      expect(
+        (fresh as NotionWriteBackBlocked).refusal,
+        NotionWriteBackRefusal.deviceUnreadable,
+      );
+    });
+
     test('重新算一次，给出的是新那一份的报价', () async {
       final ledger = _RecordingLedger();
       final flow = _flow(
