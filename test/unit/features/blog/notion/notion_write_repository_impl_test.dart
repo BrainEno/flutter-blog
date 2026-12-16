@@ -135,11 +135,12 @@ void main() {
       final outcome = await write(account: account);
 
       expect(outcome.isComplete, isTrue);
-      expect(
-        client.calls,
-        ['properties:4'],
-        reason: 'title, slug, summary and tags all have a column here',
-      );
+      // 这个形状是 CI 的 dart_style 定下的（本地那份 JS dart_style 会把三个实参各拆一行，
+      // 于是 format 判红）：集合字面量贴着调用名展开，尾随实参跟在收尾那一行。见 #483 记下的
+      // 「格式合同的权威是 CI 那套 dart_style，不是手头的格式化器」。
+      expect(client.calls, [
+        'properties:4',
+      ], reason: 'title, slug, summary and tags all have a column here');
       expect(outcome.receipt.columnsWritten, 4);
       expect(outcome.receipt.blocksAppended, 0);
     });
