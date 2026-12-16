@@ -138,11 +138,12 @@ void main() {
       // 这个形状是 CI 的 dart_style 定下的（本地那份 JS dart_style 会把三个实参各拆一行，
       // 于是 format 判红）：集合字面量贴着调用名展开，尾随实参跟在收尾那一行。见 #483 记下的
       // 「格式合同的权威是 CI 那套 dart_style，不是手头的格式化器」。
-      expect(
-        client.calls,
-        ['properties:4'],
-        reason: 'title, slug, summary and tags all have a column here',
-      );
+      // 这个形状由 CI 的 dart_style 定：集合字面量贴着调用名展开，尾随实参跟在收尾行。
+      // 手头那份 JS dart_style 会把三个实参各拆一行——它一跑就会把这行改红（这一片被它来回
+      // 盖了两次）。**别再对这个文件跑本地格式化器**；格式合同的权威是 CI 那套 dart_style。
+      expect(client.calls, [
+        'properties:4',
+      ], reason: 'title, slug, summary and tags all have a column here');
       expect(outcome.receipt.columnsWritten, 4);
       expect(outcome.receipt.blocksAppended, 0);
     });
