@@ -24,7 +24,7 @@ import 'package:belog/features/blog/domain/notion/notion_write_account.dart';
 import 'package:belog/features/blog/domain/notion/notion_write_plan.dart';
 import 'package:belog/features/blog/domain/notion/notion_write_receipt.dart';
 
-/// Sends one article back into the row it was read from.
+/// Sends one article into a row: the row it was read from, or a new one it creates.
 abstract interface class NotionWriteRepository {
   /// Writes [content] and [blocks] into the row [pageId], as the account
   /// promises.
@@ -59,6 +59,35 @@ abstract interface class NotionWriteRepository {
     List<ArticleBlock> blocks = const [],
     String? webBaseUrl,
     int alreadySent = 0,
+    void Function(NotionWriteReceipt progress)? onProgress,
+  });
+
+  /// Creates a **new** row of the data source [dataSourceId] and sends this article into
+  /// it, as the account promises.
+  ///
+  /// A second verb rather than a flag on [writeArticle], because the two differ in the
+  /// things that matter most: the first request *is* the row's birth (a POST addressed to
+  /// a table, not to a row), the title column stops being one value among others and
+  /// becomes the reason the row can be found at all, and a create has no resume point -
+  /// after it, either a row exists or none does. Folding those into one method with a bool
+  /// would let a caller update a row it believes is missing, or create a second copy of an
+  /// article it believes exists; both are found later by whoever reads the table.
+  ///
+  /// **There is no `alreadySent` here on purpose.** A create is not resumable as a create:
+  /// a second call with the same content would make a second row. The id the workspace
+  /// answers with arrives as [NotionWriteReceipt.createdPageId] on every report this
+  /// method can give - including a write that stopped on the first body chunk - and the
+  /// caller's job is to remember it: an article whose device row now points at that page is
+  /// an article whose next write goes through [writeArticle] like any other. A create whose
+  /// id was never recorded is the one failure mode this verb cannot take back.
+  Future<NotionWriteOutcome> createArticle({
+    required String dataSourceId,
+    required NotionWriteContent content,
+    required NotionWritePlan plan,
+    required NotionWriteAccount account,
+    required bool readerConfirmed,
+    List<ArticleBlock> blocks = const [],
+    String? webBaseUrl,
     void Function(NotionWriteReceipt progress)? onProgress,
   });
 }

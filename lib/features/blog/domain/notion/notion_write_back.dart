@@ -186,6 +186,29 @@ final class NotionWriteAsk {
   /// Markdown arrives as blocks the app chose.
   bool get hasBlockChanges => account.blocksSent > 0;
 
+  /// Whether this agreement creates a row instead of writing into one.
+  ///
+  /// Read off the account rather than a second flag, because the account is the promise the
+  /// reader approved: an ask that says create while its account plans an update is two
+  /// documents about one write, and the sender has no way to tell which one was shown.
+  bool get isCreate => account.intent == NotionWriteIntent.create;
+
+  /// Whether the table has a column to name a created row with.
+  ///
+  /// Only a create is asked: updating a row addresses it by id, so a missing title column
+  /// costs the reader a diagnosis rather than a row.
+  bool get hasTitleColumn => account.titleColumn != null;
+
+  /// Whether this write could produce a row somebody can find again.
+  ///
+  /// Two ways to fail this, and the same sentence covers both because the reader's fix is
+  /// the same shape - go make a name exist: the table marks no column as its title, or the
+  /// article has no title to put in the one it does mark. The second is the one a screen
+  /// would otherwise miss: an empty title is not carried into the plan at all, so the
+  /// column is there, the properties are built without it, and `POST /v1/pages` answers
+  /// with an entry called "Untitled" in the author's table.
+  bool get canNameNewRow => hasTitleColumn && content.title.trim().isNotEmpty;
+
   /// Whether the author's edited prose is going to the workspace with this write.
   bool get writesBody => account.blocksSent > 0 && bodyOmission == null;
 
@@ -212,11 +235,15 @@ final class NotionWriteAsk {
 
   /// Whether there is a row, a table, and something to send to either.
   bool get canWrite =>
-      pageId.trim().isNotEmpty &&
       tableId.trim().isNotEmpty &&
-      parentConfirmed &&
       !bodyContradiction &&
-      requests.isNotEmpty;
+      requests.isNotEmpty &&
+      (isCreate
+          // A create addresses a table rather than a row: no parent to confirm, no id to
+          // check - and the new row has to be nameable, which is the one thing an update
+          // never needs (it addresses the row by id).
+          ? canNameNewRow
+          : pageId.trim().isNotEmpty && parentConfirmed);
 
   /// Whether the page's parent is known and does not match the configured table.
   bool get parentDisagrees => !parentUnknown && !parentConfirmed;
@@ -336,6 +363,27 @@ enum NotionWriteBackRefusal {
 
   /// Nothing this article holds can go into this table: every slot is blocked.
   nothingToWrite,
+
+  /// This write would create a row that has no name: no title column, or no title.
+  ///
+  /// `POST /v1/pages` succeeds in both cases and the table gains an entry called
+  /// "Untitled", which this app can neither find again nor delete, so nothing is sent.
+  /// Distinct from [nothingToWrite]: there the table cannot receive *this article*; here it
+  /// can receive rows, just not named ones.
+  createNeedsTitle,
+
+  /// The verb asked for a create and the agreement was not built for one (or the other
+  /// way round). The two writes differ in what their first request *is*, so one agreement
+  /// cannot be sent through both: the entry point picks the verb from the article's own
+  /// provenance, and this refusal is what a mismatched pair means.
+  notACreate,
+
+  /// The row was created and Notion did not say which one.
+  ///
+  /// The one failure this app cannot take back: the article is now in the author's table
+  /// under an id nothing can record, so pressing again makes a second copy. The screen has
+  /// to say that plainly and offer no retry.
+  createdRowUnnamed,
 
   /// The agreement says the body stays on the page and also carries body blocks.
   ///

@@ -87,6 +87,7 @@ final class NotionWriteReceipt {
     required this.blocksAppended,
     this.stoppedOn,
     this.cause,
+    this.createdPageId,
   });
 
   /// A write that had not started: nothing asked, nothing sent.
@@ -95,7 +96,8 @@ final class NotionWriteReceipt {
       columnsWritten = 0,
       blocksAppended = 0,
       stoppedOn = null,
-      cause = null;
+      cause = null,
+      createdPageId = null;
 
   /// How many of the account's requests were accepted, in send order.
   final int requestsSent;
@@ -117,6 +119,17 @@ final class NotionWriteReceipt {
   /// Why it stopped, when it did.
   final NotionWriteCause? cause;
 
+  /// The row this write **created**, when it created one.
+  ///
+  /// Null for a write into an existing row, which is almost every write - and the
+  /// distinction is the whole reason this is a field rather than a caller's guess: a
+  /// create that stopped on the body has still left a new row in the author's table, and
+  /// a report that cannot say its id is a report that lets the app create a second copy
+  /// of the same article on the next press. Whatever reads this field has to remember the
+  /// id even when [isComplete] is false; `NotionWriteBackFlow` does, and records the
+  /// device row's provenance from it.
+  final String? createdPageId;
+
   /// Whether the write did everything the account promised.
   bool get isComplete => stoppedOn == null;
 
@@ -136,7 +149,8 @@ final class NotionWriteReceipt {
       other.columnsWritten == columnsWritten &&
       other.blocksAppended == blocksAppended &&
       other.stoppedOn == stoppedOn &&
-      other.cause == cause;
+      other.cause == cause &&
+      other.createdPageId == createdPageId;
 
   @override
   int get hashCode => Object.hash(
@@ -145,12 +159,14 @@ final class NotionWriteReceipt {
     blocksAppended,
     stoppedOn,
     cause,
+    createdPageId,
   );
 
   @override
   String toString() =>
       'NotionWriteReceipt(sent: $requestsSent, columns: $columnsWritten, '
-      'blocks: $blocksAppended${stoppedOn == null ? '' : ', stopped: ${cause?.name}'}'
+      'blocks: $blocksAppended${createdPageId == null ? '' : ', created: $createdPageId'}'
+      '${stoppedOn == null ? '' : ', stopped: ${cause?.name}'}'
       ')';
 }
 

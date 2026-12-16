@@ -340,6 +340,64 @@ void main() {
     });
   });
 
+  group('两个动词各有自己的标题与按钮', () {
+    // The headline switch already knew about a create; what it did not know was that the
+    // sheet's *title* and the *button* were single strings saying "write it back". A create
+    // has no row to write back to, so those two lines would have been the only sentences on
+    // the screen still promising a different write than the one being consented to - and
+    // the heading is the one line a reader is guaranteed to read.
+    final updating = account(
+      content: const NotionWriteContent(title: '一首诗', tags: ['诗歌']),
+    );
+    final creating = account(
+      content: const NotionWriteContent(title: '一首诗', tags: ['诗歌']),
+      intent: NotionWriteIntent.create,
+    );
+
+    test('改行的还是那句写回', () {
+      expect(notionWriteTitle(_zh, updating), _zh.notionWriteBackTitle);
+      expect(
+        notionWriteConfirmLabel(_zh, updating),
+        _zh.notionWriteConfirmAction,
+      );
+      expect(notionWriteTitle(_en, creating), isNot(_en.notionWriteBackTitle));
+    });
+
+    test('新建的不是', () {
+      expect(notionWriteTitle(_zh, creating), _zh.notionWriteBackTitleCreate);
+      expect(
+        notionWriteConfirmLabel(_zh, creating),
+        _zh.notionWriteConfirmCreateAction,
+      );
+      // And the Chinese catalog answers in Chinese: the ARB gate checks keys and
+      // placeholders, and a zh value typed in English passes every one of them.
+      expect(
+        RegExp(
+          r'[\u4e00-\u9fff]',
+        ).hasMatch(notionWriteConfirmLabel(_zh, creating)),
+        isTrue,
+      );
+    });
+
+    test('说不准意图的约定不许假装成写回', () {
+      // `unknown` is a third answer, and the sender refuses to send it. A screen that
+      // defaulted it to "write it back" would be showing the most dangerous of the three
+      // shapes the calmest words.
+      final guessing = account(
+        content: const NotionWriteContent(title: '一首诗', tags: ['诗歌']),
+        intent: NotionWriteIntent.unknown,
+      );
+      expect(
+        notionWriteTitle(_zh, guessing),
+        isNot(_zh.notionWriteBackTitleCreate),
+      );
+      expect(
+        notionWriteConfirmLabel(_zh, guessing),
+        isNot(_zh.notionWriteConfirmCreateAction),
+      );
+    });
+  });
+
   group('the missing list', () {
     test('drops the title dead end, which is already the headline', () {
       final noTitle = account(

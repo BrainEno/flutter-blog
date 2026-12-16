@@ -16,7 +16,7 @@ import 'package:belog/features/blog/domain/notion/notion_write_back.dart';
 /// the author's page twice (ADR 0015).
 ///
 /// The implementation lives in the data layer and is the only thing in the app that
-/// calls `PATCH /v1/pages/{id}` or `PATCH /v1/blocks/{id}/children`.
+/// calls `PATCH /v1/pages/{id}`, `POST /v1/pages` or `PATCH /v1/blocks/{id}/children`.
 abstract interface class NotionArticleWriter {
   /// Sends [ask]'s requests, in order, and reports each one.
   ///
@@ -26,4 +26,17 @@ abstract interface class NotionArticleWriter {
   /// opposite of a fire-and-forget method, and deliberately so: the point of the
   /// screen is that a person is watching.
   Stream<NotionWriteBackResult> write(NotionWriteAsk ask);
+
+  /// Sends [ask]'s requests as a **new row**, reporting each one.
+  ///
+  /// Separate from [write] because the two differ in what their first request is: an update
+  /// addresses a row by id, a create is addressed to a table and the row's id is what comes
+  /// *back*. That difference is why a create cannot be resumed as a create - a second call
+  /// would make a second row - so whoever watches this stream has to take the
+  /// [NotionWriteReceipt.createdPageId] off its terminal event and remember it even when the
+  /// write stopped before the body finished.
+  ///
+  /// An ask that was not built as a create is refused with
+  /// [NotionWriteBackRefusal.notACreate] rather than sent as one.
+  Stream<NotionWriteBackResult> create(NotionWriteAsk ask);
 }

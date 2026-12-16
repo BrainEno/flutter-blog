@@ -76,6 +76,9 @@ void main() {
       summary: '关于春天',
       tags: ['散文'],
     ),
+    // 新建的约定与改动的约定用的是同一张表、同一份稿子，只有动词不同——屏幕要按这个
+    // 不同去挑发送端的方法，也要按它换掉那几句关于「那一页」的话。
+    NotionWriteIntent intent = NotionWriteIntent.update,
   }) {
     final plan = planNotionArticleWrite(
       content: content,
@@ -88,7 +91,7 @@ void main() {
       plan: plan,
       blocks: blocks,
       body: blocks.isEmpty ? null : notionBlockChildren(blocks: blocks),
-      intent: NotionWriteIntent.update,
+      intent: intent,
     );
   }
 
@@ -107,6 +110,7 @@ void main() {
     int? existingBodyBlocks,
     ArticleProvenance? origin,
     DateTime? remoteEditedAt,
+    bool creating = false,
   }) async {
     tester.view.physicalSize = const Size(1000, 2400);
     tester.view.devicePixelRatio = 1;
@@ -139,7 +143,7 @@ void main() {
                 map: map,
               ),
               account: account,
-              pageId: 'page-1',
+              pageId: creating ? '' : 'page-1',
               tableId: 'table-1',
               blocks: blocks,
               // A checked parent, because the writer this screen drives refuses a page
@@ -635,6 +639,165 @@ void main() {
       expect(find.byKey(const ValueKey('notion-write-close')), findsOneWidget);
     });
   });
+
+  group('the sheet over a create', () {
+    /// The two questions a create asks of this screen that an update never does: which
+    /// verb ran, and what happens after the row exists. Both are answered here rather
+    /// than in the sender's tests because the screen is the thing that picks the verb and
+    /// the thing that decides whether to offer the button again.
+    NotionWriteAccount created({List<ArticleBlock> blocks = const []}) =>
+        accountOf(blocks: blocks, intent: NotionWriteIntent.create);
+
+    testWidgets('sends a create through the create verb', (tester) async {
+      final account = created();
+      repository.outcome = NotionWriteBackDone(
+        NotionWriteReceipt(
+          requestsSent: account.requestsTotal,
+          columnsWritten: 3,
+          blocksAppended: 0,
+          createdPageId: 'row-9',
+        ),
+      );
+
+      await pump(tester, account: account, creating: true);
+      await tester.tap(find.byKey(const ValueKey('notion-write-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(repository.calls, hasLength(1));
+      expect(repository.calls.single.creates, isTrue);
+      // The agreement the sender got is this screen's, not a fresh one: the account the
+      // reader read is the account that goes out.
+      expect(repository.calls.single.account.intent, NotionWriteIntent.create);
+    });
+
+    testWidgets('says a row is being made, and not that a page has no stamp', (
+      tester,
+    ) async {
+      // `notionWriteCaveatUnchecked` is a sentence about a page this app failed to read.
+      // A create has no page to have failed to read, and showing that line would send the
+      // author off to check a row that does not exist yet.
+      final account = created();
+      await pump(tester, account: account, creating: true);
+
+      expect(
+        find.text(_en.notionWriteCaveatCreateRow),
+        findsOneWidget,
+        reason: '新建必须说清这是多一行，不是改一行',
+      );
+      expect(
+        find.text(_en.notionWriteCaveatUnchecked),
+        findsNothing,
+        reason: '还没有一页可言',
+      );
+      expect(find.text(_en.notionWriteCaveatMoved), findsNothing);
+
+      // And the Chinese catalog answers in Chinese, for the reason the file gives:
+      // an ARB whose zh value is English text passes every key gate there is.
+      await pump(
+        tester,
+        account: account,
+        creating: true,
+        locale: const Locale('zh'),
+      );
+      final zhLines = tester
+          .widgetList<Text>(find.byType(Text))
+          .map((text) => text.data ?? '')
+          .join('\n');
+      expect(_hasHan(zhLines), isTrue);
+      expect(zhLines, contains(_zh.notionWriteCaveatCreateRow));
+    });
+
+    testWidgets('offers no resume once the row exists', (tester) async {
+      // The one write this app cannot take back. `PATCH /v1/blocks/{id}/children` has no
+      // idempotency key, and a second `POST /v1/pages` is a second row - so after the row
+      // is made, the screen has to stop offering the button that would make another and
+      // name the row it made instead.
+      final account = created(blocks: [paragraph('第一段')]);
+      repository.outcome = NotionWriteBackStopped(
+        receipt: NotionWriteReceipt(
+          requestsSent: 1,
+          columnsWritten: 3,
+          blocksAppended: 0,
+          stoppedOn: account.remainingAfter(1).first,
+          cause: NotionWriteCause.unavailable,
+          createdPageId: 'row-9',
+        ),
+        cause: NotionWriteCause.unavailable,
+        failure: const Failure('Notion 此刻连不上。'),
+      );
+
+      await pump(
+        tester,
+        account: account,
+        blocks: [paragraph('第一段')],
+        // Offered because the sheet's own rule is that reading the row again is the way out
+        // of an uncertain stop: without a callback the button is not rendered at all, and the
+        // test would pass for the wrong reason.
+        onRebrowse: () {},
+        creating: true,
+      );
+      await tester.tap(find.byKey(const ValueKey('notion-write-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(account.remainingAfter(1), isNotEmpty);
+      expect(find.byKey(const ValueKey('notion-write-resume')), findsNothing);
+      expect(find.text(_en.notionWriteCreatedRowLine('row-9')), findsOneWidget);
+      // Reading the row is still the honest next step, and it is the one left.
+      expect(
+        find.byKey(const ValueKey('notion-write-rebrowse')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('still resumes a create that never made a row', (tester) async {
+      // The guard must not become "a create cannot be resumed at all": a stop on the POST
+      // itself left nothing behind, and the author's article is still unsent.
+      final account = created(blocks: [paragraph('第一段')]);
+      repository.outcome = NotionWriteBackStopped(
+        receipt: NotionWriteReceipt(
+          requestsSent: 0,
+          columnsWritten: 0,
+          blocksAppended: 0,
+          stoppedOn: account.remainingAfter(0).first,
+          cause: NotionWriteCause.quotaSpent,
+        ),
+        cause: NotionWriteCause.quotaSpent,
+        failure: const Failure('这个工作区此刻没有额度。'),
+      );
+
+      await pump(
+        tester,
+        account: account,
+        blocks: [paragraph('第一段')],
+        creating: true,
+      );
+      await tester.tap(find.byKey(const ValueKey('notion-write-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('notion-write-resume')), findsOneWidget);
+      expect(find.text(_en.notionWriteCreatedRowLine('row-9')), findsNothing);
+    });
+
+    testWidgets('names the row it made after a clean finish', (tester) async {
+      final account = created();
+      repository.outcome = NotionWriteBackDone(
+        NotionWriteReceipt(
+          requestsSent: account.requestsTotal,
+          columnsWritten: 3,
+          blocksAppended: 0,
+          createdPageId: 'row-9',
+        ),
+      );
+
+      await pump(tester, account: account, creating: true);
+      await tester.tap(find.byKey(const ValueKey('notion-write-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(find.text(_en.notionWriteDoneLine(3, 0)), findsOneWidget);
+      expect(find.text(_en.notionWriteCreatedRowLine('row-9')), findsOneWidget);
+      expect(find.byKey(const ValueKey('notion-write-close')), findsOneWidget);
+    });
+  });
 }
 
 /// What the device recorded about a copy, for the sheet's caveats.
@@ -654,11 +817,15 @@ class _Call {
     required this.alreadySent,
     required this.blocks,
     required this.account,
+    this.creates = false,
   });
   final bool confirmed;
   final int alreadySent;
   final List<ArticleBlock> blocks;
   final NotionWriteAccount account;
+
+  /// 走的是新建那一支。屏幕自己挑动词，所以这个数就是「挑对了吗」唯一能钉的证据。
+  final bool creates;
 }
 
 /// The sender the sheet runs, recorded rather than real.
@@ -682,13 +849,27 @@ class _FakeWriter implements NotionArticleWriter {
       _emit?.call(NotionWriteBackProgress(receipt));
 
   @override
-  Stream<NotionWriteBackResult> write(NotionWriteAsk ask) {
+  Stream<NotionWriteBackResult> write(NotionWriteAsk ask) =>
+      _run(ask, creates: false);
+
+  /// A create is recorded as one, because the screen's two most important create claims —
+  /// no resume button once a row exists, and a line naming that row — are both about which
+  /// verb ran. A fake that only ever saw [write] could not be made to prove them.
+  @override
+  Stream<NotionWriteBackResult> create(NotionWriteAsk ask) =>
+      _run(ask, creates: true);
+
+  Stream<NotionWriteBackResult> _run(
+    NotionWriteAsk ask, {
+    required bool creates,
+  }) {
     calls.add(
       _Call(
         confirmed: ask.readerConfirmed,
         alreadySent: ask.alreadySent,
         blocks: ask.blocks,
         account: ask.account,
+        creates: creates,
       ),
     );
     final results = StreamController<NotionWriteBackResult>();

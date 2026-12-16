@@ -89,6 +89,15 @@ String notionWriteCauseSentence(
   NotionWriteCause.refusedLocally => l10n.notionWriteCauseRefusedLocally,
 };
 
+/// The line naming the row a create has already made.
+///
+/// Carries the page id on purpose: it is the only thing the author can find the new row by
+/// once this screen closes, and the app cannot show it again later if the write stopped
+/// before the flow got the record. A raw Notion id is what Notion's own URL contains, so
+/// the reader can paste it there.
+String notionWriteCreatedRowLine(AppLocalizations l10n, String pageId) =>
+    l10n.notionWriteCreatedRowLine(pageId);
+
 /// What a write-back that never started has to say.
 ///
 /// Total over [NotionWriteBackRefusal] on purpose, and shared by the two places that
@@ -125,6 +134,15 @@ String notionWriteBackRefusalSentence(
   NotionWriteBackRefusal.bodyContradiction =>
     l10n.notionWriteBlockBodyContradiction,
   NotionWriteBackRefusal.copyMoved => l10n.notionWriteBlockCopyMoved,
+  // Three create answers, and none of them is a re-wording of a line above: a table with
+  // no title column is fixed in Notion's schema, an ask sent through the wrong verb is the
+  // app's own bug, and an unnamed created row is the one refusal where the writer has to be
+  // told *not* to press the button again.
+  NotionWriteBackRefusal.createNeedsTitle =>
+    l10n.notionWriteBlockCreateNeedsTitle,
+  NotionWriteBackRefusal.notACreate => l10n.notionWriteBlockNotACreate,
+  NotionWriteBackRefusal.createdRowUnnamed =>
+    l10n.notionWriteBlockCreatedRowUnnamed,
   // A code nobody has worded is shown as the sender's own sentence, because that
   // sentence is the only fact available - and it is Chinese-written by the layer that
   // refused, not invented here.
@@ -134,7 +152,8 @@ String notionWriteBackRefusalSentence(
 
 /// What the screen knows about the page on the other side of this write.
 ///
-/// Four sentences, and they are the difference between an author approving a number
+/// Five sentences at most - four for an update, two different ones for a create - and they
+/// are the difference between an author approving a number
 /// and approving a fact: whether the app looked at the page's stamp at all, whether
 /// that stamp moved after the copy was taken, and whether the body stays where it is.
 /// Null means nothing to say, so the caller can spread a list without an empty line.
@@ -145,9 +164,19 @@ List<String> notionWriteBackCaveatLines(
   required NotionWriteBodyOmission? bodyOmission,
   int? existingBodyBlocks,
   required bool dateSkipped,
+  bool creating = false,
 }) => [
-  if (remoteMoved) l10n.notionWriteCaveatMoved,
-  if (!checkedRemote && !remoteMoved) l10n.notionWriteCaveatUnchecked,
+  // A create has no page, so the two stamp lines above it are statements about a row that
+  // does not exist yet: "this page was edited after your copy" and "no stamp came back"
+  // would both be invented. What a create has instead is the one line the author must read
+  // before pressing - that this is not an edit but a new entry in their table.
+  if (creating)
+    l10n.notionWriteCaveatCreateRow
+  else ...[
+    if (remoteMoved) l10n.notionWriteCaveatMoved,
+    if (!checkedRemote && !remoteMoved) l10n.notionWriteCaveatUnchecked,
+  ],
+  if (creating) l10n.notionWriteCaveatCreateTitle,
   // The body line is *three* sentences and not one, because the three cases leave the
   // reader with three different jobs. Saying "your text is not going" without saying
   // why - the app's choice, the page's own paragraphs, or a read that failed - is the

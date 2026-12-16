@@ -216,15 +216,16 @@ AppRouterHandle createAppRouter({
         sourceStatus: () => serviceLocator.isRegistered<ContentSourceRegistry>()
             ? ContentSourceStatus.of(serviceLocator<ContentSourceRegistry>())
             : ContentSourceStatus.deviceOnly,
-        // Writing a copy back, for the build that is reading a workspace right now.
-        // Null when the Notion scope is not open: the sender, the credential and the
-        // column map all live in that scope, so an offer without it would be a button
-        // that can only say "no workspace connected" - and the row would still have no
-        // page to go back to until its provenance record says so (checked again inside
-        // the flow, which is where that answer belongs).
+        // Writing a copy back - or, for a row that never came from a page, publishing it
+        // as a new one - for the build that is reading a workspace right now. Null when
+        // the Notion scope is not open: the sender, the credential and the column map all
+        // live in that scope, so an offer without it would be a button that can only say
+        // "no workspace connected". Which of the two writes the button means is not decided
+        // here: the flow asks the row's provenance record, because a button that guessed
+        // would either overwrite a page nobody chose or duplicate an article already sent.
         writeBack: () => serviceLocator.isRegistered<NotionArticleWriter>()
             ? (context, article) async {
-                await openNotionWriteBackForCopy(context, article);
+                await openNotionWriteBackForLocalArticle(context, article);
               }
             : null,
         parentNavigatorKey: rootNavigatorKey,

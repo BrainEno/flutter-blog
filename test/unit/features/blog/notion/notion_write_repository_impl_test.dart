@@ -112,15 +112,34 @@ void main() {
     onProgress: onProgress,
   );
 
+  /// Runs a create with this file's fixtures. [dataSourceId] defaults to the real-looking
+  /// one because a create has no address without it — the argument is the table.
+  Future<NotionWriteOutcome> create({
+    required NotionWriteAccount account,
+    List<ArticleBlock>? blocks,
+    bool confirmed = true,
+    String dataSourceId = 'data-source-1',
+    NotionWritePlan? plan,
+  }) => repository.createArticle(
+    dataSourceId: dataSourceId,
+    content: content,
+    plan: plan ?? planOf(),
+    account: account,
+    readerConfirmed: confirmed,
+    blocks: blocks ?? const [],
+  );
+
   group('the requests it makes', () {
     test('is one properties request for a bodyless article', () async {
       final account = accountOf(blocks: const []);
       final outcome = await write(account: account);
 
       expect(outcome.isComplete, isTrue);
-      expect(client.calls, [
-        'properties:4',
-      ], reason: 'title, slug, summary and tags all have a column here');
+      expect(
+        client.calls,
+        ['properties:4'],
+        reason: 'title, slug, summary and tags all have a column here',
+      );
       expect(outcome.receipt.columnsWritten, 4);
       expect(outcome.receipt.blocksAppended, 0);
     });
@@ -437,6 +456,176 @@ void main() {
     });
   });
 
+  group('新建一行', () {
+    test(
+      'sends the columns as the row\'s birth and keeps the id it answered',
+      () async {
+        // The difference from an update is not the payload, it is the address: there is no id
+        // yet, so the columns go in the body of a POST and the row's id is what comes back.
+        final outcome = await create(
+          account: accountOf(
+            blocks: const [],
+            intent: NotionWriteIntent.create,
+          ),
+        );
+
+        expect(outcome.isComplete, isTrue);
+        expect(client.calls, ['create:data-source-1:4']);
+        expect(outcome.receipt.createdPageId, 'row-1');
+        expect(outcome.receipt.columnsWritten, greaterThan(0));
+      },
+    );
+
+    test(
+      'appends the body to the row the answer named, not to the empty one it had',
+      () async {
+        // `target` starts empty on a create. If the chunks went out against that, every body
+        // batch would address '' and Notion would answer 400 having created a nameless row.
+        final blocks = paragraphs(2);
+        final outcome = await create(
+          account: accountOf(blocks: blocks, intent: NotionWriteIntent.create),
+          blocks: blocks,
+        );
+
+        expect(outcome.isComplete, isTrue);
+        expect(client.calls.first, startsWith('create:'));
+        expect(
+          client.childTargets,
+          everyElement('row-1'),
+          reason: '正文要落到刚建出来的那一行',
+        );
+        expect(outcome.receipt.createdPageId, 'row-1');
+        expect(outcome.receipt.blocksAppended, blocks.length);
+      },
+    );
+
+    test('names the row it made even when the body then stops', () async {
+      // The half-write this whole group is about: the article is in the table, the body is
+      // not, and the only thing that keeps a second press from duplicating it is this id.
+      final blocks = paragraphs(2);
+      client.failChildrenOn = 1;
+      client.thrown = const NotionApiException(
+        code: 'object_not_found',
+        message: '那一页已经不在了。',
+        kind: NotionFailureKind.missing,
+      );
+
+      final outcome = await create(
+        account: accountOf(blocks: blocks, intent: NotionWriteIntent.create),
+        blocks: blocks,
+      );
+
+      expect(outcome.isComplete, isFalse);
+      expect(outcome.receipt.createdPageId, 'row-1');
+      expect(outcome.receipt.requestsSent, 1);
+      expect(outcome.receipt.columnsWritten, greaterThan(0));
+      expect(outcome.receipt.blocksAppended, 0);
+    });
+
+    test('refuses a table it was never given', () async {
+      final outcome = await create(
+        account: accountOf(blocks: const [], intent: NotionWriteIntent.create),
+        dataSourceId: '  ',
+      );
+
+      expect(outcome, isA<NotionWriteRefused>());
+      expect(
+        (outcome as NotionWriteRefused).failure.code,
+        'notion.create.no_data_source',
+      );
+      expect(client.calls, isEmpty);
+    });
+
+    test('refuses an agreement that was drawn up as an update', () async {
+      // The verbs differ in their first request, so one agreement cannot be sent through
+      // both: a create run over an update ask would PATCH a row the caller believes does
+      // not exist, and the reverse puts a second copy of an article in the table.
+      final outcome = await create(
+        account: accountOf(blocks: const [], intent: NotionWriteIntent.update),
+      );
+
+      expect(outcome, isA<NotionWriteRefused>());
+      expect(
+        (outcome as NotionWriteRefused).failure.code,
+        'notion.create.wrong_intent',
+      );
+      expect(client.calls, isEmpty);
+    });
+
+    test(
+      'refuses an unconfirmed create, because a row is not an edit',
+      () async {
+        final outcome = await create(
+          account: accountOf(
+            blocks: const [],
+            intent: NotionWriteIntent.create,
+          ),
+          confirmed: false,
+        );
+
+        expect(outcome, isA<NotionWriteRefused>());
+        expect(
+          (outcome as NotionWriteRefused).failure.code,
+          'notion.write.needs_confirmation',
+        );
+        expect(client.calls, isEmpty);
+      },
+    );
+
+    test('makes no row in a table whose columns name none', () async {
+      // Without a title column the POST still succeeds - and what arrives in the table is
+      // an untitled entry this app can never find again. Refusing costs the author nothing;
+      // creating an unnameable row costs them a cleanup in Notion by hand.
+      const untitled = <String, String>{
+        'Date': 'date',
+        'Tags': 'multi_select',
+        'Excerpt': 'rich_text',
+      };
+      final plan = planNotionArticleWrite(
+        content: content,
+        columnTypes: untitled,
+        columnOptions: options,
+        map: map,
+      );
+      expect(plan.titleColumn, isNull, reason: '这张表没有标题列');
+      final account = NotionWriteAccount.from(
+        content: content,
+        plan: plan,
+        blocks: const [],
+        intent: NotionWriteIntent.create,
+      );
+
+      final outcome = await create(account: account);
+
+      // `stopped` with a local cause, not `refused`: the request list exists and the walk
+      // gets as far as the create before discovering it cannot name the row. The distinction
+      // matters one layer up, where a stop keeps a receipt and a refusal keeps none.
+      expect(outcome, isA<NotionWriteStopped>());
+      expect(outcome.receipt.cause, NotionWriteCause.refusedLocally);
+      expect(outcome.receipt.createdPageId, isNull);
+      expect(outcome.receipt.requestsSent, 0);
+      expect(client.calls, isEmpty);
+    });
+
+    test('stops without an id when the answer gives none', () async {
+      // Notion said yes and did not say which. Nothing here can undo the row, so the
+      // receipt must not claim one was created while the failure tells the author to go
+      // and look - and no retry may be offered, because that would be a second row.
+      client.createdId = '';
+      final outcome = await create(
+        account: accountOf(blocks: const [], intent: NotionWriteIntent.create),
+      );
+
+      expect(outcome, isA<NotionWriteStopped>());
+      expect(outcome.receipt.createdPageId, isNull);
+      expect(outcome.receipt.cause, NotionWriteCause.unexpectedAnswer);
+      expect(
+        (outcome as NotionWriteStopped).failure.code,
+        'notion.create.no_id_in_answer',
+      );
+    });
+  });
+
   group('the list and the payload disagreeing', () {
     test('a body shorter than the account promised stops the write', () async {
       final account = accountOf(blocks: paragraphs(5));
@@ -562,6 +751,34 @@ class _FakeClient implements NotionClient {
     return {'object': 'page', 'id': pageId};
   }
 
+  /// Where each body batch was addressed. Recorded apart from [calls] because the
+  /// create's whole question is *which row* the chunks went into — the id the answer
+  /// returned and not the empty one the caller started with.
+  final List<String> childTargets = [];
+
+  /// What a create answers with as its row id. An empty string is the answer this app
+  /// cannot take back: the row exists in the table and nothing can point at it again.
+  String createdId = 'row-1';
+
+  /// Which create call fails (1-based), so a test can stop a create *after* the row was
+  /// made — the case that separates "nothing happened" from "one row now exists".
+  int? failCreateOn;
+
+  @override
+  Future<String> createPage({
+    required String dataSourceId,
+    required Map<String, dynamic> properties,
+  }) async {
+    calls.add('create:$dataSourceId:${properties.length}');
+    final failing =
+        failCreateOn != null &&
+        calls.where((call) => call.startsWith('create:')).length ==
+            failCreateOn;
+    if (failing && rawError != null) throw rawError!;
+    if (failing && thrown != null) throw thrown!;
+    return createdId;
+  }
+
   @override
   Future<NotionBlockPage> appendBlockChildren({
     required String blockId,
@@ -569,6 +786,7 @@ class _FakeClient implements NotionClient {
     String? afterBlockId,
   }) async {
     calls.add('children:${children.length}');
+    childTargets.add(blockId);
     appended.add(children);
     final failing = failChildrenOn != null && appended.length == failChildrenOn;
     if (failing && rawError != null) throw rawError!;

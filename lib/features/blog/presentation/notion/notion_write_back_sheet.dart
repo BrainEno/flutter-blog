@@ -108,6 +108,16 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
 
   bool get _sending => _stage == NotionWriteBackStage.sending;
 
+  /// Whether this write made a row that now exists in the table.
+  ///
+  /// One definition for two questions the screen has to answer the same way: whether a
+  /// resume may be offered (it may not - a second create is a second row), and whether a
+  /// line has to say so out loud. Deriving both from the receipt rather than from the
+  /// stage is the point: the row exists from the moment the POST is answered, whatever the
+  /// requests after it did.
+  bool get _createdRow =>
+      widget.ask.isCreate && _receipt?.createdPageId != null;
+
   // Set synchronously before the first await: disabling the button only takes
   // effect after a rebuild, so this also closes the double-tap window.
   bool _inFlight = false;
@@ -133,9 +143,16 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
       // `await for` and not `forEach`: the events are the sender's, in the order the
       // workspace confirmed them. A screen that timed its own progress would be drawing
       // a number no request produced.
-      await for (final result in widget.writer.write(
-        widget.ask.confirmed(sent: alreadySent),
-      )) {
+      // The verb is the agreement's, not a screen's setting: an ask built as a create is
+      // sent to a table, and one built as an update is sent to a row. Sending either
+      // through the other is the failure this branch exists to make impossible - a create
+      // through the update path PATCHes a row nobody chose, and an update through the create
+      // path puts a second copy of the article in the table.
+      final agreed = widget.ask.confirmed(sent: alreadySent);
+      await for (final result
+          in widget.ask.isCreate
+              ? widget.writer.create(agreed)
+              : widget.writer.write(agreed)) {
         terminal = result;
         if (!mounted) continue;
         // An unmounted sheet still drains the stream, which is the whole point: the
@@ -188,7 +205,11 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
                   children: [
                     Expanded(
                       child: Text(
-                        l10n.notionWriteBackTitle,
+                        // Intent-worded, because this heading is the line the author is
+                        // guaranteed to read: a create is not a write-back, and calling it
+                        // one at the top of the sheet while the button below says the same
+                        // thing is how consent gets taken with the wrong sentence.
+                        notionWriteTitle(l10n, account),
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                     ),
@@ -310,6 +331,7 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
       bodyOmission: ask.bodyOmission,
       existingBodyBlocks: ask.existingBodyBlocks,
       dateSkipped: ask.dateColumnSkipped,
+      creating: ask.isCreate,
     );
     if (lines.isEmpty) return const [];
     return [
@@ -337,11 +359,29 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
       if (_stage == NotionWriteBackStage.stopped && receipt.cause != null)
         notionWriteStoppedSentence(l10n, account, receipt),
     ];
+    // A create that got its row is different news from one that did not, and the two leave
+    // opposite next steps: once the row exists, pressing again duplicates it. Said at every
+    // stage after the row exists - sending, stopped, finished - because what the author has
+    // to know is true in all three.
+    //
+    // Its own widget with its own key, rather than another entry in `lines`: the progress
+    // lines above share `notion-write-progress`, and two siblings under one key is exactly
+    // what makes this screen stop rebuilding (the reason the account lines have no keys).
+    final createdRow = _createdRow
+        ? Text(
+            notionWriteCreatedRowLine(l10n, receipt.createdPageId!),
+            key: const ValueKey('notion-write-created-row'),
+          )
+        : null;
     return [
       const SizedBox(height: NoWaveSpacing.medium),
       for (final line in lines)
         if (line.isNotEmpty)
           Text(line, key: const ValueKey('notion-write-progress')),
+      if (createdRow != null) ...[
+        const SizedBox(height: NoWaveSpacing.small),
+        createdRow,
+      ],
     ];
   }
 
@@ -382,9 +422,15 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
       final refused = cause == null;
       final certain = cause != null && cause.requestWasDefinitelyRejected;
       final remaining = account.remainingAfter(receipt.requestsSent);
+      // A create that already made its row cannot be resumed *as a create*: the same
+      // request list sent again would put a second copy of the article in the table, and
+      // Notion has no idempotency key to notice that. What the author does next is re-open
+      // the article - by then the device row remembers the page, so the write is an update
+      // with the body chunks that are still missing.
+
       // Nothing left to send means the stop was the last request's refusal, and a
       // button that resumes zero requests is a button that does nothing.
-      final resume = refused || remaining.isEmpty
+      final resume = refused || remaining.isEmpty || _createdRow
           ? null
           : NoWaveButton(
               key: const ValueKey('notion-write-resume'),
@@ -436,7 +482,7 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
       ],
       NoWaveButton(
         key: const ValueKey('notion-write-confirm'),
-        label: l10n.notionWriteConfirmAction,
+        label: notionWriteConfirmLabel(l10n, account),
         isLoading: _sending,
         // The account's own answer, not a screen's opinion about it.
         onPressed: account.canWrite && !_sending ? _send : null,
