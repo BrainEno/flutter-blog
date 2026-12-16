@@ -485,9 +485,10 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
     // Its own widget with its own key, rather than another entry in `lines`: the progress
     // lines above share `notion-write-progress`, and two siblings under one key is exactly
     // what makes this screen stop rebuilding (the reason the account lines have no keys).
-    final createdRow = _createdRow
+    final born = receipt.createdPageId;
+    final createdRow = _createdRow && born != null
         ? Text(
-            notionWriteCreatedRowLine(l10n, receipt.createdPageId!),
+            notionWriteCreatedRowLine(l10n, born),
             key: const ValueKey('notion-write-created-row'),
           )
         : null;
