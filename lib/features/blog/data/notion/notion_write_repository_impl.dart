@@ -55,6 +55,84 @@ class NotionWriteRepositoryImpl implements NotionWriteRepository {
   final NotionClient _client;
 
   @override
+  Future<NotionWriteOutcome> createArticle({
+    required String dataSourceId,
+    required NotionWriteContent content,
+    required NotionWritePlan plan,
+    required NotionWriteAccount account,
+    required bool readerConfirmed,
+    List<ArticleBlock> blocks = const [],
+    String? webBaseUrl,
+    void Function(NotionWriteReceipt progress)? onProgress,
+  }) async {
+    final table = dataSourceId.trim();
+    final none = const NotionWriteReceipt.none();
+    if (table.isEmpty) {
+      return NotionWriteRefused(
+        none,
+        const Failure(
+          '新建一行需要数据源的编号。',
+          kind: FailureKind.validation,
+          code: 'notion.create.no_data_source',
+        ),
+      );
+    }
+    // The intent is checked rather than inferred: a create sent through the update path
+    // would PATCH a row the caller believes does not exist, and an update sent through
+    // this one would put a second copy of an article in the table. Both are discovered by
+    // whoever reads the table afterwards, which is why the account has to say which it is.
+    if (account.intent != NotionWriteIntent.create) {
+      return NotionWriteRefused(
+        none,
+        Failure(
+          account.intent == NotionWriteIntent.update
+              ? '这一份约定是写给已有的行的。'
+              : '还不知道这行是新建还是已有，所以先不发。',
+          kind: FailureKind.validation,
+          code: 'notion.create.wrong_intent',
+        ),
+      );
+    }
+    if (!account.canWrite) {
+      return NotionWriteRefused(
+        none,
+        const Failure(
+          '这次新建一个请求也发不出去：要写的栏全被挡住了。',
+          kind: FailureKind.validation,
+          code: 'notion.write.nothing_asked',
+        ),
+      );
+    }
+    if (account.asksToConfirm && !readerConfirmed) {
+      return NotionWriteRefused(
+        none,
+        const Failure(
+          '新建一行要先让作者过一遍。',
+          kind: FailureKind.validation,
+          code: 'notion.write.needs_confirmation',
+        ),
+      );
+    }
+    // Deliberately no resume point. A create has exactly one of these in flight: the row
+    // either exists by the time this method returns or it does not, and the caller learns
+    // which from [NotionWriteReceipt.createdPageId]. A second call with the same content
+    // would be a second row, so a *continued* write goes back through `writeArticle` with
+    // the id this one produced - which is the whole reason the id has to be remembered.
+    return _run(
+      pageId: '',
+      createsRow: true,
+      dataSourceId: table,
+      content: content,
+      plan: plan,
+      account: account,
+      blocks: blocks,
+      webBaseUrl: webBaseUrl,
+      alreadySent: 0,
+      onProgress: onProgress,
+    );
+  }
+
+  @override
   Future<NotionWriteOutcome> writeArticle({
     required String pageId,
     required NotionWriteContent content,
@@ -85,14 +163,22 @@ class NotionWriteRepositoryImpl implements NotionWriteRepository {
     // account. The intent is stated rather than assumed, so this stays a refusal
     // the reader can read instead of a write that guesses a row.
     if (account.intent != NotionWriteIntent.update) {
+      final wantsCreate = account.intent == NotionWriteIntent.create;
       return NotionWriteRefused(
         none,
         Failure(
-          account.intent == NotionWriteIntent.create
-              ? '表里还没有这一行，而新建行这一片还不能做。'
+          wantsCreate
+              // Worded as a routing mistake and not as a missing feature: the create is
+              // implemented, and an ask built as one reaching *this* method means the
+              // caller picked the wrong verb - which is what a reader cannot diagnose from
+              // a sentence about what the app allegedly cannot do. Its own code, so the
+              // screen can answer with its own sentence instead of "no page was named".
+              ? '这份约定是按新建一行写的，却被送去按原行改。请重新打开这篇再写回。'
               : '还不知道这页是新建还是更新，所以先不写。',
           kind: FailureKind.validation,
-          code: 'notion.write.not_update',
+          code: wantsCreate
+              ? 'notion.write.wants_create'
+              : 'notion.write.not_update',
         ),
       );
     }
@@ -128,6 +214,42 @@ class NotionWriteRepositoryImpl implements NotionWriteRepository {
       );
     }
 
+    return _run(
+      pageId: pageId,
+      createsRow: false,
+      dataSourceId: '',
+      content: content,
+      plan: plan,
+      account: account,
+      blocks: blocks,
+      webBaseUrl: webBaseUrl,
+      alreadySent: alreadySent,
+      onProgress: onProgress,
+    );
+  }
+
+  /// The walk both entry points share: the account's request list, in send order.
+  ///
+  /// Kept as one method on purpose. Two loops - one for updating a row, one for creating
+  /// it - would be two places to keep the resume counting, the progress callbacks and the
+  /// stop-with-receipt rules in step, and those three rules are the reason a half-written
+  /// article can be finished. The only difference between the two writes is what the first
+  /// request *is*: a `PATCH /v1/pages/{id}` when [pageId] names a row, a
+  /// `POST /v1/pages` under [dataSourceId] when `createsRow` is true, after which
+  /// everything else addresses the row by the id that answer returned.
+  Future<NotionWriteOutcome> _run({
+    required String pageId,
+    required bool createsRow,
+    required String dataSourceId,
+    required NotionWriteContent content,
+    required NotionWritePlan plan,
+    required NotionWriteAccount account,
+    required List<ArticleBlock> blocks,
+    String? webBaseUrl,
+    required int alreadySent,
+    void Function(NotionWriteReceipt progress)? onProgress,
+  }) async {
+    final requests = account.requests;
     final properties = notionWriteProperties(plan: plan, content: content);
     final NotionBlocksWrite? body = blocks.isEmpty
         ? null
@@ -136,6 +258,8 @@ class NotionWriteRepositoryImpl implements NotionWriteRepository {
     var sent = 0;
     var columnsWritten = 0;
     var blocksAppended = 0;
+    var target = pageId.trim();
+    String? createdPageId;
     NotionWriteReceipt receipt(
       NotionRequestPlan? stoppedOn,
       NotionWriteCause? cause,
@@ -145,6 +269,7 @@ class NotionWriteRepositoryImpl implements NotionWriteRepository {
       blocksAppended: blocksAppended,
       stoppedOn: stoppedOn,
       cause: cause,
+      createdPageId: createdPageId,
     );
     NotionWriteOutcome stopped(
       NotionRequestPlan request,
@@ -178,9 +303,77 @@ class NotionWriteRepositoryImpl implements NotionWriteRepository {
             ),
           );
         }
+        if (createsRow) {
+          // A create's first request is the row's *birth*: `POST /v1/pages` with the
+          // columns in its body, because there is no id to address yet. Everything after
+          // it - the body chunks - goes to the id this answer returns, which is why
+          // [target] is a variable rather than the argument.
+          if (plan.titleColumn == null ||
+              !properties.containsKey(plan.titleColumn)) {
+            // Notion names a new row from its title column, and this app can arrive without
+            // a name to give in two ways: the table marks no column as its title, or the
+            // article has no title (an empty one is not carried into the plan at all, so the
+            // properties simply lack the column). Neither is a 400 - the POST succeeds and
+            // the table gains an entry called "Untitled" that this app can neither find
+            // again nor delete - so it is refused here, at the last point before the wire.
+            return stopped(
+              request,
+              NotionWriteCause.refusedLocally,
+              const Failure(
+                '这张表没标出标题列，或是这篇稿子没有标题，新建的那一行会没有名字，所以一个请求都不发。',
+                kind: FailureKind.validation,
+                code: 'notion.create.no_title',
+              ),
+            );
+          }
+          String? newId;
+          // Named for what it is: `_ask` answers with the *failure*, or null. The id the
+          // create produced is caught in `newId` by the closure, because a method that
+          // returns only a failure has no channel left for a success value.
+          final failure = await _ask<String>(() async {
+            // `_ask` hands back only the failure, so the answer's id is caught here:
+            // a create that succeeded has to leave this method knowing which row it
+            // made, even when the very next request is the one that fails.
+            final id = await _client.createPage(
+              dataSourceId: dataSourceId,
+              properties: properties,
+            );
+            newId = id;
+            return id;
+          });
+          if (failure != null) {
+            return stopped(request, failure.$1, failure.$2);
+          }
+          // Copied out of the nullable cell before use: `newId` is assigned inside a
+          // closure, so Dart will not promote it, and `newId.isEmpty` below would be read
+          // as an unconditional access on a possibly-null value.
+          final born = newId;
+          if (born == null || born.isEmpty) {
+            // The row exists in the table and this app cannot name it: nothing can undo
+            // that from here, and a retry would make a second one. So the receipt says
+            // nothing was created (it cannot say which row) while the failure tells the
+            // author to go find it - the only honest answer available.
+            return stopped(
+              request,
+              NotionWriteCause.unexpectedAnswer,
+              const Failure(
+                'Notion 说行建好了，但没有给出编号。这一行现在在表里，请去表里找它；'
+                '再按一次会变成第二行。',
+                kind: FailureKind.server,
+                code: 'notion.create.no_id_in_answer',
+              ),
+            );
+          }
+          target = born;
+          createdPageId = born;
+          sent = index + 1;
+          columnsWritten = request.items;
+          onProgress?.call(receipt(null, null));
+          continue;
+        }
         final failure = await _ask(
           () => _client.updatePageProperties(
-            pageId: pageId.trim(),
+            pageId: target,
             properties: properties,
           ),
         );
@@ -209,9 +402,20 @@ class NotionWriteRepositoryImpl implements NotionWriteRepository {
           ),
         );
       }
+      if (target.isEmpty) {
+        return stopped(
+          request,
+          NotionWriteCause.refusedLocally,
+          const Failure(
+            '正文要知道往哪一行追加，而这一片还没有建出新行。',
+            kind: FailureKind.validation,
+            code: 'notion.write.no_page',
+          ),
+        );
+      }
       final failure = await _ask(
         () => _client.appendBlockChildren(
-          blockId: pageId.trim(),
+          blockId: target,
           children: children.sublist(request.firstBlock, end),
         ),
       );

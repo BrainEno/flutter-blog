@@ -7,6 +7,7 @@ import 'package:belog/core/notion/notion_source_settings.dart';
 import 'package:belog/core/storage/app_database.dart';
 import 'package:belog/features/blog/data/notion/notion_article_writer_impl.dart';
 import 'package:belog/features/blog/data/notion/notion_write_blocks.dart';
+import 'package:belog/features/blog/data/notion/notion_write_repository_impl.dart';
 import 'package:belog/features/blog/domain/entities/article_document.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/notion/notion_article_mapper.dart';
@@ -60,22 +61,38 @@ void main() {
     String? remoteParentId = table,
     bool confirmed = false,
     bool dateSkipped = false,
+    // The create's own tests need an ask whose account says create; every earlier test in
+    // this file was written when update was the only verb, so update stays the default and
+    // the flag is what names the difference.
+    NotionWriteIntent intent = NotionWriteIntent.update,
     List<ArticleBlock> blocks = const [],
     NotionWriteBodyOmission? bodyOmission,
     int? existingBodyBlocks,
+    // 一张「没有标题列」的表只有在新建时才是要害，所以列形状留给测试换。
+    // 标题同样要能换：一个有标题列的表配上空标题，建出来还是「无标题」。
+    String? title,
+    Map<String, String>? columnTypes,
+    NotionPropertyMap propertyMap = const NotionPropertyMap(
+      date: 'Date',
+      tags: 'Tags',
+      summary: 'Excerpt',
+    ),
   }) {
-    final value = content();
+    final standing = content();
+    final value = title == null
+        ? standing
+        : NotionWriteContent(
+            title: title,
+            tags: standing.tags,
+            summary: standing.summary,
+          );
     final plan = planNotionArticleWrite(
       content: value,
-      columnTypes: tableTypes,
+      columnTypes: columnTypes ?? tableTypes,
       columnOptions: const {
         'Tags': {'其他', '散文'},
       },
-      map: const NotionPropertyMap(
-        date: 'Date',
-        tags: 'Tags',
-        summary: 'Excerpt',
-      ),
+      map: propertyMap,
     );
     return NotionWriteAsk(
       content: value,
@@ -85,7 +102,7 @@ void main() {
         plan: plan,
         blocks: blocks,
         body: blocks.isEmpty ? null : notionBlockChildren(blocks: blocks),
-        intent: NotionWriteIntent.update,
+        intent: intent,
       ),
       pageId: pageId,
       tableId: tableId,
@@ -127,9 +144,13 @@ void main() {
     localRevision: 4,
   );
 
-  LocalArticle copyOf({int revision = 4, String body = '正文'}) => LocalArticle(
+  LocalArticle copyOf({
+    int revision = 4,
+    String body = '正文',
+    String title = '下一轮',
+  }) => LocalArticle(
     id: 'local:aaaa',
-    title: '下一轮',
+    title: title,
     body: body,
     summary: '作者写的摘要',
     tags: const ['散文'],
@@ -547,6 +568,154 @@ void main() {
     });
   });
 
+  group('新建一行', () {
+    test('一份新建的约定走 createArticle，不走 writeArticle', () async {
+      final ledger = _RecordingLedger();
+      final ask = askOf(intent: NotionWriteIntent.create, remoteParentId: null);
+      expect(ask.isCreate, isTrue);
+      // 没有页、也没有确认过的父表，都不该拦住新建：这一行本来就是这次请求生出来的。
+      expect(ask.parentUnknown, isTrue);
+      expect(ask.canWrite, isTrue);
+
+      await NotionArticleWriterImpl(
+        ledger: ledger,
+      ).create(ask.confirmed()).toList();
+
+      expect(ledger.calls, hasLength(1));
+      expect(ledger.calls.single.creates, isTrue);
+      expect(ledger.calls.single.dataSourceId, table);
+      expect(ledger.calls.single.readerConfirmed, isTrue);
+    });
+
+    test('一份更新过的约定不许当新建发出去', () async {
+      // 两个动词的第一次请求不是一回事：改行是 PATCH 一个编号，建行是 POST 一张表。
+      // 把更新送进新建那一支，作者的表里就会多出一份他以为已经发过的文章。
+      final ledger = _RecordingLedger();
+      final results = await NotionArticleWriterImpl(
+        ledger: ledger,
+      ).create(askOf(confirmed: true)).toList();
+
+      expect(ledger.calls, isEmpty);
+      final refused = results.single as NotionWriteBackRefused;
+      expect(refused.refusal, NotionWriteBackRefusal.notACreate);
+    });
+
+    test('一张没有标题列的表不建行', () async {
+      final ledger = _RecordingLedger();
+      final ask = askOf(
+        intent: NotionWriteIntent.create,
+        remoteParentId: null,
+        columnTypes: const {'Date': 'date', 'Tags': 'multi_select'},
+        propertyMap: const NotionPropertyMap(date: 'Date', tags: 'Tags'),
+      );
+
+      expect(ask.hasTitleColumn, isFalse);
+      expect(ask.canWrite, isFalse);
+      final results = await NotionArticleWriterImpl(
+        ledger: ledger,
+      ).create(ask.confirmed()).toList();
+
+      expect(ledger.calls, isEmpty);
+      expect(
+        (results.single as NotionWriteBackRefused).refusal,
+        NotionWriteBackRefusal.createNeedsTitle,
+      );
+    });
+
+    test('标题空着的新建不发货，哪怕表里有标题列', () async {
+      // 表有标题列不等于这一行有名字。`NotionWriteContent.carries('title')` 恒真，所以
+      // 空标题会一路走到序列化那层抛 ArgumentError——而抛异常在发送端等于「停在第 0 个
+      // 请求、原因 unexpectedAnswer」，一句关于 Notion 的谎。所以在碰 ledger 之前就拒。
+      final ledger = _RecordingLedger();
+      final ask = askOf(
+        intent: NotionWriteIntent.create,
+        remoteParentId: null,
+        title: '   ',
+      );
+
+      expect(ask.hasTitleColumn, isTrue);
+      expect(ask.canNameNewRow, isFalse);
+      expect(ask.canWrite, isFalse);
+
+      final results = await NotionArticleWriterImpl(
+        ledger: ledger,
+      ).create(ask.confirmed()).toList();
+
+      expect(ledger.calls, isEmpty);
+      expect(
+        (results.single as NotionWriteBackRefused).refusal,
+        NotionWriteBackRefusal.createNeedsTitle,
+      );
+    });
+
+    test('建好行之后停住，终止事件仍然带着那一行的编号', () async {
+      // 这片最要紧的一条：正文没写完，行已经在了。编号丢了，下一次按就是第二行。
+      final ledger = _RecordingLedger()
+        ..outcome = NotionWriteStopped(
+          receipt: const NotionWriteReceipt(
+            requestsSent: 1,
+            columnsWritten: 1,
+            blocksAppended: 0,
+            stoppedOn: NotionRequestPlan(
+              purpose: NotionRequestPurpose.bodyChunk,
+              items: 2,
+              firstBlock: 0,
+            ),
+            cause: NotionWriteCause.unavailable,
+            createdPageId: page,
+          ),
+          failure: const Failure('Notion 此刻连不上。'),
+        );
+
+      final results = await NotionArticleWriterImpl(ledger: ledger)
+          .create(
+            askOf(
+              intent: NotionWriteIntent.create,
+              remoteParentId: null,
+            ).confirmed(),
+          )
+          .toList();
+
+      final stopped = results.last as NotionWriteBackStopped;
+      expect(stopped.receipt.createdPageId, page);
+    });
+
+    test('发送端自己抛异常时，已经建好的行也还在收据里', () async {
+      final ledger = _RecordingLedger()
+        ..progress = const [
+          NotionWriteReceipt(
+            requestsSent: 1,
+            columnsWritten: 1,
+            blocksAppended: 0,
+            createdPageId: page,
+          ),
+        ]
+        ..throws = StateError('半路炸了');
+
+      final results = await NotionArticleWriterImpl(ledger: ledger)
+          .create(
+            askOf(
+              intent: NotionWriteIntent.create,
+              remoteParentId: null,
+            ).confirmed(),
+          )
+          .toList();
+
+      final stopped = results.last as NotionWriteBackStopped;
+      expect(stopped.receipt.createdPageId, page);
+      expect(stopped.receipt.requestsSent, 1);
+      expect(stopped.cause, NotionWriteCause.unexpectedAnswer);
+    });
+
+    test('批准的副本仍然是新建', () {
+      // `confirmed()` 复制一份约定而不是改它——若它顺手把 account 换成 update 的，
+      // 屏幕上那句「新建一行」就会在读者按下之后悄悄变成改行。
+      final ask = askOf(intent: NotionWriteIntent.create, remoteParentId: null);
+      expect(ask.confirmed(sent: 1).isCreate, isTrue);
+      expect(ask.confirmed(sent: 1).tableId, ask.tableId);
+    });
+  });
+
   group('the entry point', () {
     test('a no-wave slug is never a page id, whatever it looks like', () async {
       final start = await _flow().prepare(
@@ -867,77 +1036,246 @@ void main() {
         expect(start.failure?.code, 'notion.write_back.preflight');
       },
     );
+
+    test('新建一行不去读任何一页，也不问父表', () async {
+      // 这一条钉的是「readPage('')」那个坑：新建没有页可读，`POST /v1/pages` 的地址是
+      // 表。真去读一页只会拿回一个 400，然后屏幕报「写回之前读不到那一页」——
+      // 一句关于从未存在的那一页的谎。
+      final requests = <String>[];
+      final start = await _flow(requests: requests).prepareCreate(copyOf());
+
+      expect(start, isA<NotionWriteBackReady>());
+      final ask = (start as NotionWriteBackReady).ask;
+      expect(ask.isCreate, isTrue);
+      expect(ask.pageId, isEmpty);
+      expect(ask.tableId, table);
+      expect(
+        requests.where((call) => call.contains('/v1/pages')),
+        isEmpty,
+        reason: '新建只读列，不读页',
+      );
+      expect(requests, contains('GET /v1/data_sources/$_table'));
+    });
+
+    test('副本的正文跟着新建一起走', () async {
+      final start = await _flow().prepareCreate(copyOf(body: '第一段。\n\n第二段。'));
+      final ask = (start as NotionWriteBackReady).ask;
+      expect(ask.blocks, hasLength(2));
+      expect(ask.account.blocksSent, 2);
+      // 一张还不存在的页没有正文可撞，所以这片不该有任何「正文留在原处」的省略。
+      expect(ask.bodyOmission, isNull);
+      expect(ask.bodyLeftOnServer, isFalse);
+      expect(ask.writesBody, isTrue);
+    });
+
+    test('没有选表时说不新建，而不是新建到猜的表里', () async {
+      final start = await _flow(dataSourceId: null).prepareCreate(copyOf());
+      expect(
+        (start as NotionWriteBackBlocked).block,
+        NotionWriteBackRefusal.tableUnknown,
+      );
+    });
+
+    test('一张没有标题列的表被 entry point 挡住', () async {
+      final start = await _flow(withTitleColumn: false).prepareCreate(copyOf());
+      expect(
+        (start as NotionWriteBackBlocked).block,
+        NotionWriteBackRefusal.createNeedsTitle,
+      );
+    });
+
+    test('新建真的走 POST /v1/pages，正文随后落到那一新行', () async {
+      // 端到端的一条：真的 ledger、真的 NotionClient、真的 properties 序列化。上面那些
+      // 断言用的是记账 ledger，所以「请求到底长什么样」只有 ledger 自己的单元测看过——
+      // 而这片最要紧的事实正是**编号从回答里回来，后面的正文块改用那个编号**。
+      final requests = <String>[];
+      final flow = _flow(realLedger: true, requests: requests);
+      final start = await flow.prepareCreate(copyOf(body: '第一段。\n\n第二段。'));
+      final ask = (start as NotionWriteBackReady).ask;
+
+      final results = await flow.writer.create(ask.confirmed()).toList();
+
+      final terminal = results.last as NotionWriteBackDone;
+      expect(terminal.receipt.createdPageId, _pageId);
+      expect(terminal.receipt.blocksAppended, 2);
+      // 顺序就是这片的全部论点：先 POST 出一行，再把正文追加到**回答里那个编号**上。
+      // 只挑写的那两次，因为 `requests` 里还留着入口读列与读页的 GET。
+      expect(
+        requests.where(
+          (call) => call == 'POST /v1/pages' || call.startsWith('PATCH'),
+        ),
+        ['POST /v1/pages', 'PATCH /v1/blocks/$_pageId/children'],
+      );
+      expect(
+        requests.any((call) => call == 'PATCH /v1/pages/$_pageId'),
+        isFalse,
+        reason: '新建不许顺手改动一页',
+      );
+    });
+
+    test('空标题的稿子在入口就被挡住', () async {
+      final start = await _flow().prepareCreate(copyOf(title: '   '));
+      expect(
+        (start as NotionWriteBackBlocked).block,
+        NotionWriteBackRefusal.createNeedsTitle,
+      );
+    });
+
+    test('没有记录的稿子走新建，有记录的走改动', () async {
+      final creating = _flow(record: null).prepareSaved(copyOf());
+      final updating = _flow(record: recordOf()).prepareSaved(copyOf());
+
+      final createdAsk = (await creating as NotionWriteBackReady).ask;
+      final updatedAsk = (await updating as NotionWriteBackReady).ask;
+      expect(createdAsk.isCreate, isTrue);
+      expect(updatedAsk.isCreate, isFalse);
+      expect(updatedAsk.pageId, page);
+    });
+
+    test('建好的行被记成这一稿的来处，时间用 Notion 说的那个', () async {
+      // 记下来的编号是「下一次别再新建」的唯一凭据，而 `originUpdatedAt` 是日后刷新
+      // 要比的数——所以它必须是页上那个戳，不是这台设备写记录那一刻的钟。
+      final recorded = <ArticleProvenance>[];
+      final flow = _flow(recorded: recorded);
+      final start = await flow.prepareCreate(copyOf());
+      final ask = (start as NotionWriteBackReady).ask;
+
+      await flow.rememberCreatedRow(ask, page);
+
+      expect(recorded, hasLength(1));
+      final row = recorded.single;
+      expect(row.localArticleId, 'local:aaaa');
+      expect(row.origin.id, page);
+      expect(row.origin.source, ContentSourceId.notion);
+      expect(row.originNamespace, 'notion:$table');
+      expect(row.originUpdatedAt, DateTime.utc(2026, 3, 1, 10));
+      expect(row.localRevision, 4);
+    });
+
+    test('设备上没有那一行时不写记录', () async {
+      // 一条指向不存在的路径的来处记录，比没有记录更糟：它让下一次按「新建」看起来
+      // 像改行。工作区里读来的文章（没有 localArticleId）就属于这种。
+      final recorded = <ArticleProvenance>[];
+      final flow = _flow(recorded: recorded);
+      final start = await flow.prepare(articleOf());
+      final ask = (start as NotionWriteBackReady).ask;
+      expect(ask.localArticleId, isNull);
+
+      await flow.rememberCreatedRow(ask, page);
+
+      expect(recorded, isEmpty);
+    });
   });
 }
 
 const _table = '01331af0-b39c-4c76-991c-a2d67804c5ca';
 const _pageId = '425315cb-0ec8-80f7-96a6-ee5136b92d72';
 
-/// A flow over a stub of the API: one answer for the page, one for the table.
+/// The same table, page and children, answered from a stub: one flow object to test.
+///
+/// The client is built first and handed to *both* halves - the flow's pre-flight reads and
+/// the ledger the writer drives - because the point of `realLedger` is to send a write
+/// through the transport the app actually uses. With the recording ledger alone, the shape
+/// of `POST /v1/pages` (parent type, body keys, and what the app does with an answer that
+/// has no id in it) would only ever be read back from the ledger's own unit test.
 NotionWriteBackFlow _flow({
   ArticleProvenance? record,
   String? dataSourceId = _table,
   String? parent = _table,
   String? parentJson,
   bool withDateColumn = true,
+  // 一张没有标题列的表只能在这里造：`plan.titleColumn` 是从 Notion 回来的列形状读的，
+  // 而新建一片最要紧的拒绝正是「这行建出来没有名字」。
+  bool withTitleColumn = true,
   int pageStatus = 200,
   _RecordingLedger? withLedger,
   String? childrenJson,
   int childrenStatus = 200,
+  // null 让 `POST /v1/pages` 回一个 400：那一支也要能被拒绝，不然「建不成」这条路径
+  // 在这个文件里从来没被走过。
+  String? createdPageId = _pageId,
+  List<String>? requests,
+  List<ArticleProvenance>? recorded,
+  bool realLedger = false,
 }) {
-  final ledger = withLedger ?? _RecordingLedger();
-  return NotionWriteBackFlow(
-    settings: _FakeSettings(dataSourceId: dataSourceId),
-    provenance: _FakeProvenance(record: record),
-    writer: NotionArticleWriterImpl(ledger: ledger),
-    blockMapper: const NotionBlockMapperImpl(),
-    client: NotionClient(
-      baseUrl: Uri.parse('https://api.notion.com'),
-      readToken: () async => 'token',
-      httpClient: MockClient((request) async {
-        if (request.url.path.endsWith('/children')) {
-          if (childrenStatus != 200) {
-            return http.Response('{"error":"gone"}', childrenStatus);
-          }
-          return http.Response(
-            childrenJson ?? '{"object":"list","results":[],"has_more":false}',
-            200,
-            headers: {'content-type': 'application/json'},
-          );
-        }
-        if (request.url.path.startsWith('/v1/pages/')) {
-          if (pageStatus != 200) {
-            return http.Response('{"error":"gone"}', pageStatus);
-          }
-          // `parentJson` lets a test hand back a parent shape this app has never been
-          // told to read; `parent` writes the ordinary data-source answer.
-          final rawParent =
-              parentJson ??
-              (parent == null
-                  ? ''
-                  : ',"parent":{"type":"data_source_id","data_source_id":"$parent"}');
-          return http.Response(
-            '{"object":"page","id":"$_pageId"$rawParent,'
-            '"last_edited_time":"2026-03-01T10:00:00.000Z"}',
-            200,
-            headers: {'content-type': 'application/json'},
-          );
-        }
-        final dateColumn = withDateColumn
-            ? '"Date":{"type":"date","date":{}},'
-            : '';
+  final client = NotionClient(
+    baseUrl: Uri.parse('https://api.notion.com'),
+    readToken: () async => 'token',
+    httpClient: MockClient((request) async {
+      requests?.add('${request.method} ${request.url.path}');
+      // A create is addressed to the table and answered with the row it made, so it needs
+      // its own branch ahead of the page branch: `POST /v1/pages` has no id in its path,
+      // and letting it fall through to the data-source answer would hand this app a
+      // `data_source` object where a page is expected - which is a fixture's mistake that
+      // looks exactly like a code bug, the most expensive kind in a file like this.
+      if (request.method == 'POST' && request.url.path == '/v1/pages') {
         return http.Response(
-          '{"object":"data_source","id":"$_table","properties":{'
-          '"Page":{"type":"title","title":{}},'
-          '$dateColumn'
-          '"Tags":{"type":"multi_select","multi_select":{"options":'
-          '[{"name":"其他"},{"name":"散文"}]}},'
-          '"Excerpt":{"type":"rich_text","rich_text":{}}}}',
+          createdPageId == null
+              ? '{"object":"error","code":"validation_error"}'
+              : '{"object":"page","id":"$createdPageId",'
+                    '"parent":{"type":"data_source_id","data_source_id":"$_table"},'
+                    '"last_edited_time":"2026-03-06T08:00:00.000Z"}',
+          createdPageId == null ? 400 : 200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path.endsWith('/children')) {
+        if (childrenStatus != 200) {
+          return http.Response('{"error":"gone"}', childrenStatus);
+        }
+        return http.Response(
+          childrenJson ?? '{"object":"list","results":[],"has_more":false}',
           200,
           headers: {'content-type': 'application/json'},
         );
-      }),
-    ),
+      }
+      if (request.url.path.startsWith('/v1/pages/')) {
+        if (pageStatus != 200) {
+          return http.Response('{"error":"gone"}', pageStatus);
+        }
+        // `parentJson` lets a test hand back a parent shape this app has never been
+        // told to read; `parent` writes the ordinary data-source answer.
+        final rawParent =
+            parentJson ??
+            (parent == null
+                ? ''
+                : ',"parent":{"type":"data_source_id","data_source_id":"$parent"}');
+        return http.Response(
+          '{"object":"page","id":"$_pageId"$rawParent,'
+          '"last_edited_time":"2026-03-01T10:00:00.000Z"}',
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      final dateColumn = withDateColumn
+          ? '"Date":{"type":"date","date":{}},'
+          : '';
+      final titleColumn = withTitleColumn
+          ? '"Page":{"type":"title","title":{}},'
+          : '';
+      return http.Response(
+        '{"object":"data_source","id":"$_table","properties":{'
+        '$titleColumn'
+        '$dateColumn'
+        '"Tags":{"type":"multi_select","multi_select":{"options":'
+        '[{"name":"其他"},{"name":"散文"}]}},'
+        '"Excerpt":{"type":"rich_text","rich_text":{}}}}',
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    }),
+  );
+  final ledger =
+      withLedger ??
+      (realLedger
+          ? NotionWriteRepositoryImpl(client: client)
+          : _RecordingLedger());
+  return NotionWriteBackFlow(
+    settings: _FakeSettings(dataSourceId: dataSourceId),
+    provenance: _FakeProvenance(record: record, recorded: recorded),
+    writer: NotionArticleWriterImpl(ledger: ledger),
+    blockMapper: const NotionBlockMapperImpl(),
+    client: client,
   );
 }
 
@@ -946,9 +1284,18 @@ class _Call {
     required this.readerConfirmed,
     required this.alreadySent,
     this.bodyBlocks = 0,
+    this.creates = false,
+    this.dataSourceId = '',
   });
   final bool readerConfirmed;
   final int alreadySent;
+
+  /// 这一次是不是新建一行。两个动词走同一份清单，所以「清单对、动词错」是这个切片最容易犯的
+  /// 错——把它记下来，测试才能说「没有把一份新建的约定送去改行」。
+  final bool creates;
+
+  /// 新建时拿到的表编号：`POST /v1/pages` 的地址就是它，空着等于发不出去。
+  final String dataSourceId;
 
   /// 交给发送端的正文块数。记这一个数字是为了钉住本片最容易悄悄退回去的地方：清单上写着
   /// 三个正文块、真正的调用却拿到空列表——那时读者批准的是一份屏幕与线上不一致的约定。
@@ -985,6 +1332,42 @@ class _RecordingLedger implements NotionWriteRepository {
         bodyBlocks: blocks.length,
       ),
     );
+    return _answer(onProgress);
+  }
+
+  @override
+  Future<NotionWriteOutcome> createArticle({
+    required String dataSourceId,
+    required NotionWriteContent content,
+    required NotionWritePlan plan,
+    required NotionWriteAccount account,
+    required bool readerConfirmed,
+    List<ArticleBlock> blocks = const [],
+    String? webBaseUrl,
+    void Function(NotionWriteReceipt progress)? onProgress,
+  }) async {
+    calls.add(
+      _Call(
+        readerConfirmed: readerConfirmed,
+        alreadySent: 0,
+        bodyBlocks: blocks.length,
+        creates: true,
+        dataSourceId: dataSourceId,
+      ),
+    );
+    // No resume: the fake asserts it by refusing to accept an `alreadySent` at all, which
+    // is the port's shape rather than this fake's invention.
+    return _answer(onProgress);
+  }
+
+  /// The answer both verbs give: the recorded progress receipts, then [outcome].
+  ///
+  /// One method because the two verbs differ in what the *caller* passed and not in what
+  /// this fake replays - and a fake that delivered progress twice would be a fake whose
+  /// resume tests prove nothing about the count the screen stored.
+  NotionWriteOutcome _answer(
+    void Function(NotionWriteReceipt progress)? onProgress,
+  ) {
     for (final receipt in progress) {
       onProgress?.call(receipt);
     }
@@ -1032,8 +1415,16 @@ class _FakeSettings implements NotionSourceSettings {
 }
 
 class _FakeProvenance implements ArticleProvenanceStore {
-  _FakeProvenance({ArticleProvenance? record}) : found = record;
+  _FakeProvenance({
+    ArticleProvenance? record,
+    List<ArticleProvenance>? recorded,
+  }) : found = record,
+       recorded = recorded ?? [];
   final ArticleProvenance? found;
+
+  /// 写进来的记录，按写入顺序。新建一片要把页编号还记回设备上，所以「记了没有」
+  /// 与「记了什么」都是这片要钉的东西。
+  final List<ArticleProvenance> recorded;
 
   @override
   Future<ArticleProvenance?> copyRecordOfLocalArticle(
@@ -1048,5 +1439,7 @@ class _FakeProvenance implements ArticleProvenanceStore {
   }) async => found;
 
   @override
-  Future<void> record(ArticleProvenance provenance) async {}
+  Future<void> record(ArticleProvenance provenance) async {
+    recorded.add(provenance);
+  }
 }

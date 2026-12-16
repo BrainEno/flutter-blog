@@ -319,9 +319,12 @@ class _LocalEditorViewState extends State<_LocalEditorView>
                     !state.missing &&
                     state.articleId != null &&
                     widget.writeBack != null) ...[
-                  // Writing this copy back, offered only when a workspace can receive
+                  // Sending this draft to Notion, offered only when a workspace can receive
                   // it. It sits beside save-and-delete because it is the third thing a
-                  // row can do: stay here, go away, or go back where it came from.
+                  // row can do: stay here, go away, or go to the workspace - back into
+                  // the row its provenance names, or as a new one when nothing on this
+                  // device says it came from anywhere. Which of the two, and the page id
+                  // a create earns, are decided in the write-back flow and not here.
                   //
                   // Absent rather than greyed out. A dead button says "this exists and
                   // you may not have it", which ADR 0003 rejects as worse than silence:

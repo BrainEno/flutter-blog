@@ -43,6 +43,7 @@
 /// the one rule that keeps the mapping reviewable.
 library;
 
+import 'package:belog/core/content_source/article_ref.dart';
 import 'package:belog/core/content_source/article_provenance.dart';
 import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/content_source/content_source_scope.dart';
@@ -50,6 +51,7 @@ import 'package:belog/core/error/failures.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/notion/notion_client.dart';
 import 'package:belog/core/notion/notion_source_settings.dart';
+import 'package:belog/core/utils/app_logger.dart';
 import 'package:belog/core/utils/show_snackbar.dart';
 import 'package:belog/features/blog/domain/authoring/article_markdown.dart';
 import 'package:belog/features/blog/domain/entities/article_document.dart';
@@ -169,13 +171,65 @@ class NotionWriteBackFlow {
     );
   }
 
+  /// The agreement for a device row, whichever kind of write it is.
+  ///
+  /// The one place that decides between writing back and creating, and it decides from the
+  /// provenance record alone - never from the shape of an id, never from what the table
+  /// looked like last time. That single question is what makes the two writes safe against
+  /// each other: an article with a record goes to that page, and an article without one is
+  /// this app's own, so the only write that can describe it is a new row.
+  ///
+  /// Once a create lands, the record exists, and this method answers differently on the next
+  /// press. That is the whole reason the flow records provenance itself rather than leaving
+  /// it to the caller: a publish that a second press repeats is a duplicate row.
+  Future<NotionWriteBackStart> prepareSaved(LocalArticle article) async {
+    final record = await _provenance.copyRecordOfLocalArticle(article.id);
+    if (record == null) return prepareCreate(article);
+    return prepareCopy(article, knownRecord: record);
+  }
+
+  /// The agreement for **a new row** of the configured table, holding this device article.
+  Future<NotionWriteBackStart> prepareCreate(LocalArticle article) async {
+    final tableId = await _tableId();
+    if (tableId == null) {
+      // Not "there is no page" - the reader's own configuration has no table to put a row
+      // in, which is the source page's problem to fix.
+      return const NotionWriteBackBlocked(NotionWriteBackRefusal.tableUnknown);
+    }
+    final blocks = parseArticleMarkdown(article.body);
+    return _assemble(
+      content: NotionWriteContent(
+        title: article.title,
+        tags: article.tags,
+        summary: article.summary.isEmpty ? null : article.summary,
+      ),
+      pageId: '',
+      tableId: tableId,
+      localArticleId: article.id,
+      localRevision: article.revision,
+      blocks: blocks,
+      // A row that does not exist yet has no body to collide with, so the append is
+      // unambiguous: no omission, and no probe of a page that has no children.
+      creating: true,
+    );
+  }
+
   /// The agreement for a copy the author edited on this device.
-  Future<NotionWriteBackStart> prepareCopy(LocalArticle article) async {
+  ///
+  /// [knownRecord] is the provenance row `prepareSaved` already read. Passing it avoids a
+  /// second read of the same row - and the record is not optional in practice: without one
+  /// there is no page this text belongs to, which is a refusal the reader has to be shown
+  /// rather than a create in disguise.
+  Future<NotionWriteBackStart> prepareCopy(
+    LocalArticle article, {
+    ArticleProvenance? knownRecord,
+  }) async {
     final tableId = await _tableId();
     if (tableId == null) {
       return const NotionWriteBackBlocked(NotionWriteBackRefusal.tableUnknown);
     }
-    final record = await _provenance.copyRecordOfLocalArticle(article.id);
+    final record =
+        knownRecord ?? await _provenance.copyRecordOfLocalArticle(article.id);
     if (record == null) {
       // A device row with no record: this app wrote it. There is no page it came from,
       // and inventing one is the failure ADR 0014 exists to prevent.
@@ -244,15 +298,20 @@ class NotionWriteBackFlow {
     required String pageId,
     required String tableId,
     ArticleProvenance? record,
+    String? localArticleId,
     int? localRevision,
     List<ArticleBlock> blocks = const [],
     NotionWriteBodyOmission? bodyOmission,
     int? existingBodyBlocks,
+    bool creating = false,
   }) async {
-    final Map<String, dynamic> page;
+    final Map<String, dynamic>? page;
     final NotionPropertySchema schema;
     try {
-      page = await _client.readPage(pageId: pageId);
+      // A create has no page to read: the row is what the write produces. Skipping the read
+      // is not an optimisation - `readPage('')` would answer 400 and the flow would report a
+      // pre-flight failure about a page nobody asked for.
+      page = creating ? null : await _client.readPage(pageId: pageId);
       schema =
           await (_schema?.call(tableId) ??
               _client.readPropertyColumns(dataSourceId: tableId));
@@ -260,11 +319,26 @@ class NotionWriteBackFlow {
       return NotionWriteBackBlocked(
         NotionWriteBackRefusal.remoteUnreadable,
         failure: Failure(
-          '写回之前读不到那一页或那张表。',
+          creating ? '新建一行之前读不到那张表的列。' : '写回之前读不到那一页或那张表。',
           kind: FailureKind.network,
           code: 'notion.write_back.preflight',
           cause: error,
         ),
+      );
+    }
+    if (page == null) {
+      return _assembleFromSchema(
+        content: content,
+        pageId: pageId,
+        tableId: tableId,
+        record: record,
+        localArticleId: localArticleId,
+        localRevision: localRevision,
+        blocks: blocks,
+        bodyOmission: bodyOmission,
+        existingBodyBlocks: existingBodyBlocks,
+        schema: schema,
+        creating: true,
       );
     }
     final remoteParentId = _parentTableOf(page);
@@ -283,6 +357,43 @@ class NotionWriteBackFlow {
         NotionWriteBackRefusal.pageInAnotherTable,
       );
     }
+    return _assembleFromSchema(
+      content: content,
+      pageId: pageId,
+      tableId: tableId,
+      record: record,
+      localArticleId: localArticleId,
+      localRevision: localRevision,
+      blocks: blocks,
+      bodyOmission: bodyOmission,
+      existingBodyBlocks: existingBodyBlocks,
+      schema: schema,
+      remoteParentId: remoteParentId,
+      remoteEditedAt: _lastEditedOf(page),
+    );
+  }
+
+  /// The plan, the price and the agreement - once the table's columns are known.
+  ///
+  /// Shared by the two writes because everything here is the same for them: the map, the
+  /// plan, the account's numbers and the ask's fields. What differs is only how the columns
+  /// were reached (read from a page's table, or read straight off the configured one) and
+  /// whether a page id exists yet, and both are already arguments.
+  Future<NotionWriteBackStart> _assembleFromSchema({
+    required NotionWriteContent content,
+    required String pageId,
+    required String tableId,
+    required NotionPropertySchema schema,
+    ArticleProvenance? record,
+    String? localArticleId,
+    int? localRevision,
+    List<ArticleBlock> blocks = const [],
+    NotionWriteBodyOmission? bodyOmission,
+    int? existingBodyBlocks,
+    String? remoteParentId,
+    DateTime? remoteEditedAt,
+    bool creating = false,
+  }) async {
     final properties = await _propertyMap();
     final plan = planNotionArticleWrite(
       content: content,
@@ -308,7 +419,7 @@ class NotionWriteBackFlow {
       plan: plan,
       blocks: blocks,
       body: mapped,
-      intent: NotionWriteIntent.update,
+      intent: creating ? NotionWriteIntent.create : NotionWriteIntent.update,
     );
     final ask = NotionWriteAsk(
       content: content,
@@ -316,17 +427,28 @@ class NotionWriteBackFlow {
       account: account,
       pageId: pageId,
       tableId: tableId,
-      localArticleId: record?.localArticleId,
+      // A create has no record to read the row out of, and it is the write that most needs
+      // the id: the article's whole point is that it is *this* device row's copy of a page
+      // that did not exist a moment ago.
+      localArticleId: localArticleId ?? record?.localArticleId,
       localRevision: localRevision,
       originRecord: record,
       blocks: blocks,
       bodyOmission: bodyOmission,
       existingBodyBlocks: existingBodyBlocks,
-      remoteEditedAt: _lastEditedOf(page),
+      remoteEditedAt: remoteEditedAt,
       remoteParentId: remoteParentId,
       dateColumnSkipped: dateColumnSkipped,
     );
     if (!ask.canWrite) {
+      // Named separately because the two answers send the author to different places: a
+      // table whose columns refuse every slot of this article is a mapping problem, and a
+      // table with no title column at all is a schema problem that no mapping fixes.
+      if (creating && !ask.canNameNewRow) {
+        return const NotionWriteBackBlocked(
+          NotionWriteBackRefusal.createNeedsTitle,
+        );
+      }
       return const NotionWriteBackBlocked(
         NotionWriteBackRefusal.nothingToWrite,
       );
@@ -352,6 +474,46 @@ class NotionWriteBackFlow {
     } on Object {
       return null;
     }
+  }
+
+  /// Remembers that the device row [ask] describes is now a copy of the page [pageId].
+  ///
+  /// The create's other half, and the reason this flow - not the screen - does it. A row
+  /// that was made and not recorded is a row the app will make again: the next press finds no
+  /// provenance, so `prepareSaved` chooses create a second time and the author's table holds
+  /// two copies of one article. Recording it is the only thing that turns a publish into a
+  /// write that can be repeated safely, so it happens as soon as an event names the row,
+  /// including the ones that arrive *before* the write stops on its body.
+  ///
+  /// The stamp is read back rather than assumed. `originUpdatedAt` is what a later refresh
+  /// compares against, and a stamp invented here would be a claim about Notion's clock this
+  /// app cannot support - so one request buys the same fact the copy path gets for free. If
+  /// that read fails, the write itself is the newest evidence about the row, and `now` is
+  /// recorded with this comment as its warrant.
+  Future<void> rememberCreatedRow(NotionWriteAsk ask, String pageId) async {
+    final localArticleId = ask.localArticleId;
+    if (localArticleId == null || pageId.isEmpty) return;
+    final now = DateTime.now().toUtc();
+    DateTime originUpdatedAt = now;
+    try {
+      originUpdatedAt =
+          _lastEditedOf(await _client.readPage(pageId: pageId)) ?? now;
+    } on Object {
+      // Deliberately swallowed: the row is already in the table and the record has to be
+      // written whatever the stamp turns out to be. A provenance row missing by a hair's
+      // breadth is the failure that duplicates the article.
+    }
+    await _provenance.record(
+      ArticleProvenance(
+        localArticleId: localArticleId,
+        origin: ArticleRef(source: ContentSourceId.notion, id: pageId),
+        originNamespace: ContentSourceTarget.notion(ask.tableId).namespace,
+        originTitle: ask.content.title,
+        copiedAt: now,
+        originUpdatedAt: originUpdatedAt,
+        localRevision: ask.localRevision ?? 0,
+      ),
+    );
   }
 
   /// The table this device points at, or null when it points at none.
@@ -424,14 +586,22 @@ Future<NotionWriteBackStart?> openNotionWriteBack(
   return _open(context, started, prepared, started.writer);
 }
 
-/// Opens the confirmation screen for a copy the author was editing on this device.
+/// Opens the confirmation screen for a row the author was editing on this device.
 ///
-/// The local editor's entry point, and the reason [NotionWriteBackFlow.prepareCopy]
+/// The local editor's entry point, and the reason [NotionWriteBackFlow.prepareSaved]
 /// exists: the row on screen is a device row, so the page it belongs to is only ever
 /// known from its provenance record, and the text to send is the text that is
 /// **saved** - the caller flushes first, because an agreement built from unsaved
 /// editor contents is a quote for words the device does not hold yet.
-Future<NotionWriteBackStart?> openNotionWriteBackForCopy(
+///
+/// Named for what the caller holds rather than for the write that happens, because that
+/// write is not the caller's decision: a row whose record names a page is updated, and a
+/// row this app wrote itself is created. Two buttons would have put the choice that decides
+/// whether the author's table gains a row in the widget that knows least about it. This was
+/// `openNotionWriteBackForCopy` until the thirteenth slice made a create possible, and the
+/// old name is gone rather than aliased: nothing reads it, and a name that promises an
+/// answer the function no longer gives is the kind of alias that outlives its excuse.
+Future<NotionWriteBackStart?> openNotionWriteBackForLocalArticle(
   BuildContext context,
   LocalArticle article, {
   NotionWriteBackFlow? flow,
@@ -444,7 +614,7 @@ Future<NotionWriteBackStart?> openNotionWriteBackForCopy(
   // Prepared before the screen is opened, and the context is re-checked after: the read
   // of the page's blocks and its parent is a round trip, and an author who left the
   // editor while it was in flight must not have a sheet pushed onto a dead route.
-  final prepared = await started.prepareCopy(article);
+  final prepared = await started.prepareSaved(article);
   if (!context.mounted) return prepared;
   return _open(context, started, prepared, started.writer);
 }
@@ -461,6 +631,11 @@ Future<NotionWriteBackStart?> _open(
   NotionWriteBackStart start,
   NotionArticleWriter writer,
 ) async {
+  // Every write goes through the recorder, not only a create: the recorder decides from the
+  // agreement it is handed, and an ask that turns out to be an update passes straight through.
+  // Wiring this at the screen would have left the record depending on a sheet that the author
+  // is allowed to close mid-write.
+  writer = _ProvenanceRecordingWriter(writer, flow);
   if (start case NotionWriteBackBlocked blocked) {
     showSnackBar(
       context,
@@ -499,6 +674,65 @@ Future<NotionWriteBackStart?> _open(
     ),
   );
   return start;
+}
+
+/// The sender with the create's bookkeeping bolted on.
+///
+/// One job: when a write's stream reports a row it made, that row is recorded as this
+/// device's copy before the event is passed on. It sits between the screen and the sender
+/// rather than inside either because the two are both unreliable witnesses - the sheet can
+/// be closed while the requests keep going, and the sender has no business touching the
+/// device database - and the record is the one fact that has to survive both.
+final class _ProvenanceRecordingWriter implements NotionArticleWriter {
+  const _ProvenanceRecordingWriter(this._inner, this._flow);
+
+  final NotionArticleWriter _inner;
+  final NotionWriteBackFlow _flow;
+
+  @override
+  Stream<NotionWriteBackResult> write(NotionWriteAsk ask) => _inner.write(ask);
+
+  @override
+  Stream<NotionWriteBackResult> create(NotionWriteAsk ask) =>
+      _recording(_inner.create(ask), ask);
+
+  /// The same stream, with the record written the first time an event names a row.
+  ///
+  /// Written on the first sighting rather than at the end, because a create that stops on its
+  /// body has still created the row: waiting for a clean finish would forget exactly the
+  /// writes whose authors are most likely to press the button again.
+  Stream<NotionWriteBackResult> _recording(
+    Stream<NotionWriteBackResult> results,
+    NotionWriteAsk ask,
+  ) async* {
+    var remembered = false;
+    await for (final result in results) {
+      final created = switch (result) {
+        NotionWriteBackProgress(:final receipt) => receipt.createdPageId,
+        NotionWriteBackDone(:final receipt) => receipt.createdPageId,
+        NotionWriteBackStopped(:final receipt) => receipt.createdPageId,
+        NotionWriteBackRefused() => null,
+      };
+      if (created != null && created.isNotEmpty && !remembered) {
+        remembered = true;
+        try {
+          await _flow.rememberCreatedRow(ask, created);
+        } on Object catch (error) {
+          // The row exists in the workspace and the device could not be told about it. This
+          // app cannot undo the create, so what is left is to say it out loud: the sheet's
+          // own line about the row it made is built from the receipt, not from this record,
+          // so the author still learns not to send again - and the warning is the record
+          // this build left behind for whoever reads the logs.
+          AppLogger.error(
+            'Notion created row $created, and its provenance record failed to '
+            'write: the next publish will make a second copy.',
+            error: error,
+          );
+        }
+      }
+      yield result;
+    }
+  }
 }
 
 /// The flow for the source this app is reading now, or null when there is none.

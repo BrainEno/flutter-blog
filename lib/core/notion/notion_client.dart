@@ -499,6 +499,65 @@ class NotionClient {
     return _objectOf(answer, 'page');
   }
 
+  /// Creates a new row of the data source named [dataSourceId] and answers its id.
+  ///
+  /// `POST /v1/pages`, with `parent` pointed at a **data source** rather than a page:
+  /// that is the shape Notion requires for a row of a table (`docs/multi-source-program.md`,
+  /// §二·附). The id comes back as a plain string because it is the only fact the caller
+  /// needs — the columns the row now holds are read back through the reader, never from
+  /// this answer, exactly as for [updatePageProperties].
+  ///
+  /// The id is checked here rather than handed over missing. A create whose answer has no
+  /// id is the worst case this transport can meet: the row **exists** in the author's
+  /// table, the app cannot name it, and nothing can undo it from here. Saying so at the
+  /// transport — with a refusal that is neither "it did not happen" nor a silent
+  /// empty-string success — is what lets the screen tell the author to go find the row
+  /// instead of pressing the button a second time.
+  Future<String> createPage({
+    required String dataSourceId,
+    required Map<String, dynamic> properties,
+  }) async {
+    final table = dataSourceId.trim();
+    if (table.isEmpty) {
+      throw const NotionApiException(
+        code: NotionApiException.codeRefusedLocally,
+        message: '新建一行需要数据源编号',
+        kind: FailureKind.validation,
+      );
+    }
+    if (properties.isEmpty) {
+      // A POST with no properties creates a nameless row the table shows as "Untitled",
+      // which is a row nobody asked for and this app cannot point at afterwards.
+      throw const NotionApiException(
+        code: NotionApiException.codeRefusedLocally,
+        message: '新建一行没有任何要写的栏',
+        kind: FailureKind.validation,
+      );
+    }
+    final answer = await _send(
+      'POST',
+      '/v1/pages',
+      body: <String, dynamic>{
+        'parent': <String, dynamic>{
+          'type': 'data_source_id',
+          'data_source_id': table,
+        },
+        'properties': properties,
+      },
+      writing: true,
+    );
+    final page = _objectOf(answer, 'page');
+    final created = page['id'];
+    if (created is! String || created.trim().isEmpty) {
+      throw const NotionApiException(
+        code: NotionApiException.codeParse,
+        message: 'Notion 建了行却没有说它的编号',
+        kind: FailureKind.server,
+      );
+    }
+    return created.trim();
+  }
+
   /// Appends a batch of blocks to the end of a page or block.
   ///
   /// `PATCH /v1/blocks/{id}/children`. Notion gives an append no idempotency

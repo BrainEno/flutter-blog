@@ -67,39 +67,85 @@ class NotionArticleWriterImpl implements NotionArticleWriter {
     return results.stream;
   }
 
+  /// Sends [ask]'s requests as a **new row** of the table it names.
+  ///
+  /// The refusals are [write]'s list with the two the row itself answers dropped - a create
+  /// has no page to check its parent against, because producing that page is the first
+  /// request's job - and one added: the agreement has to have been drawn up as a create.
+  /// What it must have is a table, because `POST /v1/pages` is addressed to a data source:
+  /// the one case where [NotionWriteAsk.tableId] is not merely the reader's configuration
+  /// but the address of the write.
+  @override
+  Stream<NotionWriteBackResult> create(NotionWriteAsk ask) {
+    // Asked before anything else, because it is the answer the reader can act on least: an
+    // ask built as an update and sent through this verb is the app's own routing mistake,
+    // and reporting it as a missing title column would send them off to change a schema
+    // that was never the problem.
+    if (!ask.isCreate) {
+      return Stream<NotionWriteBackResult>.value(
+        const NotionWriteBackRefused(NotionWriteBackRefusal.notACreate),
+      );
+    }
+    final refusal = _refusalOf(ask, createsRow: true);
+    if (refusal != null) {
+      return Stream<NotionWriteBackResult>.value(
+        NotionWriteBackRefused(refusal),
+      );
+    }
+    final results = StreamController<NotionWriteBackResult>();
+    unawaited(_run(ask, results, createsRow: true));
+    return results.stream;
+  }
+
   Future<void> _run(
     NotionWriteAsk ask,
-    StreamController<NotionWriteBackResult> results,
-  ) async {
+    StreamController<NotionWriteBackResult> results, {
+    bool createsRow = false,
+  }) async {
     // The last receipt the workspace actually confirmed. Held outside the `try`
     // because its whole job is to survive the failure below: a throw after three
     // accepted requests that reports zero is the screen telling a reader nothing
     // happened, and they then send those three requests a second time.
     NotionWriteReceipt? landed;
+    // The one progress rule, written once for both verbs: only a receipt reporting *more*
+    // work is worth keeping (a resume starts from an `alreadySent` count that was never
+    // re-sent, and a screen that stored a lower number than it had already shown would
+    // walk its own progress backwards), and a closed stream drops the event rather than
+    // throwing at a sheet that already left.
+    void onProgress(NotionWriteReceipt receipt) {
+      if (landed == null || receipt.requestsSent >= landed!.requestsSent) {
+        landed = receipt;
+      }
+      if (!results.isClosed) {
+        results.add(NotionWriteBackProgress(receipt));
+      }
+    }
+
     try {
-      final outcome = await _ledger.writeArticle(
-        pageId: ask.pageId,
-        content: ask.content,
-        plan: ask.plan,
-        account: ask.account,
-        readerConfirmed: ask.readerConfirmed,
-        alreadySent: ask.alreadySent,
-        blocks: ask.blocks,
-        webBaseUrl: ask.webBaseUrl,
-        onProgress: (receipt) {
-          // Only a receipt that reports *more* work is worth keeping. The ledger
-          // calls this once per accepted request, but a resume starts from an
-          // `alreadySent` count that was never re-sent, and a screen that stored a
-          // lower number than it had already shown would walk its own progress
-          // backwards.
-          if (landed == null || receipt.requestsSent >= landed!.requestsSent) {
-            landed = receipt;
-          }
-          if (!results.isClosed) {
-            results.add(NotionWriteBackProgress(receipt));
-          }
-        },
-      );
+      final outcome = createsRow
+          ? await _ledger.createArticle(
+              // The table is the address of a create: `POST /v1/pages` is sent to a data
+              // source, so `_refusalOf` has already refused an ask without one.
+              dataSourceId: ask.tableId,
+              content: ask.content,
+              plan: ask.plan,
+              account: ask.account,
+              readerConfirmed: ask.readerConfirmed,
+              blocks: ask.blocks,
+              webBaseUrl: ask.webBaseUrl,
+              onProgress: onProgress,
+            )
+          : await _ledger.writeArticle(
+              pageId: ask.pageId,
+              content: ask.content,
+              plan: ask.plan,
+              account: ask.account,
+              readerConfirmed: ask.readerConfirmed,
+              alreadySent: ask.alreadySent,
+              blocks: ask.blocks,
+              webBaseUrl: ask.webBaseUrl,
+              onProgress: onProgress,
+            );
       if (!results.isClosed) results.add(_terminal(outcome));
     } on Object catch (error) {
       // The ledger is written to answer, not to throw. If it ever does throw, the
@@ -114,6 +160,9 @@ class NotionArticleWriterImpl implements NotionArticleWriter {
               requestsSent: sent,
               columnsWritten: landed?.columnsWritten ?? 0,
               blocksAppended: landed?.blocksAppended ?? 0,
+              // Carried even here: if the row was created and the ledger then threw, the
+              // table has a row this app cannot name unless the id survives the failure.
+              createdPageId: landed?.createdPageId,
               stoppedOn: _requestAfter(ask, sent),
               cause: NotionWriteCause.unexpectedAnswer,
             ),
@@ -160,9 +209,23 @@ class NotionArticleWriterImpl implements NotionArticleWriter {
   /// Ordered by what the author can act on: a page the app cannot name is a
   /// different sentence from a table that cannot receive this article, and neither
   /// is a token problem.
-  static NotionWriteBackRefusal? _refusalOf(NotionWriteAsk ask) {
-    if (ask.pageId.trim().isEmpty) return NotionWriteBackRefusal.pageUnknown;
+  static NotionWriteBackRefusal? _refusalOf(
+    NotionWriteAsk ask, {
+    bool createsRow = false,
+  }) {
     if (ask.tableId.trim().isEmpty) return NotionWriteBackRefusal.tableUnknown;
+    if (createsRow) {
+      // A create has no row to check a parent against - producing one is the first
+      // request's job - so the two page checks below do not apply. What applies instead is
+      // whether the new row can be *named*: without a title, or without a column to put it
+      // in, Notion still creates the row, as an entry nobody finds in the table afterwards,
+      // and this app can search for an article by nothing but the columns it wrote.
+      if (!ask.canNameNewRow) {
+        return NotionWriteBackRefusal.createNeedsTitle;
+      }
+    } else if (ask.pageId.trim().isEmpty) {
+      return NotionWriteBackRefusal.pageUnknown;
+    }
     // Before any read-back of the row: an ask whose own two halves disagree cannot be
     // repaired by asking the workspace anything, and the first request would be the body
     // the screen said stays.
@@ -174,11 +237,13 @@ class NotionArticleWriterImpl implements NotionArticleWriter {
     // in" and "it says another table" send the reader to different places. Both refuse
     // here rather than at Notion, since a property map built for table B against a page
     // in table A can be refused after the first request landed.
-    if (ask.parentUnknown) {
-      return NotionWriteBackRefusal.parentUnknown;
-    }
-    if (ask.parentDisagrees) {
-      return NotionWriteBackRefusal.pageInAnotherTable;
+    if (!createsRow) {
+      if (ask.parentUnknown) {
+        return NotionWriteBackRefusal.parentUnknown;
+      }
+      if (ask.parentDisagrees) {
+        return NotionWriteBackRefusal.pageInAnotherTable;
+      }
     }
     if (ask.requests.isEmpty) return NotionWriteBackRefusal.nothingToWrite;
     return null;
@@ -193,6 +258,14 @@ class NotionArticleWriterImpl implements NotionArticleWriter {
   static NotionWriteBackRefusal _refusalOfCode(String? code) => switch (code) {
     'notion.write.no_page' => NotionWriteBackRefusal.pageUnknown,
     'notion.write.not_update' => NotionWriteBackRefusal.pageUnknown,
+    // The misrouted create, and deliberately not folded into the line above: an ask that
+    // was built as a create has no page id to be missing, and a refusal that told its
+    // reader so would be describing a problem they cannot go and look at.
+    'notion.write.wants_create' => NotionWriteBackRefusal.notACreate,
+    'notion.create.no_title' => NotionWriteBackRefusal.createNeedsTitle,
+    'notion.create.no_data_source' => NotionWriteBackRefusal.tableUnknown,
+    'notion.create.wrong_intent' => NotionWriteBackRefusal.notACreate,
+    'notion.create.no_id_in_answer' => NotionWriteBackRefusal.createdRowUnnamed,
     'notion.write.nothing_asked' => NotionWriteBackRefusal.nothingToWrite,
     _ => NotionWriteBackRefusal.ledgerRefused,
   };

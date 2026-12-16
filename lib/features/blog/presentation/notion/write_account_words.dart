@@ -59,6 +59,31 @@ String notionWriteHeadline(AppLocalizations l10n, NotionWriteAccount account) {
   };
 }
 
+/// What this screen is called, in the reader's language.
+///
+/// Two titles and one switch, because the sheet now does two different things to the
+/// author's workspace. The standing title says "write this back to the row" - and a
+/// create has no row to write back to, so that heading would be describing a different
+/// write than the one the button below it performs. A heading is the one line a reader
+/// is guaranteed to read, which is why the create gets its own rather than borrowing
+/// the headline a few lines further down.
+String notionWriteTitle(AppLocalizations l10n, NotionWriteAccount account) =>
+    account.intent == NotionWriteIntent.create
+    ? l10n.notionWriteBackTitleCreate
+    : l10n.notionWriteBackTitle;
+
+/// What the consent button says.
+///
+/// Same rule as the title, one store higher: the word on the button is the thing the
+/// author is agreeing to, and "write it back" over a write that adds a row is a
+/// consent obtained with the wrong sentence.
+String notionWriteConfirmLabel(
+  AppLocalizations l10n,
+  NotionWriteAccount account,
+) => account.intent == NotionWriteIntent.create
+    ? l10n.notionWriteConfirmCreateAction
+    : l10n.notionWriteConfirmAction;
+
 /// The cost of the write, in the numbers the sender will use.
 ///
 /// One sentence, two shapes. A body that fits in a single append is not worth the
