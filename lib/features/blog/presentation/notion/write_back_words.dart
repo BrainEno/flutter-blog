@@ -134,6 +134,14 @@ String notionWriteBackRefusalSentence(
   NotionWriteBackRefusal.bodyContradiction =>
     l10n.notionWriteBlockBodyContradiction,
   NotionWriteBackRefusal.copyMoved => l10n.notionWriteBlockCopyMoved,
+  // The staleness the *sender* finds, as opposed to the one the copy relation carries: the
+  // draft was saved again after this screen priced it. Kept apart from copyMoved because the
+  // author's fix differs - re-price this draft, rather than go and re-copy the page.
+  NotionWriteBackRefusal.articleChanged => l10n.notionWriteBlockArticleChanged,
+  // A create that landed while its record did not. The sentence has to say the app will not
+  // make a second row, because the reader's own next guess is that it will.
+  NotionWriteBackRefusal.rowAwaitsAdoption =>
+    l10n.notionWriteBlockRowAwaitsAdoption,
   // Three create answers, and none of them is a re-wording of a line above: a table with
   // no title column is fixed in Notion's schema, an ask sent through the wrong verb is the
   // app's own bug, and an unnamed created row is the one refusal where the writer has to be

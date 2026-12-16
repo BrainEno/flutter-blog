@@ -67,6 +67,7 @@ class NotionWriteBackSheet extends StatefulWidget {
     this.onRebrowse,
     this.onEditLocally,
     this.onFinished,
+    this.onRequote,
   });
 
   /// The write-back this sheet runs.
@@ -96,27 +97,106 @@ class NotionWriteBackSheet extends StatefulWidget {
   /// Called once with the terminal answer, so a host can close the sheet and refresh.
   final ValueChanged<NotionWriteBackResult>? onFinished;
 
+  /// Builds a **fresh agreement** for the same article, or null when there is none to build.
+  ///
+  /// Offered only where the old quote has been proven stale: the sender refused to send
+  /// because the device's row moved since the numbers were shown. A screen that only reports
+  /// the staleness leaves the author with a sheet full of prices it just disowned and no way
+  /// out but closing and finding the button again - and the risk then is that they press
+  /// *this* sheet's confirm a second time. Rebuilding here is what makes requirement "the old
+  /// quote is void" an action rather than a sentence: the ask on screen is replaced by one
+  /// whose columns, request list and counts came from the current revision.
+  final Future<NotionWriteAsk?> Function(NotionWriteAsk stale)? onRequote;
+
   @override
   State<NotionWriteBackSheet> createState() => _NotionWriteBackSheetState();
 }
 
 class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
+  /// The agreement this screen is showing, which is the widget's until the sender proves it
+  /// stale and the author asks for a new one.
+  ///
+  /// Held in state rather than read from the widget every time, because a re-quoted sheet *is*
+  /// a different agreement: the numbers, the request list and the verb all come from the current
+  /// device row. Keeping one mutable field and pointing every read at it is what makes "the
+  /// screen showed A and sent B" unrepresentable here - a screen that read `widget.ask` in one
+  /// place and a local copy in another is the two-source bug wearing a new hat.
+  late NotionWriteAsk _ask = widget.ask;
+
   NotionWriteBackStage _stage = NotionWriteBackStage.reviewing;
   NotionWriteReceipt? _receipt;
+
+  /// What became of the device's note about a row this write made, read off the terminal
+  /// event. Held separately from the receipt because the receipt is the workspace's report and
+  /// this is the device's own - two stores, two answers, one screen.
+  NotionProvenanceFate _provenanceFate = NotionProvenanceFate.notApplicable;
   Failure? _failure;
   NotionWriteBackRefusal? _refusal;
 
   bool get _sending => _stage == NotionWriteBackStage.sending;
 
-  /// Whether this write made a row that now exists in the table.
+  /// What this write may be claimed to have done to the table - the create's only real
+  /// question, and the source of every button this screen may offer after a stop.
   ///
-  /// One definition for two questions the screen has to answer the same way: whether a
-  /// resume may be offered (it may not - a second create is a second row), and whether a
-  /// line has to say so out loud. Deriving both from the receipt rather than from the
-  /// stage is the point: the row exists from the moment the POST is answered, whatever the
-  /// requests after it did.
+  /// Three answers are possible and a boolean is not one of them. A row made and named
+  /// ([NotionCreateOutcome.confirmedSuccess]) means the article is in the table; a rejection
+  /// ([confirmedFailure]) means pressing again costs one request; and
+  /// ([NotionCreateOutcome.outcomeUnknown]) means the row may be in the table with an id this
+  /// app never learned - the one state where a retry button is how an author's table gains a
+  /// second copy of one article. The old code asked "did we get an id", which is exactly the
+  /// question a timeout refuses to answer, and so offered a resume for a write it could not
+  /// know anything about.
+  NotionCreateOutcome get _createOutcome =>
+      _receipt?.createOutcomeFor(creating: _ask.isCreate) ??
+      (_ask.isCreate
+          // No receipt: nothing was asked, so nothing was made. A first send is allowed.
+          ? NotionCreateOutcome.confirmedFailure
+          : NotionCreateOutcome.notApplicable);
+
+  /// Whether a row this write made now exists and is named.
   bool get _createdRow =>
-      widget.ask.isCreate && _receipt?.createdPageId != null;
+      _createOutcome == NotionCreateOutcome.confirmedSuccess;
+
+  /// Whether this write may have left a nameless row in the author's table.
+  bool get _createUncertain =>
+      _createOutcome == NotionCreateOutcome.outcomeUnknown;
+
+  /// Set when the author has looked at the table and says the row is not there.
+  ///
+  /// This is the manual recovery path, and it is deliberately an assertion by a person rather
+  /// than a state this app infers: the app cannot tell whether Notion created the row, so the
+  /// only thing that may unlock a second POST is somebody who has actually looked. It is held in
+  /// the screen rather than in the ask, because it is about this attempt, not about the
+  /// agreement - and it resets with the sheet, so the author cannot carry one glance forward
+  /// into a different failure.
+  bool _createAbsentConfirmed = false;
+
+  /// Set once the author let this screen re-price the article after the sender refused a stale
+  /// quote, so the screen can say what it did rather than silently showing new numbers.
+  bool _requoted = false;
+
+  /// Rebuilds the agreement from the device's current row and shows it.
+  ///
+  /// Everything the old quote was is dropped with it: the receipt, the refusal, the created-row
+  /// line and the author's earlier "I checked the table" all describe an attempt this screen no
+  /// longer stands behind. Keeping any of them next to new numbers is how a screen ends up
+  /// quoting two writes at once.
+  Future<void> _requote() async {
+    final rebuild = widget.onRequote;
+    if (rebuild == null || _inFlight) return;
+    final fresh = await rebuild(_ask);
+    if (!mounted || fresh == null) return;
+    setState(() {
+      _ask = fresh;
+      _stage = NotionWriteBackStage.reviewing;
+      _receipt = null;
+      _failure = null;
+      _refusal = null;
+      _provenanceFate = NotionProvenanceFate.notApplicable;
+      _createAbsentConfirmed = false;
+      _requoted = true;
+    });
+  }
 
   // Set synchronously before the first await: disabling the button only takes
   // effect after a rebuild, so this also closes the double-tap window.
@@ -134,6 +214,12 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
     _inFlight = true;
     try {
       final alreadySent = _receipt?.requestsSent ?? 0;
+      // Belt on top of the button: a create whose result is unknown is not sent again on this
+      // screen's own initiative. The uncertain branch below is the only way past it, and it
+      // requires an author who has said they checked the table. It runs **before** the stage is
+      // changed, because a guard that fires after the screen says "sending" leaves a spinner
+      // with no request behind it - the author waits on a write nobody is making.
+      if (_ask.isCreate && _createUncertain && !_createAbsentConfirmed) return;
       setState(() {
         _stage = NotionWriteBackStage.sending;
         _failure = null;
@@ -148,9 +234,9 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
       // through the other is the failure this branch exists to make impossible - a create
       // through the update path PATCHes a row nobody chose, and an update through the create
       // path puts a second copy of the article in the table.
-      final agreed = widget.ask.confirmed(sent: alreadySent);
+      final agreed = _ask.confirmed(sent: alreadySent);
       await for (final result
-          in widget.ask.isCreate
+          in _ask.isCreate
               ? widget.writer.create(agreed)
               : widget.writer.write(agreed)) {
         terminal = result;
@@ -164,9 +250,11 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
               _receipt = result.receipt;
             case NotionWriteBackDone():
               _receipt = result.receipt;
+              _provenanceFate = result.provenance;
               _stage = NotionWriteBackStage.done;
             case NotionWriteBackStopped():
               _receipt = result.receipt;
+              _provenanceFate = result.provenance;
               _failure = result.failure;
               _stage = NotionWriteBackStage.stopped;
             case NotionWriteBackRefused():
@@ -188,7 +276,7 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final account = widget.ask.account;
+    final account = _ask.account;
     return PopScope(
       // Closing mid-write is allowed - the requests are already on the wire and the
       // reader may want the app for something else - but it pops with the receipt
@@ -265,7 +353,7 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
       NotionWriteBackStage.refused when _refusal != null =>
         notionWriteBackRefusalSentence(l10n, _refusal!, failure: _failure),
       NotionWriteBackStage.refused => l10n.notionWriteBlockLedger,
-      _ => notionWriteHeadline(l10n, widget.ask.account),
+      _ => notionWriteHeadline(l10n, _ask.account),
     };
     return Semantics(
       liveRegion: _sending,
@@ -323,7 +411,7 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
   /// ones here are the two the app cannot promise away - the body this write leaves
   /// alone, and the page that has been edited by someone else since the copy was taken.
   List<Widget> _caveatLines(AppLocalizations l10n) {
-    final ask = widget.ask;
+    final ask = _ask;
     final lines = notionWriteBackCaveatLines(
       l10n,
       checkedRemote: ask.remoteEditedAt != null,
@@ -333,6 +421,11 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
       dateSkipped: ask.dateColumnSkipped,
       creating: ask.isCreate,
     );
+    if (_requoted) {
+      // Shown once, above the new numbers: a quote that changed under the author is the moment
+      // they most need to know the screen is not the one they dismissed a second ago.
+      lines.insert(0, l10n.notionWriteStaleQuoteLine);
+    }
     if (lines.isEmpty) return const [];
     return [
       const SizedBox(height: NoWaveSpacing.small),
@@ -373,6 +466,38 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
             key: const ValueKey('notion-write-created-row'),
           )
         : null;
+    // The state the old screen could not express at all: the create was asked, and no answer
+    // this app can read came back. It is not the line above (there is no id to show) and it is
+    // not an ordinary failure (the row may be sitting in the table right now), so it gets its
+    // own key and its own sentence - and the sentence's whole job is to move the author from
+    // this screen to that table.
+    final uncertain = _createUncertain
+        ? [
+            Text(
+              l10n.notionWriteCreateUncertainLine,
+              key: const ValueKey('notion-write-create-uncertain'),
+            ),
+            Text(l10n.notionWriteCreateCheckTableHint),
+          ]
+        : const <Widget>[];
+    // Whether the *device* kept up with the workspace. `done` on the remote half with a lost
+    // local half is the one success this app must not present as a success, because the next
+    // publish is the author's to repeat and this app is the one that forgot.
+    final provenance = switch (_provenanceFate) {
+      NotionProvenanceFate.lost => [
+        Text(
+          l10n.notionWriteProvenanceLostLine,
+          key: const ValueKey('notion-write-provenance-lost'),
+        ),
+      ],
+      NotionProvenanceFate.conflicting => [
+        Text(
+          l10n.notionWriteProvenanceConflictLine,
+          key: const ValueKey('notion-write-provenance-lost'),
+        ),
+      ],
+      _ => const <Widget>[],
+    };
     return [
       const SizedBox(height: NoWaveSpacing.medium),
       for (final line in lines)
@@ -382,6 +507,10 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
         const SizedBox(height: NoWaveSpacing.small),
         createdRow,
       ],
+      if (uncertain.isNotEmpty) const SizedBox(height: NoWaveSpacing.small),
+      ...uncertain,
+      if (provenance.isNotEmpty) const SizedBox(height: NoWaveSpacing.small),
+      ...provenance,
     ];
   }
 
@@ -405,6 +534,26 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
     }
 
     if (_stage == NotionWriteBackStage.refused) {
+      // A staleness refusal is the one refusal the author can fix without leaving: the draft is
+      // fine, it simply moved after this screen priced it, and the cure is a newer price. Every
+      // other refusal here is about the table, the map or the workspace, and pressing the same
+      // button would answer the same way - so the button appears only for the two answers where
+      // re-reading really does change the question.
+      final stale =
+          _refusal == NotionWriteBackRefusal.articleChanged ||
+          _refusal == NotionWriteBackRefusal.copyMoved;
+      if (stale && widget.onRequote != null) {
+        return [
+          NoWaveButton(
+            key: const ValueKey('notion-write-requote'),
+            label: l10n.notionWriteRequoteAction,
+            variant: NoWaveButtonVariant.primary,
+            onPressed: _requote,
+          ),
+          const SizedBox(height: NoWaveSpacing.small),
+          cancel,
+        ];
+      }
       // Nothing was sent, and nothing about the article changed by that answer: a
       // button that sends again produces the same refusal, and a button that
       // re-reads the row reads a row this app never touched. The way out is the way
@@ -430,7 +579,16 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
 
       // Nothing left to send means the stop was the last request's refusal, and a
       // button that resumes zero requests is a button that does nothing.
-      final resume = refused || remaining.isEmpty || _createdRow
+      // Three things may suppress the resume, and the third is the reason this is not simply
+      // "did we get an id": a create whose answer never arrived may have made its row, so
+      // resuming it is a second POST wearing a progress bar. An update keeps its resume (its
+      // requests are addressed to a row that exists), and a create that was plainly rejected
+      // keeps its too (nothing was made).
+      final resume =
+          refused ||
+              remaining.isEmpty ||
+              _createdRow ||
+              (_ask.isCreate && _createUncertain && !_createAbsentConfirmed)
           ? null
           : NoWaveButton(
               key: const ValueKey('notion-write-resume'),
@@ -452,12 +610,32 @@ class _NotionWriteBackSheetState extends State<NotionWriteBackSheet> {
                   : NoWaveButtonVariant.primary,
               onPressed: widget.onRebrowse,
             );
+      // The only way a create with an unknown result may be asked a second time: a person who
+      // looked at the table and says the row is not there. Deliberately not a retry button -
+      // different words, different key, and it clears itself with the sheet - because the app
+      // does not know this write failed, and pretending otherwise is what duplicates articles.
+      final checkedAbsent =
+          _ask.isCreate && _createUncertain && !_createAbsentConfirmed
+          ? NoWaveButton(
+              key: const ValueKey('notion-write-create-absent'),
+              label: l10n.notionWriteCreateAbsenceAction,
+              onPressed: _sending
+                  ? null
+                  : () {
+                      setState(() => _createAbsentConfirmed = true);
+                    },
+            )
+          : null;
       return [
         // The `?` is the analyzer's own suggestion, and it is the shorter way to say
         // "a refusal has nothing to offer here": both buttons are absent rather than
         // drawn and disabled, so a reader cannot press a button that only repeats the
         // refusal or re-sends a batch that may already have landed.
         ?rebrowse,
+        if (checkedAbsent != null) ...[
+          const SizedBox(height: NoWaveSpacing.small),
+          checkedAbsent,
+        ],
         if (resume != null) ...[
           const SizedBox(height: NoWaveSpacing.small),
           resume,

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/content_source/content_source_target_store.dart';
 import 'package:belog/core/notion/notion_source_settings.dart';
@@ -220,5 +222,128 @@ void main() {
         expect(await settings.readDataSourceId(), 'ds-1');
       },
     );
+  });
+
+  // 第十四片：新建的一行「远端成了、设备没记下」时，页编号存在这张表里等下一次被认。
+  // 这份 store 是那条恢复路径唯一的凭据，所以它要在**真的**数据库上测，而不是在 fake 上：
+  // 一次写崩、一次读回坏 JSON、一次超额，都会决定作者是再建一行还是认下那一行。
+  group('NotionSourceSettings 的待认清单', () {
+    NotionPendingCreatedRow rowOf(
+      String localId, {
+      String page = 'page-1',
+      String table = 'ds-1',
+      DateTime? at,
+    }) => NotionPendingCreatedRow(
+      localArticleId: localId,
+      pageId: page,
+      tableId: table,
+      at: at,
+    );
+
+    test('还没有待认的行时读出来是空，而不是抛', () async {
+      final settings = NotionSourceSettings(database);
+
+      expect(await settings.readPendingCreatedRow('local:aaaa'), isNull);
+    });
+
+    test('写了就读得回来，且带着表编号', () async {
+      final settings = NotionSourceSettings(database);
+
+      await settings.writePendingCreatedRow(rowOf('local:aaaa'));
+
+      final found = await settings.readPendingCreatedRow('local:aaaa');
+      expect(found?.pageId, 'page-1');
+      expect(found?.tableId, 'ds-1');
+    });
+
+    test('认下之后划掉，另一篇的备忘不动', () async {
+      final settings = NotionSourceSettings(database);
+      await settings.writePendingCreatedRow(rowOf('local:aaaa'));
+      await settings.writePendingCreatedRow(
+        rowOf('local:bbbb', page: 'page-2'),
+      );
+
+      await settings.clearPendingCreatedRow('local:aaaa');
+
+      expect(await settings.readPendingCreatedRow('local:aaaa'), isNull);
+      expect(
+        (await settings.readPendingCreatedRow('local:bbbb'))?.pageId,
+        'page-2',
+      );
+    });
+
+    test('清空最后一笔把这一行元数据一并删掉', () async {
+      // 留着 `'{}'` 与留着没有这一行，对下一次读没有区别；但对「这台设备上到底有没有过
+      // 未结的事」有区别——设置页读的是元数据的存在与否。
+      final settings = NotionSourceSettings(database);
+      await settings.writePendingCreatedRow(rowOf('local:aaaa'));
+
+      await settings.clearPendingCreatedRow('local:aaaa');
+
+      expect(
+        await database.readMetadata(NotionSourceSettings.pendingCreatedRowsKey),
+        isNull,
+      );
+    });
+
+    test('同一篇再写一次是替换，不是排队', () async {
+      // 一篇稿子最多只有一个待认的行：两条会让「认哪一条」变成猜测。
+      final settings = NotionSourceSettings(database);
+      await settings.writePendingCreatedRow(
+        rowOf('local:aaaa', page: 'page-1'),
+      );
+
+      await settings.writePendingCreatedRow(
+        rowOf('local:aaaa', page: 'page-9'),
+      );
+
+      expect(
+        (await settings.readPendingCreatedRow('local:aaaa'))?.pageId,
+        'page-9',
+      );
+    });
+
+    test('清单有上限，留下的是最近的那几笔', () async {
+      final settings = NotionSourceSettings(database);
+      for (var i = 0; i < NotionSourceSettings.pendingCreatedRowsCap + 5; i++) {
+        await settings.writePendingCreatedRow(
+          rowOf('local:old-$i', at: DateTime.utc(2026, 1, 1)),
+        );
+      }
+      await settings.writePendingCreatedRow(
+        rowOf('local:new', at: DateTime.utc(2026, 6, 1)),
+      );
+
+      final raw = await database.readMetadata(
+        NotionSourceSettings.pendingCreatedRowsKey,
+      );
+      expect(raw, isNotNull);
+      final entries = (jsonDecode(raw!) as Map).cast<String, dynamic>();
+      expect(entries.length, NotionSourceSettings.pendingCreatedRowsCap);
+      expect(entries.containsKey('local:new'), isTrue, reason: '最新的那一笔不许被挤掉');
+    });
+
+    test('这一行存的不是 JSON：读成空清单，不抛', () async {
+      final settings = NotionSourceSettings(database);
+      await database.writeMetadata(
+        NotionSourceSettings.pendingCreatedRowsKey,
+        '{"local:aaaa"',
+      );
+
+      expect(await settings.readPendingCreatedRow('local:aaaa'), isNull);
+    });
+
+    test('没有页编号的一笔等于没有那一行', () async {
+      // 一个说不出编号的备忘比没有备忘更糟：它会让应用声称自己知道该认哪一行。
+      final settings = NotionSourceSettings(database);
+      await database.writeMetadata(
+        NotionSourceSettings.pendingCreatedRowsKey,
+        jsonEncode({
+          'local:aaaa': {'pageId': '  ', 'tableId': 'ds-1'},
+        }),
+      );
+
+      expect(await settings.readPendingCreatedRow('local:aaaa'), isNull);
+    });
   });
 }
