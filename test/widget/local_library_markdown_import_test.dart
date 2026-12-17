@@ -129,7 +129,7 @@ void main() {
     expect(notice(zh.localMarkdownImportDone(2)), findsOneWidget);
   });
 
-  testWidgets('the sheet's cancel writes nothing', (tester) async {
+  testWidgets('cancelling the sheet writes nothing', (tester) async {
     markdownImporter = RecordingLocalMarkdownImporter(files: [note('稿子')]);
     await pumpLibrary(tester);
     await openSheet(tester);
