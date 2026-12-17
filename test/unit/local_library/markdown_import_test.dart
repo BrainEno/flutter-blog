@@ -55,7 +55,11 @@ void main() {
     // Identity is derived from this function for the life of every imported
     // row, so it is pinned to the reference values and not to its own output:
     // an implementation that drifted would rename every article the author has.
-    test('the four published vectors', () {
+    test('the reference vectors', () {
+      // The first three are the values the FNV-1a 64 reference publishes. The
+      // fourth I checked against a second, independent implementation of the
+      // published algorithm rather than against this file, which is the only way
+      // the phrase "published vector" stays honest here - and it agrees.
       // Each id is the FNV-1a 64 value of the payload plus its byte length,
       // which closes the pairs where trailing bytes would cancel out.
       expect(digestOf(''), 'cbf29ce4842223250000');
@@ -104,6 +108,43 @@ void main() {
       expect(
         windows.articles.single.article.body,
         unix.articles.single.article.body,
+      );
+    });
+
+    test('a note that only gained a blank line is still one article', () {
+      // The commonest accidental difference there is: an editor that saves with a
+      // final newline, and one that does not. Without `trimEnd` in the identity
+      // this is the case that would double a row and read as "the import is
+      // creating duplicates", so it is pinned here rather than left to the field.
+      final tidy = readMarkdownImportBatch(
+        files: [file('a.md', text: '# T\n\nsame\n')],
+        now: now,
+      );
+      final untidy = readMarkdownImportBatch(
+        files: [file('a.md', text: '# T\n\nsame\n\n   \n')],
+        now: now,
+      );
+      expect(
+        untidy.articles.single.article.id,
+        tidy.articles.single.article.id,
+      );
+    });
+
+    test('a hard break inside the text is a change, not whitespace', () {
+      // The other side of the same decision, stated so nobody "fixes" it by
+      // trimming every line: two trailing spaces are Markdown's line break, so a
+      // note that gained one says something different, and gets its own row.
+      final wrapped = readMarkdownImportBatch(
+        files: [file('a.md', text: '# T\n\nline one\nline two\n')],
+        now: now,
+      );
+      final broken = readMarkdownImportBatch(
+        files: [file('a.md', text: '# T\n\nline one  \nline two\n')],
+        now: now,
+      );
+      expect(
+        broken.articles.single.article.id,
+        isNot(wrapped.articles.single.article.id),
       );
     });
 

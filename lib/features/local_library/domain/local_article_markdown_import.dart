@@ -184,15 +184,22 @@ class LocalArticleMarkdownReading {
 /// * a file's name and folder are not identity, so copying a vault somewhere else
 ///   does not invent a second article;
 /// * and the modification time is not identity either, so re-saving a note without
-///   changing a word does not either.
+///   changing a word does not either;
+/// * and neither is the file's *edge* - `trimEnd` covers the editor that saved the
+///   note with one blank line more than last time, which is the commonest way a
+///   re-import of an unchanged note would otherwise double a row. Interior
+///   whitespace is left alone on purpose: two trailing spaces are Markdown's hard
+///   break, so they are part of the text, and a note that gained one has genuinely
+///   changed.
 ///
 /// The consequence is stated in [LocalArticleIds.fromDigest]: an **edited file is a
 /// different article**, and this import never removes the older row because of it.
 /// That is the price of refusing a file's name as a key, and the confirm sheet says
 /// it before the author agrees, because two versions of one note on the device is a
 /// mess the author can see and clean up, while one version quietly replaced is not.
-String markdownImportId(String text) =>
-    LocalArticleIds.fromDigest(LocalArticleCodec.normalizeMarkdownText(text));
+String markdownImportId(String text) => LocalArticleIds.fromDigest(
+  LocalArticleCodec.normalizeMarkdownText(text).trimEnd(),
+);
 
 /// Reads a whole selection of Markdown files into articles.
 ///
