@@ -20,18 +20,12 @@ typedef LocalMarkdownReader = Future<Uint8List> Function(XFile file);
 /// cannot say one.
 typedef LocalMarkdownModTimeReader = Future<DateTime?> Function(XFile file);
 
-/// What a selection became: the files that could be read, and the ones that could
-/// not, each named.
-class LocalMarkdownSelection {
-  const LocalMarkdownSelection({required this.files, required this.refusals});
-
-  final List<LocalArticleMarkdownFile> files;
-  final List<LocalArticleMarkdownRefusal> refusals;
-
-  bool get isNothing => files.isEmpty;
-}
-
-/// Asks for files and reads them, as one batch.
+/// Asks for files and reads them, as one batch, answering the domain's
+/// [LocalMarkdownSelection] rather than a type of this layer's own: a second class
+/// with that name here would have the port and this implementation agree on nothing
+/// but the spelling, and the page - which is where the two meet - would not fail
+/// until a file arrived. The analyzer found it; no test of mine would have, because
+/// a fake importer was always closer to the domain than to a picker.
 ///
 /// Four injected seams, for the reason [LocalLibraryImporter] has three: everything
 /// that touches the platform is a seam, so a test can hold a selection of any size

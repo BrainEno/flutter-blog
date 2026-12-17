@@ -33,7 +33,6 @@ const taggedZh = '---\ntags: [city]\n---\n# 有标签\n\ny\n';
 
 void main() {
   final zh = lookupAppLocalizations(const Locale('zh'));
-  final clock = DateTime.utc(2026, 12, 6, 9);
   final fileClock = DateTime.utc(2024, 3, 1, 12);
 
   late AppDatabase database;
