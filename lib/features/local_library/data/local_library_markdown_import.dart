@@ -178,4 +178,4 @@ Future<int> _lengthOf(XFile file) => file.length();
 
 Future<Uint8List> _readAsBytes(XFile file) => file.readAsBytes();
 
-Future<DateTime?> _modifiedOf(XFile file) async => file.modified();
+Future<DateTime?> _modifiedOf(XFile file) async => file.lastModified();

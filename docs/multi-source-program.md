@@ -929,7 +929,7 @@ Markdown 导入**后落**——否则一次 Obsidian 导入会把 `date:` 记成
   带进来）；目录递归与 docx 读（理由见 §六）；底部导航不动。
 - **未验证，以及为什么**：(1) 本沙箱没有 Dart SDK，`flutter analyze / test / format` 只由 CI 出示，
   这一片新增 27 条用例此前一次都没被 Dart 跑过——按第一片的教训，等着被判回来的大概率还是我自己
-  写错的断言。(2) **`XFile.modified()` 在真机上到底能不能拿到那个文件的原始 mtime 未验证**：
+  写错的断言。(2) **`XFile.lastModified()` 在真机上到底能不能拿到那个文件的原始 mtime 未验证**：
   Android 的 `content://` 与 iOS 的 security-scoped copy 都可能给不出（或给出复制时刻）。这一片
   的后果被限制成「拿不到就是 `none`」——不会编一个日期出来——但「日期取自文件自身」这句话在真机上
   究竟覆盖多少比例，要一次真机确认；`_modifiedSafe` 把失败吞成 null 是**有意的降级**，不是没考虑。
