@@ -832,7 +832,7 @@ Notion 的能力；同时**没有任何一处界面打得开它**，能力位仍
 
 数一下：**能用 8 条，要绕一步 7 条，还没有 4 条**（8+7+4=17）。折算时把「要绕一步」记 0.5，这条线的完成度是 **(8 + 7×0.5) / 17 ≈ 0.68**。这个数只说明一件事：**剩下的 4 条全部卡在仓库外面**（外部凭据、真机、owner 的决定），继续在仓库里加功能会先把分子推向 15/17，而推不动那 4 条——所以下一片值不值得开，取决于 owner 能不能给 §三 C 那五项里的任何一项（OAuth 注册、DOCX 样本、真机），而不是取决于还能写多少代码。
 
-**P5 入口与来源观感（第一片已提交，CI 尚未判定）** — owner 2026-12-06 的四条决定：首屏**不弹**选择、
+**P5 入口与来源观感（第一片 CI 全绿：13 项，见下）** — owner 2026-12-06 的四条决定：首屏**不弹**选择、
 顶部常驻一行「当前来源」并可点开换源、第一批导入只做 Markdown 多选、发布日期**加真字段**并允许写回
 Notion 的日期栏。这片只做前三条里的第一条与第二条，schema 那片排在导入之前（理由见下）。
 
@@ -861,9 +861,19 @@ Notion 的日期栏。这片只做前三条里的第一条与第二条，schema 
   `_openNotionFor` 在没有 no-wave 条目时抛 `source.unavailable`（远端那棵树是从 backend 的 shell 建起来的）。
   owner 理想里「NoWave 连不上就把它当 Notion 客户端」要的是先解掉这条前提，那是一条新的 ADR，
   不是一片 UI；**origin 在而服务挂**那一种故障走的是上面这条路，已经能用。
-- **CI 还没说话**：本片在无 Dart SDK 的沙箱里写成，`flutter analyze / flutter test / dart format`
-  只由 CI 出示；`test/goldens/feed.structure.txt` **必然需要重新录制**（那行加在页签之上，下面所有
-  rect 都会移），走 `update-goldens.yml`（`workflow_dispatch`，输入 branch 与 reason），不在本地伪造。
+- **CI 判回来的（`ff0a10a6` → `35e562a9` → 基线 `8eccf4be`，13 项全绿）**：本片在无 Dart SDK 的沙箱里
+  写成，那 15 条用例第一次真跑时红的是 **4 条，全在我写的断言里，没有一条是产品代码**。四条同一类错法：
+  **行住在 sheet 里面，不在页面上**——三个 `testWidgets` 直接去 tap `feed-source-target-notion` /
+  `feed-source-local-library`，可那张 sheet 从没被打开过；第四条断言 `find.text("a Notion workspace")`，
+  而**非当前那一行**的标签是 `feedSourceSheetSwitchTo(name)`（「改读：Notion 工作区」），只有当前那行才印裸名字。
+  同一个测试的另外三条断言本来就是对的——**代码的形状是对的，我把它记成了另一种**。修法是补一个
+  `openSheet(tester)`，让「先打开 sheet」在这个文件里只有一种写法。`analyze` 与 `format` 一次过。
+  第十四片那条教训在这里第三次成立：**「我以为界长这样」不是证据**。
+- **基线由机器录的那一条顺带证明了两件事**（`goldens / update` 把 `feed.structure.txt` 重录成一个
+  commit 推回本分支，我没有手写它）：那行在语义树里是**一个可聚焦控件**（`actions=tap+focus`），整句话
+  就是它的 label——无障碍读到的是「正在读谁 + 点这里能换」；且金样夹具走的是 `deviceOnly` 那一支，
+  录出来的 label 是 `"Reading this device only"`，**里面没有任何可达性用词**——「不写已连接」这件事
+  现在连基线都在替我们看着。
 - **下一片的顺序**：schema v26 的 `authored_at` 必须**先于** Markdown 导入落地。
   `LocalArticleCodec.decodeMarkdown` 把不认识的 front matter 键记成 `ConversionNoteCode.unknownKey`，
   而 `local_library_export_sheet.dart` 把那两种 note 的句子留成 `null`（「等那个读者落地时编译器会问」）——
