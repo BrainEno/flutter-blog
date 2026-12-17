@@ -102,6 +102,259 @@ void main() {
     });
   });
 
+  // 第十四片：`POST /v1/pages` 是这片唯一收不回来的动作，所以它的每一种回答都要在**真的
+  // NotionClient** 上钉住——不是 ledger 的 fake。理由很实在：ledger 只看得见客户端是「返回
+  // 了一个编号」还是「抛了异常」，而这两件事的区别正是「可以再问」与「绝不能再问」。
+  group('what a create may answer', () {
+    test('sends the row to a data source and answers its id', () async {
+      final seen = <http.Request>[];
+      final harness = _Harness.create(
+        MockClient((request) async {
+          seen.add(request);
+          return http.Response(
+            jsonEncode({
+              'object': 'page',
+              'id': '425315cb-0ec8-80f7-96a6-ee5136b92d72',
+            }),
+            200,
+          );
+        }),
+      );
+
+      final created = await harness.client.createPage(
+        dataSourceId: 'data-source-1',
+        properties: const {
+          'Page': {
+            'title': [
+              {
+                'text': {'content': '一篇稿子'},
+              },
+            ],
+          },
+        },
+      );
+
+      expect(created, '425315cb-0ec8-80f7-96a6-ee5136b92d72');
+      expect(seen.single.method, 'POST');
+      expect(seen.single.url.path, '/v1/pages');
+      final body = jsonDecode(seen.single.body) as Map<String, dynamic>;
+      expect(body['parent'], {
+        'type': 'data_source_id',
+        'data_source_id': 'data-source-1',
+      }, reason: '表的一行必须挂在 data source 上，不是 database 上');
+    });
+
+    test('一个没有编号的成功回答是 null，不是异常', () async {
+      // 这是本片最重要的一条契约。抛异常会被上层当成「一次普通失败」而允许再发；返回 null
+      // 说的是「行可能已经在了，我说不出是哪一行」。
+      final harness = _Harness.create(
+        MockClient((request) async => http.Response('{"object":"page"}', 200)),
+      );
+
+      expect(
+        await harness.client.createPage(
+          dataSourceId: 'data-source-1',
+          properties: const {
+            'Page': {'title': []},
+          },
+        ),
+        isNull,
+      );
+    });
+
+    test('空白编号也不算编号', () async {
+      final harness = _Harness.create(
+        MockClient(
+          (request) async => http.Response('{"object":"page","id":"   "}', 200),
+        ),
+      );
+
+      expect(
+        await harness.client.createPage(
+          dataSourceId: 'data-source-1',
+          properties: const {
+            'Page': {'title': []},
+          },
+        ),
+        isNull,
+        reason: '空字符串一旦当编号传上去，设备就会指向一页不存在的行',
+      );
+    });
+
+    test('回来的是别的东西，也照样说不出编号', () async {
+      final harness = _Harness.create(
+        MockClient(
+          (request) async =>
+              http.Response('{"object":"list","results":[]}', 200),
+        ),
+      );
+
+      expect(
+        await harness.client.createPage(
+          dataSourceId: 'data-source-1',
+          properties: const {
+            'Page': {'title': []},
+          },
+        ),
+        isNull,
+      );
+    });
+
+    test('读不懂的成功回答仍然抛出来，并由上层算成不确定', () async {
+      // 连 JSON 都不是：这一支确实抛，但抛的是 codeParse，而 codeParse 在 ledger 里映射成
+      // `unexpectedAnswer` —— 「没听清」而不是「被拒」，所以它落在 outcomeUnknown 那一侧。
+      final harness = _Harness.create(
+        MockClient((request) async => http.Response('<html>nope</html>', 200)),
+      );
+
+      await expectLater(
+        harness.client.createPage(
+          dataSourceId: 'data-source-1',
+          properties: const {
+            'Page': {'title': []},
+          },
+        ),
+        throwsA(
+          isA<NotionApiException>().having(
+            (e) => e.code,
+            'code',
+            NotionApiException.codeParse,
+          ),
+        ),
+      );
+    });
+
+    test('一个 500 只问一次：绝不自作主张再 POST', () async {
+      var calls = 0;
+      final harness = _Harness.create(
+        MockClient((request) async {
+          calls++;
+          return http.Response('{}', 500);
+        }),
+      );
+
+      await expectLater(
+        harness.client.createPage(
+          dataSourceId: 'data-source-1',
+          properties: const {
+            'Page': {'title': []},
+          },
+        ),
+        throwsA(
+          isA<NotionApiException>().having(
+            (e) => e.code,
+            'code',
+            NotionApiException.codeServerError,
+          ),
+        ),
+      );
+      expect(calls, 1, reason: '500 说不出行建没建出来，第二次问就可能建两行');
+    });
+
+    test('额度用尽会等一次再问，因为那是动手之前的拒绝', () async {
+      // 这条钉的是「429 可以安全重发」这个前提本身。它是关于 Notion 行为的一个**假定**，
+      // 真工作区尚未验证（`docs/multi-source-program.md` 的实机清单里列着）。
+      var calls = 0;
+      final harness = _Harness.create(
+        MockClient((request) async {
+          calls++;
+          if (calls == 1) {
+            return http.Response('{}', 429, headers: {'retry-after': '1'});
+          }
+          return http.Response('{"object":"page","id":"row-9"}', 200);
+        }),
+      );
+
+      final created = await harness.client.createPage(
+        dataSourceId: 'data-source-1',
+        properties: const {
+          'Page': {'title': []},
+        },
+      );
+
+      expect(created, 'row-9');
+      expect(calls, 2);
+      expect(harness.delays.waits, [const Duration(seconds: 1)]);
+    });
+
+    test('400 是一个明确没建成的答案', () async {
+      final harness = _Harness.create(
+        MockClient((request) async => http.Response('{}', 400)),
+      );
+
+      await expectLater(
+        harness.client.createPage(
+          dataSourceId: 'data-source-1',
+          properties: const {
+            'Page': {'title': []},
+          },
+        ),
+        throwsA(
+          isA<NotionApiException>().having(
+            (e) => e.code,
+            'code',
+            NotionApiException.codeBadRequest,
+          ),
+        ),
+      );
+    });
+
+    test('连不上时只问一次，并且说的是网络', () async {
+      var calls = 0;
+      final harness = _Harness.create(
+        MockClient((request) async {
+          calls++;
+          throw http.ClientException('connection closed mid-request');
+        }),
+      );
+
+      await expectLater(
+        harness.client.createPage(
+          dataSourceId: 'data-source-1',
+          properties: const {
+            'Page': {'title': []},
+          },
+        ),
+        throwsA(
+          isA<NotionApiException>().having(
+            (e) => e.code,
+            'code',
+            NotionApiException.codeNetwork,
+          ),
+        ),
+      );
+      expect(calls, 1);
+    });
+
+    test('发不出去的问题在开口之前就说：没有表、没有栏', () async {
+      var calls = 0;
+      final harness = _Harness.create(
+        MockClient((request) async {
+          calls++;
+          return http.Response('{}', 200);
+        }),
+      );
+
+      await expectLater(
+        harness.client.createPage(
+          dataSourceId: '  ',
+          properties: const {
+            'Page': {'title': []},
+          },
+        ),
+        throwsA(isA<NotionApiException>()),
+      );
+      await expectLater(
+        harness.client.createPage(
+          dataSourceId: 'data-source-1',
+          properties: const {},
+        ),
+        throwsA(isA<NotionApiException>()),
+      );
+      expect(calls, 0, reason: '这两支一个请求都不该花，表里也不会有行');
+    });
+  });
+
   group('the codes a status answers with', () {
     Future<void> expectCode(int status, String code) async {
       final harness = _Harness.create(

@@ -260,6 +260,10 @@ class NotionWriteRepositoryImpl implements NotionWriteRepository {
     var blocksAppended = 0;
     var target = pageId.trim();
     String? createdPageId;
+    // 是否已经把「新建一行」这件事问过 Notion。`requestsSent` 只在 2xx 之后前进，所以停在
+    // 那一次 POST 上的收据，分不清「被拒了（表里没有新行）」与「没回答（可能已经有了）」——
+    // 而这两种的后一种绝不能再按一次。这个标记只在真的开口问的那一刻盖上，别处不写。
+    var createAsked = false;
     NotionWriteReceipt receipt(
       NotionRequestPlan? stoppedOn,
       NotionWriteCause? cause,
@@ -270,6 +274,7 @@ class NotionWriteRepositoryImpl implements NotionWriteRepository {
       stoppedOn: stoppedOn,
       cause: cause,
       createdPageId: createdPageId,
+      createAsked: createAsked,
     );
     NotionWriteOutcome stopped(
       NotionRequestPlan request,
@@ -330,7 +335,8 @@ class NotionWriteRepositoryImpl implements NotionWriteRepository {
           // Named for what it is: `_ask` answers with the *failure*, or null. The id the
           // create produced is caught in `newId` by the closure, because a method that
           // returns only a failure has no channel left for a success value.
-          final failure = await _ask<String>(() async {
+          createAsked = true;
+          final failure = await _ask<String?>(() async {
             // `_ask` hands back only the failure, so the answer's id is caught here:
             // a create that succeeded has to leave this method knowing which row it
             // made, even when the very next request is the one that fails.

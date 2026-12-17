@@ -88,6 +88,7 @@ final class NotionWriteReceipt {
     this.stoppedOn,
     this.cause,
     this.createdPageId,
+    this.createAsked = false,
   });
 
   /// A write that had not started: nothing asked, nothing sent.
@@ -97,7 +98,8 @@ final class NotionWriteReceipt {
       blocksAppended = 0,
       stoppedOn = null,
       cause = null,
-      createdPageId = null;
+      createdPageId = null,
+      createAsked = false;
 
   /// How many of the account's requests were accepted, in send order.
   final int requestsSent;
@@ -130,6 +132,51 @@ final class NotionWriteReceipt {
   /// device row's provenance from it.
   final String? createdPageId;
 
+  /// Whether the create's own request was **asked of Notion**, whatever the answer was.
+  ///
+  /// The one fact [createOutcomeFor] cannot recover from the counts: `requestsSent` only ever
+  /// advances on a 2xx, so a receipt taken at the create request says the same thing whether
+  /// Notion refused it (nothing was made) or never answered it (a row may have been made) -
+  /// and there is a third case where the create was never reached at all because the sender
+  /// stopped before it. Stamped by the ledger at the moment it asks, and nothing else.
+  final bool createAsked;
+
+  /// What this write may be claimed to have done to the table.
+  ///
+  /// [creating] is the ask's own verb, passed in rather than stored here: an update addresses
+  /// a row that already exists and can never add one, so the whole question is [notApplicable]
+  /// for it - and a receipt that guessed the verb would be guessing the one thing the screen's
+  /// next button depends on.
+  ///
+  /// Derived rather than stored beyond [createAsked], because every input is already a fact
+  /// the ledger had to get right for other reasons: an id that came back is success, an
+  /// answer that says "rejected" is a confirmed failure, and anything else after the create
+  /// was asked is unknown. A field the sender set by hand would be a second story about the
+  /// same request, and the two would drift.
+  NotionCreateOutcome createOutcomeFor({required bool creating}) {
+    if (!creating) return NotionCreateOutcome.notApplicable;
+    final id = createdPageId;
+    if (id != null && id.trim().isNotEmpty) {
+      return NotionCreateOutcome.confirmedSuccess;
+    }
+    if (!createAsked) return NotionCreateOutcome.confirmedFailure;
+    final reason = cause;
+    if (reason == null) return NotionCreateOutcome.confirmedFailure;
+    return reason.requestWasDefinitelyRejected
+        ? NotionCreateOutcome.confirmedFailure
+        : NotionCreateOutcome.outcomeUnknown;
+  }
+
+  /// Whether the author may be invited to send this create again.
+  ///
+  /// True only on [NotionCreateOutcome.confirmedFailure]: every other outcome either made a
+  /// row (so a second send is a duplicate) or may have made one (so a second send is a
+  /// duplicate the app chose not to look for). An unknown result is resolved by *looking* -
+  /// see `NotionWriteBackFlow.locateCreatedRow` - not by pressing.
+  bool mayAskCreateAgain({required bool creating}) =>
+      creating &&
+      createOutcomeFor(creating: true) == NotionCreateOutcome.confirmedFailure;
+
   /// Whether the write did everything the account promised.
   bool get isComplete => stoppedOn == null;
 
@@ -150,7 +197,8 @@ final class NotionWriteReceipt {
       other.blocksAppended == blocksAppended &&
       other.stoppedOn == stoppedOn &&
       other.cause == cause &&
-      other.createdPageId == createdPageId;
+      other.createdPageId == createdPageId &&
+      other.createAsked == createAsked;
 
   @override
   int get hashCode => Object.hash(
@@ -160,6 +208,7 @@ final class NotionWriteReceipt {
     stoppedOn,
     cause,
     createdPageId,
+    createAsked,
   );
 
   @override
@@ -224,6 +273,38 @@ final class NotionWriteRefused extends NotionWriteOutcome {
   final NotionWriteReceipt receipt;
 
   final Failure failure;
+}
+
+/// What a create may be *claimed* to have done to the author's table.
+///
+/// The four answers a `POST /v1/pages` can leave behind, and the reason they cannot be
+/// collapsed into "it worked / it failed": a create is the one write in this app with **no
+/// undo and no idempotency key**. Notion offers neither a request key nor a delete verb, so
+/// when the answer is missing the app genuinely does not know whether the author's table now
+/// holds a row - and an app that reports that state as an ordinary failure invites the author
+/// to press the button again, which is how one article ends up in the table twice.
+///
+/// [confirmedFailure] therefore needs *evidence*, not silence: an answer that says the
+/// request was rejected (401/403/404/400/429), or a stop that happened before anything was
+/// asked. Everything that arrives as no answer at all - a timeout, a dropped socket, a 5xx, a
+/// 2xx whose body this app cannot read or whose id is missing - is [outcomeUnknown], because
+/// each of those is compatible with the row having been made.
+enum NotionCreateOutcome {
+  /// This write was not a create, so the question does not arise: an update addresses a
+  /// row that already exists and cannot add one.
+  notApplicable,
+
+  /// The row exists and this app knows which one: [NotionWriteReceipt.createdPageId] is a
+  /// non-empty id. Body requests may still have failed; the row does exist.
+  confirmedSuccess,
+
+  /// There is positive reason to say no row was made, so asking again costs one write
+  /// rather than one duplicate.
+  confirmedFailure,
+
+  /// The row may well be in the table and this app cannot say which one. Nothing may be
+  /// sent again from here until the question is answered by looking.
+  outcomeUnknown,
 }
 
 /// Whether the refused request is *known* not to have been applied.

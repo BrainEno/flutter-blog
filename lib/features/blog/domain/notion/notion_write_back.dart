@@ -274,19 +274,40 @@ final class NotionWriteAsk {
   /// [currentLocalRevision] the revision of its row now. A record naming a
   /// different device row is not this article's provenance - which is itself the
   /// answer: something rewrote the copy relation after this screen was built.
+  ///
+  /// An ask that has no origin record is not asking this question at all - there is no
+  /// copy relation to have moved - so it agrees with whatever the device holds, which is
+  /// how a page opened straight from a workspace stays writable.
+  ///
+  /// A copy that *does* name a row answers false when either revision is missing. The
+  /// revision is the whole of the comparison there, and an agreement this app cannot
+  /// check is not an agreement it observed: reading it as one would let an ask assembled
+  /// without `localRevision` - by a caller, or by a later screen that forgot to stamp
+  /// one - send text the author never saw priced. The flow always stamps the revision it
+  /// read, so the only way to reach this branch is to have lost it.
   bool stillAgreesAboutThisPage({
     required ArticleProvenance? record,
     required int? currentLocalRevision,
   }) {
+    // The revision is compared for **every** ask that stamped one, not only for a copy. A
+    // create is the case that matters most: the sheet quoted the draft at revision 4, the
+    // editor saved again, and the POST would put revision 4's text in the table while the
+    // author is looking at revision 5 on screen. "No copy relation can have moved" is not an
+    // argument for sending a document nobody priced.
+    final priced = localRevision;
+    if (priced != null) {
+      final now = currentLocalRevision;
+      // Missing on either side is a refusal, not a pass: an agreement this app cannot check is
+      // an agreement it did not check.
+      if (now == null || priced != now) return false;
+    } else if (originRecord != null) {
+      return false;
+    }
     if (originRecord == null) return record == null;
-    final sameRecord =
-        record != null &&
+    return record != null &&
         record.localArticleId == originRecord!.localArticleId &&
         record.origin == originRecord!.origin &&
         record.originNamespace == originRecord!.originNamespace;
-    if (!sameRecord) return false;
-    if (localRevision == null || currentLocalRevision == null) return true;
-    return localRevision == currentLocalRevision;
   }
 
   /// Whether Notion's page has been edited since the copy was taken.
@@ -395,6 +416,35 @@ enum NotionWriteBackRefusal {
   /// The row on the device is no longer the copy this agreement was made about.
   copyMoved,
 
+  /// The device row changed **after** this agreement was quoted, so the numbers on screen are
+  /// no longer the numbers the sender would send.
+  ///
+  /// Checked at the moment the author presses confirm, against the revision the agreement was
+  /// built from - see [NotionWriteAsk.stillAgreesAboutThisPage], which exists for exactly this
+  /// question. The refusal is not a formality: the sheet says "3 columns, 2 blocks", the author
+  /// approves *that*, and a paragraph they never showed Notion is a change to their workspace
+  /// made on the strength of a sentence they did read. Nothing was sent, so the cure is a fresh
+  /// quote, and the screen offers it rather than making the author go find the button.
+  articleChanged,
+
+  /// A row this app made in Notion is waiting to be adopted, and pressing send now would
+  /// make a second one beside it.
+  ///
+  /// The create landed and the device could not file its provenance row (a locked store, a
+  /// process killed between the two writes). [NotionWriteBackFlow] keeps a note of such rows
+  /// precisely so this answer is possible instead of a silent duplicate: the app knows a row
+  /// it made, it just cannot yet say which one is this article's.
+  rowAwaitsAdoption,
+
+  /// This device could not answer what its own storage holds, so the agreement could not
+  /// be checked against it.
+  ///
+  /// Deliberately **not** [remoteUnreadable], whose sentence blames the page or the table: a
+  /// SQLite read that threw is this app's own failure, and telling the author that Notion
+  /// could not be reached sends them to fix the wrong thing. Nothing was sent, and nothing to
+  /// re-quote will help until the device can read itself - so the screen says so and stops.
+  deviceUnreadable,
+
   /// The ledger refused for a reason this enum has no words for yet. The failure
   /// rides along, so the screen can still say what the sender said.
   ledgerRefused,
@@ -447,10 +497,46 @@ final class NotionWriteBackProgress extends NotionWriteBackResult {
   final NotionWriteReceipt receipt;
 }
 
+/// What became of the device's own note about a row this app made in Notion.
+///
+/// A create is two writes in two stores with nothing between them: Notion's table and this
+/// device's provenance record. Reporting them as one boolean - "it worked" - is the bug this
+/// enum exists to prevent, because the failure mode is asymmetric. If the workspace took the
+/// row and the device did not keep its note, the *next* publish finds no record, chooses
+/// create again, and the author's table holds two copies of one article. The remote half
+/// succeeding while the local half fails is therefore not a success, and not a failure either:
+/// it is a state with a name, an on-screen sentence, and a recovery path that does not POST.
+enum NotionProvenanceFate {
+  /// Nobody had a record to write: this was an update, or a write that never made a row.
+  notApplicable,
+
+  /// The note is on the device. Repeated sightings of the same row answer this way too - the
+  /// record already names that row, and rewriting it would stamp a fresh `copiedAt` onto a
+  /// copy relation that did not change.
+  recorded,
+
+  /// The row was made and the note could not be. See [NotionWriteBackFlow.rememberCreatedRow]:
+  /// the id was left in the pending queue, so the app can adopt it on the next look instead of
+  /// creating beside it.
+  lost,
+
+  /// The row was made, its id is on file, and the device already carries a note pointing at
+  /// **another** row. Adopting silently would overwrite a copy relation the author may still
+  /// need, so this says "look at these two rows" and stops.
+  conflicting,
+}
+
 /// Everything the agreement asked for is in the table.
+///
+/// [provenance] is the other half of "done" for a create: the workspace has the row whatever
+/// this says, and what it says is whether this device can find that row again.
 final class NotionWriteBackDone extends NotionWriteBackResult {
-  const NotionWriteBackDone(this.receipt);
+  const NotionWriteBackDone(
+    this.receipt, {
+    this.provenance = NotionProvenanceFate.notApplicable,
+  });
   final NotionWriteReceipt receipt;
+  final NotionProvenanceFate provenance;
 }
 
 /// A request was refused; what already landed stays landed.
@@ -462,6 +548,7 @@ final class NotionWriteBackStopped extends NotionWriteBackResult {
     required this.receipt,
     required this.cause,
     required this.failure,
+    this.provenance = NotionProvenanceFate.notApplicable,
   });
 
   final NotionWriteReceipt receipt;
@@ -471,6 +558,11 @@ final class NotionWriteBackStopped extends NotionWriteBackResult {
   /// Notion's, and the two need different sentences.
   final NotionWriteCause cause;
   final Failure failure;
+
+  /// Carried here as well as on [NotionWriteBackDone], because a create that stops on its
+  /// body has still created a row: the record - and its failure - belongs to the first
+  /// request, not to the last one.
+  final NotionProvenanceFate provenance;
 }
 
 /// The write never started, and the reason is one of the app's own.

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:belog/core/storage/app_database.dart';
+import 'package:belog/core/utils/app_logger.dart';
 
 /// The Notion source's configuration on this device.
 ///
@@ -115,4 +116,167 @@ class NotionSourceSettings {
   /// Forgets the configured column names, which puts every field back on its
   /// default.
   Future<void> clearPropertyMap() => database.deleteMetadata(propertyMapKey);
+
+  /// A row this app created in Notion that the device has **not** yet managed to record
+  /// as the origin of a local article.
+  ///
+  /// Why a queue rather than nothing: the create and its provenance row are two writes in
+  /// two stores, and Notion has no transaction with SQLite. If the row is created and the
+  /// record fails - a locked database, a disk that is full, a process killed between the
+  /// two - the app has made a row it will never find again, and the next publish makes a
+  /// second copy of the same article. Saying so on screen is necessary and not sufficient:
+  /// the sheet can be closed, so the fact has to outlive it.
+  ///
+  /// Filed in the same metadata table the data source id and the column map use, on purpose.
+  /// It is a handful of entries about one device's own writing, it is read by one id at a
+  /// time, and the alternative is a migration for a table that exists to cover a failure.
+  /// Nothing here is a credential, so a backup carrying it is the behaviour the class
+  /// already documents for [dataSourceIdKey].
+  static const String pendingCreatedRowsKey = 'notion_pending_created_rows';
+
+  /// How many unfinished creates are kept. Past this the oldest are dropped, because the
+  /// queue exists for the author's *next* launch, not as an archive, and an unbounded
+  /// blob in a metadata row is its own kind of leak.
+  static const int pendingCreatedRowsCap = 20;
+
+  /// The unfinished create for the device row [localArticleId], if there is one.
+  ///
+  /// A stored entry that names no article or no row is dropped rather than returned: a
+  /// half-written record is exactly the thing that would send an app to write into a page
+  /// id of "" (see [NotionClient.createPage] on why a blank id is never a real one).
+  Future<NotionPendingCreatedRow?> readPendingCreatedRow(
+    String localArticleId,
+  ) async {
+    final all = await _readPendingCreatedRows();
+    final found = all[localArticleId];
+    return found == null || !found.isUsable ? null : found;
+  }
+
+  /// Files [row] as an unfinished create, replacing any earlier one for the same article.
+  ///
+  /// Replacing is the point: two events from one write - the progress line and the terminal
+  /// one - must not become two rows the app has to reconcile.
+  Future<void> writePendingCreatedRow(NotionPendingCreatedRow row) async {
+    if (!row.isUsable) return;
+    final all = await _readPendingCreatedRows();
+    all[row.localArticleId] = row;
+    if (all.length > pendingCreatedRowsCap) {
+      // Oldest first, and an entry with no readable stamp sorts first - it is the least
+      // useful thing to keep. The comparison is total (never null, never equal-by-accident),
+      // because a `sort` that disagrees with `==` on the same list is allowed to throw.
+      final excess = all.length - pendingCreatedRowsCap;
+      final keys = all.keys.toList()
+        ..sort((a, b) {
+          final byAt = (all[a]!.at ?? _epoch).compareTo(all[b]!.at ?? _epoch);
+          return byAt != 0 ? byAt : a.compareTo(b);
+        });
+      for (final key in keys.take(excess)) {
+        all.remove(key);
+      }
+    }
+    await database.writeMetadata(pendingCreatedRowsKey, _encodePending(all));
+  }
+
+  /// Removes the unfinished create for [localArticleId], once its record really landed.
+  Future<void> clearPendingCreatedRow(String localArticleId) async {
+    final all = await _readPendingCreatedRows();
+    if (!all.containsKey(localArticleId)) return;
+    all.remove(localArticleId);
+    if (all.isEmpty) {
+      await database.deleteMetadata(pendingCreatedRowsKey);
+      return;
+    }
+    await database.writeMetadata(pendingCreatedRowsKey, _encodePending(all));
+  }
+
+  Future<Map<String, NotionPendingCreatedRow>> _readPendingCreatedRows() async {
+    final raw = await database.readMetadata(pendingCreatedRowsKey);
+    if (raw == null || raw.trim().isEmpty) {
+      return <String, NotionPendingCreatedRow>{};
+    }
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(raw);
+    } on FormatException {
+      // An unreadable queue is not a reason to lose the article's own configuration, and it
+      // is not a reason to pretend there is nothing outstanding either - the caller sees null
+      // and the create path refuses on its own evidence. Logged so a support read can tell a
+      // corrupt row from an empty one.
+      AppLogger.debug('notion pending-created-rows: unreadable JSON, ignored');
+      return <String, NotionPendingCreatedRow>{};
+    }
+    if (decoded is! Map) return <String, NotionPendingCreatedRow>{};
+    final out = <String, NotionPendingCreatedRow>{};
+    for (final entry in decoded.entries) {
+      final row = NotionPendingCreatedRow.fromStored(entry.key, entry.value);
+      // Keyed by the row's own id rather than by `entry.key`: the decoded map's keys are
+      // `dynamic`, this app's analyzer rejects an implicit dynamic downcast (`strict-casts`),
+      // and the trimmed id is the one `writePendingCreatedRow` writes with - so the two ends
+      // of the queue cannot drift apart on a stray space.
+      if (row != null && row.isUsable) out[row.localArticleId] = row;
+    }
+    return out;
+  }
+
+  String _encodePending(Map<String, NotionPendingCreatedRow> all) {
+    final keys = all.keys.toList()..sort();
+    final encoded = <String, Object?>{
+      for (final key in keys) key: all[key]!.toStored(),
+    };
+    return jsonEncode(encoded);
+  }
+}
+
+/// One create that landed in Notion and has not been recorded on the device yet.
+/// The stand-in for "we cannot tell when", so an unreadable stamp is dropped first.
+final DateTime _epoch = DateTime.utc(1970);
+
+class NotionPendingCreatedRow {
+  const NotionPendingCreatedRow({
+    required this.localArticleId,
+    required this.pageId,
+    required this.tableId,
+    required this.at,
+  });
+
+  /// Reads one entry back out of the stored JSON, answering null for anything that is not a
+  /// row this app could act on. Never throws: this queue is read on the way into a write.
+  static NotionPendingCreatedRow? fromStored(Object? key, Object? value) {
+    final id = key is String ? key.trim() : '';
+    if (id.isEmpty || value is! Map) return null;
+    final page = value['pageId'];
+    final table = value['tableId'];
+    final stamp = value['at'];
+    if (page is! String || page.trim().isEmpty) return null;
+    return NotionPendingCreatedRow(
+      localArticleId: id,
+      pageId: page.trim(),
+      tableId: table is String ? table.trim() : '',
+      at: DateTime.tryParse(stamp is String ? stamp : '')?.toUtc(),
+    );
+  }
+
+  final String localArticleId;
+
+  /// The row Notion made. Never blank - see [isUsable].
+  final String pageId;
+
+  /// The table it was addressed to, when the app still knew. Empty means "not recorded",
+  /// and a later adopt has to re-read the parent rather than trust it.
+  final String tableId;
+
+  /// When this app noticed, on this device's clock. Null when the stored stamp was not
+  /// readable; ordering alone is not worth refusing a row over.
+  final DateTime? at;
+
+  /// Whether this entry names a row at all. An entry that does not is worse than none: it
+  /// would let the app claim a write-back target that points nowhere.
+  bool get isUsable =>
+      localArticleId.trim().isNotEmpty && pageId.trim().isNotEmpty;
+
+  Map<String, Object?> toStored() => <String, Object?>{
+    'pageId': pageId,
+    'tableId': tableId,
+    'at': at?.toIso8601String(),
+  };
 }

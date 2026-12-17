@@ -67,6 +67,7 @@ import 'package:belog/features/blog/presentation/notion/notion_write_back_sheet.
 import 'package:belog/features/blog/presentation/notion/write_back_words.dart';
 import 'package:belog/features/local_library/domain/article_provenance_store.dart';
 import 'package:belog/features/local_library/domain/local_article.dart';
+import 'package:belog/features/local_library/domain/local_article_repository.dart';
 import 'package:belog/router/route_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
@@ -99,23 +100,40 @@ class NotionWriteBackFlow {
   NotionWriteBackFlow({
     required NotionSourceSettings settings,
     required ArticleProvenanceStore provenance,
-    required this.writer,
+    required NotionArticleWriter writer,
     required NotionClient client,
     required NotionBlockMapper blockMapper,
     Future<NotionPropertySchema> Function(String dataSourceId)? schema,
+    Future<LocalArticle?> Function(String localArticleId)? currentArticle,
   }) : _settings = settings,
        _provenance = provenance,
+       _sender = writer,
        _client = client,
        _blockMapper = blockMapper,
-       _schema = schema;
+       _schema = schema,
+       _currentArticle = currentArticle;
 
   final NotionSourceSettings _settings;
   final ArticleProvenanceStore _provenance;
 
-  /// The sender the screen runs. Public because the sheet needs it and this flow is the
-  /// only thing that knows which scope's writer is the right one - a second owner of a
-  /// Notion client would be a second place for a token to outlive the workspace.
-  final NotionArticleWriter writer;
+  /// The sender this flow was handed, before the flow's own bookkeeping.
+  final NotionArticleWriter _sender;
+
+  /// The sender the screen runs: [_sender] with this slice's two guarantees bolted on.
+  ///
+  /// Public because the sheet needs a writer and this flow is the only thing that knows which
+  /// scope's sender is the right one - a second owner of a Notion client would be a second
+  /// place for a token to outlive the workspace.
+  ///
+  /// Exposed **guarded** rather than raw on purpose. The revision check and the created-row
+  /// record belong to the write, not to the screen that happens to be open: they were wired in
+  /// `_open`, which meant a caller that drove `flow.writer` directly - a test, or any future
+  /// entry point that is not the bottom sheet - silently skipped both. A guarantee that only
+  /// holds when one particular widget is on screen is not a guarantee.
+  late final NotionArticleWriter writer = _ProvenanceRecordingWriter(
+    _sender,
+    this,
+  );
 
   final NotionClient _client;
 
@@ -131,6 +149,21 @@ class NotionWriteBackFlow {
   /// Overridable so a test can hand this flow a table without a token. Null reads the
   /// live schema through the same client the write will use.
   final Future<NotionPropertySchema> Function(String dataSourceId)? _schema;
+
+  /// The device's **current** row for an article id, when this build can reach the local
+  /// library at all.
+  ///
+  /// One question and one use: is the article the screen is quoting still the row on disk?
+  /// An ask is built from a `LocalArticle` the caller handed in, and between that moment and
+  /// the author pressing confirm the editor may save again. Without this read the app sends
+  /// what it re-read, shows what it remembered, and the author approves a document that is
+  /// not the one that goes out.
+  ///
+  /// Null means the check cannot be asked at all. It is null for a page opened straight from
+  /// the workspace (no device row, nothing to compare) and for a flow assembled without the
+  /// local library; the second case is logged, because silently skipping a consistency check is
+  /// how a guarantee becomes a comment: see [stalenessOf].
+  final Future<LocalArticle?> Function(String localArticleId)? _currentArticle;
 
   /// The agreement for a page the app read straight out of a workspace.
   ///
@@ -184,8 +217,79 @@ class NotionWriteBackFlow {
   /// it to the caller: a publish that a second press repeats is a duplicate row.
   Future<NotionWriteBackStart> prepareSaved(LocalArticle article) async {
     final record = await _provenance.copyRecordOfLocalArticle(article.id);
-    if (record == null) return prepareCreate(article);
+    if (record == null) {
+      // No record. That is either "this app never made a row" or "this app made one and
+      // could not write it down", and the two differ in whether the next POST is a publish
+      // or a duplicate - which is the only thing in this file worth getting wrong loudly.
+      // The pending queue is what tells them apart, so it is asked before create is chosen.
+      final pending = await _settings.readPendingCreatedRow(article.id);
+      if (pending != null) {
+        final adopted = await _adoptPendingRow(article, pending);
+        if (adopted == null) {
+          return const NotionWriteBackBlocked(
+            NotionWriteBackRefusal.rowAwaitsAdoption,
+          );
+        }
+        return prepareCopy(article, knownRecord: adopted);
+      }
+      return prepareCreate(article);
+    }
     return prepareCopy(article, knownRecord: record);
+  }
+
+  /// Files a row Notion already has as this device row's origin, and returns the record.
+  ///
+  /// The recovery half of a create whose record failed: the page id survived in the pending
+  /// queue, so the app can point the article at the row it made **instead of making another
+  /// one**. Returning null rather than throwing is the contract - the caller has to be able to
+  /// say "I know a row of yours is out there and I cannot yet attach it", which is a sentence,
+  /// not an exception.
+  ///
+  /// The queue entry is only cleared once the record is on disk: an adopt that half-succeeds
+  /// must stay retriable, since the cost of retrying it is one write to SQLite and the cost of
+  /// losing it is a duplicate article.
+  Future<ArticleProvenance?> _adoptPendingRow(
+    LocalArticle article,
+    NotionPendingCreatedRow pending,
+  ) async {
+    final tableId = await _tableId();
+    if (tableId == null) return null;
+    if (pending.tableId.isNotEmpty && pending.tableId != tableId) {
+      // The row was made against a table this app no longer reads. Attaching it would hand a
+      // write to a page whose columns are the configured table's names, so the queue stays put
+      // and the author is told, rather than the app guessing which table owns the row.
+      return null;
+    }
+    final now = DateTime.now().toUtc();
+    DateTime originUpdatedAt = now;
+    try {
+      originUpdatedAt =
+          _lastEditedOf(await _client.readPage(pageId: pending.pageId)) ?? now;
+    } on Object {
+      // Same warrant as [rememberCreatedRow]: the create itself is the evidence, and a stamp
+      // this app cannot read is worth less than a record that lets the article find its row.
+    }
+    final provenance = ArticleProvenance(
+      localArticleId: article.id,
+      origin: ArticleRef(source: ContentSourceId.notion, id: pending.pageId),
+      originNamespace: ContentSourceTarget.notion(tableId).namespace,
+      originTitle: article.title,
+      copiedAt: now,
+      originUpdatedAt: originUpdatedAt,
+      localRevision: article.revision,
+    );
+    try {
+      await _provenance.record(provenance);
+      await _settings.clearPendingCreatedRow(article.id);
+    } on Object catch (error) {
+      AppLogger.error(
+        'Notion row ${pending.pageId} could not be adopted as the origin of '
+        'this article: the queue entry stays, so the next look retries it.',
+        error: error,
+      );
+      return null;
+    }
+    return provenance;
   }
 
   /// The agreement for **a new row** of the configured table, holding this device article.
@@ -485,19 +589,60 @@ class NotionWriteBackFlow {
   /// write that can be repeated safely, so it happens as soon as an event names the row,
   /// including the ones that arrive *before* the write stops on its body.
   ///
+  /// **The queue is written before the record, never after.** That order is the whole
+  /// recovery: a process killed between the two writes leaves a pending entry that
+  /// [prepareSaved] adopts on the next look, while the reverse order leaves a created row and
+  /// nothing on the device saying so. Writing the queue is the one step allowed to fail the
+  /// article's way (a duplicate) rather than the workspace's way (a lost row).
+  ///
+  /// Idempotent by design. A stream reports the same created row more than once - the progress
+  /// event and the terminal one - and an earlier caller already set `remembered`; if it had
+  /// not, the record below answers [NotionProvenanceFate.recorded] without rewriting the
+  /// copy relation, because re-recording would stamp a fresh `copiedAt` onto a copy that did
+  /// not happen again.
+  ///
   /// The stamp is read back rather than assumed. `originUpdatedAt` is what a later refresh
   /// compares against, and a stamp invented here would be a claim about Notion's clock this
   /// app cannot support - so one request buys the same fact the copy path gets for free. If
   /// that read fails, the write itself is the newest evidence about the row, and `now` is
   /// recorded with this comment as its warrant.
-  Future<void> rememberCreatedRow(NotionWriteAsk ask, String pageId) async {
+  Future<NotionProvenanceFate> rememberCreatedRow(
+    NotionWriteAsk ask,
+    String pageId,
+  ) async {
     final localArticleId = ask.localArticleId;
-    if (localArticleId == null || pageId.isEmpty) return;
+    final row = pageId.trim();
+    if (localArticleId == null || row.isEmpty) {
+      return NotionProvenanceFate.notApplicable;
+    }
+    // First: leave a note nobody can lose. A failure here is reported as `lost` below, and
+    // it is the one failure this method may not swallow, because without the note the next
+    // publish has nothing to adopt.
+    await _settings.writePendingCreatedRow(
+      NotionPendingCreatedRow(
+        localArticleId: localArticleId,
+        pageId: row,
+        tableId: ask.tableId,
+        at: DateTime.now().toUtc(),
+      ),
+    );
+    final existing = await _provenance.copyRecordOfLocalArticle(localArticleId);
+    if (existing != null) {
+      if (_sameNotionId(existing.origin.id, row) &&
+          existing.origin.source == ContentSourceId.notion) {
+        await _settings.clearPendingCreatedRow(localArticleId);
+        return NotionProvenanceFate.recorded;
+      }
+      // A record naming a *different* page. Overwriting it would silently orphan the copy
+      // relation the author may have built work on, so the app stops and says that two rows
+      // are involved instead of choosing one.
+      return NotionProvenanceFate.conflicting;
+    }
     final now = DateTime.now().toUtc();
     DateTime originUpdatedAt = now;
     try {
       originUpdatedAt =
-          _lastEditedOf(await _client.readPage(pageId: pageId)) ?? now;
+          _lastEditedOf(await _client.readPage(pageId: row)) ?? now;
     } on Object {
       // Deliberately swallowed: the row is already in the table and the record has to be
       // written whatever the stamp turns out to be. A provenance row missing by a hair's
@@ -506,7 +651,9 @@ class NotionWriteBackFlow {
     await _provenance.record(
       ArticleProvenance(
         localArticleId: localArticleId,
-        origin: ArticleRef(source: ContentSourceId.notion, id: pageId),
+        origin: ArticleRef(source: ContentSourceId.notion, id: row),
+        // The namespace the ask was built in, not one re-derived from settings: the same
+        // reason `prepareCopy` compares it - two workspaces share one API origin (ADR 0013).
         originNamespace: ContentSourceTarget.notion(ask.tableId).namespace,
         originTitle: ask.content.title,
         copiedAt: now,
@@ -514,6 +661,112 @@ class NotionWriteBackFlow {
         localRevision: ask.localRevision ?? 0,
       ),
     );
+    await _settings.clearPendingCreatedRow(localArticleId);
+    return NotionProvenanceFate.recorded;
+  }
+
+  /// Notion's ids arrive both dashed and undashed depending on the endpoint, so "is this the
+  /// same row" is a comparison of the digits and nothing else.
+  static bool _sameNotionId(String a, String b) {
+    String bare(String value) => value.replaceAll('-', '').trim().toLowerCase();
+    final left = bare(a);
+    return left.isNotEmpty && left == bare(b);
+  }
+
+  /// Whether [ask] still describes this device's row, answered at the moment the author
+  /// confirms rather than at the moment the quote was built.
+  ///
+  /// Two things can have moved and they need different sentences: the article's own revision
+  /// (the editor saved again while the sheet was open), and the copy relation itself (a record
+  /// appeared, vanished, or points at another row - which includes the device row being
+  /// deleted outright). The domain already knows how to ask both, in
+  /// [NotionWriteAsk.stillAgreesAboutThisPage]; this method only supplies the two current
+  /// facts it cannot reach from itself.
+  ///
+  /// Answering null means "send it", and there are exactly two ways to get there: the write
+  /// has no device row behind it at all (a page opened straight from the workspace, where
+  /// there is no revision to compare), or the caller is holding a flow that was never given a
+  /// way to read the local library. The second is reported by the sender rather than assumed
+  /// to agree: a check that cannot run must not read as a check that passed.
+  Future<NotionWriteBackRefusal?> stalenessOf(NotionWriteAsk ask) async {
+    final localArticleId = ask.localArticleId;
+    if (localArticleId == null) return null;
+    final read = _currentArticle;
+    if (read == null) {
+      // No reader, so no comparison. The send goes ahead, and this is the one place the
+      // guarantee is weaker than the doc claims - which is why `_flowFromContainer` logs when
+      // it happens: the shipped app always has a local library, and a flow built without one is
+      // a build that cannot answer the question rather than one that answered "unchanged".
+      AppLogger.debug(
+        'notion write-back: no local reader, revision check skipped',
+      );
+      return null;
+    }
+    final LocalArticle? article;
+    try {
+      article = await read(localArticleId);
+    } on Object {
+      // A store that will not answer is not a store that says "unchanged". `deviceUnreadable`
+      // rather than `remoteUnreadable`: this is this app's own database failing, and a screen
+      // that said "Notion could not be read" would send the author to debug the wrong thing.
+      return NotionWriteBackRefusal.deviceUnreadable;
+    }
+    final record = await _provenance.copyRecordOfLocalArticle(localArticleId);
+    if (article == null) {
+      // The row is gone (deleted on this device), so there is nothing for this quote to
+      // write back to. `copyMoved` says it in the author's words: what they were shown is no
+      // longer what the device holds.
+      return NotionWriteBackRefusal.copyMoved;
+    }
+    if (ask.stillAgreesAboutThisPage(
+      record: record,
+      currentLocalRevision: article.revision,
+    )) {
+      return null;
+    }
+    // Which of the two moved decides the sentence, and the two sentences send the author to
+    // different places. `articleChanged` means the relation stands and only the *text* moved -
+    // the fix is to re-price this draft, which the sheet can do in place. `copyMoved` means the
+    // relation this quote was built on is gone - which includes a create whose article has
+    // *acquired* a record while the sheet was open: the row now exists, so the verb this
+    // agreement carries ("make one") is no longer the truth, and saying "the draft was saved
+    // again" would describe a change that did not happen.
+    final recordChanged =
+        (record?.localArticleId) != (ask.originRecord?.localArticleId) ||
+        (record?.origin.id) != (ask.originRecord?.origin.id) ||
+        (record?.originNamespace) != (ask.originRecord?.originNamespace);
+    return recordChanged
+        ? NotionWriteBackRefusal.copyMoved
+        : NotionWriteBackRefusal.articleChanged;
+  }
+
+  /// A fresh agreement for the same article, at whatever the device holds now.
+  ///
+  /// What the screen does when [stalenessOf] says the quote expired: the author must not have
+  /// to hunt for the button that re-quotes it, and the numbers have to be *rebuilt* rather
+  /// than patched - the columns, the request list and the counts all come from the new
+  /// revision, and an ask edited in place would carry the old body under new numbers.
+  Future<NotionWriteBackStart> requote(NotionWriteAsk ask) async {
+    final localArticleId = ask.localArticleId;
+    final read = _currentArticle;
+    if (localArticleId == null || read == null) {
+      return const NotionWriteBackBlocked(NotionWriteBackRefusal.localNotCopy);
+    }
+    final LocalArticle? article;
+    try {
+      article = await read(localArticleId);
+    } on Object {
+      // Same line as [stalenessOf]: a device that cannot read itself cannot re-price either,
+      // and this method runs on a screen the author is still holding - an exception escaping
+      // here would surface as a widget build error rather than as a sentence.
+      return const NotionWriteBackBlocked(
+        NotionWriteBackRefusal.deviceUnreadable,
+      );
+    }
+    if (article == null) {
+      return const NotionWriteBackBlocked(NotionWriteBackRefusal.copyMoved);
+    }
+    return prepareSaved(article);
   }
 
   /// The table this device points at, or null when it points at none.
@@ -583,7 +836,7 @@ Future<NotionWriteBackStart?> openNotionWriteBack(
   }
   final prepared = await started.prepare(blog);
   if (!context.mounted) return prepared;
-  return _open(context, started, prepared, started.writer);
+  return _open(context, started, prepared);
 }
 
 /// Opens the confirmation screen for a row the author was editing on this device.
@@ -616,7 +869,7 @@ Future<NotionWriteBackStart?> openNotionWriteBackForLocalArticle(
   // editor while it was in flight must not have a sheet pushed onto a dead route.
   final prepared = await started.prepareSaved(article);
   if (!context.mounted) return prepared;
-  return _open(context, started, prepared, started.writer);
+  return _open(context, started, prepared);
 }
 
 /// The sheet for an agreement this app already built.
@@ -629,13 +882,8 @@ Future<NotionWriteBackStart?> _open(
   BuildContext context,
   NotionWriteBackFlow flow,
   NotionWriteBackStart start,
-  NotionArticleWriter writer,
 ) async {
-  // Every write goes through the recorder, not only a create: the recorder decides from the
-  // agreement it is handed, and an ask that turns out to be an update passes straight through.
-  // Wiring this at the screen would have left the record depending on a sheet that the author
-  // is allowed to close mid-write.
-  writer = _ProvenanceRecordingWriter(writer, flow);
+  final writer = flow.writer;
   if (start case NotionWriteBackBlocked blocked) {
     showSnackBar(
       context,
@@ -671,6 +919,16 @@ Future<NotionWriteBackStart?> _open(
       // landed anyway. The reader does that by re-opening the article, which is what
       // closing this sheet lets them do.
       onRebrowse: () => Navigator.of(sheetContext).pop(),
+      // Re-pricing without leaving the sheet. The sender refused because the device's row
+      // moved, so the author is holding a screen full of numbers the app has just disowned -
+      // and the way out must not be "close, find the button, hope it re-reads", because the
+      // likeliest move is pressing confirm on the stale quote a second time.
+      onRequote: ask.localArticleId == null
+          ? null
+          : (stale) async {
+              final fresh = await flow.requote(stale);
+              return fresh is NotionWriteBackReady ? fresh.ask : null;
+            },
     ),
   );
   return start;
@@ -689,12 +947,43 @@ final class _ProvenanceRecordingWriter implements NotionArticleWriter {
   final NotionArticleWriter _inner;
   final NotionWriteBackFlow _flow;
 
+  /// Both verbs, guarded and recorded. One wrapper rather than two paths, because the two
+  /// hazards are the same shape: a promise about the device's row, and a row in the workspace
+  /// that the device must remember.
+  ///
+  /// The guard runs **before the first request** - not before the screen opened. That is the
+  /// only moment that matters: the author has just pressed confirm on numbers this app quoted,
+  /// and anything the editor saved after that moment is content the author never showed
+  /// Notion. A refused send is cheap (one local read, nothing on the wire); a send that ships
+  /// an unseen revision is the failure the whole confirmation screen exists to prevent.
+  ///
+  /// [NotionArticleWriter]'s own contract survives both halves: the stream still ends after its
+  /// terminal event, and a caller that stops listening still does not stop the requests already
+  /// on their way.
   @override
-  Stream<NotionWriteBackResult> write(NotionWriteAsk ask) => _inner.write(ask);
+  Stream<NotionWriteBackResult> write(NotionWriteAsk ask) =>
+      _guarded(ask, () => _inner.write(ask));
 
   @override
   Stream<NotionWriteBackResult> create(NotionWriteAsk ask) =>
-      _recording(_inner.create(ask), ask);
+      _guarded(ask, () => _inner.create(ask));
+
+  /// Stops a send whose agreement has fallen behind the device, then records what the send
+  /// made.
+  Stream<NotionWriteBackResult> _guarded(
+    NotionWriteAsk ask,
+    Stream<NotionWriteBackResult> Function() start,
+  ) async* {
+    final stale = await _flow.stalenessOf(ask);
+    if (stale != null) {
+      // Nothing was sent. `NotionWriteBackRefused` is the only honest event here: the
+      // workspace is exactly as it was, and the screen's next step is a fresh quote rather
+      // than a receipt to read.
+      yield NotionWriteBackRefused(stale);
+      return;
+    }
+    yield* _recording(start(), ask);
+  }
 
   /// The same stream, with the record written the first time an event names a row.
   ///
@@ -706,6 +995,7 @@ final class _ProvenanceRecordingWriter implements NotionArticleWriter {
     NotionWriteAsk ask,
   ) async* {
     var remembered = false;
+    var fate = NotionProvenanceFate.notApplicable;
     await for (final result in results) {
       final created = switch (result) {
         NotionWriteBackProgress(:final receipt) => receipt.createdPageId,
@@ -716,21 +1006,39 @@ final class _ProvenanceRecordingWriter implements NotionArticleWriter {
       if (created != null && created.isNotEmpty && !remembered) {
         remembered = true;
         try {
-          await _flow.rememberCreatedRow(ask, created);
+          fate = await _flow.rememberCreatedRow(ask, created);
         } on Object catch (error) {
           // The row exists in the workspace and the device could not be told about it. This
           // app cannot undo the create, so what is left is to say it out loud: the sheet's
           // own line about the row it made is built from the receipt, not from this record,
           // so the author still learns not to send again - and the warning is the record
           // this build left behind for whoever reads the logs.
+          // No longer a swallowed fact and no longer only a log line: the queue entry written
+          // *before* this call means the next look at this article finds the row and adopts it
+          // instead of creating a second one, and `lost` carries that to the screen so the
+          // author hears it from the app rather than from their own table.
+          fate = NotionProvenanceFate.lost;
           AppLogger.error(
-            'Notion created row $created, and its provenance record failed to '
-            'write: the next publish will make a second copy.',
+            'Notion created row $created, and its provenance record failed to write: '
+            'the row was left in the pending queue so the next look can adopt it.',
             error: error,
           );
         }
       }
-      yield result;
+      yield switch (result) {
+        NotionWriteBackDone(:final receipt)
+            when fate != NotionProvenanceFate.notApplicable =>
+          NotionWriteBackDone(receipt, provenance: fate),
+        NotionWriteBackStopped(:final receipt, :final cause, :final failure)
+            when fate != NotionProvenanceFate.notApplicable =>
+          NotionWriteBackStopped(
+            receipt: receipt,
+            cause: cause,
+            failure: failure,
+            provenance: fate,
+          ),
+        _ => result,
+      };
     }
   }
 }
@@ -753,11 +1061,42 @@ NotionWriteBackFlow? _flowFromContainer() {
   }
   final source = activeContentSource();
   if (source == null || source.id != ContentSourceId.notion) return null;
+  // The revision check needs the device's own row, and the local library is registered by a
+  // different module than the Notion source is - so it is looked up rather than required. When
+  // it is missing, writes still go (a reader opening a workspace page has nothing to compare
+  // against anyway) and `stalenessOf` says it skipped.
+  final hasArticles = locator.isRegistered<LocalArticleRepository>();
+  if (!hasArticles) {
+    AppLogger.error(
+      'notion write-back: LocalArticleRepository is not registered, so a write cannot be '
+      'checked against the article the author confirmed.',
+    );
+  }
   return NotionWriteBackFlow(
     settings: locator<NotionSourceSettings>(),
     provenance: locator<ArticleProvenanceStore>(),
     writer: locator<NotionArticleWriter>(),
     client: locator<NotionClient>(),
     blockMapper: locator<NotionBlockMapper>(),
+    currentArticle: hasArticles
+        ? _currentArticleOf(locator<LocalArticleRepository>())
+        : null,
   );
+}
+
+/// The repository's answer as the one question the flow asks: what does this row say now.
+///
+/// The port already separates the two answers, and this adapter must not collapse them:
+/// `right(null)` is "there is no such row" (the author deleted it, so the quote belongs to
+/// nothing - `copyMoved`), while `left(failure)` is "the device could not say". The second
+/// one is rethrown rather than returned, because a flow that read it as the first would tell
+/// the author their article is gone when what actually failed was this app's own database.
+/// [NotionWriteBackFlow.stalenessOf] catches it and answers `deviceUnreadable`.
+Future<LocalArticle?> Function(String localArticleId) _currentArticleOf(
+  LocalArticleRepository repository,
+) {
+  return (String localArticleId) async {
+    final found = await repository.get(localArticleId);
+    return found.fold((failure) => throw failure, (article) => article);
+  };
 }

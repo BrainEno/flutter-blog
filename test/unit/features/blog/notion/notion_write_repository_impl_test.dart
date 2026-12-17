@@ -135,6 +135,12 @@ void main() {
       final outcome = await write(account: account);
 
       expect(outcome.isComplete, isTrue);
+      // 这个形状是 CI 的 dart_style 定下的（本地那份 JS dart_style 会把三个实参各拆一行，
+      // 于是 format 判红）：集合字面量贴着调用名展开，尾随实参跟在收尾那一行。见 #483 记下的
+      // 「格式合同的权威是 CI 那套 dart_style，不是手头的格式化器」。
+      // 这个形状由 CI 的 dart_style 定：集合字面量贴着调用名展开，尾随实参跟在收尾行。
+      // 手头那份 JS dart_style 会把三个实参各拆一行——它一跑就会把这行改红（这一片被它来回
+      // 盖了两次）。**别再对这个文件跑本地格式化器**；格式合同的权威是 CI 那套 dart_style。
       expect(client.calls, [
         'properties:4',
       ], reason: 'title, slug, summary and tags all have a column here');
@@ -650,6 +656,140 @@ void main() {
       expect(client.calls, isEmpty);
     });
 
+    // 第十四片：一次新建到底能对作者说什么。三种回答（成了、明确没成、说不清）在旧代码里
+    // 被压成「成功 / 失败」两种，而「说不清」恰恰是唯一会多出重复行的那一种——所以每种都要
+    // 同时钉住收据的 createOutcome 与「还可不可以再问一次」。
+    test('说不清时不许再问：超时不是「没建成」', () async {
+      client.failCreateOn = 1;
+      client.thrown = const NotionApiException(
+        code: NotionApiException.codeTimeout,
+        message: '请求超时，请稍后重试',
+        kind: FailureKind.timeout,
+      );
+
+      final outcome = await create(
+        account: accountOf(blocks: const [], intent: NotionWriteIntent.create),
+      );
+
+      final stopped = outcome as NotionWriteStopped;
+      expect(stopped.receipt.createdPageId, isNull);
+      expect(
+        stopped.receipt.createOutcomeFor(creating: true),
+        NotionCreateOutcome.outcomeUnknown,
+      );
+      expect(stopped.receipt.mayAskCreateAgain(creating: true), isFalse);
+      expect(stopped.receipt.requestsSent, 0);
+    });
+
+    test('说不清时不许再问：5xx 也不等于没建成', () async {
+      client.failCreateOn = 1;
+      client.thrown = const NotionApiException(
+        code: NotionApiException.codeServerError,
+        message: 'Notion 服务暂时不可用，请稍后重试',
+        kind: FailureKind.server,
+      );
+
+      final outcome = await create(
+        account: accountOf(blocks: const [], intent: NotionWriteIntent.create),
+      );
+
+      final stopped = outcome as NotionWriteStopped;
+      expect(
+        stopped.receipt.createOutcomeFor(creating: true),
+        NotionCreateOutcome.outcomeUnknown,
+      );
+      expect(stopped.receipt.mayAskCreateAgain(creating: true), isFalse);
+    });
+
+    test('明确被拒时可以再问：400 说这一行没建出来', () async {
+      // 与被超时那一支成对：Notion 在动手之前就答「不行」，所以再发只多花一次请求，
+      // 不会多出一行。这条区别是整个第十四片的落点。
+      client.failCreateOn = 1;
+      client.thrown = const NotionApiException(
+        code: NotionApiException.codeBadRequest,
+        message: 'Notion 不接受这个请求的形状',
+        kind: FailureKind.validation,
+        notionCode: 'validation_error',
+      );
+
+      final outcome = await create(
+        account: accountOf(blocks: const [], intent: NotionWriteIntent.create),
+      );
+
+      final stopped = outcome as NotionWriteStopped;
+      expect(
+        stopped.receipt.createOutcomeFor(creating: true),
+        NotionCreateOutcome.confirmedFailure,
+      );
+      expect(stopped.receipt.mayAskCreateAgain(creating: true), isTrue);
+    });
+
+    test('额度用尽也是明确被拒，再问不会多一行', () async {
+      client.failCreateOn = 1;
+      client.thrown = const NotionApiException(
+        code: NotionApiException.codeRateLimited,
+        message: 'Notion 的请求额度暂时用尽，请稍后再试',
+        kind: FailureKind.server,
+        notionCode: 'rate_limited',
+      );
+
+      final outcome = await create(
+        account: accountOf(blocks: const [], intent: NotionWriteIntent.create),
+      );
+
+      final stopped = outcome as NotionWriteStopped;
+      expect(
+        stopped.receipt.createOutcomeFor(creating: true),
+        NotionCreateOutcome.confirmedFailure,
+      );
+      expect(stopped.receipt.mayAskCreateAgain(creating: true), isTrue);
+    });
+
+    test('一个请求都没问出口时，也算明确没建成', () async {
+      // 停在 POST 之前（这里是 properties 里没有标题栏，发送端自己拒了）：表里不可能有行，
+      // 所以 `createAsked` 为假就是 confirmedFailure。它和上面 400 那一支的区别只是「谁拒
+      // 的」，相同的是「可以再问」——而这两支都不许被写成「结果不确定」。
+      final plan = planNotionArticleWrite(
+        content: content,
+        columnTypes: table,
+        columnOptions: options,
+        map: const NotionPropertyMap(
+          title: 'Caption',
+          date: 'Date',
+          tags: 'Tags',
+          summary: 'Excerpt',
+          slug: 'Slug',
+        ),
+      );
+      final account = NotionWriteAccount.from(
+        content: content,
+        plan: plan,
+        blocks: const [],
+        intent: NotionWriteIntent.create,
+      );
+
+      final outcome = await create(account: account, plan: plan);
+
+      expect(outcome.receipt.createAsked, isFalse);
+      expect(outcome.receipt.requestsSent, 0);
+      expect(
+        outcome.receipt.createOutcomeFor(creating: true),
+        NotionCreateOutcome.confirmedFailure,
+      );
+      expect(outcome.receipt.mayAskCreateAgain(creating: true), isTrue);
+      expect(client.calls, isEmpty);
+    });
+
+    test('改动那一支不许回答新建的三态', () async {
+      final outcome = await write(account: accountOf(blocks: const []));
+
+      expect(
+        outcome.receipt.createOutcomeFor(creating: false),
+        NotionCreateOutcome.notApplicable,
+      );
+      expect(outcome.receipt.mayAskCreateAgain(creating: false), isFalse);
+    });
+
     test('stops without an id when the answer gives none', () async {
       // Notion said yes and did not say which. Nothing here can undo the row, so the
       // receipt must not claim one was created while the failure tells the author to go
@@ -799,16 +939,17 @@ class _FakeClient implements NotionClient {
   /// returned and not the empty one the caller started with.
   final List<String> childTargets = [];
 
-  /// What a create answers with as its row id. An empty string is the answer this app
-  /// cannot take back: the row exists in the table and nothing can point at it again.
-  String createdId = 'row-1';
+  /// What a create answers with as its row id. An empty string - or null, which is what the
+  /// real client answers now - is the row this app cannot take back: it exists in the table and
+  /// nothing can point at it again.
+  String? createdId = 'row-1';
 
   /// Which create call fails (1-based), so a test can stop a create *after* the row was
   /// made — the case that separates "nothing happened" from "one row now exists".
   int? failCreateOn;
 
   @override
-  Future<String> createPage({
+  Future<String?> createPage({
     required String dataSourceId,
     required Map<String, dynamic> properties,
   }) async {

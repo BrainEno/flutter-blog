@@ -275,6 +275,25 @@ void main() {
         ),
         isTrue,
       );
+      // 而一份**说了自己是对哪一版**的约定，拿不到对面那一版时不许说「没变」。比不了就是
+      // 没比过：让缺一个 revision 读成通过，等于任何一个忘了盖 revision 的调用方都能发出
+      // 一份作者没见过的正文。
+      expect(
+        askOf(
+          record: copied,
+          localRevision: null,
+        ).stillAgreesAboutThisPage(record: copied, currentLocalRevision: 4),
+        isFalse,
+        reason: '报价没带 revision：应用说不出这是对哪一版',
+      );
+      expect(
+        askOf(
+          record: copied,
+          localRevision: 4,
+        ).stillAgreesAboutThisPage(record: copied, currentLocalRevision: null),
+        isFalse,
+        reason: '读不出当前那一版，同理',
+      );
     });
 
     test(
@@ -565,6 +584,334 @@ void main() {
       expect(refused.refusal, NotionWriteBackRefusal.pageUnknown);
       // The sender's sentence rides along: a code nobody has worded is not made up.
       expect(refused.failure?.code, 'notion.write.not_update');
+    });
+  });
+
+  // 第十四片：把「远端成了」与「设备知道了」分成两件事，并把一次说不清的新建钉死在
+  // 不许再 POST 上。这些用例都从 `flow.writer` 走，因为这两条保证属于**这次写回**而不是
+  // 属于某个屏幕——上一片它们挂在 `_open` 里，于是绕过那张屏幕的调用就悄悄两条都没有。
+  group('写回的两本账', () {
+    test('远端建成了、设备记不下：编号进待认清单，终端事件说 lost', () async {
+      final settings = _FakeSettings(dataSourceId: table);
+      final provenance = _FakeProvenance(failRecord: true);
+      final ledger = _RecordingLedger()
+        ..outcome = const NotionWriteCompleted(
+          NotionWriteReceipt(
+            requestsSent: 1,
+            columnsWritten: 1,
+            blocksAppended: 0,
+            createdPageId: page,
+          ),
+        );
+      final flow = _flow(
+        settings: settings,
+        provenance: provenance,
+        withLedger: ledger,
+      );
+      final start = await flow.prepareCreate(copyOf());
+      final ask = (start as NotionWriteBackReady).ask;
+
+      final results = await flow.writer.create(ask.confirmed()).toList();
+
+      final done = results.last as NotionWriteBackDone;
+      expect(done.receipt.createdPageId, page);
+      expect(done.provenance, NotionProvenanceFate.lost);
+      expect(provenance.recorded, isEmpty, reason: 'record 真的失败了，不能假装写上去了');
+      expect(settings.pending?.pageId, page, reason: '下一打开要有东西可认');
+      expect(settings.pendingClears, 0);
+    });
+
+    test('待认清单先写、记录后写：中途崩了也留得下编号', () async {
+      // 顺序就是这条用例的全部内容：如果先写 provenance 再写暂存，那么进程正好落在两次
+      // await 之间时，Notion 已经有行而设备一无所知——那才是重复发布的入口。两个观察者
+      // 把顺序读出来，而不是靠代码注释声称。
+      final order = <String>[];
+      final settings = _FakeSettings(
+        dataSourceId: table,
+        onPendingWrite: () => order.add('pending'),
+      );
+      final provenance = _FakeProvenance(
+        failRecord: true,
+        onRecord: () => order.add('record'),
+      );
+      final ledger = _RecordingLedger()
+        ..outcome = const NotionWriteCompleted(
+          NotionWriteReceipt(
+            requestsSent: 1,
+            columnsWritten: 1,
+            blocksAppended: 0,
+            createdPageId: page,
+          ),
+        );
+      final flow = _flow(
+        settings: settings,
+        provenance: provenance,
+        withLedger: ledger,
+      );
+      final start = await flow.prepareCreate(copyOf());
+      final ask = (start as NotionWriteBackReady).ask;
+
+      await flow.writer.create(ask.confirmed()).toList();
+
+      expect(order, ['pending', 'record']);
+      expect(settings.pending?.pageId, page);
+    });
+
+    test('连备忘都写不下时，仍然不许报成干净的成功', () async {
+      // 最坏的一格：Notion 有那一行，而设备连「有这一行」都存不住。这一支必须由屏幕说
+      // lost，而不是因为 record 没跑就沉默——但清单写不下去，也确实没有东西可以留给下一次。
+      final order = <String>[];
+      final settings = _FakeSettings(
+        dataSourceId: table,
+        failPending: true,
+        onPendingWrite: () => order.add('pending'),
+      );
+      final provenance = _FakeProvenance(onRecord: () => order.add('record'));
+      final ledger = _RecordingLedger()
+        ..outcome = const NotionWriteCompleted(
+          NotionWriteReceipt(
+            requestsSent: 1,
+            columnsWritten: 1,
+            blocksAppended: 0,
+            createdPageId: page,
+          ),
+        );
+      final flow = _flow(
+        settings: settings,
+        provenance: provenance,
+        withLedger: ledger,
+      );
+      final start = await flow.prepareCreate(copyOf());
+      final ask = (start as NotionWriteBackReady).ask;
+
+      final results = await flow.writer.create(ask.confirmed()).toList();
+
+      expect(
+        (results.last as NotionWriteBackDone).provenance,
+        NotionProvenanceFate.lost,
+      );
+      expect(provenance.recorded, isEmpty, reason: '暂存都写不进，不该接着改设备的账');
+      expect(order, ['pending'], reason: 'record 一次都不该跑');
+    });
+
+    test('下一次打开这一篇：认下那一行，当改动处理，不再 POST', () async {
+      final settings = _FakeSettings(
+        dataSourceId: table,
+        pending: NotionPendingCreatedRow(
+          localArticleId: 'local:aaaa',
+          pageId: page,
+          tableId: table,
+          at: DateTime.utc(2026, 3, 6),
+        ),
+      );
+      final recorded = <ArticleProvenance>[];
+      final ledger = _RecordingLedger();
+      final flow = _flow(
+        settings: settings,
+        provenance: _FakeProvenance(recorded: recorded),
+        withLedger: ledger,
+      );
+
+      final start = await flow.prepareSaved(copyOf());
+
+      final ready = start as NotionWriteBackReady;
+      expect(ready.ask.isCreate, isFalse, reason: '这一行已经在了，动词必须是改动');
+      expect(ready.ask.pageId, page);
+      expect(recorded, hasLength(1));
+      expect(recorded.single.origin.id, page);
+      expect(settings.pending, isNull, reason: '认下来就该把备忘划掉');
+
+      await flow.writer.write(ready.ask.confirmed()).toList();
+
+      expect(ledger.calls.single.creates, isFalse);
+    });
+
+    test('待认的那一行属于别的表：不认、不建，直接拒', () async {
+      final settings = _FakeSettings(
+        dataSourceId: table,
+        pending: NotionPendingCreatedRow(
+          localArticleId: 'local:aaaa',
+          pageId: page,
+          tableId: 'other-table',
+          at: DateTime.utc(2026, 3, 6),
+        ),
+      );
+      final flow = _flow(settings: settings);
+
+      final start = await flow.prepareSaved(copyOf());
+
+      expect(start, isA<NotionWriteBackBlocked>());
+      expect(
+        (start as NotionWriteBackBlocked).block,
+        NotionWriteBackRefusal.rowAwaitsAdoption,
+      );
+      expect(settings.pending?.pageId, page, reason: '拒了也不能把唯一线索丢掉');
+    });
+
+    test('同一个新建事件报两次，只落一条记录', () async {
+      // 进度事件与终端事件都带着同一个编号：认两次就是两条互相覆盖的 provenance。
+      final settings = _FakeSettings(dataSourceId: table);
+      final provenance = _FakeProvenance();
+      final ledger = _RecordingLedger()
+        ..progress = const [
+          NotionWriteReceipt(
+            requestsSent: 1,
+            columnsWritten: 1,
+            blocksAppended: 0,
+            createdPageId: page,
+          ),
+        ]
+        ..outcome = const NotionWriteCompleted(
+          NotionWriteReceipt(
+            requestsSent: 2,
+            columnsWritten: 1,
+            blocksAppended: 1,
+            createdPageId: page,
+          ),
+        );
+      final flow = _flow(
+        settings: settings,
+        provenance: provenance,
+        withLedger: ledger,
+      );
+      final start = await flow.prepareCreate(copyOf());
+      final ask = (start as NotionWriteBackReady).ask;
+
+      final results = await flow.writer.create(ask.confirmed()).toList();
+
+      expect(provenance.recordCalls, 1);
+      expect(provenance.recorded, hasLength(1));
+      expect(
+        (results.last as NotionWriteBackDone).provenance,
+        NotionProvenanceFate.recorded,
+      );
+      expect(settings.pending, isNull);
+    });
+
+    test('这篇已经指向另一行时，不去覆盖那个关系', () async {
+      final settings = _FakeSettings(dataSourceId: table);
+      final provenance = _FakeProvenance(
+        record: recordOf(originId: 'other-page'),
+      );
+      final ledger = _RecordingLedger()
+        ..outcome = const NotionWriteCompleted(
+          NotionWriteReceipt(
+            requestsSent: 1,
+            columnsWritten: 1,
+            blocksAppended: 0,
+            createdPageId: page,
+          ),
+        );
+      final flow = _flow(
+        settings: settings,
+        provenance: provenance,
+        withLedger: ledger,
+      );
+      final start = await flow.prepareCreate(copyOf());
+      final ask = (start as NotionWriteBackReady).ask;
+
+      final results = await flow.writer.create(ask.confirmed()).toList();
+
+      expect(
+        (results.last as NotionWriteBackDone).provenance,
+        NotionProvenanceFate.conflicting,
+      );
+      expect(provenance.recorded, isEmpty, reason: '原来那条关系不许被悄悄改掉');
+      expect(settings.pending?.pageId, page);
+    });
+
+    test('报价之后稿子又存过一次：一个请求都不发', () async {
+      final ledger = _RecordingLedger();
+      final flow = _flow(
+        withLedger: ledger,
+        currentArticle: copyOf(revision: 5),
+      );
+      final start = await flow.prepareCreate(copyOf(revision: 4));
+      final ask = (start as NotionWriteBackReady).ask;
+      expect(ask.localRevision, 4);
+
+      final results = await flow.writer.create(ask.confirmed()).toList();
+
+      expect(ledger.calls, isEmpty);
+      final refused = results.last as NotionWriteBackRefused;
+      expect(refused.refusal, NotionWriteBackRefusal.articleChanged);
+    });
+
+    test('设备行被删了：说的是关系没了，而不是「稿子又存过一次」', () async {
+      final ledger = _RecordingLedger();
+      final flow = _flow(withLedger: ledger, articleRowGone: true);
+      final start = await flow.prepareCreate(copyOf());
+      final ask = (start as NotionWriteBackReady).ask;
+
+      final results = await flow.writer.create(ask.confirmed()).toList();
+
+      expect(ledger.calls, isEmpty);
+      expect(
+        (results.last as NotionWriteBackRefused).refusal,
+        // 读得到、而那一行不在了。说成 `articleChanged` 会把作者支去「重新按一次报价」，
+        // 可按不出报价的正是那条已经不存在的记录。
+        NotionWriteBackRefusal.copyMoved,
+      );
+    });
+
+    test('本机库读不出这一行时，说的是设备读不出，不是 Notion 读不出', () async {
+      final ledger = _RecordingLedger();
+      final flow = _flow(withLedger: ledger, failCurrentArticle: true);
+      final start = await flow.prepareCreate(copyOf());
+      final ask = (start as NotionWriteBackReady).ask;
+
+      final results = await flow.writer.create(ask.confirmed()).toList();
+
+      expect(ledger.calls, isEmpty);
+      final refusal = (results.last as NotionWriteBackRefused).refusal;
+      expect(refusal, NotionWriteBackRefusal.deviceUnreadable);
+      expect(
+        refusal,
+        isNot(NotionWriteBackRefusal.remoteUnreadable),
+        reason: '那句文案会把作者支去查网络，而坏的是这台设备的库',
+      );
+    });
+
+    test('重算时设备读不出自己：回到一句 refusal，不是抛出异常', () async {
+      // 这张屏幕是在作者手里还拿着的时候被按下的，`onRequote` 又是从 build 里调出去的：
+      // 让异常从这里逃出去，屏幕上看到的是一个 widget build error，而不是一句话。
+      final flow = _flow(
+        currentArticle: copyOf(revision: 4),
+        failCurrentArticle: true,
+      );
+      final start = await flow.prepareCreate(copyOf(revision: 4));
+      final ask = (start as NotionWriteBackReady).ask;
+
+      final fresh = await flow.requote(ask);
+
+      // `NotionWriteBackBlocked` 上那个字段叫 `block`（`refusal` 是 `NotionWriteBackRefused`
+      // 的）：两条路径把同一个枚举装在两个类型里，名字不一样。上一版我在这里写了
+      // `.refusal`，被 analyze 判回——写断言前先读一遍那个类的字段。
+      expect(
+        (fresh as NotionWriteBackBlocked).block,
+        NotionWriteBackRefusal.deviceUnreadable,
+      );
+    });
+
+    test('重新算一次，给出的是新那一份的报价', () async {
+      final ledger = _RecordingLedger();
+      final flow = _flow(
+        withLedger: ledger,
+        currentArticle: copyOf(revision: 9, title: '改过的标题'),
+      );
+      final start = await flow.prepareCreate(copyOf(revision: 4));
+      final ask = (start as NotionWriteBackReady).ask;
+
+      final fresh = await flow.requote(ask);
+
+      final ready = fresh as NotionWriteBackReady;
+      expect(ready.ask.localRevision, 9);
+      expect(ready.ask.content.title, '改过的标题');
+      expect(
+        ready.ask.account.requests.length,
+        ask.account.requests.length,
+        reason: '清单是按新那一份重算的，不是把旧的贴个新数字',
+      );
     });
   });
 
@@ -1099,18 +1446,33 @@ void main() {
       expect(terminal.receipt.createdPageId, _pageId);
       expect(terminal.receipt.blocksAppended, 2);
       // 顺序就是这片的全部论点：先 POST 出一行，再把正文追加到**回答里那个编号**上。
-      // 只挑写的那两次，因为 `requests` 里还留着入口读列与读页的 GET。
+      // 只挑写的那两次，因为 `requests` 里还留着入口读列与读页的 GET。写成三条逐个比，
+      // 而不是把一个列表字面量塞进 `expect(` 的实参里：那是本地格式化器与 CI 的 dart_style
+      // 意见相左的形状（第十三片记下了）。
+      final writes = requests
+          .where((call) => call == 'POST /v1/pages' || call.startsWith('PATCH'))
+          .toList();
+      expect(writes.length, 2, reason: '一次新建 = 一行 + 一批正文，不多不少');
+      expect(writes.first, 'POST /v1/pages');
       expect(
-        requests.where(
-          (call) => call == 'POST /v1/pages' || call.startsWith('PATCH'),
-        ),
-        ['POST /v1/pages', 'PATCH /v1/blocks/$_pageId/children'],
+        writes.last,
+        'PATCH /v1/blocks/$_pageId/children',
+        reason: '正文的目的地是回答里那个编号，而不是那份约定手里空着的 pageId',
       );
       expect(
         requests.any((call) => call == 'PATCH /v1/pages/$_pageId'),
         isFalse,
         reason: '新建不许顺手改动一页',
       );
+      // 第十四片给这条端到端添的事实：收据里出现编号之后，设备**真的去读那一页**把时间戳拿回来
+      // 再记账，而不是拿这台设备的钟编一个。钉的是「记了」与「记之前读了页」两件事——
+      // 至于记账与正文 PATCH 谁先落地，代码不保证：事件流是异步投递的，ledger 交出进度收据后
+      // 立刻发下一个请求，CI 的运行顺序就是 POST → PATCH → GET(记时间戳) → 记入设备。
+      // 真正的硬顺序只在本地两次写之间（清单在前、记录在后），那条在上面的用例里钉。
+      final posted = requests.indexOf('POST /v1/pages');
+      final stamped = requests.indexOf('GET /v1/pages/$_pageId');
+      expect(posted, greaterThan(-1));
+      expect(stamped, greaterThan(posted), reason: '编号只能从新建的回答里回来');
     });
 
     test('空标题的稿子在入口就被挡住', () async {
@@ -1197,6 +1559,15 @@ NotionWriteBackFlow _flow({
   List<String>? requests,
   List<ArticleProvenance>? recorded,
   bool realLedger = false,
+  // 第十四片：待认清单与「设备上当前的那一行」都得被测试握住，所以两个 fake 也开成参数——
+  // 「暂存写过几次」「record 到底落没落盘」要拿对象本身来问，而不是再造一个。
+  _FakeSettings? settings,
+  _FakeProvenance? provenance,
+  LocalArticle? currentArticle,
+  // 「本机库自己读不出来」与「读得到、而那一行不在了」是两句不同的话：前者是设备的库坏了，
+  // 后者是作者删了稿子。两条都要能被注入，界面上才可能出现不同的拒绝。
+  bool failCurrentArticle = false,
+  bool articleRowGone = false,
 }) {
   final client = NotionClient(
     baseUrl: Uri.parse('https://api.notion.com'),
@@ -1270,9 +1641,26 @@ NotionWriteBackFlow _flow({
       (realLedger
           ? NotionWriteRepositoryImpl(client: client)
           : _RecordingLedger());
+  // 三条注入路：没有读者（跳过检查并记一句）、读者抛（deviceUnreadable）、读者答 null
+  // （那一行没了 = copyMoved）。取一份局部值再闭包读它：闭包里读参数上的可空字段，Dart 不认
+  // 外层的判空（第十三片 CI 报过同一类）。
+  final priced = currentArticle;
+  final Future<LocalArticle?> Function(String id)? reader;
+  if (failCurrentArticle) {
+    reader = (String id) async =>
+        throw const Failure('设备读不出这一行', code: 'sqlite.busy');
+  } else if (articleRowGone) {
+    reader = (String id) async => null;
+  } else if (priced != null) {
+    reader = (String id) async => id == priced.id ? priced : null;
+  } else {
+    reader = null;
+  }
   return NotionWriteBackFlow(
-    settings: _FakeSettings(dataSourceId: dataSourceId),
-    provenance: _FakeProvenance(record: record, recorded: recorded),
+    settings: settings ?? _FakeSettings(dataSourceId: dataSourceId),
+    provenance:
+        provenance ?? _FakeProvenance(record: record, recorded: recorded),
+    currentArticle: reader,
     writer: NotionArticleWriterImpl(ledger: ledger),
     blockMapper: const NotionBlockMapperImpl(),
     client: client,
@@ -1385,8 +1773,53 @@ class _RecordingLedger implements NotionWriteRepository {
 }
 
 class _FakeSettings implements NotionSourceSettings {
-  _FakeSettings({this.dataSourceId});
+  _FakeSettings({
+    this.dataSourceId,
+    this.pending,
+    this.failPending = false,
+    this.onPendingWrite,
+  });
   final String? dataSourceId;
+
+  /// 已经建出来、但设备还没记下的那一行（第十四片的待认清单）。
+  NotionPendingCreatedRow? pending;
+
+  /// 让暂存本身失败：那是一条「远端有行、设备连备忘都写不下」的路径。
+  final bool failPending;
+
+  /// 用来钉「先写暂存、再写记录」这个顺序的观察者。
+  final void Function()? onPendingWrite;
+  int pendingWrites = 0;
+  int pendingClears = 0;
+
+  @override
+  Future<NotionPendingCreatedRow?> readPendingCreatedRow(
+    String localArticleId,
+  ) async {
+    // 取一份局部值再比，而不是 `pending!`：字段随时可能被别处改写，而这条 `=>` 的 ternary
+    // 形状正是本地格式化器与 CI 的 dart_style 意见相左的那一类（第十三片）。
+    final stored = pending;
+    return stored != null && stored.localArticleId == localArticleId
+        ? stored
+        : null;
+  }
+
+  @override
+  Future<void> writePendingCreatedRow(NotionPendingCreatedRow row) async {
+    pendingWrites++;
+    onPendingWrite?.call();
+    if (failPending) throw const Failure('存不下', code: 'sqlite.busy');
+    pending = row;
+  }
+
+  @override
+  Future<void> clearPendingCreatedRow(String localArticleId) async {
+    pendingClears++;
+    final stored = pending;
+    if (stored != null && stored.localArticleId == localArticleId) {
+      pending = null;
+    }
+  }
 
   @override
   AppDatabase get database => throw UnsupportedError('not needed');
@@ -1418,9 +1851,18 @@ class _FakeProvenance implements ArticleProvenanceStore {
   _FakeProvenance({
     ArticleProvenance? record,
     List<ArticleProvenance>? recorded,
+    this.failRecord = false,
+    this.onRecord,
   }) : found = record,
        recorded = recorded ?? [];
   final ArticleProvenance? found;
+
+  /// 一次 `record` 都不许真的写进去（用来演「远端成了、设备写不下」）。
+  final bool failRecord;
+
+  /// 与 [_FakeSettings.onPendingWrite] 配对：两次写谁的在前，是这套恢复机制的全部根据。
+  final void Function()? onRecord;
+  int recordCalls = 0;
 
   /// 写进来的记录，按写入顺序。新建一片要把页编号还记回设备上，所以「记了没有」
   /// 与「记了什么」都是这片要钉的东西。
@@ -1440,6 +1882,9 @@ class _FakeProvenance implements ArticleProvenanceStore {
 
   @override
   Future<void> record(ArticleProvenance provenance) async {
+    recordCalls++;
+    onRecord?.call();
+    if (failRecord) throw const Failure('记不下', code: 'sqlite.full');
     recorded.add(provenance);
   }
 }

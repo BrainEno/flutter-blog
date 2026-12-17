@@ -111,6 +111,8 @@ void main() {
     ArticleProvenance? origin,
     DateTime? remoteEditedAt,
     bool creating = false,
+    // 报价过期之后「重新算一次」这条出路。null 时屏幕不该出现那个按钮——它没有地方可去。
+    Future<NotionWriteAsk?> Function(NotionWriteAsk stale)? onRequote,
   }) async {
     tester.view.physicalSize = const Size(1000, 2400);
     tester.view.devicePixelRatio = 1;
@@ -159,6 +161,7 @@ void main() {
               existingBodyBlocks: existingBodyBlocks,
             ),
             onRebrowse: onRebrowse,
+            onRequote: onRequote,
           ),
         ),
       ),
@@ -796,6 +799,222 @@ void main() {
       expect(find.text(_en.notionWriteDoneLine(3, 0)), findsOneWidget);
       expect(find.text(_en.notionWriteCreatedRowLine('row-9')), findsOneWidget);
       expect(find.byKey(const ValueKey('notion-write-close')), findsOneWidget);
+    });
+  });
+  group('a create whose result is unknown', () {
+    // 与上面那组同名的小助手：放在组里是因为「新建」这个动词要能从账号上读出来，
+    // 而不是从测试的名字上。
+    NotionWriteAccount created({List<ArticleBlock> blocks = const []}) =>
+        accountOf(blocks: blocks, intent: NotionWriteIntent.create);
+
+    testWidgets('offers no resume, and says to look at the table first', (
+      tester,
+    ) async {
+      // 这一支是第十四片的全部理由。旧的屏幕问的是「我们拿到编号了吗」，而一次超时恰恰
+      // 拒绝回答这个问题：它既没说建成、也没说没建成。当时它拿到「没有」，于是把「接着送」
+      // 摆在最显眼的位置——而「接着送」在新建这里就是再 POST 一次，作者的表里就多一份。
+      final account = created(blocks: [paragraph('第一段')]);
+      repository.outcome = NotionWriteBackStopped(
+        receipt: const NotionWriteReceipt(
+          requestsSent: 0,
+          columnsWritten: 0,
+          blocksAppended: 0,
+          stoppedOn: null,
+          cause: NotionWriteCause.unreachable,
+          createAsked: true,
+        ),
+        cause: NotionWriteCause.unreachable,
+        failure: const Failure('没问到 Notion，这次写回停在半路。'),
+      );
+
+      await pump(
+        tester,
+        account: account,
+        blocks: [paragraph('第一段')],
+        onRebrowse: () {},
+        creating: true,
+      );
+      await tester.tap(find.byKey(const ValueKey('notion-write-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('notion-write-resume')), findsNothing);
+      expect(
+        find.text(_en.notionWriteCreateUncertainLine),
+        findsOneWidget,
+        reason: '说不清就要说不清',
+      );
+      expect(
+        find.text(_en.notionWriteCreateCheckTableHint),
+        findsOneWidget,
+        reason: '下一步是去表里看，不是再按一次',
+      );
+      expect(
+        find.byKey(const ValueKey('notion-write-create-absent')),
+        findsOneWidget,
+      );
+      expect(find.text(_zh.notionWriteCreateUncertainLine), findsNothing);
+    });
+
+    testWidgets('the Chinese catalog answers the uncertain stop too', (
+      tester,
+    ) async {
+      final account = created(blocks: [paragraph('第一段')]);
+      repository.outcome = NotionWriteBackStopped(
+        receipt: const NotionWriteReceipt(
+          requestsSent: 0,
+          columnsWritten: 0,
+          blocksAppended: 0,
+          cause: NotionWriteCause.unexpectedAnswer,
+          createAsked: true,
+        ),
+        cause: NotionWriteCause.unexpectedAnswer,
+        failure: const Failure('Notion 的回答不是预期格式'),
+      );
+
+      await pump(
+        tester,
+        account: account,
+        blocks: [paragraph('第一段')],
+        locale: const Locale('zh'),
+        creating: true,
+      );
+      await tester.tap(find.byKey(const ValueKey('notion-write-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(_zh.notionWriteCreateUncertainLine),
+        findsOneWidget,
+        reason: 'zh 目录里这条必须是中文，否则两道 gate 都会绿着放过一句英文',
+      );
+      expect(_hasHan(_zh.notionWriteCreateUncertainLine), isTrue);
+      expect(find.byKey(const ValueKey('notion-write-resume')), findsNothing);
+    });
+
+    testWidgets('after the author vouches that the row is absent, it may go', (
+      tester,
+    ) async {
+      // 人工恢复路径：应用说不出结果，但一个真的去看过表的人能说。按下去之后 resume 才出现
+      // ——它不是一个自动重试，是一次有人签字的再发。
+      final account = created(blocks: [paragraph('第一段')]);
+      repository.outcome = NotionWriteBackStopped(
+        receipt: const NotionWriteReceipt(
+          requestsSent: 0,
+          columnsWritten: 0,
+          blocksAppended: 0,
+          cause: NotionWriteCause.unavailable,
+          createAsked: true,
+        ),
+        cause: NotionWriteCause.unavailable,
+        failure: const Failure('Notion 服务暂时不可用，请稍后重试'),
+      );
+
+      await pump(
+        tester,
+        account: account,
+        blocks: [paragraph('第一段')],
+        creating: true,
+      );
+      await tester.tap(find.byKey(const ValueKey('notion-write-confirm')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('notion-write-resume')), findsNothing);
+
+      await tester.tap(
+        find.byKey(const ValueKey('notion-write-create-absent')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('notion-write-resume')), findsOneWidget);
+    });
+
+    testWidgets('a row that was made and not written down is said out loud', (
+      tester,
+    ) async {
+      final account = created();
+      repository.outcome = const NotionWriteBackDone(
+        NotionWriteReceipt(
+          requestsSent: 1,
+          columnsWritten: 3,
+          blocksAppended: 0,
+          createdPageId: 'row-9',
+        ),
+        provenance: NotionProvenanceFate.lost,
+      );
+
+      await pump(tester, account: account, creating: true);
+      await tester.tap(find.byKey(const ValueKey('notion-write-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(_en.notionWriteProvenanceLostLine),
+        findsOneWidget,
+        reason: '远端成了、设备没记住，不能报成一个干净的成功',
+      );
+      expect(find.text(_en.notionWriteCreatedRowLine('row-9')), findsOneWidget);
+    });
+  });
+
+  group('a quote that fell behind the draft', () {
+    NotionWriteAccount created({List<ArticleBlock> blocks = const []}) =>
+        accountOf(blocks: blocks, intent: NotionWriteIntent.create);
+
+    testWidgets('the sender refuses it and the screen offers a new price', (
+      tester,
+    ) async {
+      final account = created(blocks: [paragraph('第一段')]);
+      repository.outcome = const NotionWriteBackRefused(
+        NotionWriteBackRefusal.articleChanged,
+      );
+
+      await pump(
+        tester,
+        account: account,
+        blocks: [paragraph('第一段')],
+        creating: true,
+        // 一份「重新算过」的约定：同样的表、新的清单（正文这次一段都不送）。屏幕要的
+        // 只是「拿到一个新的 ask 并换上」，所以这里给的是一个明显不同的报价。
+        onRequote: (stale) async => NotionWriteAsk(
+          content: stale.content,
+          plan: stale.plan,
+          account: accountOf(intent: NotionWriteIntent.create),
+          pageId: '',
+          tableId: 'table-1',
+          remoteParentId: 'table-1',
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('notion-write-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(find.text(_en.notionWriteBlockArticleChanged), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('notion-write-requote')));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text(_en.notionWriteStaleQuoteLine), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('notion-write-confirm')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('with no way to re-quote, it says so and stops', (
+      tester,
+    ) async {
+      final account = created(blocks: [paragraph('第一段')]);
+      repository.outcome = const NotionWriteBackRefused(
+        NotionWriteBackRefusal.copyMoved,
+      );
+
+      await pump(
+        tester,
+        account: account,
+        blocks: [paragraph('第一段')],
+        creating: true,
+      );
+      await tester.tap(find.byKey(const ValueKey('notion-write-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('notion-write-requote')), findsNothing);
+      expect(find.byKey(const ValueKey('notion-write-cancel')), findsOneWidget);
     });
   });
 }

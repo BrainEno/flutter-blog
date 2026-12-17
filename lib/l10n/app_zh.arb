@@ -39,7 +39,6 @@
   "feedPopularDepthLimit": "「最多收藏」只能翻到这里：它按累计收藏数排序，会在你阅读时重排，没有可以稳稳续上的位置。想看更早的作品，请切到「最新」，那里按发布时间往前读。",
   "feedPopularDepthAction": "去「最新」继续",
   "feedFollowingEmpty": "关注的作者暂无已发布作品。关注作者后，可在这里查看更新。",
-
   "newPostTooltip": "写文章",
   "readingTimeMinutes": "{count, plural, other{约 {count} 分钟}}",
   "readingTimeHours": "{count, plural, other{约 {count} 小时}}",
@@ -86,7 +85,13 @@
   "readAloudSleepTimerFifteen": "15 分钟",
   "readAloudSleepTimerThirty": "30 分钟",
   "readAloudSleepTimerActive": "将在 {minutes} 分钟后停止",
-  "@readAloudSleepTimerActive": {"placeholders": {"minutes": {"type": "int"}}},
+  "@readAloudSleepTimerActive": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "readAloudSleepTimerFinished": "定时停止已结束朗读",
   "readAloudFollow": "跟随文字",
   "readAloudFollowHint": "高亮当前文字并随朗读自动滚动",
@@ -95,14 +100,32 @@
   "readAloudSeekHint": "拖动以跳转文章位置",
   "readAloudHint": "收听这篇文章",
   "readAloudListening": "正在朗读 · {percent}%",
-  "@readAloudListening": {"placeholders": {"percent": {"type": "int"}}},
+  "@readAloudListening": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
   "readAloudPaused": "已暂停 · {percent}%",
-  "@readAloudPaused": {"placeholders": {"percent": {"type": "int"}}},
+  "@readAloudPaused": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
   "readAloudFinished": "朗读完毕",
   "readAloudStopped": "已停止",
   "readAloudError": "无法朗读，请检查设备语音设置。",
   "readAloudPercent": "{percent}%",
-  "@readAloudPercent": {"placeholders": {"percent": {"type": "int"}}},
+  "@readAloudPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
   "markdownImageFailed": "[图片加载失败]",
   "commentsTitle": "评论",
   "commentDeleteTitle": "删除评论",
@@ -115,7 +138,13 @@
   "commentComposerHint": "说点什么…",
   "commentsLoadFailed": "评论加载失败",
   "commentsLoadedCount": "已加载 {count} 条",
-  "@commentsLoadedCount": {"placeholders": {"count": {"type": "String"}}},
+  "@commentsLoadedCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "commentsLoadMore": "加载更多评论",
   "commentsLoadingMore": "正在加载更多评论…",
   "commentsPaginationUnavailable": "此服务器暂不支持继续加载评论。",
@@ -123,7 +152,13 @@
   "commentEdited": "已编辑",
   "commentArticleAuthor": "作者",
   "commentInReplyTo": "回复 {name}",
-  "@commentInReplyTo": {"placeholders": {"name": {"type": "String"}}},
+  "@commentInReplyTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "commentEditAction": "编辑",
   "commentEditTitle": "编辑评论",
   "commentEditInput": "评论内容",
@@ -208,7 +243,16 @@
   "notionExportCopy": "复制数据包 JSON",
   "notionExportCopied": "已复制数据包。",
   "notionExportCopyFailed": "无法复制数据包。",
-  "@notionExportEdition": {"placeholders": {"locale": {"type": "String"}, "origin": {"type": "String"}}},
+  "@notionExportEdition": {
+    "placeholders": {
+      "locale": {
+        "type": "String"
+      },
+      "origin": {
+        "type": "String"
+      }
+    }
+  },
   "notionImportExportHint": "在 Notion 中：打开页面或数据库，点 ··· → 导出 → Markdown & CSV，然后在这里选择得到的 ZIP，其中的图片和数据库 CSV 会一并读取；也可以分别选择 .md、.csv 和图片文件。",
   "notionImportChooseFiles": "选择文件",
   "notionImportFilesRead": "已读取 {files}：共 {pages} 页",
@@ -287,7 +331,13 @@
   "notionImportPagePaired": "源页面 {number} · 与「{pages}」一起导入",
   "notionImportOpenArticle": "打开文章",
   "notionImportOpenArticleOf": "打开文章：{title}",
-  "@notionImportOpenArticleOf": {"placeholders": {"title": {"type": "String"}}},
+  "@notionImportOpenArticleOf": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "notionImportLandedDraft": "已存为草稿：可在「我的文章」中编辑和发布。",
   "notionImportTitle": "从 Notion 导入",
   "notionImportDescription": "选择从 Notion 导出的文件，或粘贴页面的 Markdown / no-wave JSON 数据包。文件在本机转换；预览不会写入文章，但会先上传所选页面用到的图片。",
@@ -336,7 +386,16 @@
   "userMediaPickerPaginationUnavailable": "暂时无法安全地继续加载。",
   "userMediaPickerSessionChanged": "登录状态已改变，请重新打开编辑器选择封面。",
   "userMediaPickerAssetSemantics": "选择图片，尺寸 {width} × {height} 像素",
-  "@userMediaPickerAssetSemantics": {"placeholders": {"width": {"type": "int"}, "height": {"type": "int"}}},
+  "@userMediaPickerAssetSemantics": {
+    "placeholders": {
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      }
+    }
+  },
   "fieldTitleHint": "标题",
   "editorSegmentEdit": "编辑",
   "editorSegmentPreview": "预览",
@@ -448,9 +507,21 @@
   "errorPasswordUnsupported": "当前服务器不支持修改密码，请联系服务提供方。",
   "errorPasswordInProgress": "已有密码修改请求正在处理，请等待结果。",
   "passwordShowField": "显示{field}",
-  "@passwordShowField": {"placeholders": {"field": {"type": "String"}}},
+  "@passwordShowField": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
   "passwordHideField": "隐藏{field}",
-  "@passwordHideField": {"placeholders": {"field": {"type": "String"}}},
+  "@passwordHideField": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
   "passwordRequired": "请输入密码!",
   "passwordMinLength": "密码至少需要 12 位字符",
   "fieldRequiredPrompt": "请输入{field}!",
@@ -577,19 +648,25 @@
   "tagBrowseSemantics": "浏览标签「{tag}」的文章",
   "@tagBrowseSemantics": {
     "placeholders": {
-      "tag": { "type": "String" }
+      "tag": {
+        "type": "String"
+      }
     }
   },
   "tagArticlesEmpty": "「{tag}」下还没有文章",
   "@tagArticlesEmpty": {
     "placeholders": {
-      "tag": { "type": "String" }
+      "tag": {
+        "type": "String"
+      }
     }
   },
   "tagUnknown": "找不到标签「{tag}」",
   "@tagUnknown": {
     "placeholders": {
-      "tag": { "type": "String" }
+      "tag": {
+        "type": "String"
+      }
     }
   },
   "errorNetworkOffline": "无法连接到网络，请检查网络设置",
@@ -675,13 +752,31 @@
   "publishQueueStatusFailed": "需要处理",
   "publishQueueRetry": "重试",
   "publishQueueRetryOf": "重试发送{title}",
-  "@publishQueueRetryOf": {"placeholders": {"title": {"type": "String"}}},
+  "@publishQueueRetryOf": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "publishQueueSendNow": "立即发送",
   "publishQueueRemove": "移除",
   "publishQueueRemoveOf": "移除{title}",
-  "@publishQueueRemoveOf": {"placeholders": {"title": {"type": "String"}}},
+  "@publishQueueRemoveOf": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "publishQueueResumeEditingOf": "继续编辑{title}",
-  "@publishQueueResumeEditingOf": {"placeholders": {"title": {"type": "String"}}},
+  "@publishQueueResumeEditingOf": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "publishQueueRemoved": "已从队列移除",
   "publishQueueRetryQueued": "已重新排队",
   "publishQueueAttempts": "{count, plural, other{已尝试 {count} 次}}",
@@ -768,13 +863,31 @@
   "messagesParticipantsSearchEmpty": "没有找到可添加的作者。",
   "messagesParticipantsSelectionLimit": "每次最多添加 20 位成员。",
   "messagesParticipantsAddSelected": "添加所选成员（{count}）",
-  "@messagesParticipantsAddSelected": {"placeholders": {"count": {"type": "int"}}},
+  "@messagesParticipantsAddSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "messagesParticipantsAddConfirmTitle": "添加 {count} 位成员？",
-  "@messagesParticipantsAddConfirmTitle": {"placeholders": {"count": {"type": "int"}}},
+  "@messagesParticipantsAddConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "messagesParticipantsConfirmAdd": "确认添加",
   "messagesParticipantsRemoveAction": "移除成员",
   "messagesParticipantsRemoveTitle": "移除{name}？",
-  "@messagesParticipantsRemoveTitle": {"placeholders": {"name": {"type": "String"}}},
+  "@messagesParticipantsRemoveTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "messagesParticipantsRemoveBody": "移除后，对方将无法打开或发送此会话。对方的消息不会被删除；如果之后重新加入，对方仍可查看全部历史。",
   "messagesParticipantsUpdating": "正在更新成员…",
   "messagesParticipantsUpdated": "会话成员已更新。",
@@ -952,37 +1065,81 @@
       }
     }
   },
-
   "offlineLibraryTitle": "离线书库",
   "offlineLibraryTooltip": "打开离线书库",
   "offlineLibraryDescription": "这台设备缓存的公开文章；无需联网也能搜索。",
   "offlineLibraryScope": "当前服务器 · {locale}",
-  "@offlineLibraryScope": {"placeholders": {"locale": {"type": "String"}}},
+  "@offlineLibraryScope": {
+    "placeholders": {
+      "locale": {
+        "type": "String"
+      }
+    }
+  },
   "offlineLibraryScopeHint": "只显示当前服务器和内容语言的缓存；文章可能过期或不完整。",
   "offlineLibrarySearchHint": "搜索已缓存文章",
   "offlineLibraryLoading": "正在读取已缓存文章…",
   "offlineLibraryRefresh": "刷新书库",
   "offlineLibraryStats": "已缓存 {count} 篇文章 · 约 {size}",
-  "@offlineLibraryStats": {"placeholders": {"count": {"type": "String"}, "size": {"type": "String"}}},
+  "@offlineLibraryStats": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "offlineLibrarySizeBytes": "{count} 字节",
-  "@offlineLibrarySizeBytes": {"placeholders": {"count": {"type": "String"}}},
+  "@offlineLibrarySizeBytes": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "offlineLibrarySizeKiB": "{count} KB",
-  "@offlineLibrarySizeKiB": {"placeholders": {"count": {"type": "String"}}},
+  "@offlineLibrarySizeKiB": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "offlineLibrarySizeMiB": "{count} MB",
-  "@offlineLibrarySizeMiB": {"placeholders": {"count": {"type": "String"}}},
+  "@offlineLibrarySizeMiB": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "offlineLibrarySizeHint": "这是文章文字和元数据的估算，不是设备总存储或已下载图片的大小。",
   "offlineLibraryEmpty": "当前语言没有已缓存文章",
   "offlineLibraryEmptyHint": "联网时打开文章后，它才会出现在这里。这不是完整的服务器作品库。",
   "offlineLibraryNoResults": "没有已缓存文章同时匹配所有搜索词",
   "offlineLibraryBodyExcerpt": "命中已缓存正文",
   "offlineLibraryMatches": "命中：{fields}",
-  "@offlineLibraryMatches": {"placeholders": {"fields": {"type": "String"}}},
+  "@offlineLibraryMatches": {
+    "placeholders": {
+      "fields": {
+        "type": "String"
+      }
+    }
+  },
   "offlineLibraryMatchTitle": "标题",
   "offlineLibraryMatchAuthor": "作者",
   "offlineLibraryMatchTags": "标签",
   "offlineLibraryMatchBody": "正文",
   "offlineLibraryOpenArticle": "打开已缓存文章：{title}",
-  "@offlineLibraryOpenArticle": {"placeholders": {"title": {"type": "String"}}},
+  "@offlineLibraryOpenArticle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "offlineLibraryClearTooltip": "清除此服务器和语言的文章缓存",
   "offlineLibraryClearTitle": "清空这个离线书库？",
   "offlineLibraryClearBody": "只会删除当前服务器和语言的公开文章缓存。草稿、本地恢复记录、发布队列、阅读历史、其他语言和其他服务器的数据都会保留，且无法撤销。",
@@ -996,7 +1153,13 @@
   "offlineLibraryQueryUnclosedQuote": "请先补全带引号的短语再搜索。",
   "offlineLibraryQueryInvalidQuote": "请使用普通词语或完整带引号短语搜索已缓存文章。",
   "offlineLibraryResultLimit": "仅显示前 {count} 条本地结果，请缩小搜索范围。",
-  "@offlineLibraryResultLimit": {"placeholders": {"count": {"type": "String"}}},
+  "@offlineLibraryResultLimit": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "errorArticleRevisionRequired": "这篇文章没有可验证的服务端版本。请在支持安全更新的服务上刷新；本地草稿已保留。",
   "errorArticleVersionConflict": "这篇文章已在其他位置更新。本地草稿已保留，请先核对最新版本再保存。",
   "articleConflictNoticeTitle": "更改需要核对",
@@ -1026,7 +1189,6 @@
   "articleConflictNoSummary": "没有自写摘要（根据正文生成）",
   "articleConflictNoCategories": "没有分类",
   "articleConflictNoCover": "没有封面",
-
   "articleNotEditableInApp": "这篇文章用到了 App 暂时无法保留的格式，请在 no-wave 网页端编辑，以免内容丢失。",
   "editorTitlePlaceholder": "标题",
   "editorBodyPlaceholder": "从这里开始写…\n\n支持 Markdown：## 标题、**粗体**、*斜体*、- 列表、> 引用。键盘上方的工具栏一点即可完成同样的排版。",
@@ -1075,8 +1237,12 @@
   "@featuredShelfCounter": {
     "description": "How full the featured shelf is, next to its capacity.",
     "placeholders": {
-      "used": {"type": "int"},
-      "max": {"type": "int"}
+      "used": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
     }
   },
   "featuredShelfRefresh": "重新读取书架",
@@ -1104,7 +1270,9 @@
   "@featuredShelfTooMany": {
     "description": "Shown when the shelf is longer than the server's ceiling.",
     "placeholders": {
-      "max": {"type": "int"}
+      "max": {
+        "type": "int"
+      }
     }
   },
   "featuredShelfDuplicate": "同一篇作品在书架上出现了两次。",
@@ -1126,8 +1294,12 @@
   "@taxonomyAdminDescriptionCount": {
     "description": "Character budget next to the optional blurb field.",
     "placeholders": {
-      "used": {"type": "int"},
-      "max": {"type": "int"}
+      "used": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
     }
   },
   "taxonomyAdminAdd": "加入目录",
@@ -1195,7 +1367,6 @@
   "localExportFailed": "没能写成文件，库里的内容没受影响。",
   "localExportEmpty": "还没有可导出的文章。",
   "localExportShareTitle": "本机文章库导出",
-
   "localLibraryImportAction": "从文件导入",
   "localImportTitle": "这份文件会做什么",
   "localImportHint": "你确认之前不会写任何东西，也不会删掉你的任何一篇。",
@@ -1256,7 +1427,13 @@
   "notionSourceSaveToken": "保存令牌",
   "notionSourceTokenValid": "令牌有效，Notion 已接受。",
   "notionSourceTokenValidNamed": "令牌有效，它属于 {workspace}。",
-  "@notionSourceTokenValidNamed": {"placeholders":{"workspace":{"type":"String"}}},
+  "@notionSourceTokenValidNamed": {
+    "placeholders": {
+      "workspace": {
+        "type": "String"
+      }
+    }
+  },
   "notionSourceTokenInvalid": "Notion 没有接受这个令牌。请确认它被完整复制、且尚未被撤销。",
   "notionSourceTokenForbidden": "这个集成没有权限读取该工作区。请在 Notion 里把数据库共享给该集成后重试。",
   "notionSourceNetworkFailed": "连不上 Notion。请检查网络后重试。",
@@ -1284,19 +1461,70 @@
   "notionSourceMappingNoDataSource": "请先填数据源 ID：现在没有可核对的表。",
   "notionSourceMappingFailed": "没能从 Notion 读到列信息。",
   "notionSourceMappingOk": "填了的列名都与这张表相符。这张表共有 {count, plural, =1{1 列} other{{count} 列}}。",
-  "@notionSourceMappingOk": {"placeholders": {"count": {"type": "int"}}},
+  "@notionSourceMappingOk": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "notionSourceMappingIssues": "以下列名这张表没有对应（{count, plural, =1{1 处} other{{count} 处}}）：",
-  "@notionSourceMappingIssues": {"placeholders": {"count": {"type": "int"}}},
+  "@notionSourceMappingIssues": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "notionSourceIssueAbsent": "{field}：这张表里没有「{name}」这一列。",
-  "@notionSourceIssueAbsent": {"placeholders": {"field": {"type": "String"}, "name": {"type": "String"}}},
+  "@notionSourceIssueAbsent": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "notionSourceIssueType": "{field}：「{name}」是 {type} 列，这个字段读不出来。",
-  "@notionSourceIssueType": {"placeholders": {"field": {"type": "String"}, "name": {"type": "String"}, "type": {"type": "String"}}},
+  "@notionSourceIssueType": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      }
+    }
+  },
   "notionMappingFeedNotice": "这张表里有 {count, plural, =1{1 处} other{{count} 处}}列名对不上，列表里的日期、标签或摘要可能因此缺失。",
-  "@notionMappingFeedNotice": {"placeholders": {"count": {"type": "int"}}},
+  "@notionMappingFeedNotice": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "notionMappingFindingRows": "（{count, plural, =1{1 行都是这样} other{{count} 行都是这样}}）",
-  "@notionMappingFindingRows": {"placeholders": {"count": {"type": "int"}}},
+  "@notionMappingFindingRows": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "notionMappingFeedMore": "另有 {count, plural, =1{1 处} other{{count} 处}}，在来源设置页可以逐条看到。",
-  "@notionMappingFeedMore": {"placeholders": {"count": {"type": "int"}}},
+  "@notionMappingFeedMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "notionMappingFeedAction": "去核对列名",
   "notionSourceFieldTitle": "标题",
   "notionSourceFieldAuthor": "作者",
@@ -1308,42 +1536,195 @@
   "notionWriteStopNoTitleColumn": "这张表没有标题列，应用没法指名要写哪一行。",
   "notionWriteStopNothingToWrite": "这篇里没有一个字段是这张表能收下的。",
   "notionWriteCost": "要请 Notion 做 {requests, plural, =1{一次} other{{requests} 次}}：写 {fields} 个栏位、正文 {blocks} 段，一共 {units} 个字。",
-  "@notionWriteCost": {"placeholders": {"requests": {"type": "int"}, "fields": {"type": "int"}, "blocks": {"type": "int"}, "units": {"type": "int"}}},
+  "@notionWriteCost": {
+    "placeholders": {
+      "requests": {
+        "type": "int"
+      },
+      "fields": {
+        "type": "int"
+      },
+      "blocks": {
+        "type": "int"
+      },
+      "units": {
+        "type": "int"
+      }
+    }
+  },
   "notionWriteCostChunks": "要请 Notion 做 {requests, plural, =1{一次} other{{requests} 次}}：写 {fields} 个栏位，正文 {blocks} 段分 {chunks, plural, =1{一批} other{{chunks} 批}}送。",
-  "@notionWriteCostChunks": {"placeholders": {"requests": {"type": "int"}, "fields": {"type": "int"}, "blocks": {"type": "int"}, "chunks": {"type": "int"}}},
+  "@notionWriteCostChunks": {
+    "placeholders": {
+      "requests": {
+        "type": "int"
+      },
+      "fields": {
+        "type": "int"
+      },
+      "blocks": {
+        "type": "int"
+      },
+      "chunks": {
+        "type": "int"
+      }
+    }
+  },
   "notionWriteWhyColumnWritten": "{field}：写进「{name}」。",
-  "@notionWriteWhyColumnWritten": {"placeholders": {"field": {"type": "String"}, "name": {"type": "String"}}},
+  "@notionWriteWhyColumnWritten": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "notionWriteWhyBody": "正文：写进去 {count, plural, =1{1 段} other{{count} 段}}。",
-  "@notionWriteWhyBody": {"placeholders": {"count": {"type": "int"}}},
+  "@notionWriteWhyBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "notionWriteWhyColumnAbsent": "{field}：这张表里没有「{name}」这一列。",
-  "@notionWriteWhyColumnAbsent": {"placeholders": {"field": {"type": "String"}, "name": {"type": "String"}}},
+  "@notionWriteWhyColumnAbsent": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "notionWriteWhyColumnReadOnly": "{field}：「{name}」是 {type} 列，由 Notion 自己填，写不进去。",
-  "@notionWriteWhyColumnReadOnly": {"placeholders": {"field": {"type": "String"}, "name": {"type": "String"}, "type": {"type": "String"}}},
+  "@notionWriteWhyColumnReadOnly": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      }
+    }
+  },
   "notionWriteWhyColumnWrongType": "{field}：「{name}」是 {type} 列，装不下这个字段。",
-  "@notionWriteWhyColumnWrongType": {"placeholders": {"field": {"type": "String"}, "name": {"type": "String"}, "type": {"type": "String"}}},
+  "@notionWriteWhyColumnWrongType": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      }
+    }
+  },
   "notionWriteWhyOptionMissing": "{field}：「{name}」这一列里没有「{words}」这个选项。",
-  "@notionWriteWhyOptionMissing": {"placeholders": {"field": {"type": "String"}, "name": {"type": "String"}, "words": {"type": "String"}}},
+  "@notionWriteWhyOptionMissing": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "words": {
+        "type": "String"
+      }
+    }
+  },
   "notionWriteWhyOptionsNeverRead": "{field}：还没读到「{name}」有哪些选项，所以应用不敢说写得进去。回来源设置页重新读一次这张表就行。",
-  "@notionWriteWhyOptionsNeverRead": {"placeholders": {"field": {"type": "String"}, "name": {"type": "String"}}},
+  "@notionWriteWhyOptionsNeverRead": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "notionWriteWhyNeedsIdentity": "{field}：「{name}」要的是 Notion 里的成员，应用手上只有显示名字。",
-  "@notionWriteWhyNeedsIdentity": {"placeholders": {"field": {"type": "String"}, "name": {"type": "String"}}},
+  "@notionWriteWhyNeedsIdentity": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "notionWriteWhyOverwritesTitle": "{field}：「{name}」是这张表的标题列，标题已经写在里面了。",
-  "@notionWriteWhyOverwritesTitle": {"placeholders": {"field": {"type": "String"}, "name": {"type": "String"}}},
+  "@notionWriteWhyOverwritesTitle": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "notionWriteWhyImageLinked": "封面图片：正文里的 {count, plural, =1{1 张} other{{count} 张}}图会写成外链，但封面那一栏还是空的。",
-  "@notionWriteWhyImageLinked": {"placeholders": {"count": {"type": "int"}}},
+  "@notionWriteWhyImageLinked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "notionWriteWhyImageNotWritten": "封面图片：应用没有上传文件的通路，这篇的图带不进这一栏。",
   "notionWriteWhyHeading": "正文：{count, plural, =1{1 处} other{{count} 处}}标题的层级会和写的不一样，Notion 只有三级标题。",
-  "@notionWriteWhyHeading": {"placeholders": {"count": {"type": "int"}}},
+  "@notionWriteWhyHeading": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "notionWriteWhyAttribution": "正文：{count, plural, =1{1 处} other{{count} 处}}引文的出处写不进去，Notion 的引用块没有这个位置。",
-  "@notionWriteWhyAttribution": {"placeholders": {"count": {"type": "int"}}},
+  "@notionWriteWhyAttribution": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "notionWriteWhyImageAlt": "正文：{count, plural, =1{1 张} other{{count} 张}}图的替代文字写不进去。",
-  "@notionWriteWhyImageAlt": {"placeholders": {"count": {"type": "int"}}},
+  "@notionWriteWhyImageAlt": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "notionWriteWhyImageUrl": "正文：{count, plural, =1{1 张} other{{count} 张}}图的地址在站外打不开，那几张图就不写了。",
-  "@notionWriteWhyImageUrl": {"placeholders": {"count": {"type": "int"}}},
+  "@notionWriteWhyImageUrl": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "notionWriteBackTitle": "把这篇写回那一行",
   "notionWriteBackTitleCreate": "在表里新建一行放这篇",
   "notionWriteCaveatBodyHasBlocks": "你改的正文不会送出：Notion 上这一页已经有 {count, plural, =1{1 个正文块} other{{count} 个正文块}}，而这个应用还不会删块；现在写等于把你的文章在这页里放两份。",
-  "@notionWriteCaveatBodyHasBlocks": {"placeholders": {"count": {"type": "int"}}},
+  "@notionWriteCaveatBodyHasBlocks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "notionWriteCaveatBodyUnknown": "你改的正文不会送出：应用读不到这一页现在有没有正文，往一个看不见的正文后面追加会让你的文章重复。",
   "localEditorWriteBackTooltip": "把这份稿子发到 Notion：有出处的就改回它那一行，没有出处的就新建一行",
   "localEditorWriteBackUnsaved": "没有写回：文字还没保存，本机现在没有可送出去的内容。",
@@ -1362,7 +1743,13 @@
   "notionWriteBlockOtherWorkspace": "什么都没发出去：这份复制来自另一张 Notion 表格，不是现在在读的那一张。",
   "notionWriteBlockMovedTable": "什么都没发出去：那一页现在属于别的表格，这些列名对不上它。",
   "notionWriteBlockUnreadable": "什么都没发出去：写回之前读不到那一页或那张表。{reason}",
-  "@notionWriteBlockUnreadable": {"placeholders": {"reason": {"type": "String"}}},
+  "@notionWriteBlockUnreadable": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "notionWriteBlockNothingToWrite": "什么都没发出去：这张表没有这篇稿子能填的栏。",
   "notionWriteBlockCopyMoved": "什么都没发出去：这份稿子已经不是当时那份复制了。请重新读一次。",
   "notionWriteBlockLedger": "什么都没发出去：请求清单和这份约定对不上。",
@@ -1370,9 +1757,25 @@
   "notionWriteBlockNotACreate": "什么都没发出去：这份约定不是按新建一行写的，却被当成新建来发。",
   "notionWriteBlockCreatedRowUnnamed": "Notion 说行建好了，但没说是哪一行。别再发：再按一次，表里会多出一份同样的文章。",
   "notionWriteCreatedRowLine": "已新建这一行：{pageId}。再发一次会多出一份，所以请关掉去读这篇。",
+  "notionWriteCreateUncertainLine": "这次新建的结果不确定：Notion 可能已经建出了这一行，而应用说不出是哪一行。应用没有再发一次。",
+  "notionWriteCreateCheckTableHint": "请先打开那张表，找到这篇文章再说。如果那一行已经在表里了，请别再发，关掉这里，从那一行继续。",
+  "notionWriteCreateAbsenceAction": "我看过表了：没有这一行",
+  "notionWriteProvenanceLostLine": "Notion 上已经有这一行了，但这台设备没能写下「这篇文章来自它」。这一行的编号已经被暂存，下次打开这篇时应用会把它认下来，而不是再建一行——请不要再发布一次。",
+  "notionWriteProvenanceConflictLine": "这篇文章已经指向另一个 Notion 行，而这次写回在它旁边又建了一行。原来那一行没有被改动。",
+  "notionWriteStaleQuoteLine": "那份报价对应的是更旧的已保存版本，所以什么都没发出去。下面这些数字是按现在这一份重新算的。",
+  "notionWriteRequoteAction": "按现在这份稿子重新算一次",
+  "notionWriteBlockArticleChanged": "什么都没发出去：这个屏幕算完报价之后这篇又保存过一次，那些数字已经不是你能确认的了。",
+  "notionWriteBlockRowAwaitsAdoption": "什么都没发出去：这个应用之前为这篇建过一个 Notion 行，却没能把它认下来；再建一行是它唯一不肯做的事。等那张表能读到了，请重新打开这篇。",
+  "notionWriteBlockDeviceUnreadable": "这台设备读不出自己存的那一行，所以这份约定没法核对，什么都没发出去。这不是 Notion 那边的问题。",
   "notionWriteCaveatCreateRow": "这不是改动一行，而是在表里新建一行：这篇稿子会成为一个新的条目。",
   "notionWriteCaveatCreateTitle": "新建的那一行用你的标题作名字，之后这个应用就认得它，再按一次只会改动它、不会再多一份。",
-  "@notionWriteCreatedRowLine": {"placeholders": {"pageId": {"type": "String"}}},
+  "@notionWriteCreatedRowLine": {
+    "placeholders": {
+      "pageId": {
+        "type": "String"
+      }
+    }
+  },
   "notionWriteCaveatMoved": "Notion 说这一页在你复制之后又被改过。写回会盖掉现在的内容。",
   "notionWriteCaveatUnchecked": "这一页没有带回改动时间，所以应用说不出它在你复制之后有没有变过。",
   "notionWriteCaveatBodyUntouched": "正文保持 Notion 上的样子，这次只改上面列出的栏位。",
@@ -1381,16 +1784,52 @@
   "notionWriteConfirmCreateAction": "确认新建这一行",
   "notionWriteCancelAction": "先不写",
   "notionWriteSendingLine": "正在发送：{total} 次请求已送出 {sent} 次，正文到了 {blocks, plural, =1{1 个块} other{{blocks} 个块}}。",
-  "@notionWriteSendingLine": {"placeholders": {"sent": {"type": "int"}, "total": {"type": "int"}, "blocks": {"type": "int"}}},
+  "@notionWriteSendingLine": {
+    "placeholders": {
+      "sent": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "blocks": {
+        "type": "int"
+      }
+    }
+  },
   "notionWriteStoppedLine": "停在第 {request} 次请求（共 {total} 次）。",
-  "@notionWriteStoppedLine": {"placeholders": {"request": {"type": "int"}, "total": {"type": "int"}}},
+  "@notionWriteStoppedLine": {
+    "placeholders": {
+      "request": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "notionWriteResumeAction": "接着送剩下的 {requests, plural, =1{一次} other{{requests} 次}}",
-  "@notionWriteResumeAction": {"placeholders": {"requests": {"type": "int"}}},
+  "@notionWriteResumeAction": {
+    "placeholders": {
+      "requests": {
+        "type": "int"
+      }
+    }
+  },
   "notionWriteRereadAction": "先重新读这一行",
   "notionWriteDoneLine": "写完了：送出 {fields, plural, =1{1 栏} other{{fields} 栏}}、正文 {blocks, plural, =1{1 个块} other{{blocks} 个块}}。",
   "notionWriteCarriedHeading": "这次带得出去的",
   "notionWriteMissingHeading": "这次漏掉的、或者会改样的",
-  "@notionWriteDoneLine": {"placeholders": {"fields": {"type": "int"}, "blocks": {"type": "int"}}},
+  "@notionWriteDoneLine": {
+    "placeholders": {
+      "fields": {
+        "type": "int"
+      },
+      "blocks": {
+        "type": "int"
+      }
+    }
+  },
   "notionWriteCauseUnauthorized": "这台设备上的 Notion 令牌已经不灵了。先到内容源页重新填令牌，才能接着送。",
   "notionWriteCauseForbidden": "这个集成只能读这张表，不能改。要在 Notion 里把它共享成可编辑。",
   "notionWriteCauseMissingRow": "要写的那一行已经不在表里了——被删掉，或者撤了这个集成的共享。已经送出去的部分留在工作区里。",

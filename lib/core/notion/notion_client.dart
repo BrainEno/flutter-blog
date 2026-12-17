@@ -499,7 +499,8 @@ class NotionClient {
     return _objectOf(answer, 'page');
   }
 
-  /// Creates a new row of the data source named [dataSourceId] and answers its id.
+  /// Creates a new row of the data source named [dataSourceId] and answers its id, or
+  /// **null** when Notion accepted the request and this app cannot tell which row.
   ///
   /// `POST /v1/pages`, with `parent` pointed at a **data source** rather than a page:
   /// that is the shape Notion requires for a row of a table (`docs/multi-source-program.md`,
@@ -507,13 +508,20 @@ class NotionClient {
   /// needs — the columns the row now holds are read back through the reader, never from
   /// this answer, exactly as for [updatePageProperties].
   ///
-  /// The id is checked here rather than handed over missing. A create whose answer has no
-  /// id is the worst case this transport can meet: the row **exists** in the author's
-  /// table, the app cannot name it, and nothing can undo it from here. Saying so at the
-  /// transport — with a refusal that is neither "it did not happen" nor a silent
-  /// empty-string success — is what lets the screen tell the author to go find the row
-  /// instead of pressing the button a second time.
-  Future<String> createPage({
+  /// **null is not a failure and never means "nothing was created".** It means the answer
+  /// arrived as accepted and said nothing readable: no `id`, a blank one, a body that is not
+  /// a page object, JSON this client cannot read. In every one of those the row is likely
+  /// already in the author's table. That is why this returns a nullable id instead of throwing
+  /// the way [readPage] does: an exception is what the layer above turns into a *retryable*
+  /// stop, and a retryable stop on a create is how one article becomes two rows. Notion offers
+  /// no idempotency key on this endpoint to make a second POST safe, and no delete verb to
+  /// take the first one back, so the only honest channel is a value that says "accepted,
+  /// unidentified" and lets the caller report it as unknown.
+  ///
+  /// A throw here still means something specific: the request was refused or never answered,
+  /// and the caller can tell which from the code - which is exactly the case where sending
+  /// again costs one request rather than one duplicate.
+  Future<String?> createPage({
     required String dataSourceId,
     required Map<String, dynamic> properties,
   }) async {
@@ -546,16 +554,17 @@ class NotionClient {
       },
       writing: true,
     );
-    final page = _objectOf(answer, 'page');
-    final created = page['id'];
-    if (created is! String || created.trim().isEmpty) {
-      throw const NotionApiException(
-        code: NotionApiException.codeParse,
-        message: 'Notion 建了行却没有说它的编号',
-        kind: FailureKind.server,
-      );
-    }
-    return created.trim();
+    // Read defensively rather than through `_objectOf`: that helper throws on a shape it did
+    // not expect, and after an accepted POST a throw is the one answer the caller must not
+    // receive - it reads as "the write did not happen".
+    if (answer is! Map) return null;
+    if (answer['object'] != 'page') return null;
+    final created = answer['id'];
+    if (created is! String) return null;
+    final id = created.trim();
+    // Never a blank string standing in for a real id: an empty id would let the caller
+    // "record" a row that points nowhere, which is worse than admitting it is unknown.
+    return id.isEmpty ? null : id;
   }
 
   /// Appends a batch of blocks to the end of a page or block.
