@@ -452,7 +452,6 @@ abstract final class LocalArticleCodec {
   /// imported article is filterable and re-editable like any hand-written one.
   static const String fallbackTag = '其他';
 
-
   static String encodeMarkdown(LocalArticle article) {
     final buffer = StringBuffer()
       ..writeln('---')
@@ -541,6 +540,12 @@ abstract final class LocalArticleCodec {
     var summary = '';
     var tags = <String>[];
     String? folder;
+    // The authored date and whether the file spoke of one at all: a file that
+    // says `date: last tuesday` must not fall back to its own modification
+    // time, because "we could not read your date" is information the screen
+    // needs and "we picked one for you" is not.
+    DateTime? authoredAt;
+    var dateSeen = false;
     var body = normalized;
 
     final lines = normalized.split('\n');

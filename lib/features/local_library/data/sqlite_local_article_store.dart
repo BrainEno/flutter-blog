@@ -152,7 +152,9 @@ class SqliteLocalArticleStore {
         Variable<String>(jsonEncode(article.tags)),
         Variable<String>(article.folder),
         Variable<int>(article.updatedAt.toUtc().millisecondsSinceEpoch),
-        Variable<int?>(article.authoredAt?.toUtc().millisecondsSinceEpoch),
+        // Drift's `Variable` is bounded on `Object` but holds a nullable
+        // value, so an absent date is `Variable<int>(null)` -> SQL NULL.
+        Variable<int>(article.authoredAt?.toUtc().millisecondsSinceEpoch),
         Variable<String>(article.id),
         Variable<int>(expectedRevision),
       ],

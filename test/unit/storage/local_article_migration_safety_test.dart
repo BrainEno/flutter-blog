@@ -324,9 +324,7 @@ void main() {
       db.writeRaw((raw) => raw.execute('PRAGMA user_version = 25'));
       migrated = await db.open();
       final kept = await migrated
-          .customSelect(
-            "SELECT * FROM local_articles WHERE id = 'local:v25'",
-          )
+          .customSelect("SELECT * FROM local_articles WHERE id = 'local:v25'")
           .getSingle();
       expect(kept.read<String>('title'), '升级前的文章');
       expect(kept.read<int>('revision'), 3);

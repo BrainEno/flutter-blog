@@ -151,7 +151,7 @@ class LocalArticleMarkdownRefusal {
   });
 
   final String fileName;
-  final LocalArticleFormatIssue issue;
+  final LocalArticleMarkdownIssue issue;
 }
 
 /// A whole selection read into articles: what arrived, what repeated an earlier

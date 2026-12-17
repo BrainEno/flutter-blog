@@ -37,16 +37,16 @@ void main() {
       // The two codes the writer can actually produce must have wording; a new
       // code would fail the exhaustive switch at compile time instead.
       expect(
-        localLibraryExportNote(l10n, ConversionNoteCode.metadataDropped),
-        isNotNull,
+        localArticleConversionNote(l10n, ConversionNoteCode.metadataDropped),
+        isNotEmpty,
       );
       expect(
-        localLibraryExportNote(l10n, ConversionNoteCode.formatFlattened),
-        isNotNull,
+        localArticleConversionNote(l10n, ConversionNoteCode.formatFlattened),
+        isNotEmpty,
       );
       expect(
-        localLibraryExportNote(l10n, ConversionNoteCode.mediaDropped),
-        isNotNull,
+        localArticleConversionNote(l10n, ConversionNoteCode.mediaDropped),
+        isNotEmpty,
         reason: 'docx 会报这一条，没有文案就只剩一个 code',
       );
       expect(l10n.localExportLossHeader.trim(), isNotEmpty);
@@ -56,20 +56,44 @@ void main() {
     });
   }
 
-  test('an import-only note has no wording until something can show it', () {
-    // `titleInferred` and `unknownKey` are produced while *reading* a Markdown
-    // or text file, and the importer this app has reads backups - whose codec
-    // reports nothing. Catalog strings for them would still be copy no screen
-    // can reach, so the mapping answers null and the exhaustive switch is what
-    // makes the day a Markdown reader lands ask for its wording.
+  test('the read-direction notes got the wording that was promised', () {
+    // `titleInferred` and `unknownKey` used to answer `null` here, on the note
+    // that the exhaustive switch would "ask for its wording the day a Markdown
+    // reader lands". That reader is the P5 batch import, so the promise is kept
+    // rather than quietly dropped: all three read-direction codes now answer a
+    // sentence in both catalogs, and `dateIgnored` arrives with them because a
+    // date the app could not parse is the one loss an author must be told about
+    // before the app offers that date to a Notion table.
     for (final l10n in [_zh, _en]) {
+      for (final code in [
+        ConversionNoteCode.titleInferred,
+        ConversionNoteCode.unknownKey,
+        ConversionNoteCode.dateIgnored,
+      ]) {
+        expect(
+          localArticleConversionNote(l10n, code).trim(),
+          isNotEmpty,
+          reason: '${code.name} 现在有读者了，没有文案就只剩一个 code',
+        );
+      }
+    }
+    final readDirectionPairs = <(String, String)>[
+      for (final code in [
+        ConversionNoteCode.titleInferred,
+        ConversionNoteCode.unknownKey,
+        ConversionNoteCode.dateIgnored,
+      ])
+        (
+          localArticleConversionNote(_zh, code),
+          localArticleConversionNote(_en, code),
+        ),
+    ];
+    for (final (zhLine, enLine) in readDirectionPairs) {
+      expect(_hasHan(zhLine), isTrue, reason: '中文目录里的这句话没有汉字：$zhLine');
       expect(
-        localLibraryExportNote(l10n, ConversionNoteCode.titleInferred),
-        isNull,
-      );
-      expect(
-        localLibraryExportNote(l10n, ConversionNoteCode.unknownKey),
-        isNull,
+        zhLine.trim(),
+        isNot(enLine.trim()),
+        reason: '同一句话在两个目录里一模一样，说明其中一边没翻：$zhLine',
       );
     }
   });
@@ -84,16 +108,16 @@ void main() {
           localLibraryExportShape(_en, format),
         ),
       (
-        localLibraryExportNote(_zh, ConversionNoteCode.metadataDropped)!,
-        localLibraryExportNote(_en, ConversionNoteCode.metadataDropped)!,
+        localArticleConversionNote(_zh, ConversionNoteCode.metadataDropped),
+        localArticleConversionNote(_en, ConversionNoteCode.metadataDropped),
       ),
       (
-        localLibraryExportNote(_zh, ConversionNoteCode.formatFlattened)!,
-        localLibraryExportNote(_en, ConversionNoteCode.formatFlattened)!,
+        localArticleConversionNote(_zh, ConversionNoteCode.formatFlattened),
+        localArticleConversionNote(_en, ConversionNoteCode.formatFlattened),
       ),
       (
-        localLibraryExportNote(_zh, ConversionNoteCode.mediaDropped)!,
-        localLibraryExportNote(_en, ConversionNoteCode.mediaDropped)!,
+        localArticleConversionNote(_zh, ConversionNoteCode.mediaDropped),
+        localArticleConversionNote(_en, ConversionNoteCode.mediaDropped),
       ),
       (_zh.localExportLossHeader, _en.localExportLossHeader),
       (_zh.localExportDone, _en.localExportDone),
