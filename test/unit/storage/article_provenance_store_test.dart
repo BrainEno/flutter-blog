@@ -226,7 +226,12 @@ void main() {
     expect(await harness.hasObject('article_provenance'), isFalse);
 
     database = await harness.open();
-    expect(await harness.userVersion(), 25);
+    // The current stamp, not today's number: what this case owns is that a file at
+    // 24 gains the table, and the ladder has since grown one more step (v26's
+    // `authored_at`, which also runs here - `local_articles` is older than both).
+    // Pinning `25` would make the file fail every time a version is added, which is
+    // the opposite of what the assertion is for.
+    expect(await harness.userVersion(), database.schemaVersion);
     expect(await harness.hasObject('article_provenance'), isTrue);
     expect(await harness.countRows('local_articles'), 1);
     expect(

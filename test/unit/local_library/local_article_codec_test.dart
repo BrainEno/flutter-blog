@@ -164,7 +164,10 @@ void main() {
       final written = LocalArticleCodec.encodeBackup([_article()], _now);
       final unsigned = written
           .replaceFirst(RegExp(r'"checksum": "[^"]*",\s*'), '')
-          .replaceFirst('"version": 2', '"version": 1');
+          .replaceFirst(
+            '"version": ${LocalArticleCodec.backupVersion}',
+            '"version": 1',
+          );
       final decoded = LocalArticleCodec.decodeBackup(unsigned);
       expect(decoded.version, 1);
       expect(decoded.checksumState, LocalArticleBackupChecksum.absent);

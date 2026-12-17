@@ -68,14 +68,19 @@ void main() {
     await settle(tester);
   }
 
+  /// A picked file. The clock defaults to [fileClock]; a file the platform cannot
+  /// date asks for [noClock], because `modifiedAt: null` in an optional named
+  /// parameter means "not stated" as much as "no clock", and the default below reads
+  /// the two as one. That is exactly the bug the date case exists to keep out.
   LocalArticleMarkdownFile note(
     String name, {
     String? body,
     DateTime? modifiedAt,
+    bool noClock = false,
   }) => LocalArticleMarkdownFile(
     name: '$name.md',
     text: body ?? '# $name\n\n正文 about $name\n',
-    modifiedAt: modifiedAt ?? fileClock,
+    modifiedAt: noClock ? null : (modifiedAt ?? fileClock),
   );
 
   Future<List<LocalArticle>> rows(WidgetTester tester) async {
@@ -124,9 +129,7 @@ void main() {
     expect(notice(zh.localMarkdownImportDone(2)), findsOneWidget);
   });
 
-  testWidgets('cancel writes nothing, and so does a closed picker', (
-    tester,
-  ) async {
+  testWidgets('the sheet's cancel writes nothing', (tester) async {
     markdownImporter = RecordingLocalMarkdownImporter(files: [note('稿子')]);
     await pumpLibrary(tester);
     await openSheet(tester);
@@ -134,13 +137,26 @@ void main() {
       find.byKey(const ValueKey('local-markdown-import-cancel')),
     );
     await settle(tester);
+    expect(find.text(zh.localMarkdownImportTitle), findsNothing);
     expect(await rows(tester), isEmpty);
+  });
 
-    // A picker that answers null is the author changing their mind: no sheet,
-    // no notice, no write - and the button stays usable.
+  testWidgets('a picker that answers nothing opens no sheet and writes nothing', (
+    tester,
+  ) async {
+    // The author closed the file list without choosing. Nothing was decided, so
+    // nothing may be said about a decision - and the button has to still be there,
+    // because an import that consumed the tap is an import they now think failed.
+    //
+    // This is a separate case rather than a second half of the one above: the page
+    // resolves its ports when the route builds it, so reassigning `markdownImporter`
+    // after `pumpLibrary` is a silent no-op and the previous case's files would
+    // answer the next tap.
     markdownImporter = RecordingLocalMarkdownImporter(cancelled: true);
+    await pumpLibrary(tester);
     await openSheet(tester);
     expect(find.text(zh.localMarkdownImportTitle), findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
     expect(await rows(tester), isEmpty);
     expect(
       find.byKey(const ValueKey('local-library-import-markdown')),
@@ -161,15 +177,19 @@ void main() {
 
     // Same content, different file names and a later clock: identity is the text,
     // so this is the same library, and the second press must not double it.
-    markdownImporter = RecordingLocalMarkdownImporter(
-      files: [
-        note('第一篇', modifiedAt: fileClock.add(const Duration(days: 400))),
-        LocalArticleMarkdownFile(
-          name: 'vault-2/第一篇.md',
-          text: '# 第一篇\n\n正文 about 第一篇\n',
-        ),
-      ],
-    );
+    //
+    // `files` is set on the same fake rather than building a new importer: the page
+    // resolved its ports when the route built, so a reassignment here would be a
+    // silent no-op - the tap below would ask the importer above, which answers the
+    // files it already answered, and this case would pass while saying nothing about
+    // a renamed file.
+    markdownImporter.files = [
+      note('第一篇', modifiedAt: fileClock.add(const Duration(days: 400))),
+      LocalArticleMarkdownFile(
+        name: 'vault-2/第一篇.md',
+        text: '# 第一篇\n\n正文 about 第一篇\n',
+      ),
+    ];
     await openSheet(tester);
     expect(find.text(zh.localMarkdownImportTitle), findsNothing);
     expect(notice(zh.localImportNothingToWrite), findsOneWidget);
@@ -182,7 +202,7 @@ void main() {
     markdownImporter = RecordingLocalMarkdownImporter(
       files: [
         note('有日期', body: datedZh),
-        note('没日期', body: '# 没日期\n\ny\n', modifiedAt: null),
+        note('没日期', body: '# 没日期\n\ny\n', noClock: true),
       ],
     );
     await pumpLibrary(tester);

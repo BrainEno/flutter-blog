@@ -666,8 +666,9 @@ abstract final class LocalArticleCodec {
   }
 
   static List<String> _decodeTags(String value) {
+    final text = value.trim();
     try {
-      final decoded = jsonDecode(value);
+      final decoded = jsonDecode(text);
       if (decoded is List) {
         return [
           for (final tag in decoded)
@@ -677,8 +678,16 @@ abstract final class LocalArticleCodec {
     } on FormatException {
       // Not a JSON array: treat as a comma-separated list.
     }
+    // The fallback is a comma list, and the brackets belong to that syntax rather
+    // than to a tag's name: `[city, 随笔]` with unquoted items is not JSON, and it is
+    // how Obsidian and most static-site templates write tags. Splitting it without
+    // stripping the pair would file the first tag as `[city` - invisible to a filter
+    // on `city`, and permanent, because the id of that article is its text.
+    final list = text.startsWith('[') && text.endsWith(']')
+        ? text.substring(1, text.length - 1)
+        : text;
     return [
-      for (final tag in value.split(','))
+      for (final tag in list.split(','))
         if (tag.trim().isNotEmpty) tag.trim(),
     ];
   }

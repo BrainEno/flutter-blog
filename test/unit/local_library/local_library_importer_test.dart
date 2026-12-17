@@ -61,7 +61,10 @@ String _refusal(String kind) {
     case 'tampered':
       return written.replaceFirst('正文一段。', '正文被改。');
     case 'newerVersion':
-      return written.replaceFirst('"version": 2', '"version": 99');
+      return written.replaceFirst(
+        '"version": ${LocalArticleCodec.backupVersion}',
+        '"version": 99',
+      );
     case 'unknownAlgorithm':
       return written.replaceFirst('"fnv1a32:', '"sha256:');
     case 'missingChecksum':

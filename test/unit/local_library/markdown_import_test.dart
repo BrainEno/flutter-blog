@@ -30,14 +30,20 @@ void main() {
   final now = DateTime.utc(2026, 12, 6, 9);
   final mtime = DateTime.utc(2024, 3, 1, 12);
 
+  /// A file in the selection. `modifiedAt` defaults to [mtime], because most cases
+  /// are about the text; a file the platform cannot date says so with [noClock]
+  /// rather than with `modifiedAt: null`, since an optional named parameter cannot
+  /// tell "no clock" from "not stated" - and the default then quietly *supplies* the
+  /// clock, which is how two cases here once tested the opposite of their names.
   LocalArticleMarkdownFile file(
     String name, {
     String? text,
     DateTime? modifiedAt,
+    bool noClock = false,
   }) => LocalArticleMarkdownFile(
     name: name,
     text: text ?? '# $name\n\n正文 about $name\n',
-    modifiedAt: modifiedAt ?? mtime,
+    modifiedAt: noClock ? null : (modifiedAt ?? mtime),
   );
 
   List<LocalArticle> library(List<LocalArticleMarkdownArticle> rows) => [
@@ -247,7 +253,7 @@ void main() {
 
     test('a file with no clock reads as no date, never as today', () {
       final reading = readMarkdownImportBatch(
-        files: [file('a.md', text: '# T\n\nx\n', modifiedAt: null)],
+        files: [file('a.md', text: '# T\n\nx\n', noClock: true)],
         now: now,
       );
       final row = reading.articles.single;
@@ -291,7 +297,7 @@ void main() {
       );
       final text = LocalArticleCodec.encodeMarkdown(article);
       final read = readMarkdownImportBatch(
-        files: [file('export.md', text: text, modifiedAt: null)],
+        files: [file('export.md', text: text, noClock: true)],
         now: now,
       );
       expect(read.articles.single.article.authoredAt, authored);
@@ -380,8 +386,16 @@ void main() {
       final reading = readMarkdownImportBatch(
         files: [
           file('dated.md', text: '# T\n\nx\n', modifiedAt: mtime),
-          file('plain.md', text: '# U\n\ny\n', modifiedAt: null),
-          file('tagged.md', text: '---\ntags: [city]\n---\n# V\n\nz\n'),
+          file('plain.md', text: '# U\n\ny\n', noClock: true),
+          // And no clock on this one either, so the three files differ in exactly
+          // one dimension each: dated by the file, undatable, and tagged. A second
+          // file dated by the clock would make `datesFromFiles` say 2 for a reason
+          // that has nothing to do with what this case is about.
+          file(
+            'tagged.md',
+            text: '---\ntags: [city]\n---\n# V\n\nz\n',
+            noClock: true,
+          ),
         ],
         now: now,
       );
