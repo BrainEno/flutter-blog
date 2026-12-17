@@ -7,6 +7,7 @@ import 'package:belog/core/content_source/source_switch_service.dart';
 import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/core/design/components/no_wave_notice.dart';
 import 'package:belog/core/design/design_tokens.dart';
+import 'package:belog/core/l10n/content_source_l10n.dart';
 import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/notion/notion_api_error.dart';
 import 'package:belog/core/notion/notion_client.dart';
@@ -547,7 +548,7 @@ class _NotionSourcePageState extends State<NotionSourcePage> {
     setState(() {
       _busy = false;
       _workspaceIsActive = outcome == SourceSwitchOutcome.switched;
-      _status = _switchOutcomeText(outcome);
+      _status = localizedSourceSwitchOutcome(context.l10n, outcome);
       _statusIsError = outcome != SourceSwitchOutcome.switched;
     });
   }
@@ -576,25 +577,16 @@ class _NotionSourcePageState extends State<NotionSourcePage> {
       _workspaceIsActive = outcome == SourceSwitchOutcome.switched
           ? false
           : wasActive;
-      _status = _switchOutcomeText(outcome);
+      _status = localizedSourceSwitchOutcome(context.l10n, outcome);
       _statusIsError = outcome != SourceSwitchOutcome.switched;
     });
   }
 
-  /// What the switch ended as, in the app's words.
-  String _switchOutcomeText(SourceSwitchOutcome outcome) {
-    final l10n = context.l10n;
-    switch (outcome) {
-      case SourceSwitchOutcome.switched:
-        return l10n.notionSourceSwitched;
-      case SourceSwitchOutcome.notConfigured:
-        return l10n.notionSourceNotConfigured;
-      case SourceSwitchOutcome.switchInProgress:
-        return l10n.notionSourceSwitchInProgress;
-      case SourceSwitchOutcome.failed:
-        return l10n.notionSourceSwitchFailed;
-    }
-  }
+  /// The outcome sentences now come from `localizedSourceSwitchOutcome`.
+  ///
+  /// The four answers a switch can give have to read the same on the settings
+  /// page and on the sheet the feed offers - two copies of one mapping is where
+  /// "nothing changed" and "that source is not set up" start to disagree.
 
   /// Forgets the token on this device.
   ///

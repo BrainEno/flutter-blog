@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:belog/features/local_library/domain/local_article.dart';
 import 'package:belog/features/local_library/domain/local_article_codec.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,6 +54,80 @@ void main() {
       expect(decoded.checksumState, LocalArticleBackupChecksum.verified);
     });
 
+    test('the authored date round-trips', () {
+      final original = _article().copyWith(
+        authoredAt: DateTime.utc(2023, 7, 8, 9, 30),
+      );
+      final decoded = LocalArticleCodec.decodeBackup(
+        LocalArticleCodec.encodeBackup([original], _now),
+      );
+      expect(decoded.articles.single.authoredAt, original.authoredAt);
+      expect(decoded.checksumState, LocalArticleBackupChecksum.verified);
+    });
+
+    test('a v2 file still verifies, because its digest never saw the new field', () {
+      // The claim this whole case exists to keep: bumping `backupVersion` to add
+      // `authoredAt` must not turn a file someone already has on their disk into
+      // "edited or truncated". A version-2 digest covers the version-2 shape, so
+      // an old file is still a whole old file - and its articles arrive with no
+      // date, which is the truth about a file written before the app kept one.
+      final articles = [
+        _article().copyWith(authoredAt: DateTime.utc(2022, 1, 2, 3, 4)),
+      ];
+      final canonical = LocalArticleCodec.canonicalBackupArticles(
+        articles,
+        version: 2,
+      );
+      expect(
+        canonical,
+        isNot(contains('authoredAt')),
+        reason: 'v2 的校验输入里不能有这个字段',
+      );
+      expect(
+        LocalArticleCodec.canonicalBackupArticles(articles),
+        contains('authoredAt'),
+        reason: '当前版本必须写它，否则导出的库会丢日期',
+      );
+      final text = jsonEncode({
+        'format': LocalArticleCodec.backupFormat,
+        'version': 2,
+        'exportedAt': _now.toIso8601String(),
+        'checksum':
+            '${LocalArticleCodec.backupChecksumAlgorithm}:'
+            '${LocalArticleCodec.backupDigest(canonical)}',
+        'articles': jsonDecode(canonical),
+      });
+      final decoded = LocalArticleCodec.decodeBackup(text);
+      expect(decoded.version, 2);
+      expect(decoded.checksumState, LocalArticleBackupChecksum.verified);
+      expect(decoded.articles.single.authoredAt, isNull);
+      expect(decoded.articles.single.title, articles.single.title);
+    });
+
+    test('a newer file is refused by version, not accused of corruption', () {
+      // The downgrade half of the same change: an old build reading a v3 file
+      // must say "written by a newer version", because answering "it was edited"
+      // would send the author to fix a file that is fine.
+      expect(
+        () => LocalArticleCodec.decodeBackup(
+          jsonEncode({
+            'format': LocalArticleCodec.backupFormat,
+            'version': LocalArticleCodec.backupVersion + 1,
+            'exportedAt': _now.toIso8601String(),
+            'checksum': 'fnv1a32:00000000',
+            'articles': <Object>[],
+          }),
+        ),
+        throwsA(
+          predicate(
+            (Object error) =>
+                error is LocalArticleFormatException &&
+                error.issue == LocalArticleFormatIssue.newerVersion,
+          ),
+        ),
+      );
+    });
+
     test('one edited byte refuses the whole file', () {
       final written = LocalArticleCodec.encodeBackup([_article()], _now);
       final edited = written.replaceFirst('第一篇', '改过的');
@@ -88,7 +164,10 @@ void main() {
       final written = LocalArticleCodec.encodeBackup([_article()], _now);
       final unsigned = written
           .replaceFirst(RegExp(r'"checksum": "[^"]*",\s*'), '')
-          .replaceFirst('"version": 2', '"version": 1');
+          .replaceFirst(
+            '"version": ${LocalArticleCodec.backupVersion}',
+            '"version": 1',
+          );
       final decoded = LocalArticleCodec.decodeBackup(unsigned);
       expect(decoded.version, 1);
       expect(decoded.checksumState, LocalArticleBackupChecksum.absent);
@@ -226,6 +305,44 @@ void main() {
       expect(result.value.title, 'T');
       expect(result.notes.single.code, ConversionNoteCode.unknownKey);
       expect(result.notes.single.detail, contains('cover'));
+    });
+
+    test('a byte-order mark does not eat the front matter', () {
+      // A Windows author's file starts with U+FEFF. Without stripping it the
+      // first line is not `---`, so the whole metadata block would arrive as
+      // body text - and the importer's id is a digest of this text, so one
+      // article would also become two rows.
+      final result = LocalArticleCodec.decodeMarkdown(
+        '\uFEFF---\ntitle: "T"\n---\nbody',
+        newId: 'local:n',
+        now: _now,
+      );
+      expect(result.value.title, 'T');
+      expect(result.value.body, 'body');
+    });
+
+    test('the authored date is written and read back under its own key', () {
+      final authored = DateTime.utc(2019, 11, 30, 8, 15);
+      final text = LocalArticleCodec.encodeMarkdown(
+        _article().copyWith(authoredAt: authored),
+      );
+      expect(text, contains('authored_at:'));
+      final read = LocalArticleCodec.decodeMarkdown(
+        text,
+        newId: 'local:n',
+        now: _now,
+      );
+      expect(read.value.authoredAt, authored);
+      expect(read.notes, isEmpty);
+    });
+
+    test('a file with no tags lands in the catch-all', () {
+      final read = LocalArticleCodec.decodeMarkdown(
+        '# 标题\n\n段落',
+        newId: 'local:n',
+        now: _now,
+      );
+      expect(read.value.tags, [LocalArticleCodec.fallbackTag]);
     });
 
     test('CRLF line endings are normalised', () {

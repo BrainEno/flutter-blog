@@ -1,6 +1,7 @@
 import 'package:belog/core/content_source/content_source_status.dart';
 import 'package:belog/features/local_library/domain/local_article_export.dart';
 import 'package:belog/features/local_library/domain/local_article_import.dart';
+import 'package:belog/features/local_library/domain/local_article_markdown_import.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
 import 'package:belog/features/local_library/presentation/local_editor_page.dart';
 import 'package:belog/features/local_library/presentation/local_library_page.dart';
@@ -39,6 +40,7 @@ List<RouteBase> localLibraryRoutes({
   required LocalArticleRepository Function() repository,
   required LocalArticleExporter Function() exporter,
   required LocalArticleImporter Function() importer,
+  required LocalArticleMarkdownImporter Function() markdownImporter,
   required ContentSourceStatus Function() sourceStatus,
   LocalArticleWriteBack? Function()? writeBack,
   GlobalKey<NavigatorState>? parentNavigatorKey,
@@ -50,6 +52,7 @@ List<RouteBase> localLibraryRoutes({
       repository: repository(),
       exporter: exporter(),
       importer: importer(),
+      markdownImporter: markdownImporter(),
       sourceStatus: sourceStatus(),
     ),
   ),

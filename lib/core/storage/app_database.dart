@@ -102,7 +102,7 @@ class AppDatabase extends GeneratedDatabase {
   }
 
   @override
-  int get schemaVersion => 25;
+  int get schemaVersion => 26;
 
   @override
   Iterable<TableInfo<Table, Object?>> get allTables => const [];
@@ -498,6 +498,28 @@ class AppDatabase extends GeneratedDatabase {
         // nothing on the device was copied from anywhere before this existed.
         await _createArticleProvenance();
       }
+      if (from < 26) {
+        // v26 gives a Local article a date of its own (`authored_at`), instead
+        // of leaving the only date a row has the one the device stamped while
+        // writing it. Nullable and additive: no existing row gains a claim it
+        // never made, which is the whole point - every article already on the
+        // device was authored in this app, where nobody was asked for a date,
+        // so every existing row keeps answering "no date".
+        //
+        // The table is created outright when it is missing, the same way the
+        // v24 step handles a history table that is not there: a file that
+        // claims a version whose shape it does not carry is repaired to the
+        // current shape rather than taken down by "no such table".
+        if (await _tableExists('local_articles')) {
+          if (!await _columnExists('local_articles', 'authored_at')) {
+            await customStatement(
+              'ALTER TABLE local_articles ADD COLUMN authored_at INTEGER',
+            );
+          }
+        } else {
+          await _createLocalArticles();
+        }
+      }
       await _stampUserVersion();
     }),
   );
@@ -612,7 +634,7 @@ class AppDatabase extends GeneratedDatabase {
       'id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, '
       'summary TEXT NOT NULL DEFAULT \'\', tags TEXT NOT NULL DEFAULT \'[]\', '
       'folder TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, '
-      'revision INTEGER NOT NULL DEFAULT 0)',
+      'authored_at INTEGER, revision INTEGER NOT NULL DEFAULT 0)',
     );
     await customStatement(
       'CREATE INDEX IF NOT EXISTS local_articles_updated '

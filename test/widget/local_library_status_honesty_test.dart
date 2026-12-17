@@ -204,6 +204,7 @@ void main() {
           repository: repository,
           exporter: exporter,
           importer: RecordingLocalArticleImporter(cancelled: true),
+          markdownImporter: RecordingLocalMarkdownImporter(cancelled: true),
         ),
       ),
     );
@@ -246,6 +247,7 @@ void main() {
           repository: repository,
           exporter: RecordingLocalArticleExporter(),
           importer: RecordingLocalArticleImporter(cancelled: true),
+          markdownImporter: RecordingLocalMarkdownImporter(cancelled: true),
         ),
       ),
     );
@@ -272,6 +274,7 @@ Future<void> _pumpEditor(
     repository: () => repository,
     exporter: () => RecordingLocalArticleExporter(),
     importer: () => RecordingLocalArticleImporter(cancelled: true),
+    markdownImporter: () => RecordingLocalMarkdownImporter(cancelled: true),
   );
   addTearDown(router.dispose);
   await tester.pumpWidget(

@@ -137,6 +137,7 @@ void main() {
       repository: () => _EmptyLibrary(),
       exporter: () => RecordingLocalArticleExporter(),
       importer: () => RecordingLocalArticleImporter(cancelled: true),
+      markdownImporter: () => RecordingLocalMarkdownImporter(cancelled: true),
     );
     addTearDown(router.dispose);
     await tester.pumpWidget(
@@ -174,6 +175,7 @@ Future<void> _pump(
       repository: () => _EmptyLibrary(),
       exporter: () => RecordingLocalArticleExporter(),
       importer: () => RecordingLocalArticleImporter(cancelled: true),
+      markdownImporter: () => RecordingLocalMarkdownImporter(cancelled: true),
       sourceStatus: status,
     ),
   );
