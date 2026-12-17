@@ -185,7 +185,7 @@ class LocalArticleMarkdownReading {
 ///   does not invent a second article;
 /// * and the modification time is not identity either, so re-saving a note without
 ///   changing a word does not either;
-/// * and neither is the file's *edge* - `trimEnd` covers the editor that saved the
+/// * and neither is the file's *edge* - `trimRight` covers the editor that saved the
 ///   note with one blank line more than last time, which is the commonest way a
 ///   re-import of an unchanged note would otherwise double a row. Interior
 ///   whitespace is left alone on purpose: two trailing spaces are Markdown's hard
@@ -198,7 +198,7 @@ class LocalArticleMarkdownReading {
 /// it before the author agrees, because two versions of one note on the device is a
 /// mess the author can see and clean up, while one version quietly replaced is not.
 String markdownImportId(String text) => LocalArticleIds.fromDigest(
-  LocalArticleCodec.normalizeMarkdownText(text).trimEnd(),
+  LocalArticleCodec.normalizeMarkdownText(text).trimRight(),
 );
 
 /// Reads a whole selection of Markdown files into articles.

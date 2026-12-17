@@ -113,7 +113,7 @@ void main() {
 
     test('a note that only gained a blank line is still one article', () {
       // The commonest accidental difference there is: an editor that saves with a
-      // final newline, and one that does not. Without `trimEnd` in the identity
+      // final newline, and one that does not. Without `trimRight` in the identity
       // this is the case that would double a row and read as "the import is
       // creating duplicates", so it is pinned here rather than left to the field.
       final tidy = readMarkdownImportBatch(
