@@ -80,6 +80,16 @@ enum ConversionNoteCode {
   /// An image referenced from the body was left out, because writing a file is
   /// not a licence to fetch someone else's bytes.
   mediaDropped,
+
+  /// A date the file named could not be read as one, so the article arrived
+  /// with no date rather than with a guessed one. Vaults write `date:` in a
+  /// dozen dialects (`2024-05-01`, `May 4, 2024`, a wiki template, a number of
+  /// days since an epoch) and this app reads ISO 8601 instants only: guessing
+  /// across those would put an article under the wrong month, and a publication
+  /// date that is wrong is worse than one that is missing - the write-back path
+  /// hands exactly this value to a Notion table, where nobody can tell an
+  /// invented date from an authored one afterwards.
+  dateIgnored,
 }
 
 class ConversionNote {
@@ -140,7 +150,20 @@ abstract final class LocalArticleCodec {
 
   /// Bumped to 2 when the file started carrying [backupChecksumAlgorithm]: a
   /// version-1 file is still readable, and says so by having no checksum.
-  static const int backupVersion = 2;
+  ///
+  /// Bumped to 3 when an article gained [LocalArticle.authoredAt]. The number
+  /// moves because the *canonical form the checksum is taken over* moves: a
+  /// version-2 file's digest covers the article array without that key, so
+  /// re-encoding a v2 file with the new field would report a hand-written
+  /// backup as an edited one - accusing an author of corrupting a file they
+  /// never touched. [_articleToJson] therefore writes `authoredAt` only at v3
+  /// and above, and [_readArticle] reads it only there; a v2 file's articles
+  /// arrive with no date, which is the truth about a file written before the
+  /// app kept one.
+  static const int backupVersion = 3;
+
+  /// The first backup version whose rows carry [LocalArticle.authoredAt].
+  static const int backupVersionWithAuthoredAt = 3;
 
   /// The checksum's own name, written into the file with it.
   ///
@@ -177,8 +200,12 @@ abstract final class LocalArticleCodec {
   /// verified, and that is the right limit - the digest promises the library
   /// would receive what the author wrote, not that the bytes are the ones this
   /// app emitted.
-  static String canonicalBackupArticles(List<LocalArticle> articles) =>
-      jsonEncode([for (final article in articles) _articleToJson(article)]);
+  static String canonicalBackupArticles(
+    List<LocalArticle> articles, {
+    int version = backupVersion,
+  }) => jsonEncode([
+    for (final article in articles) _articleToJson(article, version: version),
+  ]);
 
   static LocalArticleBackup decodeBackup(String text) {
     final Object? decoded;
@@ -222,7 +249,7 @@ abstract final class LocalArticleCodec {
     final articles = <LocalArticle>[];
     final seen = <String>{};
     for (var i = 0; i < rows.length; i++) {
-      final article = _articleFromJson(rows[i], i);
+      final article = _articleFromJson(rows[i], i, version: version);
       if (!seen.add(article.id)) {
         throw LocalArticleFormatException(
           'duplicate article id at row $i: ${article.id}',
@@ -274,7 +301,10 @@ abstract final class LocalArticleCodec {
         issue: LocalArticleFormatIssue.unknownAlgorithm,
       );
     }
-    final digest = backupDigest(canonicalBackupArticles(articles));
+    // The file's own version, not this build's: see [backupVersion].
+    final digest = backupDigest(
+      canonicalBackupArticles(articles, version: version),
+    );
     if (checksum.substring(separator + 1) != digest) {
       throw const LocalArticleFormatException(
         'backup does not match its checksum - it was edited or truncated',
@@ -308,7 +338,10 @@ abstract final class LocalArticleCodec {
     return hash.toRadixString(16).padLeft(8, '0');
   }
 
-  static Map<String, Object?> _articleToJson(LocalArticle article) => {
+  static Map<String, Object?> _articleToJson(
+    LocalArticle article, {
+    required int version,
+  }) => {
     'id': article.id,
     'title': article.title,
     'body': article.body,
@@ -317,17 +350,28 @@ abstract final class LocalArticleCodec {
     'folder': article.folder,
     'createdAt': article.createdAt.toUtc().toIso8601String(),
     'updatedAt': article.updatedAt.toUtc().toIso8601String(),
+    // Written only from v3, so a v2 digest stays a digest over a v2 shape.
+    if (version >= backupVersionWithAuthoredAt)
+      'authoredAt': article.authoredAt?.toUtc().toIso8601String(),
     'revision': article.revision,
   };
 
-  static LocalArticle _articleFromJson(Object? raw, int index) {
+  static LocalArticle _articleFromJson(
+    Object? raw,
+    int index, {
+    required int version,
+  }) {
     if (raw is! Map<String, Object?>) {
       throw LocalArticleFormatException('article $index is not an object');
     }
-    return _readArticle(raw, index);
+    return _readArticle(raw, index, version: version);
   }
 
-  static LocalArticle _readArticle(Map<String, Object?> raw, int index) {
+  static LocalArticle _readArticle(
+    Map<String, Object?> raw,
+    int index, {
+    required int version,
+  }) {
     final id = _requireString(raw, 'id', index);
     if (!LocalArticleIds.isLocalId(id)) {
       throw LocalArticleFormatException('article $index: id is not a Local id');
@@ -355,6 +399,11 @@ abstract final class LocalArticleCodec {
       folder: folder is String ? folder : null,
       createdAt: _parseTime(_requireString(raw, 'createdAt', index), index),
       updatedAt: _parseTime(_requireString(raw, 'updatedAt', index), index),
+      // Only a v3 row may claim one. A date the file's own version does not
+      // define is not authored data this build may invent from it.
+      authoredAt: version >= backupVersionWithAuthoredAt
+          ? _readOptionalTime(raw['authoredAt'], index)
+          : null,
       revision: revision is int && revision >= 0 ? revision : 0,
     );
   }
@@ -371,6 +420,15 @@ abstract final class LocalArticleCodec {
     return value;
   }
 
+  /// A date the file may or may not carry. `null` is an answer, not a failure:
+  /// an article with no authored date is the normal case, and refusing the whole
+  /// backup over one unreadable date would be the loudest way to lose a library.
+  static DateTime? _readOptionalTime(Object? raw, int index) {
+    if (raw is! String || raw.isEmpty) return null;
+    final parsed = DateTime.tryParse(raw);
+    return parsed?.toUtc();
+  }
+
   static DateTime _parseTime(String text, int index) {
     final parsed = DateTime.tryParse(text);
     if (parsed == null) {
@@ -380,6 +438,20 @@ abstract final class LocalArticleCodec {
   }
 
   // ---------- Markdown (native body, metadata in front matter) ----------
+
+  /// The tag an imported file gets when it names none.
+  ///
+  /// The owner's rule for P5: an article must arrive as an article, and a file
+  /// without a `tags:` line still has to be findable, so it lands in the
+  /// catch-all rather than in an untagged limbo the library cannot filter on.
+  ///
+  /// This is the app's **stored** value, not a display string: `localizedTag`
+  /// (`lib/core/l10n/tag_l10n.dart:10`) maps it to `tagOther`, so an English
+  /// reader sees "Other" and a Chinese reader sees「其他」for the same rows. The
+  /// four built-in values are the same ones `editorTagOptions` offers, so an
+  /// imported article is filterable and re-editable like any hand-written one.
+  static const String fallbackTag = '其他';
+
 
   static String encodeMarkdown(LocalArticle article) {
     final buffer = StringBuffer()
@@ -394,6 +466,14 @@ abstract final class LocalArticleCodec {
     if (article.folder != null) {
       buffer.writeln('folder: ${jsonEncode(article.folder)}');
     }
+    // Written, not implied: an export that dropped the date would come back with
+    // no way to tell "there was none" from "the writer forgot". The file's own
+    // modification time is *not* a substitute - saving an export refreshes that.
+    if (article.authoredAt != null) {
+      buffer.writeln(
+        'authored_at: ${jsonEncode(article.authoredAt!.toUtc().toIso8601String())}',
+      );
+    }
     buffer
       ..writeln('---')
       ..writeln()
@@ -401,16 +481,62 @@ abstract final class LocalArticleCodec {
     return buffer.toString();
   }
 
-  /// Reads a `.md` file into a new Local article. [newId] supplies the id;
-  /// the file never carries one, so importing twice creates two articles
-  /// on purpose (the author chose to import again).
+  /// The text of a `.md` file as this codec reads it: no byte-order mark, and
+  /// one newline style.
+  ///
+  /// Both halves matter to *identity*, not only to reading. A Windows author's
+  /// file and the same file from a Mac differ only in line endings; a BOM at the
+  /// front of the file breaks the `---` on the first line, so the whole front
+  /// matter silently becomes body text - and the importer's id is a digest of
+  /// this text, so anything left in it would make one article two rows.
+  /// Public because the importer digests exactly what this function produced,
+  /// and a second copy of the rule is a rule that drifts.
+  static String normalizeMarkdownText(String text) {
+    final stripped = text.startsWith('\uFEFF') ? text.substring(1) : text;
+    return stripped.replaceAll('\r\n', '\n');
+  }
+
+  /// Reads a `.md` file into a new Local article, and reports what it had to
+  /// invent. Thin wrapper over [decodeMarkdownFile] for callers that only want
+  /// the article; the import sheet wants the whole answer.
   static ConversionResult<LocalArticle> decodeMarkdown(
     String text, {
     required String newId,
     required DateTime now,
+    DateTime? fileModifiedAt,
+  }) {
+    final decoded = decodeMarkdownFile(
+      text,
+      newId: newId,
+      now: now,
+      fileModifiedAt: fileModifiedAt,
+    );
+    return ConversionResult(decoded.article, decoded.notes);
+  }
+
+  /// Reads a `.md` file into a new Local article.
+  ///
+  /// [newId] is the article's identity, which a `.md` file never carries: the
+  /// importer derives it from the file's own text ([markdownImportId]), so
+  /// pressing the same twenty files in again names the same twenty rows instead
+  /// of doubling the library. A file's name is deliberately not the input to
+  /// that - two `draft.md` files in two vaults are two articles.
+  ///
+  /// [fileModifiedAt] is the picked file's modification time, used only when the
+  /// front matter named no date, and [LocalArticleAuthoredDateSource] says which
+  /// of the two a row got. It is the second choice rather than the first because
+  /// saving a file rewrites it: a vault synced yesterday would otherwise report
+  /// every article as published yesterday, which is a date nobody authored.
+  /// Neither source giving one leaves [LocalArticle.authoredAt] null - `now` is
+  /// never a candidate for it, whatever the caller's clock says.
+  static LocalArticleMarkdownDecode decodeMarkdownFile(
+    String text, {
+    required String newId,
+    required DateTime now,
+    DateTime? fileModifiedAt,
   }) {
     final notes = <ConversionNote>[];
-    final normalized = text.replaceAll('\r\n', '\n');
+    final normalized = normalizeMarkdownText(text);
     var title = '';
     var summary = '';
     var tags = <String>[];
@@ -435,6 +561,32 @@ abstract final class LocalArticleCodec {
               tags = _decodeTags(value);
             case 'folder':
               folder = _decodeScalar(value);
+            case 'authored_at':
+            case 'date':
+            case 'published':
+            case 'created':
+              // The four keys above mean the same thing - "this article has a
+              // date" - and `authored_at` comes first because it is the key this
+              // app writes, so an export round-trips through its own reader no
+              // matter what a vault editor added beside it. Then the keys real
+              // vaults already carry: `date` from Obsidian's templates and most
+              // static-site generators, `published` from blog exports, `created`
+              // from the rest. Reading only one of them would silently discard a
+              // date the author did record; the first one in this order wins, and
+              // a file that names two keeps the winner rather than merging them.
+              if (!dateSeen) {
+                dateSeen = true;
+                final scalar = _decodeScalar(value);
+                authoredAt = DateTime.tryParse(scalar)?.toUtc();
+                if (authoredAt == null) {
+                  notes.add(
+                    ConversionNote(
+                      ConversionNoteCode.dateIgnored,
+                      '$key: $value',
+                    ),
+                  );
+                }
+              }
             default:
               notes.add(
                 ConversionNote(
@@ -457,18 +609,37 @@ abstract final class LocalArticleCodec {
       notes.add(ConversionNote(ConversionNoteCode.titleInferred, title));
     }
 
-    return ConversionResult(
-      LocalArticle(
+    // Where the date came from, recorded *before* the fallback is applied: this
+    // is the only moment that knows. A screen cannot recover it afterwards by
+    // comparing the article's date with the file's, because a front matter that
+    // says exactly the instant the file was saved is a real answer that the
+    // comparison would file under the wrong one.
+    final usedFallbackTag = tags.isEmpty;
+    final dateFromFrontMatter = authoredAt != null;
+    final finalDate = authoredAt ?? fileModifiedAt?.toUtc();
+    return LocalArticleMarkdownDecode(
+      article: LocalArticle(
         id: newId,
         title: title,
         body: body,
         summary: summary,
-        tags: tags,
+        // A file that named no tags still has to be findable, so it lands in the
+        // app's catch-all rather than in an untagged limbo the library cannot
+        // filter on. The stored value is the taxonomy's, not a display string -
+        // see [fallbackTag].
+        tags: tags.isEmpty ? const [fallbackTag] : tags,
         folder: folder,
         createdAt: now.toUtc(),
         updatedAt: now.toUtc(),
+        authoredAt: finalDate,
       ),
-      notes,
+      notes: notes,
+      usedFallbackTag: usedFallbackTag,
+      authoredDateSource: finalDate == null
+          ? LocalArticleAuthoredDateSource.none
+          : dateFromFrontMatter
+          ? LocalArticleAuthoredDateSource.frontMatter
+          : LocalArticleAuthoredDateSource.fileMetadata,
     );
   }
 
@@ -564,4 +735,42 @@ abstract final class LocalArticleCodec {
     }
     return '';
   }
+}
+
+/// What one `.md` file became, and how much of it was not in the file.
+class LocalArticleMarkdownDecode {
+  const LocalArticleMarkdownDecode({
+    required this.article,
+    required this.notes,
+    required this.authoredDateSource,
+    required this.usedFallbackTag,
+  });
+
+  final LocalArticle article;
+  final List<ConversionNote> notes;
+
+  /// Where [LocalArticle.authoredAt] came from - the author's front matter, the
+  /// file system's clock, or nowhere. Said out loud because the write-back path
+  /// hands exactly this value to a Notion table's publication column, and a date
+  /// the file system made up should never be presented as one the author wrote.
+  final LocalArticleAuthoredDateSource authoredDateSource;
+
+  /// Whether [LocalArticle.fallbackTag] is here because the file named no tags,
+  /// rather than because an author wrote that tag on purpose. Reported because the
+  /// two look identical afterwards, and a sheet that said "N files named no tags"
+  /// by counting the tag would be counting the wrong thing.
+  final bool usedFallbackTag;
+}
+
+/// Why an imported article has the date it has.
+enum LocalArticleAuthoredDateSource {
+  /// The front matter named one and it parsed: the author's own claim.
+  frontMatter,
+
+  /// The file named none, so its modification time stands in: a date the machine
+  /// knows, not one the author wrote.
+  fileMetadata,
+
+  /// Neither, so the article has no date and nothing filled one in.
+  none,
 }

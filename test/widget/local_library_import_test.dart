@@ -48,17 +48,27 @@ String _backup(List<LocalArticle> articles) =>
 /// to tell those two apart.
 String _unsigned(List<LocalArticle> articles) => _backup(articles)
     .replaceFirst(RegExp(r'"checksum": "[^"]*",\s*'), '')
-    .replaceFirst('"version": 2', '"version": 1');
+    // Whatever version this build writes, a v1 file is one that predates the
+    // checksum field. Named by number rather than by the current constant so the
+    // fixture keeps meaning "old file" the day the backup version moves again -
+    // which it did for the authored date, and a stale literal here would have
+    // quietly turned this case into "a v3 file with its checksum removed".
+    .replaceFirst(RegExp(r'"version": \d+'), '"version": 1');
 
 void main() {
   late AppDatabase database;
   late LocalArticleRepository repository;
   late RecordingLocalArticleImporter importer;
+  late RecordingLocalMarkdownImporter markdownImporter;
 
   setUp(() {
     database = AppDatabase(NativeDatabase.memory());
     repository = LocalArticleRepositoryImpl(SqliteLocalArticleStore(database));
     importer = RecordingLocalArticleImporter(cancelled: true);
+    // Cancelled by default: every case in this file is about the backup import,
+    // and a batch picker that answered with files would make those taps land on
+    // the wrong screen's flow.
+    markdownImporter = RecordingLocalMarkdownImporter(cancelled: true);
   });
 
   tearDown(() async {
@@ -76,6 +86,7 @@ void main() {
       repository: () => repository,
       exporter: () => RecordingLocalArticleExporter(),
       importer: () => importer,
+      markdownImporter: () => markdownImporter,
     );
     addTearDown(router.dispose);
     await tester.pumpWidget(

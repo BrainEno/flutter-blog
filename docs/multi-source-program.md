@@ -885,6 +885,56 @@ Notion 的日期栏。这片只做前三条里的第一条与第二条，schema 
 > `showLocalLibraryImportSheet` 已经在 `local_library_page.dart:229` 被真实使用。
 > `check_doc_freshness.py` 与 `check_doc_claims.sh` 都没报这几条，那正是 #440/#441/#445 要收的形态。
 
+**P5 第二、三片（作者日期 + Markdown 批量导入，两片在同一 PR 里按 commit 顺序落）** —
+owner 2026-12-17 把 P5-2 悬着的两件事一次点定：**「同内容更新算一次，用内容摘要派生稳定 id」**、
+**「标签默认值是本地化『其他』」**。顺序仍按第一片的结论：`schemaVersion` 26 的 `authored_at` **先落**，
+Markdown 导入**后落**——否则一次 Obsidian 导入会把 `date:` 记成 `unknownKey` 静静丢掉。
+
+- **身份是文件的内容，不是文件的名字**：`markdownImportId(text)` = `LocalArticleIds.fromDigest`
+  套在 `normalizeMarkdownText` 的结果上（FNV-1a 64 + 字节长度，钉在公开向量上，16+4 位十六进制）。
+  这一条同时兑现三件事，每件都在 `test/unit/local_library/markdown_import_test.dart` 里各有一条：
+  同一批文件再按一次得到 `unchanged` 而不是两份库；换个路径 / 改个文件名不产生第二篇；
+  只是重存（mtime 变了、字没变）也不产生第二篇。**代价同样写死**：内容改过就是另一篇，
+  旧的那篇**留着不删**——这是拒绝把文件名当身份的必然结果，sheet 在作者按确认之前就把这句话印出来
+  （`localMarkdownImportEditedNote`），因为写完就没有可撤回的时刻了。
+- **Markdown 导入不可能替换任何一行**：id 摘要的是文本，而 `localArticleContentEquals` 比的字段
+  （title/body/summary/tags/folder）全部来自同一段文本，所以同 id 必然同意图——`update` 这一支
+  在 Markdown 计划里**不可达**。仍然留着 `collisions` 并**拒绝该行**而不是覆盖：等哪天有人往
+  等式一边加字段而另一边没加（或真的撞了摘要），诚实的失败是「这行没写」，不是「覆盖了一篇作者
+  没打算动的文章」。测试直接断言 plan 里一条 update 都没有。
+- **作者日期有三态，且只有前两种能写进 Notion**：`LocalArticle.authoredAt` 的来源由
+  `LocalArticleMarkdownDecode.authoredDateSource` 说出（`frontMatter` / `fileMetadata` / `none`），
+  **在 codec 里判定**，因为「front matter 写的日期恰好等于文件修改时间」这种文件是真的存在的，
+  屏后再拿两个时间比对一定会归错类。`now` 永远不是候选值。读键的次序是 `authored_at`（本应用自己写的，
+  所以导出的 `.md` 能原样回来）→ `date`（Obsidian 模板与多数静态站的写法）→ `published` → `created`；
+  读不出时刻的日期不猜、不换算，报 `dateIgnored` 并留空。
+- **备份格式 2→3 是一个陷阱，不是走个过场**：校验和是对「文章数组的规范形式」取的，若直接在
+  `_articleToJson` 里无条件加一个键，**用户磁盘上已有的 v2 文件会在新版本里算不出自己的校验和**，
+  于是被判成「被编辑或截断」——把一个完整的旧文件指控成损坏。所以规范形式按文件自己的版本取形状
+  （`canonicalBackupArticles(articles, version: 2)` 里没有 `authoredAt`），v2 文件照旧验得过、
+  并且其文章如实落到「没有日期」；反向（老版本读到 v3）走的是 `newerVersion` 那句「由更新的版本写的」，
+  不是「文件坏了」。两条都有测试。
+- **额度按本仓库的规矩只有一个归宿**（`app_limits.dart`，#425）：`markdownImportMaxFiles` 200、
+  `markdownImportMaxFileBytes` 2 MiB、`markdownImportMaxTotalBytes` 16 MiB（备份额度的另一半，
+  因为备份是本应用整份写出的一个文件，批量是从任何地方来的任何文件）。批量上限**先加 size 再读**，
+  所以超了的时候内存一分钱都没花；单文件超限是**点名跳过**，不让一个 40 MB 的 `.md` 毁掉另外 89 篇。
+- **顺手还掉两笔注释里挂着的债**：`ConversionNoteCode.titleInferred` / `unknownKey` 的文案原本是
+  `null`，挂着「等那个读者落地时编译器会问」——读者就是这一片，所以 `localLibraryExportNote`
+  改名 `localArticleConversionNote` 并返回非空 `String`，`local_export_copy_test.dart` 里那条
+  **「在没有读者之前必须没有文案」**的用例改成它承诺过的反面。BOM 以前会把 front matter 的第一行
+  `---` 吃成正文，现在 `normalizeMarkdownText` 一起剥掉（它同时是身份函数的输入，所以留着 BOM
+  会让同一篇文章变成两行）。
+- **这一片不含的**：Notion 日期栏的**写回**（`dateColumnSkipped` 的放宽是下一片，它要动刚合进去的
+  第十四片，得单独一轮 CI）；编辑器里手工改作者日期的入口（没有 UI，所以现在只能靠文件或 front matter
+  带进来）；目录递归与 docx 读（理由见 §六）；底部导航不动。
+- **未验证，以及为什么**：(1) 本沙箱没有 Dart SDK，`flutter analyze / test / format` 只由 CI 出示，
+  这一片新增 27 条用例此前一次都没被 Dart 跑过——按第一片的教训，等着被判回来的大概率还是我自己
+  写错的断言。(2) **`XFile.modified()` 在真机上到底能不能拿到那个文件的原始 mtime 未验证**：
+  Android 的 `content://` 与 iOS 的 security-scoped copy 都可能给不出（或给出复制时刻）。这一片
+  的后果被限制成「拿不到就是 `none`」——不会编一个日期出来——但「日期取自文件自身」这句话在真机上
+  究竟覆盖多少比例，要一次真机确认；`_modifiedSafe` 把失败吞成 null 是**有意的降级**，不是没考虑。
+
+
 ## 五、明确不做 / 不在本程序里
 
 - 不伪造真实 Notion/OAuth 集成结果；凡未跑真机的格子在文档与本表中都写成未验证。
@@ -897,6 +947,13 @@ Notion 的日期栏。这片只做前三条里的第一条与第二条，schema 
 - 不假设所有源的字段一致：映射缺就写「未映射」，不用 title 兜底造一个 slug。
 
 ## 六、需要 owner 提供的东西（缺了就只能做到 Mock 层）
+> P5 的两项 owner 决定已在 2026-12-17 点定并落地：**批量导入的幂等口径**（同内容算一次，
+> id 由内容摘要派生，文件名与修改时间都不是身份）与**没写标签的文件的默认标签**（本地化的
+> 「其他」，即 `LocalizedTag` 里那个存库值，不是字面 `else`）。还欠一项没答：**改过内容的文件
+> 重导入时，旧的那篇要不要留下**——本片按「留下」实现（因为身份就是内容，删旧的那篇就等于
+> 承认还有一条跨编辑的身份线，而那条线只有文件名能画），如果 owner 要的是「替换」，
+> 那需要一个新的字段（前一篇的 id），不是改改摘要能得到的。
+
 
 | 项 | 用途 | 备注 |
 | --- | --- | --- |

@@ -13,10 +13,12 @@ import 'package:belog/features/local_library/domain/local_article.dart';
 import 'package:belog/features/local_library/domain/local_article_codec.dart';
 import 'package:belog/features/local_library/domain/local_article_export.dart';
 import 'package:belog/features/local_library/domain/local_article_import.dart';
+import 'package:belog/features/local_library/domain/local_article_markdown_import.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
 import 'package:belog/features/local_library/presentation/local_library_cubit.dart';
 import 'package:belog/features/local_library/presentation/local_library_export_sheet.dart';
 import 'package:belog/features/local_library/presentation/local_library_import_sheet.dart';
+import 'package:belog/features/local_library/presentation/local_library_markdown_import_sheet.dart';
 import 'package:belog/features/local_library/presentation/local_library_source_line.dart';
 import 'package:belog/l10n/app_localizations.dart';
 import 'package:belog/router/route_paths.dart';
@@ -32,6 +34,7 @@ class LocalLibraryPage extends StatelessWidget {
     required this.repository,
     required this.exporter,
     required this.importer,
+    required this.markdownImporter,
     this.sourceStatus = ContentSourceStatus.deviceOnly,
   });
 
@@ -50,6 +53,16 @@ class LocalLibraryPage extends StatelessWidget {
   /// an answer rather than an error.
   final LocalArticleImporter importer;
 
+  /// Asking the author for Markdown files and reading them back.
+  ///
+  /// A second port rather than a method on [importer]: reading one backup and
+  /// reading a batch of loose files answer different questions, and the page has to
+  /// be able to say which one the author asked for. Required for the same reason
+  /// [importer] is - a test drives a whole batch through this, with no file system
+  /// in the process, and a route that cannot supply it should not build the screen
+  /// that offers it.
+  final LocalArticleMarkdownImporter markdownImporter;
+
   /// Which content sources this build has, for the one row that says so.
   ///
   /// Defaulted to [ContentSourceStatus.deviceOnly] because the Local-only
@@ -66,6 +79,7 @@ class LocalLibraryPage extends StatelessWidget {
         repository: repository,
         exporter: exporter,
         importer: importer,
+        markdownImporter: markdownImporter,
         sourceStatus: sourceStatus,
       ),
     );
@@ -77,6 +91,7 @@ class _LocalLibraryView extends StatefulWidget {
     required this.repository,
     required this.exporter,
     required this.importer,
+    required this.markdownImporter,
     required this.sourceStatus,
   });
 
@@ -86,6 +101,7 @@ class _LocalLibraryView extends StatefulWidget {
   final LocalArticleRepository repository;
   final LocalArticleExporter exporter;
   final LocalArticleImporter importer;
+  final LocalArticleMarkdownImporter markdownImporter;
   final ContentSourceStatus sourceStatus;
 
   @override
@@ -157,8 +173,8 @@ class _LocalLibraryViewState extends State<_LocalLibraryView> {
       setState(() {
         _exportNotes = [
           for (final note in file.notes)
-            localLibraryExportNote(l10n, note.code),
-        ].whereType<String>().toList();
+            localArticleConversionNote(l10n, note.code),
+        ];
       });
       showSnackBar(context, l10n.localExportDone);
     } catch (error, stackTrace) {
@@ -286,6 +302,116 @@ class _LocalLibraryViewState extends State<_LocalLibraryView> {
     }
   }
 
+  /// Asks for Markdown files, says what the batch would do, and writes only the
+  /// rows the author confirmed.
+  ///
+  /// Same three-beat shape as [_import] - read, preview, write - because the
+  /// author's protection is the preview, and a second screen that imports without
+  /// one would be the app writing a library nobody agreed to. What differs is what
+  /// can happen to a row: a Markdown id is a digest of the article's own content,
+  /// so this flow can create rows and cannot replace one.
+  Future<void> _importMarkdown() async {
+    if (_importing) return;
+    final l10n = context.l10n;
+    final state = context.read<LocalLibraryCubit>().state;
+    if (state.status == LocalLibraryStatus.failed) {
+      showSnackBar(context, l10n.localLibraryLoadFailed);
+      return;
+    }
+    setState(() {
+      _importing = true;
+      _importNotes = const [];
+    });
+    try {
+      final selection = await _readMarkdown(l10n);
+      if (selection == null) return;
+      if (!mounted) return;
+      // Re-read the library rather than reusing `state`: the plan is a claim about
+      // what is on disk now, and the picker is a window in which the author could
+      // have written something.
+      final current = context.read<LocalLibraryCubit>().state;
+      final reading = readMarkdownImportBatch(
+        files: selection.files,
+        now: DateTime.now(),
+        unread: selection.refusals,
+      );
+      final plan = buildLocalArticleMarkdownPlan(
+        reading: reading,
+        current: current.articles,
+      );
+      if (!plan.writesAnything) {
+        // Two different silences, and saying which one matters: files that were
+        // all refused are not files the library already holds, and one sentence
+        // for both would tell the author their notes are in here when none of
+        // them were read at all. Neither is a reason to show a sheet whose two
+        // buttons would do the same thing.
+        if (reading.hasAnythingToImport) {
+          showSnackBar(context, l10n.localImportNothingToWrite);
+        } else {
+          setState(() {
+            _importNotes = [
+              for (final refusal in reading.refusals)
+                localMarkdownRefusalLine(l10n, refusal),
+            ];
+          });
+          showSnackBar(
+            context,
+            l10n.localMarkdownImportRefused(reading.refusals.length),
+          );
+        }
+        return;
+      }
+      if (!await showLocalLibraryMarkdownImportSheet(context, plan)) return;
+      if (!mounted) return;
+      final report = await applyLocalArticleImport(
+        plan: plan.import,
+        repository: widget.repository,
+      );
+      if (!mounted) return;
+      if (!report.clean) {
+        AppLogger.debug(
+          'markdown import refusals: '
+          '${[for (final refusal in report.failures) refusal.code].join(', ')}',
+        );
+      }
+      setState(() {
+        _importNotes = [
+          if (plan.collisions.isNotEmpty)
+            l10n.localMarkdownImportCollisions(plan.collisions.length),
+          if (!report.clean) ...[
+            l10n.localImportRefusedHeader,
+            for (final refusal in report.failures) refusal.article.title,
+          ],
+        ];
+      });
+      showSnackBar(context, l10n.localMarkdownImportDone(report.added));
+      await context.read<LocalLibraryCubit>().load(query: current.query);
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'the Markdown import failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (mounted) showSnackBar(context, l10n.localImportFailed);
+    } finally {
+      if (mounted) setState(() => _importing = false);
+    }
+  }
+
+  /// Asks for the batch, and turns a refusal that names no file into the sentence
+  /// that says what to do about it. `null` is the author's own cancel.
+  Future<LocalMarkdownSelection?> _readMarkdown(AppLocalizations l10n) async {
+    try {
+      return await widget.markdownImporter.requestMarkdownFiles();
+    } on LocalArticleMarkdownBatchLimit catch (error) {
+      AppLogger.debug('markdown import refused: ${error.issue.name}');
+      if (mounted) {
+        showSnackBar(context, localMarkdownIssue(l10n, error.issue));
+      }
+      return null;
+    }
+  }
+
   Future<void> _confirmDelete(LocalArticle article) async {
     final l10n = context.l10n;
     final confirmed = await showNoWaveConfirmDialog(
@@ -312,6 +438,12 @@ class _LocalLibraryViewState extends State<_LocalLibraryView> {
             tooltip: l10n.localLibraryImportAction,
             icon: const Icon(Icons.file_download_outlined),
             onPressed: _importing ? null : () => unawaited(_import()),
+          ),
+          IconButton(
+            key: const ValueKey('local-library-import-markdown'),
+            tooltip: l10n.localMarkdownImportAction,
+            icon: const Icon(Icons.article_outlined),
+            onPressed: _importing ? null : () => unawaited(_importMarkdown()),
           ),
           IconButton(
             key: const ValueKey('local-library-export'),

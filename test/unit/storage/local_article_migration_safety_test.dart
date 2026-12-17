@@ -1,3 +1,4 @@
+import 'package:belog/features/local_library/data/sqlite_local_article_store.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -303,6 +304,47 @@ void main() {
   );
 
   test(
+    'a row written before the authored date keeps its text and gains no date',
+    () async {
+      // v26 adds `authored_at`, and the claim being tested is the one that
+      // matters to an author: an article that was written before the app kept a
+      // date of its own must come back with **no** date, not with the day of the
+      // upgrade. Filling it in would put a publication date in a Notion table
+      // that nobody authored, which is the exact failure the field split exists
+      // to prevent (`local_article.dart` on why `updated_at` may not stand in).
+      final db = await LocalTestDatabase.create('authored-at');
+      var migrated = await db.open();
+      await migrated.customStatement(
+        'INSERT INTO local_articles(id, title, body, summary, tags, folder, '
+        "created_at, updated_at, revision) VALUES('local:v25', '升级前的文章', "
+        "'正文', '', '[]', NULL, 10, 11, 3)",
+      );
+      await db.closeAll();
+      // A file at v25: the column is added to a row that never had one.
+      db.writeRaw((raw) => raw.execute('PRAGMA user_version = 25'));
+      migrated = await db.open();
+      final kept = await migrated
+          .customSelect(
+            "SELECT * FROM local_articles WHERE id = 'local:v25'",
+          )
+          .getSingle();
+      expect(kept.read<String>('title'), '升级前的文章');
+      expect(kept.read<int>('revision'), 3);
+      expect(
+        kept.data['authored_at'],
+        isNull,
+        reason: '可空列必须为空，不能是 0（那是 1970 年，会被读成一个日期）',
+      );
+      // And the store that reads it agrees: no date, not a guessed one.
+      final article = await SqliteLocalArticleStore(migrated).get('local:v25');
+      expect(article, isNotNull);
+      expect(article!.authoredAt, isNull);
+      expect(await db.userVersion(), migrated.schemaVersion);
+    },
+    timeout: const Timeout(Duration(seconds: 20)),
+  );
+
+  test(
     'the Local tables carry the indexes and defaults the store relies on',
     () async {
       final db = await LocalTestDatabase.create('schema-shape');
@@ -341,6 +383,7 @@ void main() {
         'folder',
         'created_at',
         'updated_at',
+        'authored_at',
         'revision',
       });
       expect(

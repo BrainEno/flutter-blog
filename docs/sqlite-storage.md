@@ -17,7 +17,13 @@ session copy, profile cache and app metadata all live in `belog.sqlite`.
 
 ## Schema versions
 
-`schemaVersion` is 25. The v17 migration rebuilds cache and history tables to
+`schemaVersion` is 26. The v26 step adds nullable INTEGER `authored_at` to
+`local_articles`: the date an article claims for itself, which is not the row's
+`updated_at` (the moment this device last wrote it). Nullable is the whole design -
+every article already on a device was written before anyone was asked for a date, so
+every existing row must keep answering "no date" rather than inheriting the upgrade
+day; `local_article_migration_safety_test.dart` pins exactly that, including that the
+added column is NULL and not 0 (0 reads as 1970). The v17 migration rebuilds cache and history tables to
 add backend keys while retaining all old row values in an unattributed
 namespace. It does not assign these rows to the currently configured server.
 The v18 migration adds nullable TEXT `article_revision` / `expected_revision`
@@ -72,6 +78,7 @@ document one version and migrate another.
 | 23 | `local_articles` and `local_article_autosaves`: the Local source's own tables, with no account column（见 [多来源程序评估](multi-source-program.md)） |
 | 24 | `reading_history.source`: the source an article came from, so a device article and a remote article are never one entry（见 [多来源程序评估](multi-source-program.md)） |
 | 25 | `article_provenance`: which device row came from copying which article in which source, with a unique index so one source article has one copy（见 [ADR 0014](adr/0014-copying-across-sources-into-the-device-library.md)） |
+| 26 | `local_articles.authored_at`: nullable epoch-ms, the date an article claims for itself, kept apart from the row's `updated_at` so a save timestamp can never be offered as a publication date（见 [多来源程序评估](multi-source-program.md)） |
 
 ### 草稿的跨 namespace 恢复：没有新表、没有新列
 
@@ -193,7 +200,7 @@ AppDatabase.open(file)` 返回的是一个还没打开任何东西的句柄—�
 
 **并发把一件被当成已解决的事问了出来。** 排队等锁那一方手里的 `from` 是抢锁*之前*读到的旧号码；号码
 落后不会让整段阶梯重跑，只会让它**之上**的步骤跑一遍，所以杀伤面随号码而变。停在 v6 的文件（本轮 CI 上
-真实出现的形态）走 v7..v25：v7 把已经带 `backend`/`summary`/`accessed_at`/`article_revision` 的表改名、
+真实出现的形态）走 v7..v26：v7 把已经带 `backend`/`summary`/`accessed_at`/`article_revision` 的表改名、
 按 v7 之前的 12 列清单重建、复制、删掉源表——不报错，只是把 v17..v21 加过的列值抹掉；紧接着 v8 的裸
 `CREATE TABLE publish_queue` 抛 `table publish_queue already exists`，整个打开失败（CI 红的就是它）。
 顺序要反过来读一遍：是后面那步的抛错回滚了前面那步的破坏，数据还在纯属侥幸。第 10 轮说的「每一步都能

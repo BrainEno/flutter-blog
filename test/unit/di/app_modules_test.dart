@@ -32,6 +32,7 @@ import 'package:belog/features/blog/domain/repositories/notion_write_repository.
 import 'package:belog/features/local_library/data/sqlite_local_article_store.dart';
 import 'package:belog/features/local_library/domain/local_article_export.dart';
 import 'package:belog/features/local_library/domain/local_article_import.dart';
+import 'package:belog/features/local_library/domain/local_article_markdown_import.dart';
 import 'package:belog/features/local_library/domain/article_provenance_store.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
 import 'package:belog/features/local_library/domain/local_article_copy.dart';
@@ -282,6 +283,7 @@ const Map<String, _Row<Object>> _resolutions = {
   'LocalArticleCopier': _Row<LocalArticleCopier>(),
   'LocalArticleExporter': _Row<LocalArticleExporter>(),
   'LocalArticleImporter': _Row<LocalArticleImporter>(),
+  'LocalArticleMarkdownImporter': _Row<LocalArticleMarkdownImporter>(),
   'PublishQueueCubit': _Row<PublishQueueCubit>(),
   'PublishQueueDrainer': _Row<PublishQueueDrainer>(),
   'PublishQueueRunner': _Row<PublishQueueRunner>(),

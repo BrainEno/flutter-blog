@@ -11,6 +11,7 @@ import 'package:belog/init_dependencies.dart';
 import 'package:belog/l10n/app_localizations.dart';
 import 'package:belog/features/local_library/domain/local_article_export.dart';
 import 'package:belog/features/local_library/domain/local_article_import.dart';
+import 'package:belog/features/local_library/domain/local_article_markdown_import.dart';
 import 'package:belog/features/user/presentation/widgets/backend_switch_notice.dart';
 import 'package:belog/features/user/presentation/widgets/source_switch_notice.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
@@ -64,6 +65,7 @@ class _NoWaveAppState extends State<NoWaveApp> {
         repository: () => serviceLocator<LocalArticleRepository>(),
         exporter: () => serviceLocator<LocalArticleExporter>(),
         importer: () => serviceLocator<LocalArticleImporter>(),
+        markdownImporter: () => serviceLocator<LocalArticleMarkdownImporter>(),
       );
 
   @override

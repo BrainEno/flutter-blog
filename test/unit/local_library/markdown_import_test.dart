@@ -1,0 +1,361 @@
+import 'package:belog/features/local_library/domain/local_article.dart';
+import 'package:belog/features/local_library/domain/local_article_codec.dart';
+import 'package:belog/features/local_library/domain/local_article_import.dart';
+import 'package:belog/features/local_library/domain/local_article_markdown_import.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// The Markdown batch import, at the only layer that decides anything: a
+/// selection of files becomes a set of rows, an id each, plus the counts a
+/// sheet has to state before the author agrees.
+///
+/// Nothing here touches a picker or a disk on purpose - the platform is a seam
+/// behind [LocalArticleMarkdownImporter], and the property worth pinning is the
+/// identity rule, which is pure: it has to hold for the same text arriving
+/// twice, arriving from a different path, arriving with a refreshed clock, and
+/// arriving inside one selection twice.
+/// A front matter with a date, and one that cannot be read as a date - both long
+/// enough that writing them inline pushes the line past what the formatter keeps.
+const datedFrontMatter = '---\ndate: "2021-05-04T00:00:00Z"\n---\n# T\n\nx\n';
+const unparseableDate = '---\ndate: 上个月\n---\n# T\n\nx\n';
+
+/// The three answers of [LocalArticleAuthoredDateSource], spelled once so the
+/// assertions that read them fit on a line a reviewer can compare.
+const authoredFromFrontMatter = LocalArticleAuthoredDateSource.frontMatter;
+const authoredFromFileMetadata = LocalArticleAuthoredDateSource.fileMetadata;
+const noAuthoredDate = LocalArticleAuthoredDateSource.none;
+
+const refusedNoContent = LocalArticleMarkdownIssue.noContent;
+
+void main() {
+  final now = DateTime.utc(2026, 12, 6, 9);
+  final mtime = DateTime.utc(2024, 3, 1, 12);
+
+  LocalArticleMarkdownFile file(
+    String name, {
+    String? text,
+    DateTime? modifiedAt,
+  }) => LocalArticleMarkdownFile(
+    name: name,
+    text: text ?? '# $name\n\n正文 about $name\n',
+    modifiedAt: modifiedAt ?? mtime,
+  );
+
+  List<LocalArticle> library(List<LocalArticleMarkdownArticle> rows) => [
+    for (final row in rows) row.article,
+  ];
+
+  /// The payload part of an id, without the `local:` prefix, so the vector
+  /// assertions below read as digests rather than as string surgery.
+  String digestOf(String payload) {
+    final id = LocalArticleIds.fromDigest(payload);
+    return id.substring(LocalArticleIds.prefix.length);
+  }
+
+  group('the digest is the published FNV-1a 64 value', () {
+    // Identity is derived from this function for the life of every imported
+    // row, so it is pinned to the reference values and not to its own output:
+    // an implementation that drifted would rename every article the author has.
+    test('the four published vectors', () {
+      // Each id is the FNV-1a 64 value of the payload plus its byte length,
+      // which closes the pairs where trailing bytes would cancel out.
+      expect(digestOf(''), 'cbf29ce4842223250000');
+      expect(digestOf('a'), 'af63dc4c8601ec8c0001');
+      expect(digestOf('foobar'), '85944171f73967e80006');
+      expect(digestOf('hello'), 'a430d84680aabd0b0005');
+    });
+
+    test('an id is a Local id and nothing else can be mistaken for one', () {
+      final id = markdownImportId('# a\n');
+      expect(LocalArticleIds.isLocalId(id), isTrue);
+      expect(id, isNot(markdownImportId('# b\n')));
+    });
+  });
+
+  group('the id is the content', () {
+    test('the same text arriving twice names the same row', () {
+      final first = readMarkdownImportBatch(
+        files: [file('note.md', text: '# 标题\n\n同一篇\n')],
+        now: now,
+      );
+      final again = readMarkdownImportBatch(
+        files: [file('renamed-elsewhere.md', text: '# 标题\n\n同一篇\n')],
+        now: now.add(const Duration(days: 30)),
+      );
+      final firstId = first.articles.single.article.id;
+      final againId = again.articles.single.article.id;
+      expect(againId, firstId);
+    });
+
+    test('line endings and a byte-order mark do not make a second article', () {
+      final unix = readMarkdownImportBatch(
+        files: [file('a.md', text: '# T\n\nbody\n')],
+        now: now,
+      );
+      final windows = readMarkdownImportBatch(
+        files: [file('a.md', text: '\uFEFF# T\r\n\r\nbody\r\n')],
+        now: now,
+      );
+      expect(
+        windows.articles.single.article.id,
+        unix.articles.single.article.id,
+      );
+      // And the BOM did not eat the front-matter marker either: the two files
+      // parsed to the same body, not one body with `---` text glued on.
+      expect(
+        windows.articles.single.article.body,
+        unix.articles.single.article.body,
+      );
+    });
+
+    test('an edited file is a different article', () {
+      // Stated as a test because it is the price of refusing a file's name as an
+      // identity, and the sheet promises it. Nothing here deletes the older row.
+      final before = readMarkdownImportBatch(
+        files: [file('a.md', text: '# T\n\n第一版\n')],
+        now: now,
+      );
+      final after = readMarkdownImportBatch(
+        files: [file('a.md', text: '# T\n\n第二版\n')],
+        now: now,
+      );
+      expect(
+        after.articles.single.article.id,
+        isNot(before.articles.single.article.id),
+      );
+    });
+
+    test('one file picked twice in a batch is one article, and is named', () {
+      final reading = readMarkdownImportBatch(
+        files: [
+          file('same.md', text: '# T\n\nx\n'),
+          file('copy of same.md', text: '# T\n\nx\n'),
+          file('other.md', text: '# T\n\ny\n'),
+        ],
+        now: now,
+      );
+      expect(reading.articles, hasLength(2));
+      expect(reading.duplicates, ['copy of same.md']);
+    });
+  });
+
+  group('a repeat import writes nothing', () {
+    test('the same files a second time are all already here', () {
+      final reading = readMarkdownImportBatch(
+        files: [file('a.md'), file('b.md')],
+        now: now,
+      );
+      final plan = buildLocalArticleMarkdownPlan(
+        reading: reading,
+        current: library(reading.articles),
+      );
+      expect(plan.toAdd, 0);
+      expect(plan.alreadyHere, 2);
+      expect(plan.writesAnything, isFalse);
+      expect(plan.import.updated, 0);
+    });
+
+    test('a plan never contains an update, and a same-id mismatch is refused', () {
+      // The impossible case, kept on purpose: an id is a digest of the text, so
+      // the row it names cannot hold other content. If it ever did - a new field
+      // in one rule and not the other, or a real collision - the import refuses
+      // that row instead of overwriting an article nobody meant to touch.
+      final reading = readMarkdownImportBatch(
+        files: [file('a.md', text: '# T\n\n正文\n')],
+        now: now,
+      );
+      final impostor = reading.articles.single.article.copyWith(
+        body: '完全不同的正文',
+      );
+      final plan = buildLocalArticleMarkdownPlan(
+        reading: reading,
+        current: [impostor],
+      );
+      expect(plan.collisions, hasLength(1));
+      expect(plan.toAdd, 0);
+      expect(
+        plan.import.entries.where(
+          (entry) => entry.kind == LocalArticleImportKind.update,
+        ),
+        isEmpty,
+        reason: 'Markdown 导入不能替换任何一行',
+      );
+    });
+  });
+
+  group('the date an article arrives with', () {
+    test('the front matter wins over the file clock', () {
+      final reading = readMarkdownImportBatch(
+        files: [file('a.md', text: datedFrontMatter)],
+        now: now,
+        unread: const [],
+      );
+      final row = reading.articles.single;
+      expect(row.article.authoredAt, DateTime.utc(2021, 5, 4));
+      expect(row.authoredDateSource, authoredFromFrontMatter);
+    });
+
+    test('with no front matter the file clock stands in, and says so', () {
+      final reading = readMarkdownImportBatch(
+        files: [file('a.md', text: '# T\n\nx\n', modifiedAt: mtime)],
+        now: now,
+      );
+      final row = reading.articles.single;
+      expect(row.article.authoredAt, mtime);
+      expect(row.authoredDateSource, authoredFromFileMetadata);
+    });
+
+    test('a file with no clock reads as no date, never as today', () {
+      final reading = readMarkdownImportBatch(
+        files: [file('a.md', text: '# T\n\nx\n', modifiedAt: null)],
+        now: now,
+      );
+      final row = reading.articles.single;
+      expect(row.article.authoredAt, isNull);
+      expect(row.authoredDateSource, noAuthoredDate);
+      // The device stamps its own clock in its own fields, which is a different
+      // claim, and the two must not be confused by a reader looking later.
+      expect(row.article.createdAt, now);
+      expect(row.article.updatedAt, now);
+    });
+
+    test('a date that cannot be read is reported, not guessed', () {
+      final reading = readMarkdownImportBatch(
+        files: [file('a.md', text: unparseableDate, modifiedAt: null)],
+        now: now,
+      );
+      final row = reading.articles.single;
+      expect(row.article.authoredAt, isNull);
+      expect(
+        row.notes.map((note) => note.code),
+        contains(ConversionNoteCode.dateIgnored),
+      );
+    });
+
+    test('this app own export round-trips its date through authored_at', () {
+      final authored = DateTime.utc(2023, 7, 8, 9, 30);
+      final article = LocalArticle(
+        id: LocalArticleIds.fromDigest('x'),
+        title: '带日期的一篇',
+        body: '正文',
+        tags: const ['原创'],
+        createdAt: now,
+        updatedAt: now,
+        authoredAt: authored,
+      );
+      final text = LocalArticleCodec.encodeMarkdown(article);
+      final read = readMarkdownImportBatch(
+        files: [file('export.md', text: text, modifiedAt: null)],
+        now: now,
+      );
+      expect(read.articles.single.article.authoredAt, authored);
+      expect(
+        read.articles.single.authoredDateSource,
+        LocalArticleAuthoredDateSource.frontMatter,
+      );
+      // And the id is the digest of *that text*, so the same exported file
+      // imported twice lands on one row. It is deliberately not the article's
+      // original id: a hand-written article carries a random one, so bringing an
+      // export back in is a second row by the same rule that makes an edited file
+      // a second row - stated here because it is the consequence a reviewer will
+      // ask about.
+      expect(read.articles.single.article.id, markdownImportId(text));
+      expect(read.articles.single.article.id, isNot(article.id));
+    });
+  });
+
+  group('the tag a file with no tags arrives with', () {
+    test('the catch-all, and counted as such', () {
+      final reading = readMarkdownImportBatch(
+        files: [file('a.md', text: '# T\n\nx\n')],
+        now: now,
+      );
+      final row = reading.articles.single;
+      expect(row.article.tags, [LocalArticleCodec.fallbackTag]);
+      expect(row.usedFallbackTag, isTrue);
+    });
+
+    test('a tag the author wrote is kept and not counted as a default', () {
+      final reading = readMarkdownImportBatch(
+        files: [file('a.md', text: '---\ntags: ["其他"]\n---\n# T\n\nx\n')],
+        now: now,
+      );
+      final row = reading.articles.single;
+      expect(row.article.tags, ['其他']);
+      expect(
+        row.usedFallbackTag,
+        isFalse,
+        reason: '作者写了这个标签，和「没写标签」是两件事，汇总不能混为一谈',
+      );
+    });
+
+    test('front matter tags are kept verbatim', () {
+      final reading = readMarkdownImportBatch(
+        files: [file('a.md', text: '---\ntags: [city, 随笔]\n---\n# T\n\nx\n')],
+        now: now,
+      );
+      expect(reading.articles.single.article.tags, ['city', '随笔']);
+      expect(reading.articles.single.usedFallbackTag, isFalse);
+    });
+  });
+
+  group('what is not an article is refused by name', () {
+    test('an empty file never joins the library', () {
+      final reading = readMarkdownImportBatch(
+        files: [
+          file('empty.md', text: ''),
+          file('ok.md', text: '# T\n\nx\n'),
+        ],
+        now: now,
+      );
+      expect(reading.articles, hasLength(1));
+      expect(reading.refusals.single.fileName, 'empty.md');
+      expect(reading.refusals.single.issue, refusedNoContent);
+    });
+
+    test('what the platform could not read stays in the same list', () {
+      final reading = readMarkdownImportBatch(
+        files: [file('ok.md', text: '# T\n\nx\n')],
+        now: now,
+        unread: const [
+          LocalArticleMarkdownRefusal(
+            fileName: 'spec.docx',
+            issue: LocalArticleMarkdownIssue.wordDocument,
+          ),
+        ],
+      );
+      expect(reading.refusals.single.fileName, 'spec.docx');
+      expect(reading.articles, hasLength(1));
+    });
+  });
+
+  group('the counts a sheet prints', () {
+    test('they cover only the rows that will really be written', () {
+      final reading = readMarkdownImportBatch(
+        files: [
+          file('dated.md', text: '# T\n\nx\n', modifiedAt: mtime),
+          file('plain.md', text: '# U\n\ny\n', modifiedAt: null),
+          file('tagged.md', text: '---\ntags: [city]\n---\n# V\n\nz\n'),
+        ],
+        now: now,
+      );
+      final plan = buildLocalArticleMarkdownPlan(reading: reading, current: []);
+      expect(plan.toAdd, 3);
+      expect(plan.datesFromFiles, 1);
+      expect(plan.fallbackTagged, 2);
+    });
+
+    test('nothing is counted for a row the library already holds', () {
+      final reading = readMarkdownImportBatch(
+        files: [file('dated.md', text: '# T\n\nx\n', modifiedAt: mtime)],
+        now: now,
+      );
+      final plan = buildLocalArticleMarkdownPlan(
+        reading: reading,
+        current: library(reading.articles),
+      );
+      expect(plan.toAdd, 0);
+      expect(plan.datesFromFiles, 0);
+      expect(plan.fallbackTagged, 0);
+    });
+  });
+}

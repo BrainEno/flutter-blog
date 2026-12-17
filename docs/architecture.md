@@ -303,8 +303,11 @@ cubit 各写了一套账号切换守卫。这些都不是不知道约定，而�
 | 换后端服务 | `BackendSwitchService` | `lib/core/content_source/backend_switch_service.dart` | 换后端的顺序就是契约：先查白名单，再把未落盘文本写到磁盘，再清会话，最后才换 origin。 |
 | 探活路径 | `kNowaveHealthProbePath` | `lib/core/content_source/content_source.dart` | no-wave API 的探活路径；写在拥有它的来源里，网络层不硬编码某个后端的 URL 布局。 |
 | 文章引用 | `ArticleRef` | `lib/core/content_source/article_ref.dart` | 「哪一篇文章」的唯一答案：一个来源加一个 id；serverId 与 revision 是写入要用的两个facet，不属于身份。 |
+| 文章的作者日期 | `LocalArticle` | `lib/features/local_library/domain/local_article.dart` | 本机一篇普通文章。`authoredAt` 是**文章自己的日期**（front matter 的 `authored_at`/`date`，其次文件修改时间，都没有就是 null），和 `updatedAt`（设备写这一行的那一刻）是两件事：写回 Notion 的日期栏只允许前者。备份格式到 v3 才带这个字段，v2 文件的校验和仍按 v2 形状计算，所以旧文件不会被误判成损坏。 |
 | 文章页路径段 | `kNowaveArticlePathSegment` | `lib/core/content_source/public_article_link.dart` | 公开网页应用放文章页的路径段。 |
+| 本机 Markdown 批量导入 | `readMarkdownImportBatch` | `lib/features/local_library/domain/local_article_markdown_import.dart` | 多选 `.md` 文件读成本机文章：`markdownImportId` 用**文件内容的摘要**当 id（不是文件名、不是修改时间），所以同一批文件再按一次得到「已在库里」而不是两份库；`buildLocalArticleMarkdownPlan` 把它变成 `LocalArticleImportPlan`，交给既有的 `applyLocalArticleImport` 落笔。平台侧只有 `LocalArticleMarkdownImporter` 一个口子（四条 seam），额度在 `AppLimits.markdownImport*`。代价写死在注释里：内容改了就是另一篇，旧的不会被替换。 |
 | 本机命名空间 | `localSourceNamespace` | `lib/core/content_source/content_source.dart` | 本机库的行所归属的命名空间；固定值，不随 origin 变化。 |
+| 本机文章的身份 | `LocalArticleIds` | `lib/features/local_library/domain/local_article.dart` | `local:` 前缀的三道关：`ensureLocalId`（写入前拒绝 no-wave slug 与 Notion page id）、`newDraftSlot`（只有缓冲区、永远不是行）、`fromDigest`（给一个没有 id 的文件按内容派生稳定 id：FNV-1a 64 加字节长度，钉在公开向量上）。别处不要自己拼 `local:` 字符串。 |
 | 来源作用域 | `ContentSourceScope` | `lib/core/content_source/content_source_scope.dart` | 把一个来源包在子树外，让 widget 问「我能做什么」而不点名来源。 |
 | 来源切换拒绝 | `SourceSwitchRefusal` | `lib/core/content_source/source_switch_service.dart` | 目标没配置好时抛出的拒绝，带稳定 code 而不是句子；界面按 code 给出本地化文案。 |
 | 来源切换服务 | `SourceSwitchService` | `lib/core/content_source/source_switch_service.dart` | 在两个内容源之间切换：换源不是登出，no-wave 会话保持不变；一次只允许一次切换。 |

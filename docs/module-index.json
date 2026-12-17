@@ -35,8 +35,18 @@
       "group": "按压与反馈",
       "kind": "widget",
       "usage": "包住可点内容；自带按下下沉、焦点/悬停洗色。`sink: false` 用于不该缩放的短标签。",
-      "keywords": ["pressable", "pressed", "tap", "touch", "按压", "点击区", "焦点"],
-      "related": ["NoWavePressState"]
+      "keywords": [
+        "pressable",
+        "pressed",
+        "tap",
+        "touch",
+        "按压",
+        "点击区",
+        "焦点"
+      ],
+      "related": [
+        "NoWavePressState"
+      ]
     },
     {
       "capability": "下拉刷新",
@@ -45,7 +55,12 @@
       "group": "按压与反馈",
       "kind": "widget",
       "usage": "无 spinner 的下拉刷新；刷新中的状态自己传进去，不要另写一套刷新控件。",
-      "keywords": ["refresh", "pull to refresh", "刷新", "下拉"],
+      "keywords": [
+        "refresh",
+        "pull to refresh",
+        "刷新",
+        "下拉"
+      ],
       "related": []
     },
     {
@@ -55,7 +70,12 @@
       "group": "按压与反馈",
       "kind": "widget",
       "usage": "放在可按压行末尾；按下/悬停/聚焦时前移一格。",
-      "keywords": ["arrow", "chevron", "箭头", "前移"],
+      "keywords": [
+        "arrow",
+        "chevron",
+        "箭头",
+        "前移"
+      ],
       "related": []
     },
     {
@@ -65,7 +85,12 @@
       "group": "按压与反馈",
       "kind": "widget",
       "usage": "行内的链接式按钮；不要用 Material 的 `TextButton`，它有自己的圆角和内边距。",
-      "keywords": ["link", "text button", "链接", "文字按钮"],
+      "keywords": [
+        "link",
+        "text button",
+        "链接",
+        "文字按钮"
+      ],
       "related": []
     },
     {
@@ -75,8 +100,16 @@
       "group": "按钮与确认",
       "kind": "widget",
       "usage": "页面主行动与次行动的按钮；`NoWaveButton.primary` 是纸墨配色的那一种。",
-      "keywords": ["button", "filled", "primary", "按钮", "主行动"],
-      "related": ["NoWaveButtonVariant"]
+      "keywords": [
+        "button",
+        "filled",
+        "primary",
+        "按钮",
+        "主行动"
+      ],
+      "related": [
+        "NoWaveButtonVariant"
+      ]
     },
     {
       "capability": "确认对话框",
@@ -85,7 +118,13 @@
       "group": "按钮与确认",
       "kind": "helper",
       "usage": "破坏性或不可逆动作的二次确认；不要直接用 `AlertDialog`。",
-      "keywords": ["dialog", "confirm", "确认", "二次确认", "危险操作"],
+      "keywords": [
+        "dialog",
+        "confirm",
+        "确认",
+        "二次确认",
+        "危险操作"
+      ],
       "related": []
     },
     {
@@ -95,7 +134,14 @@
       "group": "状态与占位",
       "kind": "widget",
       "usage": "一整页或一块区域的「没有内容 / 出错了」；带可选的行动按钮。",
-      "keywords": ["empty", "error state", "status", "空态", "错误态", "没有内容"],
+      "keywords": [
+        "empty",
+        "error state",
+        "status",
+        "空态",
+        "错误态",
+        "没有内容"
+      ],
       "related": []
     },
     {
@@ -105,7 +151,14 @@
       "group": "状态与占位",
       "kind": "widget",
       "usage": "加载中的占位块；列表骨架用 `NoWaveSkeletonList`，段落用 `NoWaveSkeletonBlock`。",
-      "keywords": ["skeleton", "placeholder", "loading", "骨架", "占位", "加载中"],
+      "keywords": [
+        "skeleton",
+        "placeholder",
+        "loading",
+        "骨架",
+        "占位",
+        "加载中"
+      ],
       "related": [
         "NoWaveSkeletonBlock",
         "NoWaveSkeletonDivider",
@@ -120,7 +173,13 @@
       "group": "状态与占位",
       "kind": "widget",
       "usage": "按钮或局部区域的转圈指示；整页等待用 `NoWaveLoadingLabel`。",
-      "keywords": ["busy", "spinner", "progress", "忙碌", "转圈"],
+      "keywords": [
+        "busy",
+        "spinner",
+        "progress",
+        "忙碌",
+        "转圈"
+      ],
       "related": []
     },
     {
@@ -130,7 +189,11 @@
       "group": "状态与占位",
       "kind": "widget",
       "usage": "整页或整块的加载文案；不要自己拼「加载中…」。",
-      "keywords": ["loading label", "加载中", "文案"],
+      "keywords": [
+        "loading label",
+        "加载中",
+        "文案"
+      ],
       "related": []
     },
     {
@@ -140,7 +203,12 @@
       "group": "状态与占位",
       "kind": "widget",
       "usage": "列表到底的标记；分页结束用它收尾。",
-      "keywords": ["end mark", "footer", "末尾", "到底了"],
+      "keywords": [
+        "end mark",
+        "footer",
+        "末尾",
+        "到底了"
+      ],
       "related": []
     },
     {
@@ -150,8 +218,15 @@
       "group": "状态与占位",
       "kind": "widget",
       "usage": "页面内的横幅提示；瞬时反馈用 `showSnackBar`。",
-      "keywords": ["notice", "banner", "提示条", "横幅"],
-      "related": ["NoWaveNoticeTone"]
+      "keywords": [
+        "notice",
+        "banner",
+        "提示条",
+        "横幅"
+      ],
+      "related": [
+        "NoWaveNoticeTone"
+      ]
     },
     {
       "capability": "角标",
@@ -160,8 +235,16 @@
       "group": "状态与占位",
       "kind": "widget",
       "usage": "图标上的小计数；账号维度的未读数用 `AccountScopedCountCubit` 取数。",
-      "keywords": ["badge", "counter", "角标", "未读", "徽标"],
-      "related": ["NoWaveBadgeTone"]
+      "keywords": [
+        "badge",
+        "counter",
+        "角标",
+        "未读",
+        "徽标"
+      ],
+      "related": [
+        "NoWaveBadgeTone"
+      ]
     },
     {
       "capability": "分栏容器",
@@ -170,7 +253,13 @@
       "group": "版面与转场",
       "kind": "widget",
       "usage": "页面的竖向版面；间距走 `NoWaveSpacing`。",
-      "keywords": ["column", "layout", "分栏", "版面", "间距"],
+      "keywords": [
+        "column",
+        "layout",
+        "分栏",
+        "版面",
+        "间距"
+      ],
       "related": []
     },
     {
@@ -180,7 +269,11 @@
       "group": "版面与转场",
       "kind": "widget",
       "usage": "设置类页面的区块标题。",
-      "keywords": ["section head", "标题", "区块"],
+      "keywords": [
+        "section head",
+        "标题",
+        "区块"
+      ],
       "related": []
     },
     {
@@ -190,8 +283,15 @@
       "group": "版面与转场",
       "kind": "widget",
       "usage": "长文与详情页的区块标题；上面的眉标用 `NoWaveEyebrow`。",
-      "keywords": ["heading", "eyebrow", "标题", "眉标"],
-      "related": ["NoWaveEyebrow"]
+      "keywords": [
+        "heading",
+        "eyebrow",
+        "标题",
+        "眉标"
+      ],
+      "related": [
+        "NoWaveEyebrow"
+      ]
     },
     {
       "capability": "列表注记",
@@ -200,7 +300,12 @@
       "group": "版面与转场",
       "kind": "widget",
       "usage": "列表项下面的一行小字说明。",
-      "keywords": ["note", "caption", "注记", "小字"],
+      "keywords": [
+        "note",
+        "caption",
+        "注记",
+        "小字"
+      ],
       "related": []
     },
     {
@@ -210,8 +315,16 @@
       "group": "版面与转场",
       "kind": "widget",
       "usage": "新页面的入场；淡入淡出用 `NoWaveFadeTransition`。",
-      "keywords": ["entrance", "transition", "入场", "转场"],
-      "related": ["NoWaveEntranceScope", "NoWaveEntranceScopeState"]
+      "keywords": [
+        "entrance",
+        "transition",
+        "入场",
+        "转场"
+      ],
+      "related": [
+        "NoWaveEntranceScope",
+        "NoWaveEntranceScopeState"
+      ]
     },
     {
       "capability": "淡入转场",
@@ -220,7 +333,12 @@
       "group": "版面与转场",
       "kind": "widget",
       "usage": "淡入淡出的页面转场；时长走 `NoWaveMotion`。",
-      "keywords": ["fade", "transition", "淡入", "转场"],
+      "keywords": [
+        "fade",
+        "transition",
+        "淡入",
+        "转场"
+      ],
       "related": []
     },
     {
@@ -230,8 +348,16 @@
       "group": "导航",
       "kind": "widget",
       "usage": "底栏；每个目的地用 `NoWaveTabDestination` 描述。",
-      "keywords": ["tab bar", "bottom bar", "标签栏", "底栏", "导航"],
-      "related": ["NoWaveTabDestination"]
+      "keywords": [
+        "tab bar",
+        "bottom bar",
+        "标签栏",
+        "底栏",
+        "导航"
+      ],
+      "related": [
+        "NoWaveTabDestination"
+      ]
     },
     {
       "capability": "滑动标签页",
@@ -240,8 +366,16 @@
       "group": "导航",
       "kind": "widget",
       "usage": "可滑动的分段标签；每个标签用 `NoWaveSlidingTab` 描述。",
-      "keywords": ["sliding tabs", "segmented", "滑动", "分段", "标签页"],
-      "related": ["NoWaveSlidingTab"]
+      "keywords": [
+        "sliding tabs",
+        "segmented",
+        "滑动",
+        "分段",
+        "标签页"
+      ],
+      "related": [
+        "NoWaveSlidingTab"
+      ]
     },
     {
       "capability": "印记切换器",
@@ -250,7 +384,12 @@
       "group": "导航",
       "kind": "widget",
       "usage": "两三个互斥选项之间的切换（像邮戳那样盖上去）。",
-      "keywords": ["stamp", "switcher", "切换", "互斥"],
+      "keywords": [
+        "stamp",
+        "switcher",
+        "切换",
+        "互斥"
+      ],
       "related": []
     },
     {
@@ -260,8 +399,14 @@
       "group": "导航",
       "kind": "widget",
       "usage": "长列表滚到底后出现的回到顶部；出现与否由 `NoWaveReturnToTopState` 决定。",
-      "keywords": ["back to top", "返回顶部", "滚动"],
-      "related": ["NoWaveReturnToTopState"]
+      "keywords": [
+        "back to top",
+        "返回顶部",
+        "滚动"
+      ],
+      "related": [
+        "NoWaveReturnToTopState"
+      ]
     },
     {
       "capability": "阅读进度",
@@ -270,7 +415,11 @@
       "group": "导航",
       "kind": "widget",
       "usage": "正文页顶部的阅读进度线。",
-      "keywords": ["reading progress", "progress", "阅读进度"],
+      "keywords": [
+        "reading progress",
+        "progress",
+        "阅读进度"
+      ],
       "related": []
     },
     {
@@ -280,7 +429,11 @@
       "group": "导航",
       "kind": "widget",
       "usage": "正文页顶部的窄条；整页的报头用 `NoWaveMasthead`。",
-      "keywords": ["running head", "报头", "页眉"],
+      "keywords": [
+        "running head",
+        "报头",
+        "页眉"
+      ],
       "related": []
     },
     {
@@ -290,7 +443,12 @@
       "group": "导航",
       "kind": "widget",
       "usage": "应用名字的字标；品牌资源在 `tool/brand`。",
-      "keywords": ["wordmark", "logo", "字标", "品牌"],
+      "keywords": [
+        "wordmark",
+        "logo",
+        "字标",
+        "品牌"
+      ],
       "related": []
     },
     {
@@ -300,7 +458,11 @@
       "group": "导航",
       "kind": "widget",
       "usage": "整页顶部的报头；页内窄条用 `NoWaveRunningHead`。",
-      "keywords": ["masthead", "报头", "页眉"],
+      "keywords": [
+        "masthead",
+        "报头",
+        "页眉"
+      ],
       "related": []
     },
     {
@@ -310,7 +472,12 @@
       "group": "通用控件",
       "kind": "widget",
       "usage": "圆形头像与占位；图片地址用 `resolveAvatarUrl` 解析。",
-      "keywords": ["avatar", "portrait", "头像", "头像地址"],
+      "keywords": [
+        "avatar",
+        "portrait",
+        "头像",
+        "头像地址"
+      ],
       "related": []
     },
     {
@@ -320,7 +487,12 @@
       "group": "通用控件",
       "kind": "widget",
       "usage": "设置类页面里的一行可点项；一组行动行用 `NoWaveMenuGroup`。",
-      "keywords": ["action row", "setting row", "行动行", "设置项"],
+      "keywords": [
+        "action row",
+        "setting row",
+        "行动行",
+        "设置项"
+      ],
       "related": []
     },
     {
@@ -330,7 +502,12 @@
       "group": "通用控件",
       "kind": "widget",
       "usage": "一组带标题的行动行。",
-      "keywords": ["menu group", "section", "菜单组", "分组"],
+      "keywords": [
+        "menu group",
+        "section",
+        "菜单组",
+        "分组"
+      ],
       "related": []
     },
     {
@@ -340,8 +517,15 @@
       "group": "通用控件",
       "kind": "widget",
       "usage": "切换界面语言的按钮；标签文案用同文件的 `languageLabel`。",
-      "keywords": ["language", "locale", "语言", "切换语言"],
-      "related": ["languageLabel"]
+      "keywords": [
+        "language",
+        "locale",
+        "语言",
+        "切换语言"
+      ],
+      "related": [
+        "languageLabel"
+      ]
     },
     {
       "capability": "主题切换按钮",
@@ -350,7 +534,12 @@
       "group": "通用控件",
       "kind": "widget",
       "usage": "切换纸墨主题的按钮；主题状态由 `AppThemeModePresentation` 读出。",
-      "keywords": ["theme", "dark mode", "主题", "深色模式"],
+      "keywords": [
+        "theme",
+        "dark mode",
+        "主题",
+        "深色模式"
+      ],
       "related": []
     },
     {
@@ -360,8 +549,16 @@
       "group": "反馈出口",
       "kind": "helper",
       "usage": "唯一的 SnackBar 出口；页面不要直接调 `ScaffoldMessenger.of(context).showSnackBar`。",
-      "keywords": ["snackbar", "toast", "提示", "浮层", "反馈"],
-      "related": ["NoWaveSnackBarContent"]
+      "keywords": [
+        "snackbar",
+        "toast",
+        "提示",
+        "浮层",
+        "反馈"
+      ],
+      "related": [
+        "NoWaveSnackBarContent"
+      ]
     },
     {
       "capability": "全局提示条宿主",
@@ -370,7 +567,12 @@
       "group": "反馈出口",
       "kind": "helper",
       "usage": "挂在 `MaterialApp.router` 上的根 messenger key；页面级反馈仍走 `showSnackBar`。",
-      "keywords": ["scaffold messenger", "root key", "全局", "根"],
+      "keywords": [
+        "scaffold messenger",
+        "root key",
+        "全局",
+        "根"
+      ],
       "related": []
     },
     {
@@ -380,7 +582,14 @@
       "group": "格式化与工具",
       "kind": "helper",
       "usage": "按 locale 输出日期；不要自己拼。同文件还有相对时间、百分比和数字的写法。",
-      "keywords": ["date", "format", "locale", "日期", "格式化", "相对时间"],
+      "keywords": [
+        "date",
+        "format",
+        "locale",
+        "日期",
+        "格式化",
+        "相对时间"
+      ],
       "related": [
         "formatDateline",
         "formatNumber",
@@ -396,7 +605,13 @@
       "group": "格式化与工具",
       "kind": "helper",
       "usage": "输入框的防抖；`dispose()` 里释放。",
-      "keywords": ["debounce", "search", "防抖", "搜索", "输入框"],
+      "keywords": [
+        "debounce",
+        "search",
+        "防抖",
+        "搜索",
+        "输入框"
+      ],
       "related": []
     },
     {
@@ -406,7 +621,12 @@
       "group": "格式化与工具",
       "kind": "helper",
       "usage": "由正文算出预计阅读时长；不要在页面里另算一套字数/速度。",
-      "keywords": ["reading time", "estimate", "阅读时长", "字数"],
+      "keywords": [
+        "reading time",
+        "estimate",
+        "阅读时长",
+        "字数"
+      ],
       "related": []
     },
     {
@@ -416,7 +636,12 @@
       "group": "格式化与工具",
       "kind": "helper",
       "usage": "把服务端给的相对或绝对头像地址解析成可显示的 URL；不猜 API origin。",
-      "keywords": ["avatar url", "avatar", "头像地址", "解析"],
+      "keywords": [
+        "avatar url",
+        "avatar",
+        "头像地址",
+        "解析"
+      ],
       "related": []
     },
     {
@@ -426,7 +651,13 @@
       "group": "格式化与工具",
       "kind": "helper",
       "usage": "跨次运行一致的 32 位哈希；缓存键、去重都用它，别用 `Object.hash`。",
-      "keywords": ["hash", "stable", "哈希", "缓存键", "去重"],
+      "keywords": [
+        "hash",
+        "stable",
+        "哈希",
+        "缓存键",
+        "去重"
+      ],
       "related": []
     },
     {
@@ -436,8 +667,17 @@
       "group": "格式化与工具",
       "kind": "helper",
       "usage": "从相册选图；失败抛 `PickImageException`，成功给出 `PickedImage`。",
-      "keywords": ["image", "pick", "gallery", "选图", "相册"],
-      "related": ["PickImageException", "PickedImage"]
+      "keywords": [
+        "image",
+        "pick",
+        "gallery",
+        "选图",
+        "相册"
+      ],
+      "related": [
+        "PickImageException",
+        "PickedImage"
+      ]
     },
     {
       "capability": "外部链接唯一出口",
@@ -446,8 +686,17 @@
       "group": "链接与分享",
       "kind": "helper",
       "usage": "**唯一**调用 `launchUrl` 的地方；它做白名单判定，页面按返回值说不同的话。",
-      "keywords": ["launch url", "external link", "外链", "打开链接", "白名单"],
-      "related": ["ArticleResourceLaunch", "ArticleResourceOutcome"]
+      "keywords": [
+        "launch url",
+        "external link",
+        "外链",
+        "打开链接",
+        "白名单"
+      ],
+      "related": [
+        "ArticleResourceLaunch",
+        "ArticleResourceOutcome"
+      ]
     },
     {
       "capability": "外链白名单",
@@ -456,8 +705,16 @@
       "group": "链接与分享",
       "kind": "helper",
       "usage": "判定一个地址能不能打开：http(s) 且无凭据，站内相对地址按 `WEB_BASE_URL` 解析。",
-      "keywords": ["whitelist", "resolve url", "白名单", "校验", "地址"],
-      "related": ["isValidArticleResourceUrl"]
+      "keywords": [
+        "whitelist",
+        "resolve url",
+        "白名单",
+        "校验",
+        "地址"
+      ],
+      "related": [
+        "isValidArticleResourceUrl"
+      ]
     },
     {
       "capability": "分享文章",
@@ -466,7 +723,12 @@
       "group": "链接与分享",
       "kind": "helper",
       "usage": "把文章交给系统分享面板；网页地址、分享文字和摘要用同文件的几个函数。",
-      "keywords": ["share", "sheet", "分享", "转发"],
+      "keywords": [
+        "share",
+        "sheet",
+        "分享",
+        "转发"
+      ],
       "related": [
         "articleWebUrl",
         "articleWebUrlFor",
@@ -481,7 +743,13 @@
       "group": "链接与分享",
       "kind": "helper",
       "usage": "把进来的 URI 解析成路由位置；scheme、host 与网页路径段由内容源声明，同文件的常量是它的别名。",
-      "keywords": ["deep link", "uri", "scheme", "深链", "路由入口"],
+      "keywords": [
+        "deep link",
+        "uri",
+        "scheme",
+        "深链",
+        "路由入口"
+      ],
       "related": [
         "initialLocationForRoute",
         "kArticleDeepLinkHost",
@@ -497,7 +765,12 @@
       "group": "诊断",
       "kind": "helper",
       "usage": "开发期日志与内存诊断缓冲；不要把令牌、邮箱、密码或正文写进去。",
-      "keywords": ["logger", "log", "日志", "诊断"],
+      "keywords": [
+        "logger",
+        "log",
+        "日志",
+        "诊断"
+      ],
       "related": []
     },
     {
@@ -507,8 +780,16 @@
       "group": "诊断",
       "kind": "helper",
       "usage": "有界的进程内诊断记录；只留类别、状态码、路径和耗时，不留正文。",
-      "keywords": ["diagnostics", "buffer", "诊断", "缓冲", "内存记录"],
-      "related": ["DiagnosticsEntry"]
+      "keywords": [
+        "diagnostics",
+        "buffer",
+        "诊断",
+        "缓冲",
+        "内存记录"
+      ],
+      "related": [
+        "DiagnosticsEntry"
+      ]
     },
     {
       "capability": "诊断导出正文",
@@ -517,7 +798,14 @@
       "group": "诊断",
       "kind": "helper",
       "usage": "拼出导出的纯文本；脱敏、条数上限与格式标签都在同文件。",
-      "keywords": ["export", "report", "redact", "导出", "脱敏", "报告"],
+      "keywords": [
+        "export",
+        "report",
+        "redact",
+        "导出",
+        "脱敏",
+        "报告"
+      ],
       "related": [
         "describeDiagnosticsWindow",
         "kDiagnosticsExportFormat",
@@ -532,7 +820,12 @@
       "group": "诊断",
       "kind": "helper",
       "usage": "导出文件抬头：版本、构建、平台、语言与 API origin。",
-      "keywords": ["header", "diagnostics", "抬头", "版本"],
+      "keywords": [
+        "header",
+        "diagnostics",
+        "抬头",
+        "版本"
+      ],
       "related": []
     },
     {
@@ -542,8 +835,16 @@
       "group": "诊断",
       "kind": "helper",
       "usage": "把诊断正文写成文件并交给系统分享；导出动作的结果用 `DiagnosticsExportAction` 区分。",
-      "keywords": ["export file", "share sheet", "导出文件", "分享"],
-      "related": ["DiagnosticsExportAction", "DiagnosticsFileSharer"]
+      "keywords": [
+        "export file",
+        "share sheet",
+        "导出文件",
+        "分享"
+      ],
+      "related": [
+        "DiagnosticsExportAction",
+        "DiagnosticsFileSharer"
+      ]
     },
     {
       "capability": "连接中断重试",
@@ -552,7 +853,14 @@
       "group": "网络与重试",
       "kind": "helper",
       "usage": "连接在响应前断掉时的指数退避重试；退避时长走 `AppDurations`。",
-      "keywords": ["retry", "backoff", "connection", "重试", "退避", "断线"],
+      "keywords": [
+        "retry",
+        "backoff",
+        "connection",
+        "重试",
+        "退避",
+        "断线"
+      ],
       "related": []
     },
     {
@@ -562,7 +870,14 @@
       "group": "配置与常量",
       "kind": "config",
       "usage": "页大小、行数上限、搜索/分页边界的唯一来源；页面里不写数字。",
-      "keywords": ["limits", "page size", "paging", "上限", "分页", "条数"],
+      "keywords": [
+        "limits",
+        "page size",
+        "paging",
+        "上限",
+        "分页",
+        "条数"
+      ],
       "related": []
     },
     {
@@ -572,7 +887,14 @@
       "group": "配置与常量",
       "kind": "config",
       "usage": "超时、防抖、自动保存、保留窗口的唯一来源。",
-      "keywords": ["duration", "timeout", "debounce", "时长", "超时", "防抖"],
+      "keywords": [
+        "duration",
+        "timeout",
+        "debounce",
+        "时长",
+        "超时",
+        "防抖"
+      ],
       "related": []
     },
     {
@@ -582,7 +904,14 @@
       "group": "配置与常量",
       "kind": "config",
       "usage": "路径与跳转地址；动态段统一 `Uri.encodeComponent`。路径段常量在 `RouteSegments`。",
-      "keywords": ["route", "path", "navigation", "路由", "路径", "跳转"],
+      "keywords": [
+        "route",
+        "path",
+        "navigation",
+        "路由",
+        "路径",
+        "跳转"
+      ],
       "related": []
     },
     {
@@ -592,7 +921,14 @@
       "group": "配置与常量",
       "kind": "config",
       "usage": "`API_BASE_URL`、`WEB_BASE_URL`；编译期注入，不要在运行时猜。",
-      "keywords": ["secrets", "config", "base url", "编译期", "配置", "地址"],
+      "keywords": [
+        "secrets",
+        "config",
+        "base url",
+        "编译期",
+        "配置",
+        "地址"
+      ],
       "related": []
     },
     {
@@ -602,7 +938,13 @@
       "group": "配置与常量",
       "kind": "config",
       "usage": "页面用到的透明度只从这里取；写 `withAlpha(0.5)` 这样的字面量就是重复实现。其余令牌见设计系统文档。",
-      "keywords": ["opacity", "alpha", "token", "透明度", "令牌"],
+      "keywords": [
+        "opacity",
+        "alpha",
+        "token",
+        "透明度",
+        "令牌"
+      ],
       "related": []
     },
     {
@@ -612,7 +954,14 @@
       "group": "契约与本地化",
       "kind": "contract",
       "usage": "按 `code` / `l10nKey` 本地化；原始异常文本不进 UI。分类见 `FailureKind`。",
-      "keywords": ["failure", "error", "contract", "失败", "错误", "契约"],
+      "keywords": [
+        "failure",
+        "error",
+        "contract",
+        "失败",
+        "错误",
+        "契约"
+      ],
       "related": []
     },
     {
@@ -622,8 +971,17 @@
       "group": "契约与本地化",
       "kind": "helper",
       "usage": "把稳定 failure code 翻成本地化文案；没有对应文案时用 `localizedFailureOr` 的兜底。",
-      "keywords": ["failure", "l10n", "message", "失败文案", "本地化", "错误提示"],
-      "related": ["localizedFailureOr"]
+      "keywords": [
+        "failure",
+        "l10n",
+        "message",
+        "失败文案",
+        "本地化",
+        "错误提示"
+      ],
+      "related": [
+        "localizedFailureOr"
+      ]
     },
     {
       "capability": "标签本地化",
@@ -632,7 +990,12 @@
       "group": "契约与本地化",
       "kind": "helper",
       "usage": "把服务端的标签值翻成本地化名字；内置标签在同文件里。",
-      "keywords": ["tag", "l10n", "标签", "本地化"],
+      "keywords": [
+        "tag",
+        "l10n",
+        "标签",
+        "本地化"
+      ],
       "related": []
     },
     {
@@ -642,8 +1005,17 @@
       "group": "契约与本地化",
       "kind": "helper",
       "usage": "页面读本地化字符串的入口；当前 locale 用 `resolveAppLocale` 解析。",
-      "keywords": ["l10n", "locale", "context", "本地化", "界面语言", "字符串"],
-      "related": ["resolveAppLocale"]
+      "keywords": [
+        "l10n",
+        "locale",
+        "context",
+        "本地化",
+        "界面语言",
+        "字符串"
+      ],
+      "related": [
+        "resolveAppLocale"
+      ]
     },
     {
       "capability": "标签与分类浏览",
@@ -652,7 +1024,16 @@
       "group": "共享流程",
       "kind": "flow",
       "usage": "标签与分类共用的分页、去重与状态流程；寻址、失败码和状态文案由各 bloc 自己覆写。",
-      "keywords": ["taxonomy", "tag", "category", "paging", "标签", "分类", "分页", "去重"],
+      "keywords": [
+        "taxonomy",
+        "tag",
+        "category",
+        "paging",
+        "标签",
+        "分类",
+        "分页",
+        "去重"
+      ],
       "related": []
     },
     {
@@ -662,7 +1043,16 @@
       "group": "共享流程",
       "kind": "contract",
       "usage": "标签与分类共用的分页事实：已经走到第几行、还有没有下一页、下一页是否在路上、上一次失败的原因；状态之间怎么移动只有一份规则。",
-      "keywords": ["taxonomy", "paging", "offset", "hasMore", "loadingMore", "分页", "还有更多", "重试"],
+      "keywords": [
+        "taxonomy",
+        "paging",
+        "offset",
+        "hasMore",
+        "loadingMore",
+        "分页",
+        "还有更多",
+        "重试"
+      ],
       "related": []
     },
     {
@@ -672,7 +1062,14 @@
       "group": "共享流程",
       "kind": "contract",
       "usage": "账号维度的未读数徽标基类：身份订阅、账号围栏、单飞守卫、关闭清理只有一份；子类只提供 `readCount(fence)` 并在构造函数末尾调 `start()`。",
-      "keywords": ["badge", "count", "cubit", "角标", "未读", "账号"],
+      "keywords": [
+        "badge",
+        "count",
+        "cubit",
+        "角标",
+        "未读",
+        "账号"
+      ],
       "related": []
     },
     {
@@ -682,7 +1079,14 @@
       "group": "内容源与身份",
       "kind": "contract",
       "usage": "来源的稳定标识（nowave / notion / local）；线上字符串由 `wireName` 给出，不写死枚举序号。",
-      "keywords": ["source", "content source", "来源", "标识", "namespace", "notion"],
+      "keywords": [
+        "source",
+        "content source",
+        "来源",
+        "标识",
+        "namespace",
+        "notion"
+      ],
       "related": []
     },
     {
@@ -692,7 +1096,14 @@
       "group": "内容源与身份",
       "kind": "helper",
       "usage": "把线上字符串解析成 `ContentSourceId`；未知名字返回 null，不静默落成第一个枚举值。",
-      "keywords": ["wire", "parse", "来源", "解析", "未知", "contentsourceid"],
+      "keywords": [
+        "wire",
+        "parse",
+        "来源",
+        "解析",
+        "未知",
+        "contentsourceid"
+      ],
       "related": []
     },
     {
@@ -702,7 +1113,13 @@
       "group": "内容源与身份",
       "kind": "contract",
       "usage": "一个来源「能做什么」的声明；UI 按能力渲染，不按来源分支。未被读取的位由守卫测试拦住。",
-      "keywords": ["capability", "capabilities", "能力", "开关", "特性"],
+      "keywords": [
+        "capability",
+        "capabilities",
+        "能力",
+        "开关",
+        "特性"
+      ],
       "related": []
     },
     {
@@ -712,8 +1129,17 @@
       "group": "内容源与身份",
       "kind": "contract",
       "usage": "一个来源的信息流可以按哪几种顺序读；能力声明里按集合给出，界面只渲染来源真正支持的那几个标签页。",
-      "keywords": ["feed", "feed kind", "信息流", "顺序", "latest", "popular"],
-      "related": ["allBlogFeedKinds"]
+      "keywords": [
+        "feed",
+        "feed kind",
+        "信息流",
+        "顺序",
+        "latest",
+        "popular"
+      ],
+      "related": [
+        "allBlogFeedKinds"
+      ]
     },
     {
       "capability": "来源描述",
@@ -722,7 +1148,13 @@
       "group": "内容源与身份",
       "kind": "contract",
       "usage": "一个来源的完整描述：命名空间、能力、origin、公开链接与探活路径。",
-      "keywords": ["source", "description", "来源", "描述", "命名空间"],
+      "keywords": [
+        "source",
+        "description",
+        "来源",
+        "描述",
+        "命名空间"
+      ],
       "related": []
     },
     {
@@ -732,7 +1164,13 @@
       "group": "内容源与身份",
       "kind": "config",
       "usage": "本机库的行所归属的命名空间；固定值，不随 origin 变化。",
-      "keywords": ["local", "namespace", "本机", "命名空间", "local articles"],
+      "keywords": [
+        "local",
+        "namespace",
+        "本机",
+        "命名空间",
+        "local articles"
+      ],
       "related": []
     },
     {
@@ -742,7 +1180,13 @@
       "group": "内容源与身份",
       "kind": "config",
       "usage": "no-wave API 的探活路径；写在拥有它的来源里，网络层不硬编码某个后端的 URL 布局。",
-      "keywords": ["health", "probe", "探活", "健康检查", "path"],
+      "keywords": [
+        "health",
+        "probe",
+        "探活",
+        "健康检查",
+        "path"
+      ],
       "related": []
     },
     {
@@ -752,7 +1196,12 @@
       "group": "内容源与身份",
       "kind": "helper",
       "usage": "给定 origin 得出 no-wave 行的命名空间；只有注册表与组合根两处调用，这个窄就是不变式。",
-      "keywords": ["namespace", "origin", "命名空间", "派生"],
+      "keywords": [
+        "namespace",
+        "origin",
+        "命名空间",
+        "派生"
+      ],
       "related": []
     },
     {
@@ -762,7 +1211,13 @@
       "group": "内容源与身份",
       "kind": "helper",
       "usage": "no-wave 来源的唯一派生点：命名空间、能力、origin、公开链接与探活路径都出自这里。",
-      "keywords": ["nowave", "source", "来源", "派生", "后端"],
+      "keywords": [
+        "nowave",
+        "source",
+        "来源",
+        "派生",
+        "后端"
+      ],
       "related": []
     },
     {
@@ -772,7 +1227,14 @@
       "group": "内容源与身份",
       "kind": "config",
       "usage": "所有 Notion 工作区共用的 API origin；它说明请求去哪里，不说明数据是谁的——身份在 data source 里。",
-      "keywords": ["notion", "origin", "api", "notion.com", "来源", "工作区"],
+      "keywords": [
+        "notion",
+        "origin",
+        "api",
+        "notion.com",
+        "来源",
+        "工作区"
+      ],
       "related": []
     },
     {
@@ -782,7 +1244,14 @@
       "group": "内容源与身份",
       "kind": "config",
       "usage": "Notion 没有健康检查端点，探活用「这个 token 是谁的」代替；200 说 origin 通且凭据可用，401 说凭据不可用。",
-      "keywords": ["notion", "probe", "health", "探活", "users me", "凭据"],
+      "keywords": [
+        "notion",
+        "probe",
+        "health",
+        "探活",
+        "users me",
+        "凭据"
+      ],
       "related": []
     },
     {
@@ -792,7 +1261,14 @@
       "group": "内容源与身份",
       "kind": "helper",
       "usage": "给定 data source id 得出 Notion 行的命名空间（`notion:<id>`）；不按 origin 派生，因为所有工作区共用同一个 origin。",
-      "keywords": ["notion", "namespace", "data source", "命名空间", "派生", "工作区"],
+      "keywords": [
+        "notion",
+        "namespace",
+        "data source",
+        "命名空间",
+        "派生",
+        "工作区"
+      ],
       "related": []
     },
     {
@@ -802,7 +1278,14 @@
       "group": "内容源与身份",
       "kind": "helper",
       "usage": "Notion 来源的唯一派生点：命名空间、只读能力、origin 与探活路径都出自这里；没有公开页面，所以没有分享链接。",
-      "keywords": ["notion", "source", "来源", "派生", "只读", "read only"],
+      "keywords": [
+        "notion",
+        "source",
+        "来源",
+        "派生",
+        "只读",
+        "read only"
+      ],
       "related": []
     },
     {
@@ -812,7 +1295,13 @@
       "group": "内容源与身份",
       "kind": "helper",
       "usage": "来源的行所归属的命名空间；远端来源缺 origin 时抛错，不编一个空命名空间。",
-      "keywords": ["namespace", "namespace for", "命名空间", "来源", "origin"],
+      "keywords": [
+        "namespace",
+        "namespace for",
+        "命名空间",
+        "来源",
+        "origin"
+      ],
       "related": []
     },
     {
@@ -822,7 +1311,14 @@
       "group": "内容源与身份",
       "kind": "contract",
       "usage": "「哪个来源 + 哪一个」的组合：no-wave 用 origin，Notion 用 data source id；命名空间由它派生，持久化时只写它不含凭据。",
-      "keywords": ["target", "source target", "目标", "来源", "identity", "身份"],
+      "keywords": [
+        "target",
+        "source target",
+        "目标",
+        "来源",
+        "identity",
+        "身份"
+      ],
       "related": []
     },
     {
@@ -832,7 +1328,14 @@
       "group": "内容源与身份",
       "kind": "contract",
       "usage": "把「当前读哪个来源」写进 AppDatabase.metadata；只有目标，没有令牌，所以备份里没有凭据。",
-      "keywords": ["active target", "target store", "当前来源", "目标", "metadata", "持久化"],
+      "keywords": [
+        "active target",
+        "target store",
+        "当前来源",
+        "目标",
+        "metadata",
+        "持久化"
+      ],
       "related": []
     },
     {
@@ -842,7 +1345,13 @@
       "group": "内容源与身份",
       "kind": "contract",
       "usage": "在两个内容源之间切换：换源不是登出，no-wave 会话保持不变；一次只允许一次切换。",
-      "keywords": ["source switch", "switch source", "换源", "切换", "来源"],
+      "keywords": [
+        "source switch",
+        "switch source",
+        "换源",
+        "切换",
+        "来源"
+      ],
       "related": []
     },
     {
@@ -852,7 +1361,12 @@
       "group": "内容源与身份",
       "kind": "contract",
       "usage": "一次来源切换的结果；除 switched 外都表示「什么都没变」。",
-      "keywords": ["switch outcome", "outcome", "切换结果", "来源"],
+      "keywords": [
+        "switch outcome",
+        "outcome",
+        "切换结果",
+        "来源"
+      ],
       "related": []
     },
     {
@@ -862,7 +1376,13 @@
       "group": "内容源与身份",
       "kind": "contract",
       "usage": "目标没配置好时抛出的拒绝，带稳定 code 而不是句子；界面按 code 给出本地化文案。",
-      "keywords": ["refusal", "refuse", "拒绝", "未配置", "来源"],
+      "keywords": [
+        "refusal",
+        "refuse",
+        "拒绝",
+        "未配置",
+        "来源"
+      ],
       "related": []
     },
     {
@@ -872,7 +1392,13 @@
       "group": "内容源与身份",
       "kind": "contract",
       "usage": "本次启动有哪些来源的唯一答案；远端条目由 `replaceRemoteOrigin` 替换，来源行与存储层因此不会各说各话。",
-      "keywords": ["registry", "sources", "注册表", "来源", "namespace"],
+      "keywords": [
+        "registry",
+        "sources",
+        "注册表",
+        "来源",
+        "namespace"
+      ],
       "related": []
     },
     {
@@ -882,7 +1408,13 @@
       "group": "内容源与身份",
       "kind": "widget",
       "usage": "把一个来源包在子树外，让 widget 问「我能做什么」而不点名来源。",
-      "keywords": ["scope", "inherited", "作用域", "来源", "能力"],
+      "keywords": [
+        "scope",
+        "inherited",
+        "作用域",
+        "来源",
+        "能力"
+      ],
       "related": []
     },
     {
@@ -892,7 +1424,12 @@
       "group": "内容源与身份",
       "kind": "helper",
       "usage": "当前生效的来源；不在任何作用域里时退回注册表给出的启动来源。",
-      "keywords": ["active source", "current", "当前来源", "作用域"],
+      "keywords": [
+        "active source",
+        "current",
+        "当前来源",
+        "作用域"
+      ],
       "related": []
     },
     {
@@ -902,7 +1439,12 @@
       "group": "内容源与身份",
       "kind": "helper",
       "usage": "当前来源的能力；连注册表都没有时给「没有能力」，入口因此被隐藏而不是坏掉。",
-      "keywords": ["capabilities", "active", "能力", "当前"],
+      "keywords": [
+        "capabilities",
+        "active",
+        "能力",
+        "当前"
+      ],
       "related": []
     },
     {
@@ -912,7 +1454,14 @@
       "group": "内容源与身份",
       "kind": "helper",
       "usage": "`BuildContext` 上的来源扩展：当前子树的能力、当前来源、以及按 id 问某个来源；先读最近的作用域，再退回启动来源。",
-      "keywords": ["context", "buildcontext", "来源", "能力", "扩展", "extension"],
+      "keywords": [
+        "context",
+        "buildcontext",
+        "来源",
+        "能力",
+        "扩展",
+        "extension"
+      ],
       "related": []
     },
     {
@@ -922,7 +1471,13 @@
       "group": "内容源与身份",
       "kind": "contract",
       "usage": "屏幕上的「内容存在哪里」：哪个来源、有没有远端、远端是谁；只认命名空间，不做可达性判断。",
-      "keywords": ["status", "source line", "状态", "来源", "命名空间"],
+      "keywords": [
+        "status",
+        "source line",
+        "状态",
+        "来源",
+        "命名空间"
+      ],
       "related": []
     },
     {
@@ -932,7 +1487,13 @@
       "group": "内容源与身份",
       "kind": "config",
       "usage": "编译期写死的可切换 origin 列表；运行期切换只能从中选，一个 origin 时不提供切换。",
-      "keywords": ["allowlist", "origin", "白名单", "切换", "编译期"],
+      "keywords": [
+        "allowlist",
+        "origin",
+        "白名单",
+        "切换",
+        "编译期"
+      ],
       "related": []
     },
     {
@@ -942,7 +1503,14 @@
       "group": "内容源与身份",
       "kind": "contract",
       "usage": "「哪一篇文章」的唯一答案：一个来源加一个 id；serverId 与 revision 是写入要用的两个facet，不属于身份。",
-      "keywords": ["article", "ref", "identity", "文章", "引用", "slug"],
+      "keywords": [
+        "article",
+        "ref",
+        "identity",
+        "文章",
+        "引用",
+        "slug"
+      ],
       "related": []
     },
     {
@@ -952,7 +1520,14 @@
       "group": "内容源与身份",
       "kind": "contract",
       "usage": "「这一行是从哪儿抄来的」的唯一答案：来源 + 身份 + namespace + 抄的那一瞬间两侧的版本号。不存正文——正文永远只在本机库那一行里。",
-      "keywords": ["provenance", "copy", "origin", "溯源", "副本", "复制来源"],
+      "keywords": [
+        "provenance",
+        "copy",
+        "origin",
+        "溯源",
+        "副本",
+        "复制来源"
+      ],
       "related": []
     },
     {
@@ -962,7 +1537,12 @@
       "group": "内容源与身份",
       "kind": "contract",
       "usage": "读 / 记一篇本机文章的抄录来源。没有 delete：删记录是「删那一行」里的一个动作，由删行的事务连带做掉，端口里不放第二个删除入口。",
-      "keywords": ["provenance store", "copy record", "溯源表", "记录来源"],
+      "keywords": [
+        "provenance store",
+        "copy record",
+        "溯源表",
+        "记录来源"
+      ],
       "related": []
     },
     {
@@ -972,7 +1552,63 @@
       "group": "内容源与身份",
       "kind": "contract",
       "usage": "把别的来源的一篇文章变成本机的一篇普通文章：先 `buildLocalArticleCopyPlan` 问「会不会写、写什么、丢了什么」，再 `applyLocalArticleCopy` 落笔。入口只看 `copyToLocalLibrary`，不看是哪个源。",
-      "keywords": ["copy to local", "library copy", "复制", "抄一份", "本机副本"],
+      "keywords": [
+        "copy to local",
+        "library copy",
+        "复制",
+        "抄一份",
+        "本机副本"
+      ],
+      "related": []
+    },
+    {
+      "capability": "本机 Markdown 批量导入",
+      "symbol": "readMarkdownImportBatch",
+      "file": "lib/features/local_library/domain/local_article_markdown_import.dart",
+      "group": "内容源与身份",
+      "kind": "helper",
+      "usage": "多选 `.md` 文件读成本机文章：`markdownImportId` 用**文件内容的摘要**当 id（不是文件名、不是修改时间），所以同一批文件再按一次得到「已在库里」而不是两份库；`buildLocalArticleMarkdownPlan` 把它变成 `LocalArticleImportPlan`，交给既有的 `applyLocalArticleImport` 落笔。平台侧只有 `LocalArticleMarkdownImporter` 一个口子（四条 seam），额度在 `AppLimits.markdownImport*`。代价写死在注释里：内容改了就是另一篇，旧的不会被替换。",
+      "keywords": [
+        "markdown import",
+        "批量导入",
+        "md",
+        "内容摘要 id",
+        "digest",
+        "幂等导入",
+        "import files"
+      ],
+      "related": []
+    },
+    {
+      "capability": "本机文章的身份",
+      "symbol": "LocalArticleIds",
+      "file": "lib/features/local_library/domain/local_article.dart",
+      "group": "内容源与身份",
+      "kind": "helper",
+      "usage": "`local:` 前缀的三道关：`ensureLocalId`（写入前拒绝 no-wave slug 与 Notion page id）、`newDraftSlot`（只有缓冲区、永远不是行）、`fromDigest`（给一个没有 id 的文件按内容派生稳定 id：FNV-1a 64 加字节长度，钉在公开向量上）。别处不要自己拼 `local:` 字符串。",
+      "keywords": [
+        "local id",
+        "本机 id",
+        "id 前缀",
+        "digest id",
+        "内容寻址"
+      ],
+      "related": []
+    },
+    {
+      "capability": "文章的作者日期",
+      "symbol": "LocalArticle",
+      "file": "lib/features/local_library/domain/local_article.dart",
+      "group": "内容源与身份",
+      "kind": "contract",
+      "usage": "本机一篇普通文章。`authoredAt` 是**文章自己的日期**（front matter 的 `authored_at`/`date`，其次文件修改时间，都没有就是 null），和 `updatedAt`（设备写这一行的那一刻）是两件事：写回 Notion 的日期栏只允许前者。备份格式到 v3 才带这个字段，v2 文件的校验和仍按 v2 形状计算，所以旧文件不会被误判成损坏。",
+      "keywords": [
+        "authored at",
+        "作者日期",
+        "发布日期",
+        "schema 26",
+        "publish date"
+      ],
       "related": []
     },
     {
@@ -982,7 +1618,13 @@
       "group": "内容源与身份",
       "kind": "contract",
       "usage": "写入所代表的「代表谁」的令牌；故意是空标记类型，领域层只传递、不读取，由各来源在自己的边界上认领。",
-      "keywords": ["write", "scope", "写入", "令牌", "令牌签发"],
+      "keywords": [
+        "write",
+        "scope",
+        "写入",
+        "令牌",
+        "令牌签发"
+      ],
       "related": []
     },
     {
@@ -992,7 +1634,13 @@
       "group": "内容源与身份",
       "kind": "contract",
       "usage": "打开中的编辑器登记的未落盘文本；换后端前先把它们写到磁盘上。",
-      "keywords": ["buffer", "pending", "缓冲", "未落盘", "编辑器"],
+      "keywords": [
+        "buffer",
+        "pending",
+        "缓冲",
+        "未落盘",
+        "编辑器"
+      ],
       "related": []
     },
     {
@@ -1002,7 +1650,12 @@
       "group": "内容源与身份",
       "kind": "contract",
       "usage": "一份未落盘的文本与它的写盘动作。",
-      "keywords": ["buffer", "writer", "缓冲", "写盘"],
+      "keywords": [
+        "buffer",
+        "writer",
+        "缓冲",
+        "写盘"
+      ],
       "related": []
     },
     {
@@ -1012,7 +1665,13 @@
       "group": "内容源与身份",
       "kind": "contract",
       "usage": "一次换后端的结果；除 `switched` 外都表示「什么都没变」。",
-      "keywords": ["switch", "outcome", "切换", "结果", "回滚"],
+      "keywords": [
+        "switch",
+        "outcome",
+        "切换",
+        "结果",
+        "回滚"
+      ],
       "related": []
     },
     {
@@ -1022,7 +1681,13 @@
       "group": "内容源与身份",
       "kind": "contract",
       "usage": "刚那次切换的结果，给替换掉的那棵树之后的新树看；null 表示没有可报告的事。",
-      "keywords": ["switch", "outcome", "切换", "结果", "通知"],
+      "keywords": [
+        "switch",
+        "outcome",
+        "切换",
+        "结果",
+        "通知"
+      ],
       "related": []
     },
     {
@@ -1032,7 +1697,13 @@
       "group": "内容源与身份",
       "kind": "contract",
       "usage": "换源那一下的结果，给被换掉之后才建起来的那棵树看：换源丢弃的正是提问界面所在的来源作用域。",
-      "keywords": ["source switch", "换源", "换源结果", "来源", "通知"],
+      "keywords": [
+        "source switch",
+        "换源",
+        "换源结果",
+        "来源",
+        "通知"
+      ],
       "related": []
     },
     {
@@ -1042,7 +1713,13 @@
       "group": "内容源与身份",
       "kind": "contract",
       "usage": "换后端的顺序就是契约：先查白名单，再把未落盘文本写到磁盘，再清会话，最后才换 origin。",
-      "keywords": ["backend switch", "switch", "换后端", "切换", "origin"],
+      "keywords": [
+        "backend switch",
+        "switch",
+        "换后端",
+        "切换",
+        "origin"
+      ],
       "related": []
     },
     {
@@ -1052,8 +1729,18 @@
       "group": "内容源与身份",
       "kind": "contract",
       "usage": "同一时刻只允许一次换后端；它属于根容器，所以这条规则跨远端作用域依然成立（ADR 0012）。",
-      "keywords": ["backend switch", "coordinator", "切换", "协调", "并发", "互斥", "one at a time"],
-      "related": ["BackendSwitchStage"]
+      "keywords": [
+        "backend switch",
+        "coordinator",
+        "切换",
+        "协调",
+        "并发",
+        "互斥",
+        "one at a time"
+      ],
+      "related": [
+        "BackendSwitchStage"
+      ]
     },
     {
       "capability": "切换记录",
@@ -1062,8 +1749,18 @@
       "group": "内容源与身份",
       "kind": "contract",
       "usage": "一次换后端的结构化记录：两个 origin、起止与耗时、结果、失败的阶段、是否回滚、容器代数；不含任何错误原文。",
-      "keywords": ["backend switch", "record", "切换", "记录", "日志", "回滚", "generation"],
-      "related": ["BackendSwitchFailure"]
+      "keywords": [
+        "backend switch",
+        "record",
+        "切换",
+        "记录",
+        "日志",
+        "回滚",
+        "generation"
+      ],
+      "related": [
+        "BackendSwitchFailure"
+      ]
     },
     {
       "capability": "公开链接形状",
@@ -1072,7 +1769,14 @@
       "group": "内容源与身份",
       "kind": "contract",
       "usage": "一个来源的文章在 app 之外怎么寻址：网页 origin、路径段与自定义 scheme；没有公开页面的来源就没有它。",
-      "keywords": ["link", "share", "deep link", "链接", "分享", "公开页"],
+      "keywords": [
+        "link",
+        "share",
+        "deep link",
+        "链接",
+        "分享",
+        "公开页"
+      ],
       "related": []
     },
     {
@@ -1082,7 +1786,12 @@
       "group": "内容源与身份",
       "kind": "config",
       "usage": "no-wave 构建在两个平台注册的自定义 scheme。",
-      "keywords": ["scheme", "deep link", "自定义", "深链"],
+      "keywords": [
+        "scheme",
+        "deep link",
+        "自定义",
+        "深链"
+      ],
       "related": []
     },
     {
@@ -1092,7 +1801,12 @@
       "group": "内容源与身份",
       "kind": "config",
       "usage": "自定义 scheme 形式的 host 段：`nowave://article/<id>`。",
-      "keywords": ["deep link", "host", "深链", "主机名"],
+      "keywords": [
+        "deep link",
+        "host",
+        "深链",
+        "主机名"
+      ],
       "related": []
     },
     {
@@ -1102,7 +1816,12 @@
       "group": "内容源与身份",
       "kind": "config",
       "usage": "公开网页应用放文章页的路径段。",
-      "keywords": ["path segment", "articles", "路径段", "文章页"],
+      "keywords": [
+        "path segment",
+        "articles",
+        "路径段",
+        "文章页"
+      ],
       "related": []
     },
     {
@@ -1112,7 +1831,13 @@
       "group": "内容源与身份",
       "kind": "helper",
       "usage": "解析 `WEB_BASE_URL`；解析不出来不算错误，只是这个来源没有公开页面，分享入口因此隐藏。",
-      "keywords": ["web base url", "parse", "解析", "网页", "origin"],
+      "keywords": [
+        "web base url",
+        "parse",
+        "解析",
+        "网页",
+        "origin"
+      ],
       "related": []
     },
     {
@@ -1122,7 +1847,13 @@
       "group": "内容源与身份",
       "kind": "contract",
       "usage": "设备自己那份账号副本：设备半边的行按它归档；同一个账号重复发布不算变化。",
-      "keywords": ["identity", "device", "身份", "账号", "副本"],
+      "keywords": [
+        "identity",
+        "device",
+        "身份",
+        "账号",
+        "副本"
+      ],
       "related": []
     },
     {
@@ -1132,7 +1863,13 @@
       "group": "内容源与身份",
       "kind": "contract",
       "usage": "账号变了时被告知的端口；只带身份，不带授权结论。",
-      "keywords": ["listener", "account change", "端口", "账号", "监听"],
+      "keywords": [
+        "listener",
+        "account change",
+        "端口",
+        "账号",
+        "监听"
+      ],
       "related": []
     },
     {
@@ -1142,7 +1879,15 @@
       "group": "格式化与工具",
       "kind": "helper",
       "usage": "整库一个 `.docx`：用渲染时同一套 Markdown 语法映射成 WordprocessingML，返回字节与损失清单（`mediaDropped` / `formatFlattened` / `metadataDropped`）。只写不读（ADR 0015）；样式都在 `styles.xml` 里定义，别处不要自己拼 OOXML。",
-      "keywords": ["docx", "word", "ooxml", "office word", "导出", "本机库", "损失"],
+      "keywords": [
+        "docx",
+        "word",
+        "ooxml",
+        "office word",
+        "导出",
+        "本机库",
+        "损失"
+      ],
       "related": []
     },
     {
@@ -1152,7 +1897,14 @@
       "group": "格式化与工具",
       "kind": "helper",
       "usage": "把若干 part 装进一个 ZIP 容器（本地头 + 中央目录 + EOCD + CRC-32），`[Content_Types].xml` 排第一。它不知道 Word 是什么；不可信归档的读取不走这里，那是 `ZipArchive` 的位置，而两边的数字都取自 `zip_format.dart` 这一份。",
-      "keywords": ["zip", "opc", "package container", "crc32", "容器", "打包"],
+      "keywords": [
+        "zip",
+        "opc",
+        "package container",
+        "crc32",
+        "容器",
+        "打包"
+      ],
       "related": []
     },
     {
@@ -1162,7 +1914,13 @@
       "group": "格式化与工具",
       "kind": "helper",
       "usage": "按内容判断字节是不是 Word 文档，不看文件名：目录读得动就照中央目录点名「word/document.xml」与「[Content_Types].xml」这两个 part，读不动（截断、ZIP64、分片）才退回开头 `localLibrarySniffBytes` 字节的粗判。导入侧用它给出「这是 Word 文件，还读不回来」，而不是让二进制去撞文本解码器。",
-      "keywords": ["sniff", "is docx", "word file", "识别文件", "拒绝导入"],
+      "keywords": [
+        "sniff",
+        "is docx",
+        "word file",
+        "识别文件",
+        "拒绝导入"
+      ],
       "related": []
     },
     {
@@ -1172,8 +1930,22 @@
       "group": "格式化与工具",
       "kind": "helper",
       "usage": "读陌生人写的 ZIP：目录必须在文件末尾闭合、ZIP64 与分片一律拒绝、条目上限由调用方给，内容要同时兑现条目声明的长度与 CRC-32，解压边解边按上限截断。哪个条目重要、名字是什么意思、总共能装多少内容都不在这里决定——Notion 导入与 OPC 包识别各有各的答案。不要再手写第二个归档解析器。",
-      "keywords": ["zip", "archive", "unzip", "inflate", "deflate", "zip bomb", "归档", "解压", "zip 炸弹"],
-      "related": ["ZipArchiveEntry", "ZipArchiveFormatException", "ZipArchiveProblem"]
+      "keywords": [
+        "zip",
+        "archive",
+        "unzip",
+        "inflate",
+        "deflate",
+        "zip bomb",
+        "归档",
+        "解压",
+        "zip 炸弹"
+      ],
+      "related": [
+        "ZipArchiveEntry",
+        "ZipArchiveFormatException",
+        "ZipArchiveProblem"
+      ]
     },
     {
       "capability": "ZIP 格式常量与校验",
@@ -1182,8 +1954,18 @@
       "group": "格式化与工具",
       "kind": "contract",
       "usage": "记录签名、字段偏移、通用位与压缩方法，加一个 `zipCrc32`。写侧（`local_docx_package.dart`）与读侧（`zip_archive.dart`）共用同一份数字：同一个包的偏移在两处说法不同就是坏文件，不是两种策略。这些不进 `AppLimits`——改这里只会产出一个谁也都打不开的包。",
-      "keywords": ["zip signature", "local header", "central directory", "eocd", "crc32", "归档字段", "校验和"],
-      "related": ["zipCrc32"]
+      "keywords": [
+        "zip signature",
+        "local header",
+        "central directory",
+        "eocd",
+        "crc32",
+        "归档字段",
+        "校验和"
+      ],
+      "related": [
+        "zipCrc32"
+      ]
     }
   ],
   "exemptions": [

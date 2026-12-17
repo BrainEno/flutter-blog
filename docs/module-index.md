@@ -171,7 +171,9 @@ python3 tool/module_index.py verify
 | `lib/features/blog/presentation/bloc/taxonomy_articles/taxonomy_articles_flow.dart` | `TaxonomyArticlesFlow` | 标签与分类浏览 | flow |
 | `lib/features/blog/presentation/bloc/taxonomy_articles/taxonomy_paging.dart` | `TaxonomyPaging` | 分类轴分页状态 | contract |
 | `lib/features/local_library/domain/article_provenance_store.dart` | `ArticleProvenanceStore` | 溯源存储端口 | contract |
+| `lib/features/local_library/domain/local_article.dart` | `LocalArticle`、`LocalArticleIds` | 文章的作者日期；本机文章的身份 | contract、helper |
 | `lib/features/local_library/domain/local_article_copy.dart` | `LocalArticleCopier` | 抄进本机库 | contract |
+| `lib/features/local_library/domain/local_article_markdown_import.dart` | `readMarkdownImportBatch` | 本机 Markdown 批量导入 | helper |
 | `lib/features/local_library/domain/local_docx_document.dart` | `buildLocalLibraryDocx` | 本机库导出为 Word | helper |
 | `lib/features/local_library/domain/local_docx_package.dart` | `buildLocalDocxPackage`、`looksLikeLocalDocx` | OPC 包写入；认出 Word 文件 | helper |
 | `lib/router/route_paths.dart` | `RoutePaths` | 路由路径 | config |

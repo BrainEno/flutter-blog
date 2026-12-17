@@ -93,7 +93,8 @@ class SqliteLocalArticleStore {
       }
       await _db.customStatement(
         'INSERT INTO local_articles (id, title, body, summary, tags, folder, '
-        'created_at, updated_at, revision) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)',
+        'created_at, updated_at, authored_at, revision) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)',
         _values(article),
       );
       await _handOverNewDraft(article);
@@ -138,8 +139,11 @@ class SqliteLocalArticleStore {
     LocalArticleIds.ensureLocalId(article.id);
     LocalArticleIds.ensureNotNewDraftSlot(article.id);
     final changed = await _db.customUpdate(
+      // `authored_at` travels with the row on every write: it is a fact about
+      // the article, so an editor that re-saves the text must not drop it, and
+      // `copyWith` keeps it unless a caller clears it on purpose.
       'UPDATE local_articles SET title = ?, body = ?, summary = ?, tags = ?, '
-      'folder = ?, updated_at = ?, revision = revision + 1 '
+      'folder = ?, updated_at = ?, authored_at = ?, revision = revision + 1 '
       'WHERE id = ? AND revision = ?',
       variables: [
         Variable<String>(article.title),
@@ -148,6 +152,7 @@ class SqliteLocalArticleStore {
         Variable<String>(jsonEncode(article.tags)),
         Variable<String>(article.folder),
         Variable<int>(article.updatedAt.toUtc().millisecondsSinceEpoch),
+        Variable<int?>(article.authoredAt?.toUtc().millisecondsSinceEpoch),
         Variable<String>(article.id),
         Variable<int>(expectedRevision),
       ],
@@ -323,6 +328,7 @@ class SqliteLocalArticleStore {
     article.folder,
     article.createdAt.toUtc().millisecondsSinceEpoch,
     article.updatedAt.toUtc().millisecondsSinceEpoch,
+    article.authoredAt?.toUtc().millisecondsSinceEpoch,
   ];
 
   LocalArticle _fromRow(QueryRow row) {
@@ -341,8 +347,26 @@ class SqliteLocalArticleStore {
         row.read<int>('updated_at'),
         isUtc: true,
       ),
+      // A row written before v26 has no such column at all, and a restored or
+      // hand-repaired file can carry the column with a value that is not a
+      // number. Neither is a reason to lose the article - the same rule
+      // `_decodeTags` states for `tags` - so an unreadable date reads as
+      // "no date", which is what a pre-v26 row means anyway.
+      authoredAt: _readTime(row, 'authored_at'),
       revision: row.read<int>('revision'),
     );
+  }
+
+  /// A nullable epoch-milliseconds cell, or null for anything unreadable.
+  ///
+  /// Not `row.read<int?>()`, which casts: a cell holding text - an older build's
+  /// row, a restored file, a hand-repaired database - would throw out of [list]
+  /// and cost the author every article in the library for one bad date. A column
+  /// that is absent reads as null too, which is exactly what a pre-v26 file means.
+  DateTime? _readTime(QueryRow row, String column) {
+    final raw = row.data[column];
+    if (raw is! int) return null;
+    return DateTime.fromMillisecondsSinceEpoch(raw, isUtc: true);
   }
 
   /// One unreadable cell must not cost the author the whole library.
