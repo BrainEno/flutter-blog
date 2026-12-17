@@ -103,6 +103,14 @@ void main() {
         switcher: service ?? switcher(),
       );
 
+  /// Opens the sheet. A row lives **in** the sheet, so any test that acts on one
+  /// has to go through the line first - the first draft of the three tests
+  /// below tapped a row that was never on screen, and CI said so.
+  Future<void> openSheet(WidgetTester tester) async {
+    await tester.tap(find.byKey(const ValueKey('feed-source-line')));
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('the line names the backend it is reading', (tester) async {
     await pump(tester, line());
 
@@ -162,12 +170,14 @@ void main() {
     registry.addSource(notionContentSource(dataSourceId: workspace.identity));
     await pump(tester, line());
 
-    await tester.tap(find.byKey(const ValueKey('feed-source-line')));
-    await tester.pumpAndSettle();
+    await openSheet(tester);
 
     expect(find.text(_en.feedSourceSheetTitle), findsOneWidget);
     expect(find.text(_en.feedSourceNameNowave), findsOneWidget);
-    expect(find.text(_en.feedSourceNameNotion), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('feed-source-target-notion')),
+      findsOneWidget,
+    );
     // Exactly one row is marked: the one the app is reading. And it is the
     // backend's, because that is the active target this registry was built with.
     expect(find.text(_en.feedSourceSheetCurrent), findsOneWidget);
@@ -182,6 +192,7 @@ void main() {
   ) async {
     registry.addSource(notionContentSource(dataSourceId: workspace.identity));
     await pump(tester, line());
+    await openSheet(tester);
 
     await tester.tap(find.byKey(const ValueKey('feed-source-target-notion')));
     await tester.pumpAndSettle();
@@ -201,6 +212,7 @@ void main() {
     final before = registry.activeTarget;
 
     await pump(tester, line(service: switcher(refuse: true)));
+    await openSheet(tester);
     await tester.tap(find.byKey(const ValueKey('feed-source-target-notion')));
     await tester.pumpAndSettle();
 
@@ -220,6 +232,7 @@ void main() {
   ) async {
     registry.addSource(notionContentSource(dataSourceId: workspace.identity));
     await pump(tester, line());
+    await openSheet(tester);
 
     await tester.tap(find.byKey(const ValueKey('feed-source-local-library')));
     await tester.pumpAndSettle();
