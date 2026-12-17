@@ -117,6 +117,10 @@ void main() {
     expect(find.text(zh.localMarkdownImportTitle), findsOneWidget);
     expect(find.text(zh.localMarkdownImportAdds(2)), findsOneWidget);
     expect(find.text(zh.localMarkdownImportAlreadyHere(0)), findsOneWidget);
+    // Both files were dated by their own clocks and neither said a date, so the
+    // sheet has to count them: this line is the only place the number the plan
+    // carries reaches the screen.
+    expect(find.text(zh.localMarkdownImportDateNote(2)), findsOneWidget);
     // The standing consequence of content identity is on the sheet, not in a
     // log: after the write there is nothing to undo.
     expect(find.text(zh.localMarkdownImportEditedNote), findsOneWidget);
@@ -207,7 +211,9 @@ void main() {
     );
     await pumpLibrary(tester);
     await openSheet(tester);
-    expect(find.text(zh.localMarkdownImportDateNote(0)), findsNothing);
+    // `0` is not a number this sheet prints, so asking for its absence would prove
+    // nothing; the meaningful absence is the count the fallback *would* have said.
+    expect(find.text(zh.localMarkdownImportDateNote(1)), findsNothing);
     await confirm(tester);
 
     final stored = await rows(tester);
