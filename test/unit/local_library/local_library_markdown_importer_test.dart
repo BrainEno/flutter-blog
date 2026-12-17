@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:belog/core/config/app_limits.dart';
@@ -64,9 +65,8 @@ class _Platform {
   _Picked _byName(String name) =>
       picked.firstWhere((file) => file.name == name);
 
-  LocalMarkdownPicker get pick => () async => [
-    for (final file in picked) file.file,
-  ];
+  LocalMarkdownPicker get pick =>
+      () async => [for (final file in picked) file.file];
 
   LocalMarkdownSizer get size => (file) async {
     sizes++;
@@ -128,12 +128,9 @@ void main() {
     // limit: only the sum is. That is the case the total exists for, and it must be
     // refused while the bytes are still on the other side of the seam.
     final big = AppLimits.markdownImportMaxFileBytes - 1;
-    final count =
-        (AppLimits.markdownImportMaxTotalBytes / big).ceil() +
-        1;
+    final count = (AppLimits.markdownImportMaxTotalBytes / big).ceil() + 1;
     final platform = _Platform([
-      for (var i = 0; i < count; i++)
-        _Picked('big$i.md', text: 'x', size: big),
+      for (var i = 0; i < count; i++) _Picked('big$i.md', text: 'x', size: big),
     ]);
     await expectLater(
       platform.build().requestMarkdownFiles(),
