@@ -208,16 +208,17 @@ void main() {
       _Picked('no-extension', text: '# C\n\nz\n'),
       _Picked('empty.md', text: ''),
     ]);
-    final selection = await platform.build().requestMarkdownFiles();
-    expect(selection!.files, hasLength(3));
+    final selection = (await platform.build().requestMarkdownFiles())!;
+    // Four files come back, and the empty one is among them. An empty `.md` is
+    // still *text*, which is the only question this layer asks; whether an empty
+    // note is an article is the domain's, and `readMarkdownImportBatch` is the one
+    // that refuses it by name. Answering that in both layers would let the two
+    // disagree about what "could not be read" means on the sheet.
     expect(
       [for (final file in selection.files) file.name],
-      ['note.markdown', 'plain.txt', 'no-extension'],
+      ['note.markdown', 'plain.txt', 'no-extension', 'empty.md'],
     );
-    // The empty file still comes through as a file here: whether it is an article
-    // is the domain's question, and `readMarkdownImportBatch` refuses it by name.
-    // Answering that in two layers would let the two disagree about what an
-    // unreadable file is.
+    // Nothing was refused: an empty file is readable text, not a bad pick.
     expect(selection.refusals, isEmpty);
   });
 }
