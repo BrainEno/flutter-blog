@@ -621,7 +621,12 @@ abstract final class LocalArticleCodec {
     // comparison would file under the wrong one.
     final usedFallbackTag = tags.isEmpty;
     final dateFromFrontMatter = authoredAt != null;
-    final finalDate = authoredAt ?? fileModifiedAt?.toUtc();
+    // A file that *spoke* of a date and could not be read is not a file that said
+    // nothing. Falling back to the modification time there would put a date the
+    // author never wrote into the article - and then offer it, confidently, as the
+    // file's own date. `dateIgnored` already says the truth on screen, so the date
+    // stays absent; the clock only stands in for a file that never claimed one.
+    final finalDate = authoredAt ?? (dateSeen ? null : fileModifiedAt?.toUtc());
     return LocalArticleMarkdownDecode(
       article: LocalArticle(
         id: newId,

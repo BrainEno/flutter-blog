@@ -260,12 +260,18 @@ void main() {
     });
 
     test('a date that cannot be read is reported, not guessed', () {
+      // The file *has* a modification time here, and it must not be used: an
+      // unreadable `date:` is a claim the app could not honour, and quietly
+      // substituting the clock would turn "I could not read your date" into a
+      // publication date the author never wrote - in the exact field this whole
+      // slice exists to fill honestly.
       final reading = readMarkdownImportBatch(
-        files: [file('a.md', text: unparseableDate, modifiedAt: null)],
+        files: [file('a.md', text: unparseableDate, modifiedAt: mtime)],
         now: now,
       );
       final row = reading.articles.single;
-      expect(row.article.authoredAt, isNull);
+      expect(row.article.authoredAt, isNull, reason: '说过的日期读不出来，就不能拿 mtime 顶上');
+      expect(row.authoredDateSource, noAuthoredDate);
       expect(
         row.notes.map((note) => note.code),
         contains(ConversionNoteCode.dateIgnored),
