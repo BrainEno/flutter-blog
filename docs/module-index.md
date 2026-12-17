@@ -120,7 +120,7 @@ python3 tool/module_index.py verify
 | `lib/core/content_source/feed_kind.dart` | `BlogFeedKind`、`allBlogFeedKinds` | 信息流顺序 | contract |
 | `lib/core/content_source/pending_buffer_writer.dart` | `PendingBufferWriter`、`PendingBufferWriters` | 待写缓冲条目；待写缓冲登记 | contract |
 | `lib/core/content_source/public_article_link.dart` | `PublicArticleLink`、`kNowaveArticlePathSegment`、`kNowaveDeepLinkHost`、`kNowaveDeepLinkScheme`、`parseWebBaseUrl` | 公开链接形状；文章页路径段；深链 host 段；自定义 scheme；网页 origin 解析 | config、contract、helper |
-| `lib/core/content_source/source_switch_service.dart` | `SourceSwitchOutcome`、`SourceSwitchRefusal`、`SourceSwitchService` | 来源切换结果；来源切换拒绝；来源切换服务 | contract |
+| `lib/core/content_source/source_switch_service.dart` | `SourceSwitchOutcome`、`SourceSwitchRefusal`、`SourceSwitchService`、`lastSourceSwitchOutcome` | 来源切换结果；来源切换拒绝；来源切换服务；上次换源结果 | contract |
 | `lib/core/content_source/write_scope.dart` | `WriteScope` | 写入作用域 | contract |
 | `lib/core/design/components/no_wave_badge.dart` | `NoWaveBadge`、`NoWaveBadgeTone` | 角标 | widget |
 | `lib/core/design/components/no_wave_busy_mark.dart` | `NoWaveBusyMark` | 忙碌指示 | widget |

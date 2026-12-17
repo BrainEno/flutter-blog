@@ -1,6 +1,6 @@
 # 多来源、本地优先：程序评估与分期计划
 
-> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-06 @ 0ab2aba4
+> 状态：draft ｜ 类别：draft ｜ 最后核对：2026-12-17 @ 87253cc0
 
 本页回答一个问题：**「把本 App 升级成支持 no-wave / Notion / 本地三种独立内容源的统一
 写作客户端」这件事，在当前代码里到底缺什么、什么已经在了、什么必须 owner 先决定**。
@@ -19,7 +19,7 @@
 | --- | --- | --- |
 | 没有 no-wave **账户**也能启动并使用 | 已成立 | `lib/boot/boot_sequence.dart` 的会话恢复有超时兜底，超时只写一行 debug 日志；`article (guest)` 是 persona sweep 的常规一屏 |
 | 没有配置 no-wave **后端**也能启动 | **已成立** | 缺 `API_BASE_URL` 是 `localOnly` 模式而不是故障（ADR 0004）：`initDependencies()` 走 `registerLocalOnlyModules`，只装设备侧的模块（`lib/di/local_only_modules.dart`），Local 库照常可用；**配了但地址格式坏**才抛错，由 `lib/boot/startup_failure_app.dart` 渲染成整屏失败 |
-| 本地数据不依赖 no-wave token | 已成立 | 草稿/发布队列/离线库/缓存/阅读历史全部落在 SQLite（`lib/core/storage/app_database.dart`，`schemaVersion` 23；v22 删除了结构化草稿表），读写不经过 token |
+| 本地数据不依赖 no-wave token | 已成立 | 草稿/发布队列/离线库/缓存/阅读历史全部落在 SQLite（`lib/core/storage/app_database.dart`，`schemaVersion` 25；v22 删除了结构化草稿表，v23 建本机库，v25 建跨源记录），读写不经过 token |
 | 本地行不会被另一个后端串读 | 已成立，且比旧评估更完整；命名空间也成了「源」的数据 | `blog_cache` 与 `reading_history` 的主键已含 `backend`；每个写入方在构造时 `_backend = nowaveNamespaceFor(apiBaseUrl)`，而 `backendKeyOf` 对非 HTTP(S) 直接抛错，所以没有 `''` 命名空间可漏；2026-12-01 起这条推导**只有 `lib/core/content_source/` 一个入口**（守卫：`test/unit/core/content_source_guard_test.dart`） |
 | 离线可写、可恢复、可续写 | 已成立 | `docs/publish-queue.md`、`docs/unclaimed-drafts.md`、`docs/offline-library.md` 与各自测试 |
 | Markdown 原生编辑 | 已成立 | `lib/features/blog/domain/authoring/article_markdown.dart` 与自研渲染器（`pubspec.yaml` 注释说明了为什么不用第三方 markdown widget） |
@@ -43,7 +43,7 @@
 | --- | --- | --- |
 | B1 | 领域契约里带 no-wave 类型（`NowaveSessionFence`） | **仍在**，但旧评估写「风险：低」**低估了**：实测 `NowaveSessionFence` 在 `lib/` 出现 175 次、涉及 65 个文件，另有 40 个测试文件引用它。它不是机械替换，需要按层拆成若干 PR |
 | B2 | 启动只允许一个后端 | 仍在（见上表）；`CONTENT_SOURCE` 类配置不存在 |
-| B3 | 本地缓存身份里没有「源」 | **已做**（`backend` 进主键，v17 原子重建；现为 v23）。要做的只是把「backend = API origin」泛化成「namespace = 每个源自己给」 |
+| B3 | 本地缓存身份里没有「源」 | **已做**（`backend` 进主键，v17 原子重建；现为 v25，v24 把阅读历史改成按来源分行）。要做的只是把「backend = API origin」泛化成「namespace = 每个源自己给」 |
 | B4 | 文章 id 同时是三样东西 | **已做**：`ArticleRef`（`lib/core/content_source/article_ref.dart`）把「哪篇文章」回答成「来源 + id」一对，另带写侧要用的 `serverId` 与 `revision`（明说不进身份）；`Blog.source` 默认 `nowave`，缓存、阅读历史与阅读标记都按这对值分行。仍只有 no-wave 一种**公开形状**（自定义 scheme 与 `WEB_BASE_URL`），因为别的源此刻还没有可分享的公开页 |
 | B5 | 正文模型是 no-wave 的 block 版本 | 仍成立，但性质是**好消息**：`document == null` 时回退 Markdown 渲染，所以「Notion → Markdown」这条路本来就有落点 |
 | B6 | UI 假设所有能力都存在 | **大部分已落地**（12-11）：`ContentSourceCapabilities` 现在有 `comments/likes/search/share/upload/publish/profile/authors/tags/categories/notifications/messages/readingHistory/guestReadingHistory` 这些位，路由、viewer、Profile、底栏都按它决定「有没有这一项」。仍**没有**的位：关注、媒体上传的独立入口、服务端搜索自己的页面 |
@@ -814,7 +814,7 @@ Notion 的能力；同时**没有任何一处界面打得开它**，能力位仍
 | --- | --- | --- |
 | 1 本地数据 + 三源 | 要绕一步 | 离线可编辑、重启仍在、迁移与备份恢复都有测试；「对三源并存也成立」靠 `test/integration/multi_source_matrix_test.dart` 那几组，命名空间泛化后未再逐条补 |
 | 2 Local 读侧 | 能用 | 列表/搜索/标签/删除前确认/编辑恢复都在 `lib/features/local_library/presentation/`，有 widget 测试 |
-| 3 备份导出/导入 | 要绕一步 | 导出（JSON/Markdown/TXT + 损失说明）已落地；导入的**撞库策略与冲突 UI 没有**，`decodeBackup` 能解但没人解完之后有地方放 |
+| 3 备份导出/导入 | 能用（只认自己的备份） | 导出四种形状（backup/markdown/text/docx + 损失说明）；导入有 `LocalArticleImportPlan`（新增/覆盖/未变 + 校验和状态）与确认面，`local_library_page.dart:229` 真的在用它。**只认本仓库写出的备份**：选到 Word 文件按内容拒绝，别人的 `.md`/vault 还没有读者（那是 P5-2） |
 | 4 能力声明按能力渲染 | 能用 | `ContentSourceCapabilities.writeBackToSource` 本片又多一个按它隐藏的入口（本地编辑器的写回按钮）；仍缺源自己的入口点能力位 |
 | 5 `ArticleRef` 身份 | 能用 | `{source, id}` 三层都能命名；缓存/阅读历史带来源并在装载时筛掉别源 |
 | 6 认证隔离可测部分 | 能用 | 启动/登出/切换/离线四组真 SQLite；**真机与真服务端仍未验**（这条的判据本来就只到「可测部分」） |
@@ -831,6 +831,49 @@ Notion 的能力；同时**没有任何一处界面打得开它**，能力位仍
 | 17 真机无障碍 | 还没有 | 无真机（#365） |
 
 数一下：**能用 8 条，要绕一步 7 条，还没有 4 条**（8+7+4=17）。折算时把「要绕一步」记 0.5，这条线的完成度是 **(8 + 7×0.5) / 17 ≈ 0.68**。这个数只说明一件事：**剩下的 4 条全部卡在仓库外面**（外部凭据、真机、owner 的决定），继续在仓库里加功能会先把分子推向 15/17，而推不动那 4 条——所以下一片值不值得开，取决于 owner 能不能给 §三 C 那五项里的任何一项（OAuth 注册、DOCX 样本、真机），而不是取决于还能写多少代码。
+
+**P5 入口与来源观感（第一片已提交，CI 尚未判定）** — owner 2026-12-06 的四条决定：首屏**不弹**选择、
+顶部常驻一行「当前来源」并可点开换源、第一批导入只做 Markdown 多选、发布日期**加真字段**并允许写回
+Notion 的日期栏。这片只做前三条里的第一条与第二条，schema 那片排在导入之前（理由见下）。
+
+- **一行说的是「在哪里」，不是「通不通」**：`FeedSourceLine`（`lib/features/blog/presentation/source/`）
+  渲染 `ContentSourceStatus`，即活动源的 kind 名 + 它自己的 namespace。可达性一个字都不写——那是
+  `content_source_status.dart:24-31` 与 ADR 0007 定下的规矩，`test/unit/core/content_source_l10n_test.dart`
+  与 `test/widget/feed_source_line_test.dart` 各钉一条（把所有渲染出的文本扫一遍，出现
+  connected/offline/reachable 即红）。失败面（`blog_page.dart` 的 `BlogListFailure` 与
+  `feedCachedEmpty`）**原样不动**：出路是那行本身，不是新增一个中断式对话框。
+- **换源面是 sheet 而不是路由**：`showModalBottomSheet` 与本仓库每个「选一个东西」同形
+  （export/import/write-back/copy），加路由要多改两个 router、返回栈与金样。行是
+  `registry.sources` 里 `isRemote` 的那些——「有 origin」就是「可以被指向」的判据，
+  所以不需要新能力位，也不需要 `if (isNotion)`（ADR 0003）。
+- **本机那一行是导航，不是换源**：`ContentSourceRegistry.localSource` 的能力是 `none`，
+  本机库不是一条可激活的阅读来源（`switchTo(local)` 只会答「什么都没变」）。所以那一行
+  `Navigator.pop` 之后 `push(RoutePaths.localLibrary)`，测试直接钉 `switcher` 一次也没被调用。
+- **换源结果由下一棵树来说**：换源会丢弃提问界面所在的来源作用域，sheet 活不到报告答案的时候。
+  沿用 ADR 0012 的安排：`lastSourceSwitchOutcome`（`source_switch_service.dart` 模块级）接住结果，
+  `SourceSwitchNotice`（挂在 `MaterialApp.router` 的 builder 上，与 `BackendSwitchNotice` 并排）
+  在新树里说一次并吃掉它。被拒的换源不许改动那一行的文字，测试钉住了这一点。
+- **顺带去掉一处重复**：`notion_source_page.dart` 里那份 `_switchOutcomeText` 抽成
+  `localizedSourceSwitchOutcome`（`lib/core/l10n/content_source_l10n.dart`），设置页与首页那个
+  换源面因此不可能各自漂走一句。四个句子沿用已有的 `notionSourceSwitch*` 键——它们写的都是
+  「这次切换」而不是 Notion，另建一套同义键就是本仓库一路在删的那种重复。
+- **这片明确没有做的**：`localOnly` 构建仍然**不能**指向 Notion——`lib/di/source_switch.dart` 的
+  `_openNotionFor` 在没有 no-wave 条目时抛 `source.unavailable`（远端那棵树是从 backend 的 shell 建起来的）。
+  owner 理想里「NoWave 连不上就把它当 Notion 客户端」要的是先解掉这条前提，那是一条新的 ADR，
+  不是一片 UI；**origin 在而服务挂**那一种故障走的是上面这条路，已经能用。
+- **CI 还没说话**：本片在无 Dart SDK 的沙箱里写成，`flutter analyze / flutter test / dart format`
+  只由 CI 出示；`test/goldens/feed.structure.txt` **必然需要重新录制**（那行加在页签之上，下面所有
+  rect 都会移），走 `update-goldens.yml`（`workflow_dispatch`，输入 branch 与 reason），不在本地伪造。
+- **下一片的顺序**：schema v26 的 `authored_at` 必须**先于** Markdown 导入落地。
+  `LocalArticleCodec.decodeMarkdown` 把不认识的 front matter 键记成 `ConversionNoteCode.unknownKey`，
+  而 `local_library_export_sheet.dart` 把那两种 note 的句子留成 `null`（「等那个读者落地时编译器会问」）——
+  先导 Markdown，一次 Obsidian 导入就会把 `date:` **静静丢掉并且不道歉**。
+
+> 顺手修掉三处文档自己说谎的地方（都是本片核对时撞上的，不是推测）：本页两处把 schema 版本写成
+> 23（代码是 25，`app_database.dart:105`；`docs/sqlite-storage.md` 已记到 v7..v25），以及完成度表
+> 第 3 行说「导入的撞库策略与冲突 UI 没有」——`LocalArticleImportPlan` 与
+> `showLocalLibraryImportSheet` 已经在 `local_library_page.dart:229` 被真实使用。
+> `check_doc_freshness.py` 与 `check_doc_claims.sh` 都没报这几条，那正是 #440/#441/#445 要收的形态。
 
 ## 五、明确不做 / 不在本程序里
 

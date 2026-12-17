@@ -1889,5 +1889,17 @@
   "localCopyDoneUnchanged": "没有新的内容要复制——你的副本已经跟上来源。",
   "localCopyConflict": "你改过这份副本，来源那边也变了。没有覆盖任何东西——请到我的库里打开这篇自己决定。",
   "localCopyFailure": "复制没有成功。你的库没有任何变化。",
-  "localCopyUnknowable": "这个来源读不到，所以什么都没复制。"
+  "localCopyUnknowable": "这个来源读不到，所以什么都没复制。",
+  "feedSourceNameNowave": "no-wave 后端",
+  "feedSourceNameNotion": "Notion 工作区",
+  "feedSourceNameLocal": "这台设备",
+  "feedSourceLineReading": "正在读：{name}",
+  "feedSourceLineDeviceOnly": "只读这台设备",
+  "feedSourceSheetTitle": "内容来源",
+  "feedSourceSheetHint": "你选哪个来源，这个列表就读哪一批文章。换源不会把人从后端登出，也不会动这台设备上的稿子。",
+  "feedSourceSheetUnavailable": "这个版本没有别的来源可以指向。",
+  "feedSourceSheetCurrent": "正在读",
+  "feedSourceSheetSwitchTo": "改读：{name}",
+  "feedSourceSheetOpenLocal": "打开这台设备的库",
+  "feedSourceSheetLocalNote": "这台设备的库不是换源：那些是设备自己存的稿子，打开它们不改动应用正在读的来源。"
 }

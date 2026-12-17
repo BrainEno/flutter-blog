@@ -2576,5 +2576,57 @@
   "localCopyDoneUnchanged": "Nothing new to copy - your copy is up to date.",
   "localCopyConflict": "You edited your copy and the source has changed too. Nothing was overwritten - open the article in your library to decide.",
   "localCopyFailure": "The copy did not go through. Nothing in your library changed.",
-  "localCopyUnknowable": "This source could not be read, so nothing was copied."
+  "localCopyUnknowable": "This source could not be read, so nothing was copied.",
+  "feedSourceNameNowave": "the no-wave backend",
+  "feedSourceNameNotion": "a Notion workspace",
+  "feedSourceNameLocal": "this device",
+  "feedSourceLineReading": "Reading from {name}",
+  "@feedSourceLineReading": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "feedSourceLineDeviceOnly": "Reading this device only",
+  "feedSourceSheetTitle": "Content source",
+  "feedSourceSheetHint": "Whichever source you pick is the one this list reads. Switching does not sign you out of the backend, and it does not touch the articles on this device.",
+  "feedSourceSheetUnavailable": "This build has no other source to point at.",
+  "feedSourceSheetCurrent": "in use",
+  "feedSourceSheetSwitchTo": "Read from {name} instead",
+  "@feedSourceSheetSwitchTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "feedSourceSheetOpenLocal": "Open this device's library",
+  "feedSourceSheetLocalNote": "The device library is not a source switch: those are the articles this device holds, and opening them changes nothing about what the app reads.",
+  "feedSourceNameNowave": "the no-wave backend",
+  "feedSourceNameNotion": "a Notion workspace",
+  "feedSourceNameLocal": "this device",
+  "feedSourceLineReading": "Reading from {name}",
+  "@feedSourceLineReading": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "feedSourceLineDeviceOnly": "Reading this device only",
+  "feedSourceSheetTitle": "Content source",
+  "feedSourceSheetHint": "Whichever source you pick is the one this list reads. Switching does not sign you out of the backend, and it does not touch the articles on this device.",
+  "feedSourceSheetUnavailable": "This build has no other source to point at.",
+  "feedSourceSheetCurrent": "in use",
+  "feedSourceSheetSwitchTo": "Read from {name} instead",
+  "@feedSourceSheetSwitchTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "feedSourceSheetOpenLocal": "Open this device's library",
+  "feedSourceSheetLocalNote": "The device library is not a source switch: those are the articles this device holds, and opening them changes nothing about what the app reads."
 }

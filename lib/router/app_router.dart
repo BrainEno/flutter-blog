@@ -313,7 +313,18 @@ AppRouterHandle createAppRouter({
                 path: RoutePaths.feed,
                 builder: (context, state) => BlocProvider(
                   create: (_) => serviceLocator<BlogBloc>(),
-                  child: BlogPage(clock: clock ?? DateTime.now),
+                  child: BlogPage(
+                    clock: clock ?? DateTime.now,
+                    // Guarded the way the Local library's is: a router can be
+                    // built before the source module is registered, and a blank
+                    // feed is not the honest report of that - `deviceOnly` is.
+                    sourceStatus:
+                        serviceLocator.isRegistered<ContentSourceRegistry>()
+                        ? ContentSourceStatus.of(
+                            serviceLocator<ContentSourceRegistry>(),
+                          )
+                        : ContentSourceStatus.deviceOnly,
+                  ),
                 ),
                 routes: [
                   viewerRoute(),
