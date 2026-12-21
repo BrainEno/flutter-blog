@@ -1544,17 +1544,13 @@ void main() {
     final authored = DateTime.utc(2024, 3, 1, 6, 30);
 
     test('记下过创作日期的那一篇，日期栏不再被说成跳过', () async {
-      final start = await _flow(record: recordOf()).prepareCopy(
-        copyOf(authoredAt: authored),
-      );
+      final start = await _flow(
+        record: recordOf(),
+      ).prepareCopy(copyOf(authoredAt: authored));
       final ask = (start as NotionWriteBackReady).ask;
 
       expect(ask.content.date, authored);
-      expect(
-        ask.dateColumnSkipped,
-        isFalse,
-        reason: '载荷正在写那一栏，屏幕不能说它保持不变',
-      );
+      expect(ask.dateColumnSkipped, isFalse, reason: '载荷正在写那一栏，屏幕不能说它保持不变');
       final target = ask.plan.targets.where((t) => t.field == 'date').single;
       expect(target.name, 'Date');
       // 屏幕上的那份账也要数到它：一个不在账上的栏位就是作者没批准过的写入。
@@ -1565,11 +1561,7 @@ void main() {
       final start = await _flow(record: recordOf()).prepareCopy(copyOf());
       final ask = (start as NotionWriteBackReady).ask;
 
-      expect(
-        ask.content.date,
-        isNull,
-        reason: 'updatedAt（3 月 5 日）不能顶进作者的日期槽',
-      );
+      expect(ask.content.date, isNull, reason: 'updatedAt（3 月 5 日）不能顶进作者的日期槽');
       expect(ask.dateColumnSkipped, isTrue);
       expect(ask.plan.targets.where((t) => t.field == 'date'), isEmpty);
     });
@@ -1603,11 +1595,7 @@ void main() {
       // 上面四条都在问「计划怎么说」。这条问线上那段 JSON——因为这一片的失败形状
       // 是「界面列了发布日期、载荷里没有」，而那一格只有 MockClient 看得见。
       final bodies = <String>[];
-      final flow = _flow(
-        record: recordOf(),
-        realLedger: true,
-        bodies: bodies,
-      );
+      final flow = _flow(record: recordOf(), realLedger: true, bodies: bodies);
       final start = await flow.prepareCopy(copyOf(authoredAt: authored));
       final ask = (start as NotionWriteBackReady).ask;
 
@@ -1622,11 +1610,7 @@ void main() {
 
     test('没日期的那一篇，发出去的载荷里也没有日期', () async {
       final bodies = <String>[];
-      final flow = _flow(
-        record: recordOf(),
-        realLedger: true,
-        bodies: bodies,
-      );
+      final flow = _flow(record: recordOf(), realLedger: true, bodies: bodies);
       final start = await flow.prepareCopy(copyOf());
       final ask = (start as NotionWriteBackReady).ask;
 

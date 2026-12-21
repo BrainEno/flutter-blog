@@ -412,11 +412,7 @@ void main() {
       final undated = NotionWriteContent(title: '一首诗');
 
       expect(dated.carries('date'), isTrue);
-      expect(
-        undated.carries('date'),
-        isFalse,
-        reason: '没有日期不是失败，是没什么可写',
-      );
+      expect(undated.carries('date'), isFalse, reason: '没有日期不是失败，是没什么可写');
 
       final datedPlan = planNotionArticleWrite(
         content: dated,
