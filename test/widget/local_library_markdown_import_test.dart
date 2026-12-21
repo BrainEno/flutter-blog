@@ -263,14 +263,16 @@ void main() {
     final after = await rows(tester);
     expect(after, hasLength(2));
     expect(
-      after.map((row) => row.body).toSet(),
-      contains(before.single.body),
-      reason: '旧的那篇必须还在',
-    );
-    expect(
-      after.where((row) => row.body.endsWith('第一行  \n第二行\n')),
+      after.where((row) => row.id == before.single.id),
       hasLength(1),
-      reason: '硬换行的两个空格要原样留下，它是作者写的东西',
+      reason: '旧的那篇必须还在，还是同一行',
+    );
+    final added = after.where((row) => row.id != before.single.id).single;
+    expect(
+      added.body,
+      endsWith('第一行  \n第二行'),
+      reason: '行内那两个空格是作者写的换行，原样留着；'
+          '文件末尾那个换行不是内容，canonical 形式已经把它去掉',
     );
   });
 

@@ -476,7 +476,13 @@ abstract final class LocalArticleCodec {
     buffer
       ..writeln('---')
       ..writeln()
-      ..write(article.body);
+      // `writeln`, not `write`: [canonicalMarkdownText] no longer keeps a file's
+      // trailing newline in `body`, so writing the body verbatim would export a
+      // text file with no final newline - the thing git and vim warn about, and
+      // what a vault editor silently repairs on the first save. The newline is
+      // still not content when the file comes back in, because the same canonical
+      // form strips it again; an export round-trips through its own reader.
+      ..writeln(article.body);
     return buffer.toString();
   }
 

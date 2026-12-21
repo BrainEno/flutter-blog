@@ -935,6 +935,10 @@ Markdown 导入**后落**——否则一次 Obsidian 导入会把 `date:` 记成
   而是**只允许一个规范形式**：`canonicalMarkdownText`（剥 BOM、CRLF→LF、裁掉文件末尾的空白）既是 id 的输入，
   也是解码时 `body` 的形状；`localArticleContentEquals` 继续逐字段精确比较。文件末尾的两个空格不是硬换行
   （后面没有东西可断），而行内的两个空格仍然是内容——所以硬换行的改动照样同时改 id 与 body，仍然是新的一篇。
+  代价写在测试里：`body` 从此不以换行结尾，所以 `encodeMarkdown` 改成 `writeln(article.body)`——
+  否则导出的 .md 就是「没有结尾换行的文件」，git 与 vim 会警告，而任何 vault 编辑器一保存就自己补上
+  那个换行（补上之后 id 不变，因为过的还是同一份 canonical 形式）。导出→导入的往返用例现在同时钉住
+  「文件以换行结尾」与「读回的正文与导出时逐字相同」。
   两侧的用例都断言到 **plan 与真实写库**：unit 里看 `alreadyHere/collisions/entries`，widget 里看
   SQLite 的行数、`id`、`body` 与 **`revision` 没动**；另有一条正例钉住「行内硬换行 = 第二篇，且旧的那篇还在」。
   只比 id 的用例看不到这个缺陷，所以它当时是绿的。

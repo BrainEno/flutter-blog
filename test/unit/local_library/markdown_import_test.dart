@@ -186,6 +186,17 @@ void main() {
         broken.articles.single.article.id,
         isNot(wrapped.articles.single.article.id),
       );
+      // 正文里也说得出这句话：canonical 形式只砍文件末尾那一串空白，
+      // 行内的两个空格是内容，不是可以顺手 trim 掉的东西。
+      expect(
+        broken.articles.single.article.body,
+        contains('line one  \nline two'),
+      );
+      expect(
+        wrapped.articles.single.article.body,
+        isNot(endsWith('\n')),
+        reason: 'id 与正文必须出自同一份 canonical 形式，末尾换行不算内容',
+      );
       // And the plan treats it the way an edit should be treated: a second row,
       // never a collision over a row whose content the app has to guess about.
       final plan = buildLocalArticleMarkdownPlan(
@@ -378,6 +389,13 @@ void main() {
       // ask about.
       expect(read.articles.single.article.id, markdownImportId(text));
       expect(read.articles.single.article.id, isNot(article.id));
+      // 导出出去的文件得是个正经文本文件。`body` 现在是 canonical 形式、
+      // 不带文件末尾的换行，所以少写那一笔就会导出一个没有结尾换行的 .md：
+      // git/vim 会警告，而 vault 编辑器一保存就自己补上——补上之后 id 不变
+      // （同一个 canonical），但作者看见的是「我没动过它，它却变了」。
+      expect(text.endsWith('\n'), isTrue);
+      // 而那个换行确实不算内容：读回来的正文与导出时逐字相同。
+      expect(read.articles.single.article.body, article.body);
     });
   });
 
