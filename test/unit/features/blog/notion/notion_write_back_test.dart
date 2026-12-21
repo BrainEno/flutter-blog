@@ -148,6 +148,10 @@ void main() {
     int revision = 4,
     String body = '正文',
     String title = '下一轮',
+    // 第十五片：这一篇有没有「作者写下的那一天」决定了日期栏是被写还是被跳过，
+    // 所以它是 fixture 的一部分。默认仍然没有——`updatedAt` 顶不了它，那正是
+    // `authoredAt` 存在的理由。
+    DateTime? authoredAt,
   }) => LocalArticle(
     id: 'local:aaaa',
     title: title,
@@ -156,6 +160,7 @@ void main() {
     tags: const ['散文'],
     createdAt: DateTime.utc(2026, 3, 1),
     updatedAt: DateTime.utc(2026, 3, 5),
+    authoredAt: authoredAt,
     revision: revision,
   );
 
@@ -1528,6 +1533,92 @@ void main() {
       expect(recorded, isEmpty);
     });
   });
+
+  group('作者的日期与表里的日期栏', () {
+    // 第五片到第十一片把日期栏**钉死为不写**，理由是「这个应用没有创作日期」——
+    // 那时是真的：`LocalArticle` 只有 `updatedAt`，而它是设备时钟盖的章。
+    // v26 起了 `authored_at` 之后那句话不再成立，于是这一组把三件事分开钉住：
+    // 有日期就写、没日期才说跳过、表里没这列就什么都不宣布。
+    // 前两条是屏幕上的一句话与线上那段 JSON 的一致性，第三条是「不许描述读者
+    // 找不到的问题」——一条断言都替代不了另一条。
+    final authored = DateTime.utc(2024, 3, 1, 6, 30);
+
+    test('记下过创作日期的那一篇，日期栏不再被说成跳过', () async {
+      final start = await _flow(
+        record: recordOf(),
+      ).prepareCopy(copyOf(authoredAt: authored));
+      final ask = (start as NotionWriteBackReady).ask;
+
+      expect(ask.content.date, authored);
+      expect(ask.dateColumnSkipped, isFalse, reason: '载荷正在写那一栏，屏幕不能说它保持不变');
+      final target = ask.plan.targets.where((t) => t.field == 'date').single;
+      expect(target.name, 'Date');
+      // 屏幕上的那份账也要数到它：一个不在账上的栏位就是作者没批准过的写入。
+      expect(ask.account.itemsFor('date'), isNotEmpty);
+    });
+
+    test('没有创作日期时，跳过还是那句真话', () async {
+      final start = await _flow(record: recordOf()).prepareCopy(copyOf());
+      final ask = (start as NotionWriteBackReady).ask;
+
+      expect(ask.content.date, isNull, reason: 'updatedAt（3 月 5 日）不能顶进作者的日期槽');
+      expect(ask.dateColumnSkipped, isTrue);
+      expect(ask.plan.targets.where((t) => t.field == 'date'), isEmpty);
+    });
+
+    test('表里根本没有日期列时，一个字都不宣布', () async {
+      final start = await _flow(
+        record: recordOf(),
+        withDateColumn: false,
+      ).prepareCopy(copyOf(authoredAt: authored));
+      final ask = (start as NotionWriteBackReady).ask;
+
+      // 有日期、没列：既不是「跳过」（那是一句关于一列不存在的话），也不该写。
+      expect(ask.content.date, authored);
+      expect(ask.dateColumnSkipped, isFalse);
+      expect(ask.plan.targets.where((t) => t.field == 'date'), isEmpty);
+    });
+
+    test('新建的那一行带着作者的那一天', () async {
+      final start = await _flow().prepareCreate(copyOf(authoredAt: authored));
+      final ask = (start as NotionWriteBackReady).ask;
+
+      expect(ask.content.date, authored);
+      expect(ask.dateColumnSkipped, isFalse);
+      expect(
+        ask.plan.targets.where((t) => t.field == 'date').single.name,
+        'Date',
+      );
+    });
+
+    test('那一天真的进了发出去的 PATCH', () async {
+      // 上面四条都在问「计划怎么说」。这条问线上那段 JSON——因为这一片的失败形状
+      // 是「界面列了发布日期、载荷里没有」，而那一格只有 MockClient 看得见。
+      final bodies = <String>[];
+      final flow = _flow(record: recordOf(), realLedger: true, bodies: bodies);
+      final start = await flow.prepareCopy(copyOf(authoredAt: authored));
+      final ask = (start as NotionWriteBackReady).ask;
+
+      await flow.writer.write(ask.confirmed()).toList();
+
+      final dated = bodies.where(
+        (b) => b.contains('"Date":{"date":{"start":"2024-03-01"}}'),
+      );
+
+      expect(dated, isNotEmpty, reason: '时刻（6:30）不进表，表里只有一天');
+    });
+
+    test('没日期的那一篇，发出去的载荷里也没有日期', () async {
+      final bodies = <String>[];
+      final flow = _flow(record: recordOf(), realLedger: true, bodies: bodies);
+      final start = await flow.prepareCopy(copyOf());
+      final ask = (start as NotionWriteBackReady).ask;
+
+      await flow.writer.write(ask.confirmed()).toList();
+
+      expect(bodies.any((b) => b.contains('"Date"')), isFalse);
+    });
+  });
 }
 
 const _table = '01331af0-b39c-4c76-991c-a2d67804c5ca';
@@ -1568,12 +1659,15 @@ NotionWriteBackFlow _flow({
   // 后者是作者删了稿子。两条都要能被注入，界面上才可能出现不同的拒绝。
   bool failCurrentArticle = false,
   bool articleRowGone = false,
+  // 第十五片要看的是「真正发出去的那段 JSON 里有没有日期栏」，所以请求体也要留一份。
+  List<String>? bodies,
 }) {
   final client = NotionClient(
     baseUrl: Uri.parse('https://api.notion.com'),
     readToken: () async => 'token',
     httpClient: MockClient((request) async {
       requests?.add('${request.method} ${request.url.path}');
+      bodies?.add(request.body);
       // A create is addressed to the table and answered with the row it made, so it needs
       // its own branch ahead of the page branch: `POST /v1/pages` has no id in its path,
       // and letting it fall through to the data-source answer would hand this app a

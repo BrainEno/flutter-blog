@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:belog/core/notion/notion_client.dart';
-import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/notion/notion_article_mapper.dart';
 import 'package:belog/features/blog/domain/notion/notion_write_plan.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../../../support/source_files.dart';
 
 /// The columns of the workspace this app reads, copied from the schema a
 /// read-only check returned on 2026-12-13 (data source `01331af0-…`, title
@@ -395,35 +398,67 @@ void main() {
     });
   });
 
-  group('content from an article the app already holds', () {
-    test('carries what the row says and launders nothing', () {
-      final blog = Blog(
-        id: 'page-1',
+  group('content built from what an author actually has', () {
+    // 这一组替掉了 `NotionWriteContent.fromBlog`。那个构造把 `Blog.updatedAt` 放进
+    // 日期槽，而 `Blog` 到这里的只有一个字段：它的值取决于读侧当天找到了什么——
+    // 日期栏，还是页面的编辑章——文章本身不带任何一句「这次取的是哪个」。
+    // v26 给了应用真正的 `authoredAt` 之后，留着那条路就是留着一个比「没有日期」
+    // 更坏的选项：一个看起来像作者填过的日期。
+    test('a date reaches a plan only when a day was handed in', () {
+      final dated = NotionWriteContent(
         title: '一首诗',
-        content: '正文',
-        posterId: 'author-1',
-        posterName: 'Brain Eno',
-        imageUrl: '',
-        tags: const ['诗歌'],
-        summary: '开头被截出来的一段',
-        updatedAt: DateTime.utc(2026, 12, 1),
+        date: DateTime.utc(2024, 3, 1),
+      );
+      final undated = NotionWriteContent(title: '一首诗');
+
+      expect(dated.carries('date'), isTrue);
+      expect(undated.carries('date'), isFalse, reason: '没有日期不是失败，是没什么可写');
+
+      final datedPlan = planNotionArticleWrite(
+        content: dated,
+        columnTypes: _realTable,
+        columnOptions: const {},
+        map: const NotionPropertyMap(date: 'Date'),
+      );
+      final undatedPlan = planNotionArticleWrite(
+        content: undated,
+        columnTypes: _realTable,
+        columnOptions: const {},
+        map: const NotionPropertyMap(date: 'Date'),
       );
 
-      final content = NotionWriteContent.fromBlog(blog);
+      expect(datedPlan.targets.map((t) => t.field), contains('date'));
+      expect(undatedPlan.targets.map((t) => t.field), isNot(contains('date')));
+      // 「没什么可写」也不许挤进拒绝清单：那一格是给作者看的「这张表接不下你的
+      // 某个字段」，一篇没填日期的稿子不是表的毛病。
+      expect(undatedPlan.blocked.map((b) => b.field), isNot(contains('date')));
+    });
 
-      expect(content.title, '一首诗');
-      expect(content.tags, ['诗歌']);
-      expect(content.authorName, 'Brain Eno');
-      expect(content.date, DateTime.utc(2026, 12, 1));
-      // The two values the entity cannot vouch for: a summary that may have
-      // been cut by the app, and an id that is a page id on this source.
-      expect(content.summary, isNull);
-      expect(content.slug, isNull);
-      expect(content.carries('summary'), isFalse);
-      expect(content.carries('slug'), isFalse);
-      // A publish flag is not a field of this type at all: the word for it
-      // belongs to the workspace and cannot be added through the API.
-      expect(content.carries('status'), isFalse);
+    test('no write path hands a device clock to the date slot', () {
+      // 结构闸门。`updatedAt` 与 `DateTime.now()` 在这个仓库里到处都有，日期槽也到处
+      // 都叫 `date:`，所以「别把保存时间写成发布日期」这句话光写在注释里挡不住下一次
+      // 顺手一改。删掉 `fromBlog` 是第一次修，这条是让它不再长回来——也挡住下一个
+      // 拿 `Blog.updatedAt` 或设备时钟填槽的新调用点。
+      final files = dartFilesUnder('lib/features/blog');
+      expect(files, isNotEmpty, reason: '扫到空目录时这条闸门永远绿');
+      final laundering = RegExp(r'date:\s*[^,\n]*(updatedAt|DateTime\.now)');
+      final offenders = [
+        for (final file in files)
+          if (laundering.hasMatch(file.readAsStringSync())) file.path,
+      ];
+
+      expect(offenders, isEmpty);
+
+      // 闸门要仍有东西可守：两个构造点确实把 authored 那一天递了进去。少了这一句，
+      // 上面那条会因为「什么都不再写日期」而重新变绿——那是最省事的假绿。
+      final flow = File(
+        'lib/features/blog/presentation/notion/notion_write_back_flow.dart',
+      ).readAsStringSync();
+      expect(
+        RegExp(r'date: article\.authoredAt').allMatches(flow).length,
+        2,
+        reason: '改稿与新建两条写路都要真的带上那一天',
+      );
     });
 
     test('a block says what it blocks, and compares by what it says', () {
