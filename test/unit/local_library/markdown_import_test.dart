@@ -301,6 +301,28 @@ void main() {
       expect(row.authoredDateSource, authoredFromFileMetadata);
     });
 
+    test('a clock from the future is not a date either', () {
+      // The one thing the platform clock cannot be is a date the author wrote: a
+      // modification time after the moment the app received the file is a skew or a
+      // copy artifact. Rejecting it costs nothing (the article arrives with no date,
+      // which is the truth) and it is the only defense there is against an import
+      // stamping a publication date in the future - which a Notion date column would
+      // then sort above everything the author has not written yet.
+      final reading = readMarkdownImportBatch(
+        files: [
+          file(
+            'a.md',
+            text: '# T\n\nx\n',
+            modifiedAt: now.add(const Duration(days: 2)),
+          ),
+        ],
+        now: now,
+      );
+      final row = reading.articles.single;
+      expect(row.article.authoredAt, isNull);
+      expect(row.authoredDateSource, noAuthoredDate);
+    });
+
     test('a file with no clock reads as no date, never as today', () {
       final reading = readMarkdownImportBatch(
         files: [file('a.md', text: '# T\n\nx\n', noClock: true)],

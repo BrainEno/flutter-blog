@@ -916,8 +916,10 @@ Markdown 导入**后落**——否则一次 Obsidian 导入会把 `date:` 记成
   不是「文件坏了」。两条都有测试。
 - **额度按本仓库的规矩只有一个归宿**（`app_limits.dart`，#425）：`markdownImportMaxFiles` 200、
   `markdownImportMaxFileBytes` 2 MiB、`markdownImportMaxTotalBytes` 16 MiB（备份额度的另一半，
-  因为备份是本应用整份写出的一个文件，批量是从任何地方来的任何文件）。批量上限**先加 size 再读**，
-  所以超了的时候内存一分钱都没花；单文件超限是**点名跳过**，不让一个 40 MB 的 `.md` 毁掉另外 89 篇。
+  因为备份是本应用整份写出的一个文件，批量是从任何地方来的任何文件）。批量上限**先算 size 再读**，
+  所以超了的时候**本应用**一分钱内存没花（Android 例外：那里的插件已经替我们把字节读出来了，
+  见下面「平台侧的日期来源」一条，这条限制在那里管的是解码与留存，不是传输）；单文件超限是
+  **点名跳过**，不让一个 40 MB 的 `.md` 毁掉另外 89 篇。
   顺序因此是「文件数 → size → 单文件上限 → 汇总上限 → 才读」：**汇总只对读得到的那些文件求和**。
   第一版先把全部 size 加完再剔单文件，于是一个 30 MB 的导出会让九十篇小笔记一起被拒——
   拒的是一批本来几百 KB 就能导完的选择，而这一片自己的 sheet 承诺的正是「坏文件点名、其余照进」。
@@ -940,12 +942,24 @@ Markdown 导入**后落**——否则一次 Obsidian 导入会把 `date:` 记成
 - **这一片不含的**：Notion 日期栏的**写回**（`dateColumnSkipped` 的放宽是下一片，它要动刚合进去的
   第十四片，得单独一轮 CI）；编辑器里手工改作者日期的入口（没有 UI，所以现在只能靠文件或 front matter
   带进来）；目录递归与 docx 读（理由见 §六）；底部导航不动。
-- **未验证，以及为什么**：(1) 本沙箱没有 Dart SDK，`flutter analyze / test / format` 只由 CI 出示，
-  这一片新增 27 条用例此前一次都没被 Dart 跑过——按第一片的教训，等着被判回来的大概率还是我自己
-  写错的断言。(2) **`XFile.lastModified()` 在真机上到底能不能拿到那个文件的原始 mtime 未验证**：
-  Android 的 `content://` 与 iOS 的 security-scoped copy 都可能给不出（或给出复制时刻）。这一片
-  的后果被限制成「拿不到就是 `none`」——不会编一个日期出来——但「日期取自文件自身」这句话在真机上
-  究竟覆盖多少比例，要一次真机确认；`_modifiedSafe` 把失败吞成 null 是**有意的降级**，不是没考虑。
+- **平台侧的日期来源：读到了源码，没读到设备**。`XFile.lastModified()` 的语义以前只是「未验证」，
+  现在按 `pubspec.lock` 钉住的版本去 flutter/packages 的对应 tag 把实现读了一遍，结论是明确的：
+  * `cross_file@0.3.5+5` 的 IO `XFile.lastModified()`——构造时给了 `lastModified` 就用它，否则
+    `File(path).lastModified()`（**stat 磁盘上的那个 path**，路径不存在就抛）；
+  * `file_selector_android@0.5.2+11` 的 `openFiles()` 用 `XFile.fromData(file.bytes, …)` 造结果，
+    **不传 `lastModified`**，而且它把整个文件的字节**已经读进内存**才交给 Dart——所以本片的
+    「先算 size 再读」保护的是**本应用**是否解码与留存，保护不了 Android 上那次平台自己的读取
+    （这句之前写得过头了，改在这儿）；
+  * `file_selector_ios@0.5.3+7` 用 `XFile(path)`，path 是插件产生的位置——**stat 到的是副本的时刻**，
+    不是作者那篇笔记的原始 mtime；
+  * 桌面实现（macOS/windows/linux）返回的是作者选中的真实路径，那里的 mtime 才是它声称的东西。
+  也就是说：**「日期取自文件自身」在移动端不能按字面理解**。代码里的应对是三件事，都不是「相信它」：
+  `_modifiedSafe` 把任何失败吞成 null（不是重试）；`decodeMarkdownFile` **丢掉晚于本次导入时刻的
+  文件时钟**（一个未来的 mtime 只能是偏斜或复制残留，绝不可能是作者写下的日期）；
+  `authoredDateSource == fileMetadata` 的篇数在 sheet 上单独计数，作者因此看得见有几篇的日期
+  是应用从文件推断的、而不是从他写的东西读来的。
+  **仍未验证**：真机上这两条平台路径各自会给出什么值（Android 的 path 是否可 stat、iOS 副本的
+  mtime 与实际选择的先后）。这需要一次真机跑，本片不假装 CI 编译通过等于验证过语义。
 
 
 ## 五、明确不做 / 不在本程序里

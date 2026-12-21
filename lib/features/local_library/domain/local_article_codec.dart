@@ -655,7 +655,16 @@ abstract final class LocalArticleCodec {
     // author never wrote into the article - and then offer it, confidently, as the
     // file's own date. `dateIgnored` already says the truth on screen, so the date
     // stays absent; the clock only stands in for a file that never claimed one.
-    final finalDate = authoredAt ?? (dateSeen ? null : fileModifiedAt?.toUtc());
+    // The clock only stands in when it *could* be the author's date. A modification
+    // time after the moment the app received the file cannot describe work the author
+    // did - it is a clock or copy artifact - and offering it as a publication date
+    // would put a future day in their name. Note this is not a claim that a plausible
+    // mtime is the original file's: on mobile the picker hands over a copy, and that
+    // residue is exactly what `authoredDateSource == fileMetadata` exists to say.
+    final hasUsableClock =
+        fileModifiedAt != null && !fileModifiedAt.isAfter(now);
+    final usableFileClock = hasUsableClock ? fileModifiedAt!.toUtc() : null;
+    final finalDate = authoredAt ?? (dateSeen ? null : usableFileClock);
     return LocalArticleMarkdownDecode(
       article: LocalArticle(
         id: newId,

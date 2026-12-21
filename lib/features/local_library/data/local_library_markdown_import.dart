@@ -18,6 +18,22 @@ typedef LocalMarkdownReader = Future<Uint8List> Function(XFile file);
 
 /// The clock seam: the file's modification time, or null when the platform
 /// cannot say one.
+///
+/// What this can honestly return differs by platform, and the pinned plugin
+/// versions were read rather than assumed. `cross_file` 0.3.5+5's IO `XFile` keeps a
+/// `lastModified` only if the constructor was given one, otherwise it stats the path;
+/// `file_selector_android` 0.5.2+11 builds its answer with `XFile.fromData(bytes, ...)`
+/// and passes **no** `lastModified`, and `file_selector_ios` 0.5.3+7 builds
+/// `XFile(path)` for a path the plugin produced - so on neither mobile platform is the
+/// number this seam returns the picked file's original modification time. It is a stat
+/// of whatever the plugin handed over (a copy), or a failure. Desktop implementations
+/// return the picked file's own path, where a stat is the real thing.
+///
+/// Which is why the two rules of this seam are: null on any failure, and never a
+/// substitute for `DateTime.now()` - the reader of the result (`decodeMarkdownFile`)
+/// additionally discards a clock that postdates the import, and the sheet counts
+/// file-sourced dates separately so an author can see how many of their dates the app
+/// inferred from a file rather than read from it.
 typedef LocalMarkdownModTimeReader = Future<DateTime?> Function(XFile file);
 
 /// Asks for files and reads them, as one batch, answering the domain's
