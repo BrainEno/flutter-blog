@@ -302,10 +302,16 @@ class NotionWriteBackFlow {
     }
     final blocks = parseArticleMarkdown(article.body);
     return _assemble(
+      // The same date rule as [prepareCopy], and it matters more here: a create is
+      // the row's first day in the table, so whatever this call leaves out of the
+      // date column is a hole an author has to notice and fill by hand later. A null
+      // `authoredAt` still writes nothing - an empty column is a fact, the device
+      // clock in it is a forgery.
       content: NotionWriteContent(
         title: article.title,
         tags: article.tags,
         summary: article.summary.isEmpty ? null : article.summary,
+        date: article.authoredAt,
       ),
       pageId: '',
       tableId: tableId,
@@ -371,16 +377,24 @@ class NotionWriteBackFlow {
       // from the workspace, because `LocalArticle.summary` is words the author typed
       // while `Blog.summary` may be a lede this app cut from the opening - and a cut
       // one sent back would make the app the source of words nobody chose.
-      // No `date`. `LocalArticle.updatedAt` is stamped with the device clock by every
-      // writer the row has - the editor on each save (`local_editor_cubit.dart`), the
-      // copier at the moment of copying, the import codec - so it is "when this device
-      // last wrote the row", not a date the author ever entered. Putting it in a
-      // workspace's publication-date column would publish the app's own clock as an
-      // authored fact, and nothing in the table could later tell the two apart.
+      // The authored date, and never the save stamp. `LocalArticle.updatedAt` is
+      // written with the device clock by every writer the row has - the editor on each
+      // save (`local_editor_cubit.dart`), the copier at the moment of copying, the
+      // import codec - so it answers "when did this device last touch the row", not
+      // "when did the author write this", and a table cannot tell the two apart after
+      // the fact. `authoredAt` (schema v26) is the column that means the second thing,
+      // and it is null when nobody recorded one - which the sheet then says out loud
+      // rather than letting the date column quietly keep an old value.
+      //
+      // `authoredAt` also covers a date an *import* inferred from the file's own clock.
+      // That is deliberate: the Markdown sheet counted those rows separately before the
+      // author accepted the batch, so the date is one they were shown and took, not one
+      // this app invented at send time.
       content: NotionWriteContent(
         title: article.title,
         tags: article.tags,
         summary: article.summary.isEmpty ? null : article.summary,
+        date: article.authoredAt,
       ),
       pageId: record.origin.id,
       tableId: tableId,
@@ -505,12 +519,18 @@ class NotionWriteBackFlow {
       columnOptions: schema.optionWords,
       map: properties,
     );
-    // The date column is reported as skipped only when it is really there and really
-    // writable: an app that announced "your date was left out" about a table with no
-    // date column would be describing a problem the reader cannot find.
+    // The date column is reported as skipped only when it is really there, really
+    // writable, **and this article has no authored date to put in it**: an app that
+    // announced "your date was left out" about a table with no date column would be
+    // describing a problem the reader cannot find, and about a column it did just
+    // filled would be taking back a promise the list of targets already made. The
+    // field's own doc said all three; the computation had only the first two, which
+    // is how a screen ends up denying a write the payload performs.
     final dateName = properties.nameFor('date');
     final dateColumnSkipped =
-        dateName != null && schema.types[dateName] == 'date';
+        !content.carries('date') &&
+        dateName != null &&
+        schema.types[dateName] == 'date';
     // One mapping, used for the price the author is shown. The sender maps the same
     // blocks again when it builds the payload; `notionBlockChildren` is pure, so the
     // two answers are the same list - and the alternative (carrying Notion's JSON

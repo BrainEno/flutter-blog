@@ -257,9 +257,18 @@ bool _isLowSurrogate(int unit) => unit >= 0xDC00 && unit <= 0xDFFF;
 /// a day, and a time written back is an accuracy the workspace never gave.
 /// The local day, for the same reason: it is the day the reader was shown.
 String _dayOf(DateTime date) {
-  final month = date.month.toString().padLeft(2, '0');
-  final day = date.day.toString().padLeft(2, '0');
-  return '${date.year.toString().padLeft(4, '0')}-$month-$day';
+  // The UTC day, deliberately, and not the day the device happens to be in:
+  // every date this app hands over is an instant read back from `authored_at`
+  // (`SqliteLocalArticleStore._readTime` builds it `isUtc: true`), and a date
+  // only front matter - `date: 2024-03-01`, which Dart parses as midnight UTC -
+  // names a calendar day, not a moment in somebody's zone. Formatting the local
+  // fields instead would turn that same row into 2024-02-29 on a UTC-5 device,
+  // so a writer's publication day would depend on where they happened to be
+  // standing when the app sent it.
+  final day = date.toUtc();
+  final month = day.month.toString().padLeft(2, '0');
+  final datePart = day.day.toString().padLeft(2, '0');
+  return '${day.year.toString().padLeft(4, '0')}-$month-$datePart';
 }
 
 String _required(String? value, String field) {

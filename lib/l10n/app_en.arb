@@ -2438,7 +2438,7 @@
   "localEditorWriteBackNoRow": "Not written back: this draft has no saved row yet. Save it once first.",
   "notionWriteBlockParentUnknown": "Nothing was sent: the workspace would not say which table this page belongs to, so these column names cannot be trusted for it.",
   "notionWriteBlockBodyContradiction": "Nothing was sent: this write-back both promised to leave your text on the page and prepared to send it. Close this article and open it again; if it happens again, the app is the one at fault.",
-  "notionWriteCaveatDateSkipped": "The date column stays as it is. This app has no authored date for the article - only when it was last saved here.",
+  "notionWriteCaveatDateSkipped": "The date column stays as it is: this article carries no authored date. The app will not fill it with the moment it was last saved on this device.",
   "notionWriteBackTooltip": "Write this article back to its Notion row",
   "notionWriteBackUnavailable": "This build has no Notion workspace connected, so nothing can be written back.",
   "notionWriteBlockNoPage": "Nothing was sent: this app does not know which Notion page this article is.",

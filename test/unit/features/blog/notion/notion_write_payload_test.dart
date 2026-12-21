@@ -129,12 +129,12 @@ void main() {
 
     test('a date is written as the day, not the instant', () {
       // Notion takes `YYYY-MM-DD` for a day and a full timestamp for a moment.
-      // The app has a day: `Blog.updatedAt` is a timestamp standing in for an
-      // article's date column, and a time written back would be an accuracy the
+      // The app has a day: `LocalArticle.authoredAt` is the instant a front
+      // matter `date:` named, and a time written back would be an accuracy the
       // workspace never gave.
       final content = NotionWriteContent(
         title: '一首诗',
-        date: DateTime(2026, 12, 1, 23, 30),
+        date: DateTime.utc(2026, 12, 1, 23, 30),
       );
       final properties = notionWriteProperties(
         plan: _plan(content: content),
@@ -149,7 +149,7 @@ void main() {
     test('a single-digit month and day are still four-two-two', () {
       final content = NotionWriteContent(
         title: '一篇',
-        date: DateTime(2026, 1, 2, 0, 0),
+        date: DateTime.utc(2026, 1, 2, 0, 0),
       );
 
       final properties = notionWriteProperties(
@@ -158,6 +158,37 @@ void main() {
       );
 
       expect((properties['Date'] as Map)['date'], {'start': '2026-01-02'});
+    });
+
+    test('the day is the UTC one, not the device calendar', () {
+      // 作者写 `date: 2024-03-01`，Dart 读成 UTC 零点，库存的也是 UTC 那一刻。
+      // 取本地字段的话，同一行在 UTC+8 的机器上还是 3 月 1 日、在 UTC-5 上就变成
+      // 2 月 29 日——发布日期不该跟着作者当时站在哪个时区走。
+      // 23:59Z 与次日 00:01Z 是这条线上最近的一对：它们必须分属两天。
+      final late = NotionWriteContent(
+        title: '一天的尾巴',
+        date: DateTime.utc(2024, 3, 1, 23, 59),
+      );
+      final early = NotionWriteContent(
+        title: '一天的开头',
+        date: DateTime.utc(2024, 3, 2, 0, 1),
+      );
+
+      final lateDay = notionWriteProperties(
+        plan: _plan(content: late),
+        content: late,
+      );
+      final earlyDay = notionWriteProperties(
+        plan: _plan(content: early),
+        content: early,
+      );
+
+      expect(lateDay['Date'], {
+        'date': {'start': '2024-03-01'},
+      });
+      expect(earlyDay['Date'], {
+        'date': {'start': '2024-03-02'},
+      });
     });
 
     test('a select tag column takes one object, not a list', () {

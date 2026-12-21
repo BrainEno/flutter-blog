@@ -68,26 +68,33 @@ void main() {
   /// An article with one tag this table does not offer: `canWrite` stays true (the
   /// other columns have somewhere to go) and `asksToConfirm` is true (something is
   /// being left out), which is the shape a confirmation exists for.
+  // 一份稿子，三个地方要用它（账、ask.content、ask.plan）。写回屏幕上「作者看到的
+  // 那一栏」与「被算进价格的那一栏」必须是同一次构造的产物，所以这里只留一个来源：
+  // 三份各写各的字面量正是第十五片那条缺陷的形状——屏幕说日期栏不变，载荷照写。
+  NotionWriteContent contentOf({DateTime? authoredAt}) => NotionWriteContent(
+    title: '一首诗',
+    slug: 'yi-shou',
+    summary: '关于春天',
+    tags: const ['散文'],
+    date: authoredAt,
+  );
+
   NotionWriteAccount accountOf({
     List<ArticleBlock> blocks = const [],
-    NotionWriteContent content = const NotionWriteContent(
-      title: '一首诗',
-      slug: 'yi-shou',
-      summary: '关于春天',
-      tags: ['散文'],
-    ),
+    NotionWriteContent? content,
     // 新建的约定与改动的约定用的是同一张表、同一份稿子，只有动词不同——屏幕要按这个
     // 不同去挑发送端的方法，也要按它换掉那几句关于「那一页」的话。
     NotionWriteIntent intent = NotionWriteIntent.update,
   }) {
+    final used = content ?? contentOf();
     final plan = planNotionArticleWrite(
-      content: content,
+      content: used,
       columnTypes: table,
       columnOptions: options,
       map: map,
     );
     return NotionWriteAccount.from(
-      content: content,
+      content: used,
       plan: plan,
       blocks: blocks,
       body: blocks.isEmpty ? null : notionBlockChildren(blocks: blocks),
@@ -106,6 +113,7 @@ void main() {
     List<ArticleBlock> blocks = const [],
     VoidCallback? onRebrowse,
     bool dateSkipped = false,
+    DateTime? authoredAt,
     NotionWriteBodyOmission? bodyOmission = NotionWriteBodyOmission.notAsked,
     int? existingBodyBlocks,
     ArticleProvenance? origin,
@@ -114,6 +122,7 @@ void main() {
     // 报价过期之后「重新算一次」这条出路。null 时屏幕不该出现那个按钮——它没有地方可去。
     Future<NotionWriteAsk?> Function(NotionWriteAsk stale)? onRequote,
   }) async {
+    final askContent = contentOf(authoredAt: authoredAt);
     tester.view.physicalSize = const Size(1000, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -127,19 +136,9 @@ void main() {
           body: NotionWriteBackSheet(
             writer: repository,
             ask: NotionWriteAsk(
-              content: const NotionWriteContent(
-                title: '一首诗',
-                slug: 'yi-shou',
-                summary: '关于春天',
-                tags: ['散文'],
-              ),
+              content: askContent,
               plan: planNotionArticleWrite(
-                content: const NotionWriteContent(
-                  title: '一首诗',
-                  slug: 'yi-shou',
-                  summary: '关于春天',
-                  tags: ['散文'],
-                ),
+                content: askContent,
                 columnTypes: table,
                 columnOptions: options,
                 map: map,
@@ -220,6 +219,35 @@ void main() {
       await pump(tester, account: account, dateSkipped: true);
       expect(find.text(_en.notionWriteCaveatBodyUntouched), findsOneWidget);
       expect(find.text(_en.notionWriteCaveatDateSkipped), findsOneWidget);
+    });
+
+    testWidgets('a write that fills the date column does not say it stayed', (
+      tester,
+    ) async {
+      // 第十五片在屏幕上要看见的那一幕。作者给这篇记过一天，于是那一栏进了写入清单，
+      // 「日期栏保持不变」这句话就必须消失——同屏出现两句互相否认的话，作者读到的
+      // 是「应用不会碰我的表」，而按下去日期就变了。
+      final day = DateTime.utc(2024, 3, 1);
+      await pump(
+        tester,
+        account: accountOf(content: contentOf(authoredAt: day)),
+        authoredAt: day,
+      );
+
+      expect(find.text(_en.notionWriteCaveatDateSkipped), findsNothing);
+      expect(find.textContaining(_en.notionSourceFieldDate), findsOneWidget);
+    });
+
+    testWidgets('a date-less article names the omission and shows no column', (
+      tester,
+    ) async {
+      // 反面那半边：这一片没有日期，屏幕要说「这一篇没有记下的创作日期」，
+      // 而不是把空栏写成任何东西。清单里也不该出现发布日期那一行——列上没东西可写
+      // 不是「写进去了」。
+      await pump(tester, account: accountOf(), dateSkipped: true);
+
+      expect(find.text(_en.notionWriteCaveatDateSkipped), findsOneWidget);
+      expect(find.textContaining(_en.notionSourceFieldDate), findsNothing);
     });
 
     testWidgets('says which kind of body omission this is', (tester) async {

@@ -713,7 +713,8 @@ Notion 的能力；同时**没有任何一处界面打得开它**，能力位仍
 **P2 的第十一片返工（2026-12-14，三处安全性修正）**：#475 的 CI 12 绿 1 红（红的是 macos 编译作业**跑到 45 分钟上限被砍**，不是代码判错），评审同时指出三处会让写回说谎的地方，都改了。
 
 - **异常路径的收据以前是硬写零**。`NotionArticleWriterImpl` 捕获 ledger 抛出的异常时，自己 `new` 了一个 `requestsSent: 0, columnsWritten: 0, blocksAppended: 0` 的终止事件——可是 ledger 在被砍之前**已经通过 `onProgress` 确认过请求落地了**。结果是屏幕上写着「什么都没送出去」，而那一行其实已经改了三个栏，而下面的「续送」按钮会把那三个栏再送一次。现在发送端把**最后一个真实确认过的 progress 收据**存下来，异常终止事件从它推导（`requestsSent`／列数／块数照抄，`stoppedOn` 取清单里**在飞的那一个** `requests[sent]`，越界则为 null），一次都没落地时才回零。测试补三条：先落一批再抛（断言 `requestsSent: 1, columnsWritten: 3`、`isComplete` false、`stoppedOn` 是第二个请求）、落地前就抛（仍为 0，且指向第一个请求）、以及**从这份收据续送时 `alreadySent` 必须等于已落地数**（清单里已经落地的请求不许再发一次；「发了但不重发」这件事本身是第十片发送端的断言，在 `notion_write_repository_impl_test.dart`）。
-- **`LocalArticle.updatedAt` 不是创作日期**，这片以前把它当创作日期用。查了模型（字段**连注释都没有**）、`app_database.dart` 的 `local_articles` 表（`updated_at INTEGER NOT NULL`，就是个写入时间戳）、以及**每一个**写这行的地方：编辑器每次保存 `updatedAt: now`、复制那一刻 `updatedAt: now`、导入 codec `now.toUtc()`。它是「本机什么时候动过这行」，与作者何时无关。于是：`prepareCopy` 不再传 `date`；`prepare` 也不再走 `NotionWriteContent.fromBlog`（那个构造把 `Blog.updatedAt` 塞进日期槽，而读侧的 `updatedAt` 是**日期栏的值或页面的 `last_edited_time`**，mapper 在前者缺失时自动取后者，而 `Blog` 不带任何一句「这次取的是哪个」——把编辑时间写回发布日期，就是替作者发明一个他从未填过的日期）。日期栏确实存在且可写时，`NotionWriteAsk.dateColumnSkipped` 为 true，界面多一行明说「日期栏保持不变，这个应用没有创作日期，只有本机保存时间」；表里根本没有日期栏时这行不出现（不许描述一个读者找不到的问题）。模型字段补了 doc，把这条结论留在**下一个想用的人必经的地方**，而不是只留在 PR 里。
+- **`LocalArticle.updatedAt` 不是创作日期**，这片以前把它当创作日期用。查了模型（字段**连注释都没有**）、`app_database.dart` 的 `local_articles` 表（`updated_at INTEGER NOT NULL`，就是个写入时间戳）、以及**每一个**写这行的地方：编辑器每次保存 `updatedAt: now`、复制那一刻 `updatedAt: now`、导入 codec `now.toUtc()`。它是「本机什么时候动过这行」，与作者何时无关。于是：`prepareCopy` 不再传 `date`；`prepare` 也不再走 `NotionWriteContent.fromBlog`（那个构造把 `Blog.updatedAt` 塞进日期槽，而读侧的 `updatedAt` 是**日期栏的值或页面的 `last_edited_time`**，mapper 在前者缺失时自动取后者，而 `Blog` 不带任何一句「这次取的是哪个」——把编辑时间写回发布日期，就是替作者发明一个他从未填过的日期）。日期栏确实存在且可写时，`NotionWriteAsk.dateColumnSkipped` 为 true，界面多一行明说「日期栏保持不变，这个应用没有创作日期，只有本机保存时间」；表里根本没有日期栏时这行不出现（不许描述一个读者找不到的问题）。**（这句话在 v26 之后就不成立了，见下面第十五片：应用有了 `authoredAt`，界面那句改口成「这一篇没有记下的
+创作日期」，而有日期时那一栏是被写的。）**模型字段补了 doc，把这条结论留在**下一个想用的人必经的地方**，而不是只留在 PR 里。
 - **parent 校验以前是「没 contradicted 就算过」**。`_parentTableOf` 对缺失、形状不认识、`type` 是 `workspace`/`block_id` 的父级一律返回 null，而调用方写的条件是 `if (remoteParentId != null && != tableId)`——**沉默被当成了同意**，页面属于哪张表都不知道，就带着另一张表的列名去打 `PATCH /v1/pages/{id}`。现在：只有解析出 `type == 'data_source_id'` 或（本 app 读侧支持的旧式）`type == 'database_id'` 且 id 非空，才算**确认**；其余全部拒绝，新增一个拒绝种类 `parentUnknown`（与 `pageInAnotherTable` 分开，因为读者的下一步不同：一个是「这一页搬走了」，一个是「工作区没说这一页在哪」）。规则同时落在两处：入口在建约定之前就拒（`NotionWriteBackBlocked`），发送端在碰 ledger 之前再拒一次（`NotionWriteAsk.parentConfirmed` 进了 `canWrite`，`_refusalOf` 先查 unknown 再查 disagrees）——**界面收到一份没有确认过 parent 的约定时，一个请求都不许发**。测试覆盖 data_source_id 通过、database_id 通过、workspace/block_id/未知 type/有 type 无 id/id 全空白/整个 parent 缺失六种形状全部拒绝。
 - **一片一次也没写正文，界面也这么写**：`dateColumnSkipped` 之外，`notionWriteCaveatBodyUntouched`（「正文保持 Notion 上的样子，这次只改上面列出的栏位」）在 `!ask.hasBlockChanges` 时总会出现，而这片建出来的约定永远不带 blocks——所以那句话是**恒真**的界面文案，不是可选的安慰。（下一片让正文能走之后，这句从恒真降级为三种情况之一，见第十二片。）
 
@@ -763,6 +764,48 @@ Notion 的能力；同时**没有任何一处界面打得开它**，能力位仍
 - **429 假定已落地（第十三片那条「未修」的债）**：一次 429 的退避重试若最终失败，第十三片会把它报成「Notion 明确没接这一步」，于是续送会**重发那一栏**；现在按第十三片自己定下的规矩处理——**说不清就当可能已经落地**（`outcomeUnknown`），要人先看表。这条是这片最该由真机核对的一条，因为**本地只有假 client 会说谎说 429**。
 - **ARB 各加 10 个键**（en/zh 同批，`test_check_localizations.py` 绿）；`write_back_words.dart` 的 switch 是穷举的，所以两条新拒绝**编译期就要求**有句子。
 
+
+**P2 的第十五片已落地**（2026-12-22，作者的那一天真的进日期栏）。触发点是 P5-3：`local_articles.authored_at`
+从 schema v26 起是一个**真字段**，于是第十一至十四片把日期栏钉死为「永不写」的那个前提——「这个应用没有
+创作日期，只有本机保存时间」——不再成立。这一片的四件事：
+
+- **屏幕与载荷说的是两件事**：`NotionWriteAsk.dateColumnSkipped` 的**文档一直写对了**（「the column exists
+  and would have accepted a value, **but the app is holding no authored date**」），代码只实现了前半个条件
+  （列在不在）。所以有日期的那一篇照样被宣布成「日期栏保持不变」，而载荷正在写它——**注释与代码各说各话
+  时，绿测试什么都拦不住**：此前的用例只喂 `dateSkipped: true/false` 这个 flag，从来没问过 flow 算得对不对。
+  算法补上第三个条件（`!content.carries('date')`），并加五条 flow 用例（有日期/没日期/表里没这列/新建/
+  以及**真正发出去的那段 PATCH 里有没有 `"Date":{"date":{"start":…}}`**——前三条问的是计划，只有最后这条
+  看得见线上）。
+- **`NotionWriteContent.fromBlog` 删掉**（唯一的调用者是一个测试）。`Blog` 只有 `updatedAt` 一个时间字段，
+  而它的含义取决于读侧当天找到的是日期栏还是页面的编辑章，文章本身不带「这次取的是哪个」的注脚——
+  那条构造**恒把编辑章写进发布日期**。留一个坏选项比少一个方便更贵，所以不是加注释警告，是把路拆掉。
+  拆完加一条**结构闸门**（`notion_write_plan_test.dart`）：扫 `lib/features/blog` 下全部源码的 `date:` 实参，
+  出现 `updatedAt` 或 `DateTime.now` 即红；同一条测试同时钉住「两个构造点确实递的是 `article.authoredAt`」——
+  少了后半句，扫描会因为「什么都不再写日期」而假绿（`dartFilesUnder` 的目录若被改名也会假绿，所以先断言非空）。
+- **一天不是一个时刻，而且不能跟着设备时区走**：`_dayOf` 原先取**本地字段**，而 `authoredAt` 读出来是 UTC 瞬间
+  （`SqliteLocalArticleStore._readTime` 用 `isUtc: true`），front matter 的 `date: 2024-03-01` 也是 UTC 零点——
+  同一行在 UTC+8 与 UTC-5 的设备上会被写成相邻两天。改成先 `toUtc()` 再取字段。两条既有 payload 用例的
+  fixture 于是从 `DateTime(...)` 换成 `DateTime.utc(...)`（**原写法在 UTC runner 上什么也没测**），
+  另加一条 `23:59Z` 与次日 `00:01Z` 的边界用例钉住「它们必须分属两天」。
+- **导入推断出的日期照写**，这是决定而不是遗漏：Markdown 界面在作者按下之前已经把「有几篇的日期取自文件属性」
+  单独计过数（P5-2），所以那一天是作者**看过并接受过**的，不是发送这一刻现造的。设备时钟仍然一个都不许进
+  （上面那条闸门守的就是这条线）。
+- **ARB 只改文案，不改键名**（`notionWriteCaveatDateSkipped`；不动键就不必重新生成 Dart）：旧句「这个应用
+  没有这篇稿子的创作日期」现在是不真的，新句说的是**这一篇**没有记下的创作日期——主语从应用换成了文章，
+  作者才因此有机会去补。
+- **屏幕的 fixture 收成一个来源**：`accountOf`/`pump` 原来在「账」「ask.content」「ask.plan」三处各写一份
+  字面量，而那三处不一致正是这片要修的缺陷形状，所以换成 `contentOf(authoredAt:)` 一份。两条用例分别钉
+  「写了日期就不许再说保持不变」与「没日期时说出那句 omission、且清单里**不**出现发布日期」。
+
+- **从 Notion 抄来的那一篇，抄过来的那一刻仍然没有日期**，这是刻意的、也是本片的边界：`NotionMappedArticle`
+  只有 `Blog.updatedAt` 一个时间字段，读侧在它身上**折进了**日期栏的值（日期栏空时退到页面的
+  `last_edited_time`），所以抄过去的那一刻应用说不出「日期栏当时填的是哪一天」。于是这类副本写回时走的正是
+  「这一篇没有记下的创作日期」那一句——那一栏**保持工作区里原有的值**，不是一次覆盖。要把这条闭合，缺的是
+  读侧多带一个「日期栏自己的值」，那是下一片的事（它同时会把 P3 的 `Copy` 补成真正保字段的一次抄）。
+
+**仍未验证**：真工作区里那一栏落地后显示成什么（本沙箱没有可用凭据，全部是 MockClient 的回答），以及
+「作者手填日期的入口」这件事还是没有 UI——所以那句「这一篇没有记下的创作日期」目前只能靠 front matter 或
+Markdown 导入补上，编辑器里改不了（见 §五 P5-2 未含项）。
 
 **P2 剩下的**：把正文写进**已经有正文**的那一页（要先有删块或替换块的能力，否则就是第十二片那条重复）、封面图的 `file_upload` 通路（账上那格 `imageNotWritable` 等的就是它）、OAuth 授权流程。DI 装配、切换目标泛化与设置页已随第一片
 落地。**表结构这一半已经三次用只读 connector 核对真实工作区**（12-06、12-13 两次是列名与类型，
@@ -943,8 +986,8 @@ Markdown 导入**后落**——否则一次 Obsidian 导入会把 `date:` 记成
   SQLite 的行数、`id`、`body` 与 **`revision` 没动**；另有一条正例钉住「行内硬换行 = 第二篇，且旧的那篇还在」。
   只比 id 的用例看不到这个缺陷，所以它当时是绿的。
 
-- **这一片不含的**：Notion 日期栏的**写回**（`dateColumnSkipped` 的放宽是下一片，它要动刚合进去的
-  第十四片，得单独一轮 CI）；编辑器里手工改作者日期的入口（没有 UI，所以现在只能靠文件或 front matter
+- **这一片不含的**：Notion 日期栏的**写回**（`dateColumnSkipped` 的放宽 —— **已随 P2 第十五片落地**，
+  2026-12-22：它要动刚合进去的第十四片，所以按预告单独走了一轮 CI）；编辑器里手工改作者日期的入口（没有 UI，所以现在只能靠文件或 front matter
   带进来）；目录递归与 docx 读（理由见 §六）；底部导航不动。
 - **平台侧的日期来源：读到了源码，没读到设备**。`XFile.lastModified()` 的语义以前只是「未验证」，
   现在按 `pubspec.lock` 钉住的版本去 flutter/packages 的对应 tag 把实现读了一遍，结论是明确的：

@@ -16,7 +16,6 @@
 // and belong to `NotionClient`. Putting them in the domain would mean the rule
 // "a checkbox cannot hold a date" lives in two files, which is the thing ADR
 // 0016 was written against.
-import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/notion/notion_article_mapper.dart';
 
 /// Why a slot cannot be written into the column the map names for it.
@@ -165,8 +164,12 @@ bool _sameList(List<String> a, List<String> b) {
 
 /// The parts of an article a write back would carry.
 ///
-/// Deliberately not a [Blog]: the entity is what a source handed over, and
-/// several of its values are true only for reading. [fromBlog] names them.
+/// Deliberately not a `Blog`, and deliberately **without a `Blog` constructor**:
+/// the entity is what a source handed over for reading, and three of its values
+/// mean something else on the way back. A caller that wants to write builds this
+/// from what the author actually has - the device row's own fields, or the words
+/// a person typed - rather than converting an article and hoping the result is
+/// honest. The fields below say what each one would have laundered.
 final class NotionWriteContent {
   const NotionWriteContent({
     required this.title,
@@ -177,31 +180,24 @@ final class NotionWriteContent {
     this.date,
   });
 
-  /// What the app holds for an article, minus what a write must not launder.
+  /// The date to write, and only ever one kind of date: the day the **author**
+  /// says the article is from.
   ///
-  /// * `summary` is left out. `Blog.summary` holds either the lede the author
-  ///   wrote or one the app cut from the opening, and sending a cut one back as
-  ///   an author's summary would make the app the source of words nobody chose;
-  ///   the reader that tells them apart is `articleExcerpt`, and `Blog`'s own
-  ///   comment says writes never read it. A caller that has the author's words
-  ///   passes them to the plain constructor.
-  /// * `slug` is left out. `blog.id` is the slug on the no-wave backend and a
-  ///   page id on Notion - two different facts, not one with two names - so a
-  ///   write that guessed would address a column that never held it. A caller
-  ///   that read a workspace's own slug has it in `NotionMappedArticle.slug`.
-  /// * the publish flag is not a field of this type at all. `Blog.isDraft` is
-  ///   derived from a status column whose option names belong to the workspace,
-  ///   and a `status` property's options cannot be added through the API, so
-  ///   "published" has no word to write here; inventing one is the guessing
-  ///   ADR 0016 refuses on the reading side.
-  factory NotionWriteContent.fromBlog(Blog blog) {
-    return NotionWriteContent(
-      title: blog.title,
-      tags: blog.tags,
-      authorName: blog.posterName,
-      date: blog.updatedAt,
-    );
-  }
+  /// For a device row that is `LocalArticle.authoredAt` - a real column since
+  /// schema v26, filled by a front matter `date:`/`authored_at:` line or by an
+  /// imported file's own clock, and null when nobody recorded one. It is *not*
+  /// `updatedAt`, which every writer in the app stamps with the device clock (the
+  /// editor on each save, the copier, the import codec), and a workspace has no way
+  /// to tell those apart after the fact. The same reasoning is why no `Blog`
+  /// reaches this slot: `Blog.updatedAt` is the date column's value **or** the
+  /// page's `last_edited_time`, whichever the reader happened to find, and the
+  /// article carries no note about which it got.
+  ///
+  /// A day, not an instant: the payload sends a date column's `start` only,
+  /// because a publication date is a day in every table this app has read, and an
+  /// `authoredAt` that arrived with hours would otherwise claim a precision the
+  /// column does not hold.
+  final DateTime? date;
 
   /// The title: the one part every table can hold, because Notion marks a title
   /// column and the app follows the mark rather than a name.
@@ -218,9 +214,6 @@ final class NotionWriteContent {
 
   /// The author's display name. A name, not an identity.
   final String? authorName;
-
-  /// The date to write - a day, because that is the granularity `Blog` carries.
-  final DateTime? date;
 
   /// Whether there is anything to put in [field].
   ///
