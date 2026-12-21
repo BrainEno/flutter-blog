@@ -271,7 +271,8 @@ void main() {
     expect(
       added.body,
       endsWith('第一行  \n第二行'),
-      reason: '行内那两个空格是作者写的换行，原样留着；'
+      reason:
+          '行内那两个空格是作者写的换行，原样留着；'
           '文件末尾那个换行不是内容，canonical 形式已经把它去掉',
     );
   });
