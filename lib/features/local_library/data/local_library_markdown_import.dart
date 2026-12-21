@@ -42,11 +42,15 @@ typedef LocalMarkdownModTimeReader = Future<DateTime?> Function(XFile file);
 ///
 /// Two rules shape the answers:
 ///
-/// * **Sizes are summed before anything is read.** A batch goes into memory
-///   together or not at all, so the two batch limits are answered from `length()`
-///   calls: the author hears "too big" before the app spends the memory the limit
-///   exists to protect. Those two throw, because they describe the selection and
-///   there is no single file to blame.
+/// * **Sizes are summed before anything is read, and only over the files that could
+///   be read.** A batch goes into memory together or not at all, so both batch
+///   limits are answered from `length()` calls: the author hears "too big" before the
+///   app spends the memory the limit exists to protect. Those two throw, because they
+///   describe the selection and there is no single file to blame.
+///   Counting only readable files is not a detail - a file already refused by the
+///   per-file cap is never going to be in memory, so letting its size fill the
+///   aggregate refused selections that would have imported fine. The order is
+///   therefore count, sizes, per-file cap, aggregate, reads.
 /// * **One bad file does not cancel the batch.** An oversized file, a file that is
 ///   not UTF-8 and a Word document are refused *by name* and listed, because an
 ///   author who picked ninety notes and three `.docx` files wants the ninety, and
@@ -71,7 +75,9 @@ class LocalLibraryMarkdownImporter implements LocalArticleMarkdownImporter {
   /// Asks for files and reads them, or answers `null` when the author cancelled.
   ///
   /// Throws [LocalArticleMarkdownBatchLimit] for the two whole-selection limits,
-  /// which have no single file to name.
+  /// which have no single file to name. The aggregate one is measured over the files
+  /// that could be read, so an oversized file is a refusal with a name rather than a
+  /// size the rest of the selection has to pay for.
   Future<LocalMarkdownSelection?> requestMarkdownFiles() async {
     final picked = await _pick();
     if (picked.isEmpty) return null;
@@ -83,36 +89,51 @@ class LocalLibraryMarkdownImporter implements LocalArticleMarkdownImporter {
       );
     }
 
+    // Sizes first, and nothing else: the budget is decided while every file is
+    // still on the far side of the read seam, which is the only reason an
+    // "out of room" answer costs the app nothing.
     final sizes = <int>[];
-    var total = 0;
     for (final file in picked) {
-      final size = await _size(file);
-      sizes.add(size);
-      total += size;
-    }
-    if (total > AppLimits.markdownImportMaxTotalBytes) {
-      throw LocalArticleMarkdownBatchLimit(
-        LocalArticleMarkdownIssue.tooManyBytes,
-        fileCount: picked.length,
-        totalBytes: total,
-      );
+      sizes.add(await _size(file));
     }
 
-    final files = <LocalArticleMarkdownFile>[];
+    // The per-file cap is applied *before* the aggregate one, and for a reason the
+    // first version of this method got wrong: a file over the per-file cap is never
+    // going to be read, so its bytes must not be counted against the batch. With the
+    // two checks in the other order, one stray 20 MB export among ninety small notes
+    // refused the whole selection - a batch that would have fit comfortably, and the
+    // opposite of the promise this file makes, that an unreadable file is named and
+    // skipped while the rest still come in.
+    final eligible = <int>[];
     final refusals = <LocalArticleMarkdownRefusal>[];
+    var total = 0;
     for (var index = 0; index < picked.length; index++) {
-      final file = picked[index];
       if (sizes[index] > AppLimits.markdownImportMaxFileBytes) {
-        // Named and skipped: the limit protects memory, and reading the rest of
-        // the batch costs nothing the author did not ask for.
         refusals.add(
           LocalArticleMarkdownRefusal(
-            fileName: file.name,
+            fileName: picked[index].name,
             issue: LocalArticleMarkdownIssue.tooLarge,
           ),
         );
         continue;
       }
+      eligible.add(index);
+      total += sizes[index];
+    }
+    if (total > AppLimits.markdownImportMaxTotalBytes) {
+      throw LocalArticleMarkdownBatchLimit(
+        LocalArticleMarkdownIssue.tooManyBytes,
+        // The figures the refusal is *about*: what would have been read. The
+        // refused files are named in the list this throw replaces, and the count
+        // of what was picked belongs to the file-cap answer, not this one.
+        fileCount: eligible.length,
+        totalBytes: total,
+      );
+    }
+
+    final files = <LocalArticleMarkdownFile>[];
+    for (final index in eligible) {
+      final file = picked[index];
       final contents = await _read(file);
       final text = _decodeText(contents);
       if (text == null) {

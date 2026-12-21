@@ -136,6 +136,47 @@ void main() {
       );
     });
 
+    test('a trailing blank line is the same row, not a collision', () {
+      // The defect this case pins. `markdownImportId` trimmed the end of the file
+      // while the decoder stored the untrimmed text as the body - so the second
+      // import reached the same row by id and then disagreed with it about what that
+      // row says, and the plan answered with a *collision* on the author's own
+      // unchanged note. Comparing ids alone cannot see that, so this asserts the
+      // plan: the row is `alreadyHere`, nothing is refused, and nothing is an update.
+      final first = readMarkdownImportBatch(
+        files: [file('a.md', text: '# T\n\nbody\n')],
+        now: now,
+      );
+      final again = readMarkdownImportBatch(
+        files: [file('a.md', text: '# T\n\nbody\n\n   \n')],
+        now: now,
+      );
+      final plan = buildLocalArticleMarkdownPlan(
+        reading: again,
+        current: library(first.articles),
+      );
+      expect(plan.alreadyHere, 1);
+      expect(plan.toAdd, 0);
+      expect(
+        plan.collisions,
+        isEmpty,
+        reason: '同一篇没改过的笔记不能被报成撞库',
+      );
+      expect(plan.writesAnything, isFalse);
+      expect(
+        plan.import.entries.where(
+          (entry) => entry.kind == LocalArticleImportKind.update,
+        ),
+        isEmpty,
+      );
+      // And the article decoded from each file is the same article, field by field -
+      // the invariant the id depends on, stated where it can actually be checked.
+      expect(
+        again.articles.single.article,
+        first.articles.single.article,
+      );
+    });
+
     test('a hard break inside the text is a change, not whitespace', () {
       // The other side of the same decision, stated so nobody "fixes" it by
       // trimming every line: two trailing spaces are Markdown's line break, so a
@@ -152,6 +193,15 @@ void main() {
         broken.articles.single.article.id,
         isNot(wrapped.articles.single.article.id),
       );
+      // And the plan treats it the way an edit should be treated: a second row,
+      // never a collision over a row whose content the app has to guess about.
+      final plan = buildLocalArticleMarkdownPlan(
+        reading: broken,
+        current: library(wrapped.articles),
+      );
+      expect(plan.toAdd, 1);
+      expect(plan.collisions, isEmpty);
+      expect(plan.alreadyHere, 0);
     });
 
     test('an edited file is a different article', () {

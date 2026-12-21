@@ -146,7 +146,9 @@ abstract final class AppLimits {
   /// Half [localLibraryImportMaxBytes] on purpose: a backup is one file that was
   /// already written whole by this app, while a batch is files from anywhere, and
   /// the total is summed from sizes before any file is read, so exceeding it costs
-  /// nothing but a sentence.
+  /// nothing but a sentence. Files already over [markdownImportMaxFileBytes] are
+  /// excluded from that sum: they will not be read, so they are not what this
+  /// budget is a budget of.
   static const int markdownImportMaxTotalBytes = 16 * 1024 * 1024;
 
   /// How far into a chosen file the importer looks when deciding what kind of

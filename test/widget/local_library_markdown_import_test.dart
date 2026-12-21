@@ -200,6 +200,80 @@ void main() {
     expect(await rows(tester), hasLength(2));
   });
 
+  testWidgets('a re-import that only gained a blank line adds no row', (
+    tester,
+  ) async {
+    markdownImporter = RecordingLocalMarkdownImporter(
+      files: [note('同一篇', body: '# 同一篇\n\n正文\n')],
+    );
+    await pumpLibrary(tester);
+    await openSheet(tester);
+    await confirm(tester);
+    final afterFirst = await rows(tester);
+    expect(afterFirst, hasLength(1));
+
+    // The same note, saved by an editor that put a blank line at the end of it.
+    // Nothing here needs to be written, so the second press must not even open a
+    // sheet - and the row must come back byte-identical, `revision` included.
+    //
+    // That last pair is the point. The id digests the trimmed text, so this file
+    // names the row already in the library; had the decoder stored the untrimmed
+    // text as the body, the plan would have found the same id disagreeing with the
+    // article in it and refused the row as a *collision* - telling the author their
+    // unchanged note clashed with itself, and leaving the note un-importable until
+    // they deleted the row by hand.
+    markdownImporter.files = [note('同一篇', body: '# 同一篇\n\n正文\n\n  \n')];
+    await openSheet(tester);
+    expect(find.text(zh.localMarkdownImportTitle), findsNothing);
+    expect(notice(zh.localImportNothingToWrite), findsOneWidget);
+
+    final afterSecond = await rows(tester);
+    expect(afterSecond, hasLength(1));
+    expect(afterSecond.single.id, afterFirst.single.id);
+    expect(afterSecond.single.body, afterFirst.single.body);
+    expect(
+      afterSecond.single.revision,
+      afterFirst.single.revision,
+      reason: '什么都没改，revision 就不该动',
+    );
+  });
+
+  testWidgets('a hard break is a second row, and the first one survives', (
+    tester,
+  ) async {
+    // The other half of the same policy, end to end: two trailing spaces before a
+    // line are content, so re-saving the note with one is an edited file - a new row
+    // by the importer's rule, and the older row still there because nothing in this
+    // import deletes or replaces anything.
+    markdownImporter = RecordingLocalMarkdownImporter(
+      files: [note('硬换行', body: '# 硬换行\n\n第一行\n第二行\n')],
+    );
+    await pumpLibrary(tester);
+    await openSheet(tester);
+    await confirm(tester);
+    final before = await rows(tester);
+
+    markdownImporter.files = [note('硬换行', body: '# 硬换行\n\n第一行  \n第二行\n')];
+    await openSheet(tester);
+    expect(find.text(zh.localMarkdownImportTitle), findsOneWidget);
+    expect(find.text(zh.localMarkdownImportAdds(1)), findsOneWidget);
+    expect(find.text(zh.localMarkdownImportAlreadyHere(0)), findsOneWidget);
+    await confirm(tester);
+
+    final after = await rows(tester);
+    expect(after, hasLength(2));
+    expect(
+      after.map((row) => row.body).toSet(),
+      contains(before.single.body),
+      reason: '旧的那篇必须还在',
+    );
+    expect(
+      after.where((row) => row.body.endsWith('第一行  \n第二行\n')),
+      hasLength(1),
+      reason: '硬换行的两个空格要原样留下，它是作者写的东西',
+    );
+  });
+
   testWidgets('a date read from the file arrives in the row, not the clock', (
     tester,
   ) async {

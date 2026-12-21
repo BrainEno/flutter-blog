@@ -175,8 +175,10 @@ class LocalArticleMarkdownReading {
 
 /// The id a Markdown file's article gets: a digest of the file's own text.
 ///
-/// Identity is the text, normalized by the same function the reader uses
-/// ([LocalArticleCodec.normalizeMarkdownText]), which makes three promises at once:
+/// Identity is the text in the codec's one canonical form
+/// ([LocalArticleCodec.canonicalMarkdownText]) - which is also the form the article
+/// is *decoded from*, so an id and the content it names cannot drift apart. Three
+/// promises at once:
 ///
 /// * pressing the same files in again names the same rows, so a repeat import
 ///   reports "already here" instead of doubling the library - the owner's rule for
@@ -185,21 +187,22 @@ class LocalArticleMarkdownReading {
 ///   does not invent a second article;
 /// * and the modification time is not identity either, so re-saving a note without
 ///   changing a word does not either;
-/// * and neither is the file's *edge* - `trimRight` covers the editor that saved the
-///   note with one blank line more than last time, which is the commonest way a
-///   re-import of an unchanged note would otherwise double a row. Interior
+/// * and neither is the file's *edge*: a note saved with one blank line more than
+///   last time is the commonest way a re-import would otherwise double a row, so the
+///   canonical form trims the end of the file - and, because the article is decoded
+///   from that same form, the row it names holds exactly that text. Interior
 ///   whitespace is left alone on purpose: two trailing spaces are Markdown's hard
 ///   break, so they are part of the text, and a note that gained one has genuinely
-///   changed.
+///   changed. Both halves are pinned in `markdown_import_test.dart`, at the level of
+///   the *plan* and the written rows, not just the id.
 ///
 /// The consequence is stated in [LocalArticleIds.fromDigest]: an **edited file is a
 /// different article**, and this import never removes the older row because of it.
 /// That is the price of refusing a file's name as a key, and the confirm sheet says
 /// it before the author agrees, because two versions of one note on the device is a
 /// mess the author can see and clean up, while one version quietly replaced is not.
-String markdownImportId(String text) => LocalArticleIds.fromDigest(
-  LocalArticleCodec.normalizeMarkdownText(text).trimRight(),
-);
+String markdownImportId(String text) =>
+    LocalArticleIds.fromDigest(LocalArticleCodec.canonicalMarkdownText(text));
 
 /// Reads a whole selection of Markdown files into articles.
 ///

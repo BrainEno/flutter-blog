@@ -891,7 +891,7 @@ owner 2026-12-17 把 P5-2 悬着的两件事一次点定：**「同内容更新�
 Markdown 导入**后落**——否则一次 Obsidian 导入会把 `date:` 记成 `unknownKey` 静静丢掉。
 
 - **身份是文件的内容，不是文件的名字**：`markdownImportId(text)` = `LocalArticleIds.fromDigest`
-  套在 `normalizeMarkdownText` 的结果上（FNV-1a 64 + 字节长度，钉在公开向量上，16+4 位十六进制）。
+  套在 `canonicalMarkdownText` 的结果上（FNV-1a 64 + 字节长度，钉在公开向量上，16+4 位十六进制）。
   这一条同时兑现三件事，每件都在 `test/unit/local_library/markdown_import_test.dart` 里各有一条：
   同一批文件再按一次得到 `unchanged` 而不是两份库；换个路径 / 改个文件名不产生第二篇；
   只是重存（mtime 变了、字没变）也不产生第二篇。**代价同样写死**：内容改过就是另一篇，
@@ -918,12 +918,25 @@ Markdown 导入**后落**——否则一次 Obsidian 导入会把 `date:` 记成
   `markdownImportMaxFileBytes` 2 MiB、`markdownImportMaxTotalBytes` 16 MiB（备份额度的另一半，
   因为备份是本应用整份写出的一个文件，批量是从任何地方来的任何文件）。批量上限**先加 size 再读**，
   所以超了的时候内存一分钱都没花；单文件超限是**点名跳过**，不让一个 40 MB 的 `.md` 毁掉另外 89 篇。
+  顺序因此是「文件数 → size → 单文件上限 → 汇总上限 → 才读」：**汇总只对读得到的那些文件求和**。
+  第一版先把全部 size 加完再剔单文件，于是一个 30 MB 的导出会让九十篇小笔记一起被拒——
+  拒的是一批本来几百 KB 就能导完的选择，而这一片自己的 sheet 承诺的正是「坏文件点名、其余照进」。
 - **顺手还掉两笔注释里挂着的债**：`ConversionNoteCode.titleInferred` / `unknownKey` 的文案原本是
   `null`，挂着「等那个读者落地时编译器会问」——读者就是这一片，所以 `localLibraryExportNote`
   改名 `localArticleConversionNote` 并返回非空 `String`，`local_export_copy_test.dart` 里那条
   **「在没有读者之前必须没有文案」**的用例改成它承诺过的反面。BOM 以前会把 front matter 的第一行
-  `---` 吃成正文，现在 `normalizeMarkdownText` 一起剥掉（它同时是身份函数的输入，所以留着 BOM
-  会让同一篇文章变成两行）。
+  `---` 吃成正文，现在 `canonicalMarkdownText` 一起剥掉（它同时是身份函数的输入，所以留着 BOM
+  会让同一篇文章变成两行）。- **身份与内容是同一个形式**（独立评审 2026-12-17 指出，CI 全绿也挡不住）：id 摘要的是 `trimRight` 之后的文本，
+  而第一版 `decodeMarkdownFile` 把**未**裁剪的文本存进 `body`——于是「只是多了一个结尾空行」的文件
+  会撞上自己：同一个 id、不同的正文，`localArticleContentEquals` 说不相等，plan 报 **collision**，
+  作者看到的是「你这篇没改过的笔记和自己冲突了」，而且在删掉那行之前无法再导入。修法不是把比较放松，
+  而是**只允许一个规范形式**：`canonicalMarkdownText`（剥 BOM、CRLF→LF、裁掉文件末尾的空白）既是 id 的输入，
+  也是解码时 `body` 的形状；`localArticleContentEquals` 继续逐字段精确比较。文件末尾的两个空格不是硬换行
+  （后面没有东西可断），而行内的两个空格仍然是内容——所以硬换行的改动照样同时改 id 与 body，仍然是新的一篇。
+  两侧的用例都断言到 **plan 与真实写库**：unit 里看 `alreadyHere/collisions/entries`，widget 里看
+  SQLite 的行数、`id`、`body` 与 **`revision` 没动**；另有一条正例钉住「行内硬换行 = 第二篇，且旧的那篇还在」。
+  只比 id 的用例看不到这个缺陷，所以它当时是绿的。
+
 - **这一片不含的**：Notion 日期栏的**写回**（`dateColumnSkipped` 的放宽是下一片，它要动刚合进去的
   第十四片，得单独一轮 CI）；编辑器里手工改作者日期的入口（没有 UI，所以现在只能靠文件或 front matter
   带进来）；目录递归与 docx 读（理由见 §六）；底部导航不动。

@@ -128,6 +128,15 @@ LocalArticleImportEntry _entryFor({
 /// (`markdownImportId`), because the two together are what make a repeat import
 /// report "already here" rather than "replace it".
 ///
+/// The comparison is *exact*, and it is allowed to be because the two sides are
+/// derived from one canonical form: [LocalArticleCodec.canonicalMarkdownText] is both
+/// what the id digests and what the decoder stores as the body, so two files naming
+/// the same row cannot disagree about what that row says. Where a row was written by
+/// something else - the editor, a backup - and now differs from the file only in
+/// trailing whitespace, this answers "different", and the plan refuses the row rather
+/// than overwriting the author's text. That is the safe direction: nothing is lost,
+/// and the sheet names the file.
+///
 /// `authoredAt` is deliberately **not** compared, and that is the same choice the
 /// id makes: a date the file system supplied is not the author's content, so
 /// re-saving a note (which refreshes the modification time) must not read as a

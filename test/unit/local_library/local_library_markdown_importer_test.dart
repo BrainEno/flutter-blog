@@ -146,6 +146,84 @@ void main() {
     expect(platform.reads, 0);
   });
 
+  test('an oversized file does not price the rest of the batch out', () async {
+    // The defect these two cases pin. The aggregate used to be summed over every
+    // picked file *before* the per-file cap had removed the ones that were never
+    // going to be read, so one 30 MB export among small notes threw
+    // "this batch is too large, nothing was read" - about a selection the app would
+    // have imported in a few hundred kilobytes, and the opposite of the promise the
+    // sheet makes in its own words: a bad file is named and the rest come in.
+    final platform = _Platform([
+      _Picked('monster.md', text: '# T\n\nx\n', size: 30 * 1024 * 1024),
+      _Picked('a.md', text: '# A\n\nx\n'),
+      _Picked('b.md', text: '# B\n\ny\n'),
+    ]);
+    final selection = (await platform.build().requestMarkdownFiles())!;
+    expect(
+      [for (final file in selection.files) file.name],
+      ['a.md', 'b.md'],
+    );
+    expect(selection.refusals.single.fileName, 'monster.md');
+    expect(selection.refusals.single.issue, LocalArticleMarkdownIssue.tooLarge);
+    // Still no read of the file that was refused: the budget is about memory, and
+    // reading it to find out it was too big is the failure the cap exists to avoid.
+    expect(platform.reads, 2);
+  });
+
+  test('several oversized files still leave the valid ones', () async {
+    // The same rule with more than one offender, because the arithmetic that went
+    // wrong was a sum: three oversized files are three times the raw total, while
+    // the readable part of this selection is still nothing.
+    final platform = _Platform([
+      _Picked('big1.md', text: 'x', size: 8 * 1024 * 1024),
+      _Picked('small1.md', text: '# A\n\nx\n'),
+      _Picked('big2.md', text: 'x', size: 8 * 1024 * 1024),
+      _Picked('small2.md', text: '# B\n\ny\n'),
+      _Picked('big3.md', text: 'x', size: 8 * 1024 * 1024),
+    ]);
+    final selection = (await platform.build().requestMarkdownFiles())!;
+    expect(
+      [for (final file in selection.files) file.name],
+      ['small1.md', 'small2.md'],
+    );
+    expect(
+      [for (final refusal in selection.refusals) refusal.fileName],
+      ['big1.md', 'big2.md', 'big3.md'],
+    );
+    expect(
+      [for (final refusal in selection.refusals) refusal.issue],
+      [
+        LocalArticleMarkdownIssue.tooLarge,
+        LocalArticleMarkdownIssue.tooLarge,
+        LocalArticleMarkdownIssue.tooLarge,
+      ],
+    );
+    expect(platform.reads, 2);
+  });
+
+  test('the cap binds when readable files alone are too big', () async {
+    // Fixing the accounting must not cost the protection: eligible bytes over the
+    // aggregate still refuse the batch, before a single read - and the figures the
+    // refusal carries describe what would have been read, not the raw selection.
+    const big = 1024 * 1024; // a megabyte each, well under the per-file cap
+    final platform = _Platform([
+      _Picked('monster.md', text: 'x', size: 40 * big),
+      for (var i = 0; i < 20; i++) _Picked('note$i.md', text: 'x', size: big),
+    ]);
+    await expectLater(
+      platform.build().requestMarkdownFiles(),
+      throwsA(
+        predicate<LocalArticleMarkdownBatchLimit>(
+          (error) =>
+              error.issue == LocalArticleMarkdownIssue.tooManyBytes &&
+              error.fileCount == 20 &&
+              error.totalBytes == 20 * big,
+        ),
+      ),
+    );
+    expect(platform.reads, 0);
+  });
+
   test('one oversized file is named, and it is not fatal', () async {
     final platform = _Platform([
       _Picked('huge.md', text: '# T\n\nx\n', size: 4 * 1024 * 1024),

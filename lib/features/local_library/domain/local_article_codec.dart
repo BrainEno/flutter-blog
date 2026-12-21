@@ -480,19 +480,44 @@ abstract final class LocalArticleCodec {
     return buffer.toString();
   }
 
-  /// The text of a `.md` file as this codec reads it: no byte-order mark, and
-  /// one newline style.
+  /// The platform half of [canonicalMarkdownText]: no byte-order mark, and one
+  /// newline style. Private because nothing outside this codec should treat it as
+  /// the whole rule - a file's trailing blank lines are the other half, and a caller
+  /// that normalized only this would store text its own ids do not name.
   ///
   /// Both halves matter to *identity*, not only to reading. A Windows author's
   /// file and the same file from a Mac differ only in line endings; a BOM at the
   /// front of the file breaks the `---` on the first line, so the whole front
-  /// matter silently becomes body text - and the importer's id is a digest of
-  /// this text, so anything left in it would make one article two rows.
-  /// Public because the importer digests exactly what this function produced,
-  /// and a second copy of the rule is a rule that drifts.
-  static String normalizeMarkdownText(String text) {
+  /// matter silently becomes body text.
+  static String _normalizePlatformShape(String text) {
     final stripped = text.startsWith('\uFEFF') ? text.substring(1) : text;
     return stripped.replaceAll('\r\n', '\n');
+  }
+
+  /// **The one canonical form of a Markdown file**, used by the two questions that
+  /// have to agree: what a file *is* (its id, `markdownImportId`) and what its
+  /// article *says* (the body this codec stores).
+  ///
+  /// The private half above handles the platform - a byte-order mark and CRLF
+  /// endings are one text arrived at by two operating systems. `trimRight` then
+  /// handles the end of the file, where an editor that saves with a final newline,
+  /// or with a blank line more than last time, is not saying anything: nothing
+  /// follows a hard break at the end of a document, so trailing whitespace there
+  /// carries no meaning worth keeping.
+  ///
+  /// Interior lines are **left alone**, including their two trailing spaces, which
+  /// are Markdown's hard break - that whitespace is content, so a note that gained
+  /// one changes both its id and its body, and the two still agree.
+  ///
+  /// That agreement is the invariant, and it is what a repeat import depends on:
+  /// the id digests this form, so two files that differ only at the end name the
+  /// same row - and if the row's stored body were the untrimmed text, that row
+  /// would then disagree with the article being imported into it, and the plan
+  /// would report a collision on the author's own unchanged note instead of
+  /// "already here". Deriving the article from the same string the id digests is
+  /// what makes that impossible-by-construction rather than a case to remember.
+  static String canonicalMarkdownText(String text) {
+    return _normalizePlatformShape(text).trimRight();
   }
 
   /// Reads a `.md` file into a new Local article, and reports what it had to
@@ -535,7 +560,11 @@ abstract final class LocalArticleCodec {
     DateTime? fileModifiedAt,
   }) {
     final notes = <ConversionNote>[];
-    final normalized = normalizeMarkdownText(text);
+    // The canonical form, not merely the platform-normalized one: everything below
+    // - the body, the inferred title, the front matter's own lines - is read out of
+    // the same string `markdownImportId` digests, which is the invariant
+    // [canonicalMarkdownText] exists to hold.
+    final normalized = canonicalMarkdownText(text);
     var title = '';
     var summary = '';
     var tags = <String>[];
