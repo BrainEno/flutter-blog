@@ -663,7 +663,7 @@ abstract final class LocalArticleCodec {
     // residue is exactly what `authoredDateSource == fileMetadata` exists to say.
     final hasUsableClock =
         fileModifiedAt != null && !fileModifiedAt.isAfter(now);
-    final usableFileClock = hasUsableClock ? fileModifiedAt!.toUtc() : null;
+    final usableFileClock = hasUsableClock ? fileModifiedAt.toUtc() : null;
     final finalDate = authoredAt ?? (dateSeen ? null : usableFileClock);
     return LocalArticleMarkdownDecode(
       article: LocalArticle(

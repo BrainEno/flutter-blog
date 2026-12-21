@@ -157,11 +157,7 @@ void main() {
       );
       expect(plan.alreadyHere, 1);
       expect(plan.toAdd, 0);
-      expect(
-        plan.collisions,
-        isEmpty,
-        reason: '同一篇没改过的笔记不能被报成撞库',
-      );
+      expect(plan.collisions, isEmpty, reason: '同一篇没改过的笔记不能被报成撞库');
       expect(plan.writesAnything, isFalse);
       expect(
         plan.import.entries.where(
@@ -171,10 +167,7 @@ void main() {
       );
       // And the article decoded from each file is the same article, field by field -
       // the invariant the id depends on, stated where it can actually be checked.
-      expect(
-        again.articles.single.article,
-        first.articles.single.article,
-      );
+      expect(again.articles.single.article, first.articles.single.article);
     });
 
     test('a hard break inside the text is a change, not whitespace', () {

@@ -159,10 +159,7 @@ void main() {
       _Picked('b.md', text: '# B\n\ny\n'),
     ]);
     final selection = (await platform.build().requestMarkdownFiles())!;
-    expect(
-      [for (final file in selection.files) file.name],
-      ['a.md', 'b.md'],
-    );
+    expect([for (final file in selection.files) file.name], ['a.md', 'b.md']);
     expect(selection.refusals.single.fileName, 'monster.md');
     expect(selection.refusals.single.issue, LocalArticleMarkdownIssue.tooLarge);
     // Still no read of the file that was refused: the budget is about memory, and
