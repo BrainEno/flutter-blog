@@ -52,10 +52,17 @@ class LocalArticleImportPlan {
 
   final List<LocalArticleImportEntry> entries;
 
-  /// Whether the file proved itself complete. Carried into the preview because
-  /// an author deciding what to overwrite deserves to know how much the file is
-  /// trusted; a file that failed its checksum never reaches this object.
-  final LocalArticleBackupChecksum checksumState;
+  /// Whether the file proved itself complete, or `null` when the rows came from
+  /// somewhere that never promised a checksum at all.
+  ///
+  /// Carried into the preview because an author deciding what to overwrite
+  /// deserves to know how much the file is trusted; a file that failed its
+  /// checksum never reaches this object. Null is not [LocalArticleBackupChecksum.absent]:
+  /// "absent" means *a backup file from before checksums existed*, which is a
+  /// thing to warn about, while a Markdown import never offered a checksum to
+  /// check, and a sheet that warned about it would be warning about a promise
+  /// nobody was asked to make.
+  final LocalArticleBackupChecksum? checksumState;
 
   int count(LocalArticleImportKind kind) =>
       entries.where((entry) => entry.kind == kind).length;
@@ -113,12 +120,37 @@ LocalArticleImportEntry _entryFor({
   );
 }
 
-bool _sameContent(LocalArticle a, LocalArticle b) =>
+/// Whether two rows hold the same article, ignoring the device's own bookkeeping.
+///
+/// Public because the Markdown import decides the same question about the same
+/// rows, and a second copy of the rule is a rule that drifts: it is exactly this
+/// list that has to agree with the digest the importer makes an id from
+/// (`markdownImportId`), because the two together are what make a repeat import
+/// report "already here" rather than "replace it".
+///
+/// The comparison is *exact*, and it is allowed to be because the two sides are
+/// derived from one canonical form: [LocalArticleCodec.canonicalMarkdownText] is both
+/// what the id digests and what the decoder stores as the body, so two files naming
+/// the same row cannot disagree about what that row says. Where a row was written by
+/// something else - the editor, a backup - and now differs from the file only in
+/// trailing whitespace, this answers "different", and the plan refuses the row rather
+/// than overwriting the author's text. That is the safe direction: nothing is lost,
+/// and the sheet names the file.
+///
+/// `authoredAt` is deliberately **not** compared, and that is the same choice the
+/// id makes: a date the file system supplied is not the author's content, so
+/// re-saving a note (which refreshes the modification time) must not read as a
+/// changed article. A date the front matter named *is* in the id, so a file whose
+/// stated date changed is a different article by the importer's own rule.
+bool localArticleContentEquals(LocalArticle a, LocalArticle b) =>
     a.title == b.title &&
     a.body == b.body &&
     a.summary == b.summary &&
     a.folder == b.folder &&
     _sameTags(a.tags, b.tags);
+
+bool _sameContent(LocalArticle a, LocalArticle b) =>
+    localArticleContentEquals(a, b);
 
 /// Tag lists compared in order, because the order is what the reader sees.
 ///

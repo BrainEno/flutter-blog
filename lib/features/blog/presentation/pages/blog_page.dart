@@ -21,7 +21,9 @@ import 'package:belog/core/utils/show_snackbar.dart';
 import 'package:belog/features/blog/domain/entities/blog.dart';
 import 'package:belog/features/blog/domain/entities/blog_feed_page.dart';
 import 'package:belog/features/blog/presentation/bloc/blog/blog_bloc.dart';
+import 'package:belog/core/content_source/content_source_status.dart';
 import 'package:belog/features/blog/presentation/notion/mapping_words.dart';
+import 'package:belog/features/blog/presentation/source/feed_source_line.dart';
 import 'package:belog/features/blog/presentation/tag_navigation.dart';
 import 'package:belog/features/blog/presentation/widgets/blog_card.dart';
 import 'package:belog/features/blog/presentation/widgets/blog_feed_skeleton.dart';
@@ -31,10 +33,22 @@ import 'package:go_router/go_router.dart';
 import 'package:belog/router/route_paths.dart';
 
 class BlogPage extends StatefulWidget {
-  const BlogPage({super.key, this.clock = DateTime.now});
+  const BlogPage({
+    super.key,
+    this.clock = DateTime.now,
+    this.sourceStatus = ContentSourceStatus.deviceOnly,
+  });
 
   /// The clock the dateline reads; injectable so a test can pin the day.
   final DateTime Function() clock;
+
+  /// Where this launch's articles come from, for the line above the feed.
+  ///
+  /// Injected by the router rather than read from a container, which is how the
+  /// Local library's own source line already works: a build that has no remote
+  /// source and a launch that switched away from one both answer through this
+  /// value, and the page needs no registry to say where its list came from.
+  final ContentSourceStatus sourceStatus;
 
   @override
   State<BlogPage> createState() => _BlogPageState();
@@ -167,6 +181,10 @@ class _BlogPageState extends State<BlogPage> with WidgetsBindingObserver {
           },
           builder: (context, state) => Column(
             children: [
+              // Said before the list, not under it: the question "where are
+              // these from" is asked before the first card is read, and the
+              // sheet it opens changes what the tabs above will fetch.
+              _contentWidth(FeedSourceLine(status: widget.sourceStatus)),
               _feedSelector(state),
               Expanded(
                 child: NoWaveRefresh(

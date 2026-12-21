@@ -1,6 +1,7 @@
 import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/content_source/content_source_registry.dart';
 import 'package:belog/core/utils/app_logger.dart';
+import 'package:flutter/foundation.dart';
 
 /// What a source switch attempt did.
 ///
@@ -169,3 +170,18 @@ class SourceSwitchService {
     }
   }
 }
+
+/// The outcome of the source switch that was just attempted, for the tree that
+/// comes after it.
+///
+/// Same reason [lastBackendSwitchOutcome] exists, and it applies harder here: a
+/// source switch drops and rebuilds the scope that holds the screen which asked
+/// (the workspace's own client, stores and token live in it), so the sheet that
+/// offered the choice is gone by the time the answer is known. Filing the
+/// outcome outside the widget is what lets "the switch did not happen, and this
+/// is what was missing" be said at all.
+///
+/// Null means there is nothing to report. Whoever says it consumes it, so the
+/// sentence is heard once rather than by every tree that comes next.
+final ValueNotifier<SourceSwitchOutcome?> lastSourceSwitchOutcome =
+    ValueNotifier<SourceSwitchOutcome?>(null);

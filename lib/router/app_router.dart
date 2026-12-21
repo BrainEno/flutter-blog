@@ -79,6 +79,7 @@ import 'package:belog/features/user/presentation/pages/reading_history_page.dart
 import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/features/local_library/domain/local_article_export.dart';
 import 'package:belog/features/local_library/domain/local_article_import.dart';
+import 'package:belog/features/local_library/domain/local_article_markdown_import.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
 import 'package:belog/init_dependencies.dart';
 import 'package:belog/l10n/app_localizations.dart';
@@ -207,6 +208,7 @@ AppRouterHandle createAppRouter({
         repository: () => serviceLocator<LocalArticleRepository>(),
         exporter: () => serviceLocator<LocalArticleExporter>(),
         importer: () => serviceLocator<LocalArticleImporter>(),
+        markdownImporter: () => serviceLocator<LocalArticleMarkdownImporter>(),
         // Guarded for the same reason the thunks above it are lazy: a router
         // can be built before the source module is registered (and in a test
         // that registers only what one route needs). Throwing there is not a
@@ -313,7 +315,18 @@ AppRouterHandle createAppRouter({
                 path: RoutePaths.feed,
                 builder: (context, state) => BlocProvider(
                   create: (_) => serviceLocator<BlogBloc>(),
-                  child: BlogPage(clock: clock ?? DateTime.now),
+                  child: BlogPage(
+                    clock: clock ?? DateTime.now,
+                    // Guarded the way the Local library's is: a router can be
+                    // built before the source module is registered, and a blank
+                    // feed is not the honest report of that - `deviceOnly` is.
+                    sourceStatus:
+                        serviceLocator.isRegistered<ContentSourceRegistry>()
+                        ? ContentSourceStatus.of(
+                            serviceLocator<ContentSourceRegistry>(),
+                          )
+                        : ContentSourceStatus.deviceOnly,
+                  ),
                 ),
                 routes: [
                   viewerRoute(),

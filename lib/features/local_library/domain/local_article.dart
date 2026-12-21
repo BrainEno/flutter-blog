@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:belog/core/content_source/article_ref.dart';
 import 'package:belog/core/content_source/content_source.dart';
 
@@ -6,7 +8,10 @@ import 'package:belog/core/content_source/content_source.dart';
 /// Pure Dart: no persistence or UI types. It has no account, backend or
 /// server revision - the Local source works fully offline and signed out.
 /// Identity is a device-generated [id] (see [LocalArticleIds]), which is
-/// deliberately namespaced apart from no-wave slugs and Notion page ids.
+/// deliberately namespaced apart from no-wave slugs and Notion page ids. An
+/// imported file gets its id from its own content instead
+/// ([LocalArticleIds.fromDigest]), which is what makes re-importing the same
+/// article land on the same row.
 class LocalArticle {
   final String id;
   final String title;
@@ -39,6 +44,21 @@ class LocalArticle {
   /// stamp rather than its date.
   final DateTime updatedAt;
 
+  /// The date **the article claims for itself**, as authored data.
+  ///
+  /// This is the field [updatedAt] refuses to be: a date that arrived *about the
+  /// article* rather than one the device stamped while writing a row. It is null
+  /// when nothing authored one - an article written in this app has no date until
+  /// its author gives it one, and inventing one is the failure this split exists
+  /// to prevent (see the long note on [updatedAt]).
+  ///
+  /// It arrives from a file's front matter (`authored_at`, or the `date` a
+  /// vault already carries) and, failing that, from the file's own modification
+  /// time at import - never from `DateTime.now()`, which is [createdAt]'s job.
+  /// Keeping the two apart is what lets the write-back path offer this date to a
+  /// Notion table's publication column and still refuse to offer [updatedAt].
+  final DateTime? authoredAt;
+
   /// Increments on every saved change. Writers pass the revision they read
   /// and the store refuses a write against a newer one (no silent overwrite
   /// between two open editors).
@@ -64,6 +84,7 @@ class LocalArticle {
     this.folder,
     required this.createdAt,
     required this.updatedAt,
+    this.authoredAt,
     this.revision = 0,
   });
 
@@ -75,6 +96,8 @@ class LocalArticle {
     String? folder,
     bool clearFolder = false,
     DateTime? updatedAt,
+    DateTime? authoredAt,
+    bool clearAuthoredAt = false,
     int? revision,
   }) {
     return LocalArticle(
@@ -86,6 +109,7 @@ class LocalArticle {
       folder: clearFolder ? null : (folder ?? this.folder),
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      authoredAt: clearAuthoredAt ? null : (authoredAt ?? this.authoredAt),
       revision: revision ?? this.revision,
     );
   }
@@ -101,6 +125,7 @@ class LocalArticle {
       other.folder == folder &&
       other.createdAt == createdAt &&
       other.updatedAt == updatedAt &&
+      other.authoredAt == authoredAt &&
       other.revision == revision;
 
   @override
@@ -113,6 +138,7 @@ class LocalArticle {
     folder,
     createdAt,
     updatedAt,
+    authoredAt,
     revision,
   );
 }
@@ -177,6 +203,91 @@ abstract final class LocalArticleIds {
     }
     return '$prefix$hex';
   }
+
+  /// An id that **is** the content: the same payload always names the same row.
+  ///
+  /// A `.md` file carries no id, and neither the file name nor its path may
+  /// stand in for one - two different articles in two vaults share a name all
+  /// the time, and naming is exactly what this repository refuses to treat as
+  /// identity (`local_article_import.dart` matches an import by id and nothing
+  /// else, "because two articles with the same title are two articles"). So the
+  /// id comes from what the file *says*. That buys the only thing a batch import
+  /// needs: pressing the same twenty files in again reports them as already
+  /// here, not as twenty more copies.
+  ///
+  /// **What it costs, stated plainly**: an edited file is a different article.
+  /// Content identity has no other answer - there is nothing left to recognise
+  /// the earlier version by, once the name is refused as a key. The import sheet
+  /// says so before the author confirms, and nothing here deletes the older row:
+  /// two versions of one article on the device is a mess the author can see and
+  /// clean up, while one version silently replaced is not.
+  ///
+  /// The digest is FNV-1a 64 ([_fnv1a64Hex]) over [payload], 16 lower-case hex
+  /// digits, plus the payload's byte length. The length is not decoration: FNV
+  /// is a checksum, not a hash built for collisions, and appending the length
+  /// closes the class of pairs where one input is the other with trailing bytes
+  /// that cancel out. 2^64 of space makes a real collision a birthday event far
+  /// past any personal library, and the importer still refuses a same-id row
+  /// whose content differs rather than trusting the digest alone.
+  static String fromDigest(String payload) {
+    return '$prefix${_fnv1a64Hex(payload)}${_byteLengthHex(payload)}';
+  }
+
+  /// The payload's UTF-8 length in 4 hex digits: 65 535 bytes is far past any
+  /// article this app can hold (`AppLimits.editorMaxBodyLength`), so a longer
+  /// one saturates rather than silently truncating the discriminator.
+  static String _byteLengthHex(String payload) {
+    final length = utf8.encode(payload).length;
+    final capped = length > 0xFFFF ? 0xFFFF : length;
+    return _limbHex(capped);
+  }
+
+  /// FNV-1a, 64-bit, 16 lower-case hex digits.
+  ///
+  /// The state is four 16-bit limbs and the multiply is schoolbook arithmetic
+  /// on them, because a Dart `int` is exact on the VM but a double on a web
+  /// compile, where `hash * 0x100000001b3` has already left the integers past
+  /// 2^53. Every product below stays far under that, and the split and carry
+  /// use `%` and `~/` rather than `&` and `>>` for the same reason: on a double
+  /// the bitwise operators truncate to 32 bits first, which would make the
+  /// digest depend on the host again - the exact failure this function exists
+  /// to avoid, since an id that changes between platforms is an id that stops
+  /// recognising its own article.
+  ///
+  /// `local_article_markdown_import_test.dart` pins it to the published FNV-1a
+  /// 64 vectors rather than to its own output, for the reason `backupDigest` is
+  /// pinned: an identity function checked against itself proves nothing.
+  static String _fnv1a64Hex(String payload) {
+    // 0xcbf29ce484222325, least significant limb first.
+    final limb = <int>[0x2325, 0x8422, 0x9ce4, 0xcbf2];
+    // 0x100000001b3, same order; the top limb of a 33-bit prime is zero.
+    const prime = <int>[0x01b3, 0x0000, 0x0100, 0x0000];
+    const base = 0x10000;
+    final next = <int>[0, 0, 0, 0];
+    for (final byte in utf8.encode(payload)) {
+      limb[0] = limb[0] ^ byte; // one byte, so only the lowest limb moves
+      var carry = 0;
+      for (var i = 0; i < 4; i++) {
+        var acc = carry;
+        for (var j = 0; j <= i; j++) {
+          acc += limb[j] * prime[i - j];
+        }
+        next[i] = acc % base;
+        carry = acc ~/ base;
+      }
+      // The carry out of the top limb is the `mod 2^64` FNV itself does.
+      for (var i = 0; i < 4; i++) {
+        limb[i] = next[i];
+      }
+    }
+    final buffer = StringBuffer();
+    for (var i = 3; i >= 0; i--) {
+      buffer.write(_limbHex(limb[i]));
+    }
+    return buffer.toString();
+  }
+
+  static String _limbHex(int value) => value.toRadixString(16).padLeft(4, '0');
 }
 
 /// Thrown when a write names an article that is no longer in the library -

@@ -120,7 +120,7 @@ python3 tool/module_index.py verify
 | `lib/core/content_source/feed_kind.dart` | `BlogFeedKind`、`allBlogFeedKinds` | 信息流顺序 | contract |
 | `lib/core/content_source/pending_buffer_writer.dart` | `PendingBufferWriter`、`PendingBufferWriters` | 待写缓冲条目；待写缓冲登记 | contract |
 | `lib/core/content_source/public_article_link.dart` | `PublicArticleLink`、`kNowaveArticlePathSegment`、`kNowaveDeepLinkHost`、`kNowaveDeepLinkScheme`、`parseWebBaseUrl` | 公开链接形状；文章页路径段；深链 host 段；自定义 scheme；网页 origin 解析 | config、contract、helper |
-| `lib/core/content_source/source_switch_service.dart` | `SourceSwitchOutcome`、`SourceSwitchRefusal`、`SourceSwitchService` | 来源切换结果；来源切换拒绝；来源切换服务 | contract |
+| `lib/core/content_source/source_switch_service.dart` | `SourceSwitchOutcome`、`SourceSwitchRefusal`、`SourceSwitchService`、`lastSourceSwitchOutcome` | 来源切换结果；来源切换拒绝；来源切换服务；上次换源结果 | contract |
 | `lib/core/content_source/write_scope.dart` | `WriteScope` | 写入作用域 | contract |
 | `lib/core/design/components/no_wave_badge.dart` | `NoWaveBadge`、`NoWaveBadgeTone` | 角标 | widget |
 | `lib/core/design/components/no_wave_busy_mark.dart` | `NoWaveBusyMark` | 忙碌指示 | widget |
@@ -171,7 +171,9 @@ python3 tool/module_index.py verify
 | `lib/features/blog/presentation/bloc/taxonomy_articles/taxonomy_articles_flow.dart` | `TaxonomyArticlesFlow` | 标签与分类浏览 | flow |
 | `lib/features/blog/presentation/bloc/taxonomy_articles/taxonomy_paging.dart` | `TaxonomyPaging` | 分类轴分页状态 | contract |
 | `lib/features/local_library/domain/article_provenance_store.dart` | `ArticleProvenanceStore` | 溯源存储端口 | contract |
+| `lib/features/local_library/domain/local_article.dart` | `LocalArticle`、`LocalArticleIds` | 文章的作者日期；本机文章的身份 | contract、helper |
 | `lib/features/local_library/domain/local_article_copy.dart` | `LocalArticleCopier` | 抄进本机库 | contract |
+| `lib/features/local_library/domain/local_article_markdown_import.dart` | `readMarkdownImportBatch` | 本机 Markdown 批量导入 | helper |
 | `lib/features/local_library/domain/local_docx_document.dart` | `buildLocalLibraryDocx` | 本机库导出为 Word | helper |
 | `lib/features/local_library/domain/local_docx_package.dart` | `buildLocalDocxPackage`、`looksLikeLocalDocx` | OPC 包写入；认出 Word 文件 | helper |
 | `lib/router/route_paths.dart` | `RoutePaths` | 路由路径 | config |

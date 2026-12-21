@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:belog/features/local_library/domain/local_article_codec.dart';
 import 'package:belog/features/local_library/domain/local_article_import.dart';
+import 'package:belog/features/local_library/domain/local_article_markdown_import.dart';
 
 /// A [LocalArticleImporter] that answers what the test needs: no picker, no
 /// file system, no read.
@@ -52,5 +53,45 @@ class RecordingLocalArticleImporter implements LocalArticleImporter {
       );
     }
     return LocalArticleCodec.decodeBackup(contents);
+  }
+}
+
+/// A [LocalArticleMarkdownImporter] that answers what the test needs.
+///
+/// The batch twin of [RecordingLocalArticleImporter], and the same honesty rule
+/// applies: it hands over *file text and a clock*, and the page runs the real
+/// reader, the real id rule and the real plan over them. A fake that returned a
+/// finished `LocalArticleMarkdownReading` would let a page pass a test in which no
+/// Markdown was ever read.
+class RecordingLocalMarkdownImporter implements LocalArticleMarkdownImporter {
+  RecordingLocalMarkdownImporter({
+    this.files = const [],
+    this.refusals = const [],
+    this.cancelled = false,
+    this.failWith,
+  });
+
+  /// The picked files, as text plus the modification time the platform reported.
+  List<LocalArticleMarkdownFile> files;
+
+  /// What the picker itself refused - a Word file, an oversized one - named.
+  List<LocalArticleMarkdownRefusal> refusals;
+
+  /// True answers `null`: the author closed the picker without choosing.
+  bool cancelled;
+
+  /// Thrown instead of answering, for a whole-selection limit refusal.
+  Object? failWith;
+
+  /// One entry per prompt, so a test can say the picker opened once and not twice.
+  int calls = 0;
+
+  @override
+  Future<LocalMarkdownSelection?> requestMarkdownFiles() async {
+    calls++;
+    final failure = failWith;
+    if (failure != null) throw failure;
+    if (cancelled) return null;
+    return LocalMarkdownSelection(files: files, refusals: refusals);
   }
 }

@@ -169,6 +169,7 @@ void main() {
       // Nothing in this file asks for a file; `cancelled: true` says so rather
       // than leaving a fake that would answer with a refusal if it were called.
       importer: () => RecordingLocalArticleImporter(cancelled: true),
+      markdownImporter: () => RecordingLocalMarkdownImporter(cancelled: true),
     );
     addTearDown(router.dispose);
     return router;

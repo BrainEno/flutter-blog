@@ -31,24 +31,29 @@ String localLibraryExportShape(
   LocalLibraryExportFormat.docx => l10n.localExportDocxShape,
 };
 
-/// A loss the written file reported, in the author's language.
+/// What one conversion could not carry across, in the author's language.
 ///
 /// The note's own `detail` is English prose from the codec and is not shown:
 /// the catalog is what makes this readable in both languages (the rule
 /// `ui_copy_literals` keeps for every other screen).
-String? localLibraryExportNote(
+///
+/// Named for the *conversion*, not for the export, because both directions report
+/// the same codes: the writer says what a format drops, and the Markdown reader
+/// that arrived with P5 says what a file did not carry. It returns [String] rather
+/// than a nullable since then - the three read-direction codes used to answer
+/// `null` on the promise that "the day a Markdown reader lands, the compiler asks
+/// for its wording", and that day is this one, so the promise is kept and no
+/// caller has to filter a null out of its own notice list.
+String localArticleConversionNote(
   AppLocalizations l10n,
   ConversionNoteCode code,
 ) => switch (code) {
   ConversionNoteCode.metadataDropped => l10n.localExportNoteMetadataDropped,
   ConversionNoteCode.formatFlattened => l10n.localExportNoteFormatFlattened,
   ConversionNoteCode.mediaDropped => l10n.localExportNoteMediaDropped,
-  // The two below come from *reading* a Markdown or text file. The importer
-  // that exists reads backups, whose codec reports no notes at all, so there
-  // is still no screen for these; the switch stays exhaustive so the day that
-  // reader lands, the compiler asks for its wording.
-  ConversionNoteCode.titleInferred => null,
-  ConversionNoteCode.unknownKey => null,
+  ConversionNoteCode.titleInferred => l10n.localArticleNoteTitleInferred,
+  ConversionNoteCode.unknownKey => l10n.localArticleNoteUnknownKey,
+  ConversionNoteCode.dateIgnored => l10n.localArticleNoteDateIgnored,
 };
 
 /// Asks which file the library should be written as, and answers the choice.

@@ -126,6 +126,31 @@ abstract final class AppLimits {
   /// gets near it: 32 MiB of Markdown is hundreds of long articles.
   static const int localLibraryImportMaxBytes = 32 * 1024 * 1024;
 
+  /// The most files one Markdown import may take at once.
+  ///
+  /// A number, not a "no limit", because every row of a batch is written on its
+  /// own and listed in a sheet the author is expected to read before agreeing -
+  /// and a selection of two thousand files is a folder, which this importer
+  /// cannot pick (a directory picker is not available on every platform, and a
+  /// recursive read of one needs its own budget). Past the cap the author picks
+  /// in rounds; the sheet says which limit it hit rather than truncating.
+  static const int markdownImportMaxFiles = 200;
+
+  /// The largest single `.md` file an import reads. A note this long is not a
+  /// note, and the size is checked on the file before its bytes are read, so the
+  /// author is told "it was not opened" instead of the process being killed.
+  static const int markdownImportMaxFileBytes = 2 * 1024 * 1024;
+
+  /// The most bytes an entire selection may put in memory at once.
+  ///
+  /// Half [localLibraryImportMaxBytes] on purpose: a backup is one file that was
+  /// already written whole by this app, while a batch is files from anywhere, and
+  /// the total is summed from sizes before any file is read, so exceeding it costs
+  /// nothing but a sentence. Files already over [markdownImportMaxFileBytes] are
+  /// excluded from that sum: they will not be read, so they are not what this
+  /// budget is a budget of.
+  static const int markdownImportMaxTotalBytes = 16 * 1024 * 1024;
+
   /// How far into a chosen file the importer looks when deciding what kind of
   /// file it is. A Word package names its parts at the front of the archive, so
   /// this only bounds how much of a stranger's file is read before the answer is
