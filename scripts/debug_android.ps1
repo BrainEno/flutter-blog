@@ -8,6 +8,10 @@ param(
     # Comma-separated origins a runtime backend switch may choose from
     # (ADR 0012). Empty means this build talks to one origin only.
     [string]$ApiOrigins = '',
+    # Run without env.json (offline/local-only debug mode).
+    [switch]$LocalOnly,
+    # List available Android AVDs and exit.
+    [switch]$ListAvds,
     [ValidateRange(1, 1800)][int]$BootTimeoutSeconds = 300,
     [switch]$StrictFlutterVersion
 )
@@ -201,8 +205,63 @@ function Get-ConfigBootstrapHint([string]$Path) {
         "Config not found: $name"
         "Create it in one step (the value must be the API origin this emulator can reach):"
         "  .\scripts\$launcher -ApiBaseUrl http://10.0.2.2:PORT"
+        "Or run offline without a backend config:"
+        "  .\scripts\$launcher -LocalOnly"
         "Or copy env.example.json to $name and set API_BASE_URL yourself (use http://10.0.2.2:PORT for a host-local API)."
     ) -join [Environment]::NewLine
+}
+
+function Select-AvdInteractive([string[]]$Avds) {
+    $cursor = 0
+    $selected = -1
+    $header = @(
+        'Select an Android Emulator (AVD):'
+        '  Up/Down: move   Space: select   Enter: confirm   Esc/q: cancel'
+    )
+    $renderCount = 0
+    $draw = {
+        if ($renderCount -gt 0) {
+            try {
+                $top = [Math]::Max(0, [Console]::CursorTop - $renderCount)
+                [Console]::SetCursorPosition(0, $top)
+            } catch { }
+        }
+        $lines = @()
+        $lines += $header
+        for ($i = 0; $i -lt $Avds.Count; $i++) {
+            $pointer = if ($i -eq $cursor) { '>' } else { ' ' }
+            $mark = if ($i -eq $selected) { '[x]' } else { '[ ]' }
+            $lines += "  $pointer $mark $($Avds[$i])"
+        }
+        foreach ($line in $lines) {
+            Write-Host ($line.PadRight(76))
+        }
+        $renderCount = $lines.Count
+    }
+
+    & $draw
+    while ($true) {
+        $key = [Console]::ReadKey($true)
+        switch ($key.Key) {
+            'UpArrow'   { $cursor = ($cursor - 1 + $Avds.Count) % $Avds.Count; & $draw }
+            'DownArrow' { $cursor = ($cursor + 1) % $Avds.Count; & $draw }
+            'Spacebar'  { $selected = $cursor; & $draw }
+            'Enter' {
+                $choice = if ($selected -ge 0) { $selected } else { $cursor }
+                return $Avds[$choice]
+            }
+            'Escape' { throw 'AVD selection cancelled.' }
+            default {
+                if ($key.KeyChar -eq 'k' -or $key.KeyChar -eq 'K') {
+                    $cursor = ($cursor - 1 + $Avds.Count) % $Avds.Count; & $draw
+                } elseif ($key.KeyChar -eq 'j' -or $key.KeyChar -eq 'J') {
+                    $cursor = ($cursor + 1) % $Avds.Count; & $draw
+                } elseif ($key.KeyChar -eq 'q' -or $key.KeyChar -eq 'Q') {
+                    throw 'AVD selection cancelled.'
+                }
+            }
+        }
+    }
 }
 
 function Get-Emulators {
@@ -250,6 +309,15 @@ function Get-LogTail([string[]]$Paths, [int]$Lines) {
 }
 
 try {
+    if ($ListAvds) {
+        $emulator = Find-Tool 'emulator' 'emulator\emulator.exe'
+        $avds = @(Invoke-QuietNative $emulator @('-list-avds') | Where-Object { $_.Trim() } | Sort-Object)
+        if ($script:LastNativeExit -ne 0) { throw 'Could not list Android AVDs.' }
+        if ($avds.Count -eq 0) { Write-Host 'No Android AVDs found. Create one in Android Studio Device Manager.' }
+        else { $avds | ForEach-Object { Write-Host $_.Trim() } }
+        exit 0
+    }
+
     $flutterCommand = Get-Command flutter -ErrorAction SilentlyContinue
     if (!$flutterCommand) { throw 'Flutter is not on PATH. Install the pinned Flutter SDK (tool/flutter_version.txt) first.' }
     $flutter = $flutterCommand.Source
@@ -289,80 +357,93 @@ try {
         [Console]::Error.WriteLine('Pass -StrictFlutterVersion (or set BELOG_STRICT_FLUTTER_VERSION=1) to require the pinned SDK.')
     }
 
-    if (![IO.Path]::IsPathRooted($Config)) { $Config = Join-Path $ProjectRoot $Config }
-    if ($ApiBaseUrl) { $ApiBaseUrl = $ApiBaseUrl.Trim() }
-    if ($WebBaseUrl) { $WebBaseUrl = $WebBaseUrl.Trim() }
-    if ($ApiOrigins) { $ApiOrigins = $ApiOrigins.Trim() }
-    $configExists = Test-Path -LiteralPath $Config -PathType Leaf
-    if ($configExists -and ($ApiBaseUrl -or $WebBaseUrl -or $ApiOrigins)) {
-        throw "-ApiBaseUrl/-WebBaseUrl/-ApiOrigins only create a missing config; $([IO.Path]::GetFileName($Config)) already exists. Edit it, or pass -Config to use another file."
-    }
-    if (!$configExists) {
-        # First run: ask once instead of sending the user to copy a file by hand.
-        $origin = $ApiBaseUrl
-        # Ask only in an attended console: CI, piped input and
-        # BELOG_NO_PROMPT=1 get the copy-paste hint instead of a hanging prompt.
-        $inputRedirected = $true
-        try { $inputRedirected = [Console]::IsInputRedirected } catch { }
-        $interactive = !$env:CI -and !$env:BELOG_NO_PROMPT -and !$inputRedirected
-        if (!$origin -and $interactive) {
-            Write-Host "No $([IO.Path]::GetFileName($Config)) yet: the app needs the API origin the emulator can reach."
-            Write-Host 'Example: http://10.0.2.2:3000 for an API running on this machine.'
-            # Three tries, so a typo does not force a restart of the script.
-            for ($attempt = 1; $attempt -le 3 -and !$origin; $attempt++) {
-                $answer = Read-Host 'API_BASE_URL (empty cancels)'
-                if (!$answer) { break }
-                $answer = $answer.Trim()
-                try { $null = Validate-Origin $answer 'API_BASE_URL'; $origin = $answer }
-                catch { Write-Host 'Not a plain HTTP(S) origin (no credentials, path, query or fragment). Example: http://10.0.2.2:3000' }
+    $inputRedirected = $true
+    try { $inputRedirected = [Console]::IsInputRedirected } catch { }
+    $interactive = !$env:CI -and !$env:BELOG_NO_PROMPT -and !$inputRedirected
+
+    $api = $null
+    if ($LocalOnly) {
+        Write-Host 'Running in offline/local-only mode (no env.json).'
+    } else {
+        if (![IO.Path]::IsPathRooted($Config)) { $Config = Join-Path $ProjectRoot $Config }
+        if ($ApiBaseUrl) { $ApiBaseUrl = $ApiBaseUrl.Trim() }
+        if ($WebBaseUrl) { $WebBaseUrl = $WebBaseUrl.Trim() }
+        if ($ApiOrigins) { $ApiOrigins = $ApiOrigins.Trim() }
+        $configExists = Test-Path -LiteralPath $Config -PathType Leaf
+        if ($configExists -and ($ApiBaseUrl -or $WebBaseUrl -or $ApiOrigins)) {
+            throw "-ApiBaseUrl/-WebBaseUrl/-ApiOrigins only create a missing config; $([IO.Path]::GetFileName($Config)) already exists. Edit it, or pass -Config to use another file."
+        }
+        if (!$configExists) {
+            # First run: ask once instead of sending the user to copy a file by hand.
+            $origin = $ApiBaseUrl
+            if (!$origin -and $interactive) {
+                Write-Host "No $([IO.Path]::GetFileName($Config)) yet."
+                Write-Host 'Enter API_BASE_URL (e.g. http://10.0.2.2:3000) or press Enter to run offline/local-only:'
+                for ($attempt = 1; $attempt -le 3 -and !$origin; $attempt++) {
+                    $answer = Read-Host 'API_BASE_URL (empty = local-only)'
+                    if (!$answer) {
+                        $LocalOnly = $true
+                        Write-Host 'Running in offline/local-only mode (no env.json).'
+                        break
+                    }
+                    $answer = $answer.Trim()
+                    try { $null = Validate-Origin $answer 'API_BASE_URL'; $origin = $answer }
+                    catch { Write-Host 'Not a plain HTTP(S) origin (no credentials, path, query or fragment). Example: http://10.0.2.2:3000' }
+                }
+            }
+            if (!$LocalOnly) {
+                if (!$origin) { throw (Get-ConfigBootstrapHint $Config) }
+                try { $null = Validate-Origin $origin 'API_BASE_URL' }
+                catch { throw 'API_BASE_URL must be a plain HTTP(S) origin: no credentials, path, query or fragment.' }
+                if ($WebBaseUrl) {
+                    try { $null = Validate-Origin $WebBaseUrl 'WEB_BASE_URL' }
+                    catch { throw 'WEB_BASE_URL must be a plain HTTP(S) origin: no credentials, path, query or fragment.' }
+                }
+                if ($ApiOrigins) {
+                    $origins = $null
+                    try { $origins = Validate-Origins $ApiOrigins 'API_ORIGINS' }
+                    catch { throw 'API_ORIGINS must be a comma-separated list of plain HTTP(S) origins: no credentials, path, query or fragment.' }
+                    Assert-StartupOriginAllowed (Validate-Origin $origin 'API_BASE_URL') $origins
+                }
+                Write-ConfigFile $Config $origin $WebBaseUrl $ApiOrigins
+                # The file is Git-ignored and holds only these public origins.
+                Write-Host "Wrote $([IO.Path]::GetFileName($Config)) with API_BASE_URL $origin (public config only, Git-ignored). Edit it to point at another backend."
             }
         }
-        if (!$origin) { throw (Get-ConfigBootstrapHint $Config) }
-        try { $null = Validate-Origin $origin 'API_BASE_URL' }
-        catch { throw 'API_BASE_URL must be a plain HTTP(S) origin: no credentials, path, query or fragment.' }
-        if ($WebBaseUrl) {
-            try { $null = Validate-Origin $WebBaseUrl 'WEB_BASE_URL' }
-            catch { throw 'WEB_BASE_URL must be a plain HTTP(S) origin: no credentials, path, query or fragment.' }
+        if (!$LocalOnly) {
+            $Config = (Resolve-Path -LiteralPath $Config).Path
+            try { $data = Get-Content -LiteralPath $Config -Raw -Encoding UTF8 | ConvertFrom-Json }
+            catch { throw 'Cannot read config JSON. Run `copy env.example.json env.json`, then set API_BASE_URL (and optionally WEB_BASE_URL) to real HTTP(S) origins.' }
+            if (!$data -or $data -is [array] -or $data -isnot [PSCustomObject]) { throw 'Config must be a JSON object.' }
+            foreach ($property in $data.PSObject.Properties) {
+                if (-not (@('API_BASE_URL', 'WEB_BASE_URL', 'API_ORIGINS') -ccontains $property.Name)) {
+                    throw 'Config may contain only API_BASE_URL, WEB_BASE_URL and API_ORIGINS; never embed secrets in a client build.'
+                }
+            }
+            $apiProperty = $data.PSObject.Properties['API_BASE_URL']
+            if (!$apiProperty) { throw 'API_BASE_URL is required.' }
+            $api = Validate-Origin $apiProperty.Value 'API_BASE_URL'
+            $webProperty = $data.PSObject.Properties['WEB_BASE_URL']
+            if ($webProperty -and $webProperty.Value -cne '') { $null = Validate-Origin $webProperty.Value 'WEB_BASE_URL' }
+            $originsProperty = $data.PSObject.Properties['API_ORIGINS']
+            if ($originsProperty -and $originsProperty.Value -cne '') {
+                $origins = Validate-Origins $originsProperty.Value 'API_ORIGINS'
+                Assert-StartupOriginAllowed $api $origins
+            }
+            if ($api.IsLoopback) {
+                Write-Host "Detected a loopback API origin; after boot the script will set up adb reverse for port $($api.Port)."
+            }
+            if ($api.Scheme -eq 'http') {
+                Write-Host 'Warning: HTTP is allowed only by the debug app and sends credentials unencrypted. Use a trusted local backend.'
+            }
+            Write-Host 'Public client configuration OK.'
         }
-        if ($ApiOrigins) {
-            $origins = $null
-            try { $origins = Validate-Origins $ApiOrigins 'API_ORIGINS' }
-            catch { throw 'API_ORIGINS must be a comma-separated list of plain HTTP(S) origins: no credentials, path, query or fragment.' }
-            Assert-StartupOriginAllowed (Validate-Origin $origin 'API_BASE_URL') $origins
-        }
-        Write-ConfigFile $Config $origin $WebBaseUrl $ApiOrigins
-        # The file is Git-ignored and holds only these public origins.
-        Write-Host "Wrote $([IO.Path]::GetFileName($Config)) with API_BASE_URL $origin (public config only, Git-ignored). Edit it to point at another backend."
     }
-    $Config = (Resolve-Path -LiteralPath $Config).Path
-    try { $data = Get-Content -LiteralPath $Config -Raw -Encoding UTF8 | ConvertFrom-Json }
-    catch { throw 'Cannot read config JSON. Run `copy env.example.json env.json`, then set API_BASE_URL (and optionally WEB_BASE_URL) to real HTTP(S) origins.' }
-    if (!$data -or $data -is [array] -or $data -isnot [PSCustomObject]) { throw 'Config must be a JSON object.' }
-    foreach ($property in $data.PSObject.Properties) {
-        if (-not (@('API_BASE_URL', 'WEB_BASE_URL', 'API_ORIGINS') -ccontains $property.Name)) {
-            throw 'Config may contain only API_BASE_URL, WEB_BASE_URL and API_ORIGINS; never embed secrets in a client build.'
-        }
-    }
-    $apiProperty = $data.PSObject.Properties['API_BASE_URL']
-    if (!$apiProperty) { throw 'API_BASE_URL is required.' }
-    $api = Validate-Origin $apiProperty.Value 'API_BASE_URL'
-    $webProperty = $data.PSObject.Properties['WEB_BASE_URL']
-    if ($webProperty -and $webProperty.Value -cne '') { $null = Validate-Origin $webProperty.Value 'WEB_BASE_URL' }
-    $originsProperty = $data.PSObject.Properties['API_ORIGINS']
-    if ($originsProperty -and $originsProperty.Value -cne '') {
-        $origins = Validate-Origins $originsProperty.Value 'API_ORIGINS'
-        Assert-StartupOriginAllowed $api $origins
-    }
-    if ($api.IsLoopback) {
-        Write-Host "Detected a loopback API origin; after boot the script will set up adb reverse for port $($api.Port)."
-    }
-    if ($api.Scheme -eq 'http') {
-        Write-Host 'Warning: HTTP is allowed only by the debug app and sends credentials unencrypted. Use a trusted local backend.'
-    }
-    Write-Host 'Public client configuration OK.'
 
     $script:Adb = Find-Tool 'adb' 'platform-tools\adb.exe'
     $emulator = Find-Tool 'emulator' 'emulator\emulator.exe'
+    Write-Host 'Ensuring ADB server is running...'
+    $null = Invoke-QuietNative $script:Adb @('start-server')
     $deadline = [DateTime]::UtcNow.AddSeconds($BootTimeoutSeconds)
     $running = @(Get-Emulators | Sort-Object Serial)
     $serial = ''
@@ -387,8 +468,12 @@ try {
         if ($script:LastNativeExit -ne 0) { throw 'Could not list Android AVDs.' }
         if ($avds.Count -eq 0) { throw 'No AVD found. Create an Android Virtual Device in Android Studio first.' }
         if (!$Avd) {
-            $Avd = $avds[0].Trim()
-            if ($avds.Count -gt 1) { Write-Host "Using the first available AVD. Pass -Avd to select another." }
+            if ($interactive -and $avds.Count -gt 1) {
+                $Avd = (Select-AvdInteractive ($avds | ForEach-Object { $_.Trim() })).Trim()
+            } else {
+                $Avd = $avds[0].Trim()
+                if ($avds.Count -gt 1) { Write-Host "Using the first available AVD. Pass -Avd to select another." }
+            }
         }
         if (@($avds | Where-Object { $_.Trim() -ceq $Avd }).Count -ne 1) { throw 'Selected AVD was not found. List available AVDs with emulator -list-avds.' }
         if ($Avd -match '["\r\n]') { throw 'AVD name contains an unsupported character.' }
@@ -437,7 +522,7 @@ try {
     }
     if (!$ready) { throw 'Android emulator boot timed out. Open Android Studio Device Manager and retry.' }
 
-    if ($api.IsLoopback) {
+    if ($api -and $api.IsLoopback) {
         $port = $api.Port
         if ($port -lt 1 -or $port -gt 65535) { throw 'The loopback API origin has an invalid TCP port for adb reverse.' }
         $mapping = "tcp:$port"
@@ -453,7 +538,12 @@ try {
     Push-Location $ProjectRoot
     try {
         Invoke-PubGet $flutter
-        Invoke-Checked $flutter @('run', '--debug', '--no-pub', '-d', $serial, "--dart-define-from-file=$Config", '--dart-define=BELOG_DEV_BACKEND_CHECK=true')
+        $runArgs = @('run', '--debug', '--no-pub', '-d', $serial)
+        if (!$LocalOnly) {
+            $runArgs += "--dart-define-from-file=$Config"
+            $runArgs += '--dart-define=BELOG_DEV_BACKEND_CHECK=true'
+        }
+        Invoke-Checked $flutter $runArgs
     } finally { Pop-Location }
 } catch {
     [Console]::Error.WriteLine("Error: $($_.Exception.Message)")

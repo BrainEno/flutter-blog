@@ -36,7 +36,7 @@ class FlutterPinTests(unittest.TestCase):
         self.assertEqual(offenders, [], "CI must build with the pinned Flutter SDK")
 
     def test_local_scripts_read_the_pin_instead_of_hardcoding_it(self):
-        for name in ("scripts/lib/common.sh", "scripts/run_android.ps1"):
+        for name in ("scripts/lib/common.sh", "scripts/debug_android.ps1"):
             text = (ROOT / name).read_text(encoding="utf-8")
             self.assertIn("flutter_version.txt", text, f"{name} must read the pin")
             self.assertNotIn(

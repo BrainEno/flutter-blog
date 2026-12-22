@@ -32,45 +32,48 @@ CocoaPods 以及 Xcode 命令行工具。脚本只检查并使用现有工具，
 （[多来源程序 §三 B.8](multi-source-program.md)）。列表里必须包含 `API_BASE_URL`：
 连自己默认后端都做不到的构建是配置错误，不是模式。
 
-只想跑**纯离线**（本地文章库，不连任何后端）就把这一步整个跳过：`flutter run --debug`
-不带 `--dart-define-from-file`，`API_BASE_URL` 编译期就是空，启动进 `localOnly` 模式
-（ADR 0004）——没有网络客户端、没有会话、没有 no-wave 路由，本地库照常读写。注意
-`scripts/` 下的启动脚本与 `scripts/validate_config.py` **仍然要求一个非空 origin**：它们
-服务的是「连着后端的开发环境」，不提供离线构建的入口；哪天要产出可安装的离线包，那是
-[多来源程序 §三 B.9](multi-source-program.md) 还没定的那一半。
+只想跑**纯离线**（本地文章库，不连任何后端）就把这一步整个跳过：运行
+`./scripts/debug_ios.sh --local-only`、`.\scripts\debug_android.cmd -LocalOnly`，
+或直接 `flutter run --debug` 不带 `--dart-define-from-file`，`API_BASE_URL` 编译期就是空，
+启动进 `localOnly` 模式（ADR 0004）——没有网络客户端、没有会话、没有 no-wave 路由，
+本地库照常读写。`scripts/validate_config.py` 与 IPA 打包脚本仍然要求一个非空 origin。
 
-首次运行 Android 启动脚本时不必手工复制：`scripts\run_android.ps1`（及
-`run_android.cmd`）发现默认 `env.json` 不存在时，会在交互终端里提示输入
-`API_BASE_URL`（非法输入可重试三次）并写好后继续启动；也可以直接传入
-`-ApiBaseUrl http://10.0.2.2:端口`，或设置 `BELOG_NO_PROMPT=1` 让脚本改为只打印
-创建命令而不提问。脚本只写入这两个公开字段，不会猜测或验证你的后端地址。
+首次运行 Android 或 iOS 调试脚本时不必手工复制：`scripts\debug_android.ps1`（及
+`debug_android.cmd`）和 `scripts/debug_ios.sh` 发现默认 `env.json` 不存在时，会在交互终端里
+提示输入 `API_BASE_URL` 或直接回车以离线 `local-only` 模式启动；Android 脚本也可直接传入
+`-ApiBaseUrl http://10.0.2.2:端口` 或 `-LocalOnly`，或设置 `BELOG_NO_PROMPT=1` 让脚本改为只打印
+创建命令而不提问。脚本只写入公开字段，不会猜测或验证你的后端地址。
 
 `env.json` 和根目录下的 `env.*.json` 被 Git 忽略；传给 Flutter 的所有定义会
 编译进应用，**不要放密码、API key、token、证书或其他秘密**，即使文件已忽略。
-脚本只接受上述两个公开配置字段，不会输出文件内容。也可以用 `--config`/
+脚本只接受上述三个公开配置字段，不会输出文件内容。也可以用 `--config`/
 `-Config` 指向其他本地 JSON（相对路径从仓库根目录解析）。
 
 ## Windows：一键启动 Android 调试
 
-在仓库目录双击 `scripts\run_android.cmd`，或者在 PowerShell/命令提示符运行：
+在仓库目录双击 `scripts\debug_android.cmd`，或者在 PowerShell/命令提示符运行：
 
 ```powershell
-.\scripts\run_android.cmd
-.\scripts\run_android.cmd -ApiBaseUrl http://10.0.2.2:3000
-.\scripts\run_android.cmd -Avd Pixel_8_API_35 -Config env.android.json -BootTimeoutSeconds 600
+.\scripts\debug_android.cmd
+.\scripts\debug_android.cmd -LocalOnly
+.\scripts\debug_android.cmd -ApiBaseUrl http://10.0.2.2:3000
+.\scripts\debug_android.cmd -Avd Pixel_8_API_35 -Config env.android.json -BootTimeoutSeconds 600
+.\scripts\debug_android.cmd -ListAvds
 ```
 
-首次运行且没有 `env.json` 时，脚本会提示输入 API origin 并生成该文件（HTTPS 也可
-直接传 `-ApiBaseUrl`）；已有的 `env.json` 不会被参数覆盖，需要换地址请直接编辑
-文件或用 `-Config` 指向另一份。生成的 JSON 不带 BOM，只含两个公开字段。
+首次运行且没有 `env.json` 时，脚本会提示输入 API origin 并生成该文件（直接回车可进入
+离线 `local-only` 模式，HTTPS 也可直接传 `-ApiBaseUrl`）；已有的 `env.json` 不会被参数覆盖，
+需要换地址请直接编辑文件或用 `-Config` 指向另一份。生成的 JSON 不带 BOM，只含公开字段。
 
-脚本优先复用已运行的模拟器；指定 `-Avd` 时只使用该 AVD，否则在未运行时
-选择按名称排序的第一个可用 AVD。它等待 `adb` 报告开机完成，执行
+脚本会先执行 `adb start-server` 启动 ADB 服务，然后优先复用已运行的模拟器；指定 `-Avd`
+时只使用该 AVD，未指定且存在多个本地 AVD 时在交互终端中提供 `↑`/`↓` + `空格` + `Enter`
+选择器（非交互环境默认按名称排序选择第一个可用 AVD）。它等待 `adb` 报告开机完成，执行
 `flutter pub get` 并以指定模拟器启动 `flutter run --debug --no-pub`。如果检测到
 Pub 镜像归档哈希与 lockfile 不符，会仅重试一次官方 `pub.dev`；失败时提示而不
 自动安装、删除或杀掉任何模拟器。若没有 AVD，请先在 Android Studio 的
 Device Manager 创建；如找不到 SDK，设置 `ANDROID_SDK_ROOT` 或将 emulator 和
-platform-tools 加入 PATH。可用 `emulator -list-avds` 查看 AVD 名称。
+platform-tools 加入 PATH。可用 `.\scripts\debug_android.cmd -ListAvds` 或
+`emulator -list-avds` 查看 AVD 名称。
 
 Android 模拟器中的 `localhost` 是模拟器自身，访问宿主机本地 API 通常使用
 `http://10.0.2.2:端口`。一键脚本也支持已有配置使用 `localhost`、`127.0.0.1`
@@ -79,22 +82,25 @@ Android 模拟器中的 `localhost` 是模拟器自身，访问宿主机本地 A
 保留到设备断开或手动移除；例如 `adb -s emulator-5554 reverse --remove tcp:4000`。
 真机或其他模拟器必须使用它们能访问的地址。后端须自行启动，脚本不会启动或验证生产服务。
 
-## macOS：一键模拟器调试与 IPA
+## macOS：iOS 真机 / 模拟器交互调试与 IPA
 
-双击可执行的 `scripts/run_ios.command` 启动或复用 iPhone Simulator；也可以在
-Terminal 运行：
+在 Terminal 中运行：
 
 ```bash
-./scripts/run_ios.sh
-./scripts/run_ios.sh --device '<simulator UDID>' --config env.ios.json --boot-timeout 600
+./scripts/debug_ios.sh
+./scripts/debug_ios.sh --local-only
+./scripts/debug_ios.sh --list-devices
+./scripts/debug_ios.sh --device '<device ID or simulator UDID>' --config env.ios.json --boot-timeout 600
 ```
 
-默认优先复用已启动的 iPhone，否则选择最新已安装 iOS runtime 的一个 iPhone；
-用 `xcrun simctl list devices available` 查看精确 UDID。脚本等待启动完成后运行
-`flutter pub get` 和 `flutter run --debug`，不会擦除或关闭模拟器。Mac 上的 iOS
-模拟器访问宿主机本地后端通常用 `http://localhost:端口`。
+脚本会自动检测当前已连接的 **iOS 真机**（通过 `flutter devices --machine`）与可用的
+**iOS Simulator**（通过 `xcrun simctl list devices available -j`），在交互终端中弹出设备
+选择菜单：使用 `↑`/`↓` 移动、`空格` 选中、`Enter` 确认（`Esc` 或 `q` 取消）。若选中
+真机，直接对该设备运行 `flutter run --debug`；若选中未启动的模拟器，自动开机并等待就绪后
+运行，不会擦除或关闭模拟器。Mac 上的 iOS 模拟器访问宿主机本地后端通常用
+`http://localhost:端口`。
 
-双击 `scripts/build_ios_ipa.command`，或运行：
+打包本地 IPA：
 
 ```bash
 ./scripts/build_ios_ipa.sh --config env.release.json

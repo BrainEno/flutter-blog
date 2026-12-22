@@ -54,6 +54,18 @@ elif name == 'flutter':
     if args == ['--version', '--machine']:
         print(json.dumps({'frameworkVersion':os.environ.get('MOCK_FLUTTER_VERSION','3.47.8'),
                           'dartSdkVersion':os.environ.get('MOCK_DART_VERSION','3.10.4')}))
+    elif args[:2] == ['devices', '--machine']:
+        devices = []
+        if os.environ.get('MOCK_PHYSICAL_DEVICE'):
+            devices.append({
+                'id': 'PHYS-001',
+                'name': 'Test iPhone',
+                'targetPlatform': 'ios',
+                'isSupported': True,
+                'emulator': False,
+                'sdk': 'iOS 26.2',
+            })
+        print(json.dumps(devices))
     elif args[:2] == ['pub', 'get']:
         if os.environ.get('MOCK_FAIL_PUB'):
             sys.exit(2)
@@ -129,7 +141,7 @@ class MacScriptTests(unittest.TestCase):
         return [json.loads(line) for line in self.log.read_text().splitlines()] if self.log.exists() else []
 
     def test_debug_boots_selected_simulator_then_runs_with_config(self):
-        result = self.run_script('run_ios.sh')
+        result = self.run_script('debug_ios.sh')
         self.assertEqual(result.returncode, 0, result.stdout)
         calls = self.calls()
         self.assertIn(['xcrun','simctl','boot','SIM-123'], calls)
@@ -139,11 +151,33 @@ class MacScriptTests(unittest.TestCase):
         self.assertIn('--dart-define-from-file=' + str(self.config), run)
         self.assertIn('--dart-define=BELOG_DEV_BACKEND_CHECK=true', run)
 
+    def test_debug_supports_physical_device_local_only_and_list_devices(self):
+        listed = subprocess.run(
+            ['bash', str(self.root / 'scripts/debug_ios.sh'), '--list-devices'],
+            env=dict(self.env, MOCK_PHYSICAL_DEVICE='1'),
+            text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=20,
+        )
+        self.assertEqual(listed.returncode, 0, listed.stdout)
+        self.assertIn('PHYS-001', listed.stdout)
+        self.assertIn('SIM-123', listed.stdout)
+
+        result = subprocess.run(
+            ['bash', str(self.root / 'scripts/debug_ios.sh'), '--local-only', '--device', 'PHYS-001'],
+            env=dict(self.env, MOCK_PHYSICAL_DEVICE='1'),
+            text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=20,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout)
+        calls = self.calls()
+        self.assertNotIn(['xcrun', 'simctl', 'boot', 'SIM-123'], calls)
+        run = next(call for call in calls if call[:2] == ['flutter', 'run'])
+        self.assertEqual(run[2:5], ['--debug', '-d', 'PHYS-001'])
+        self.assertFalse(any(arg.startswith('--dart-define-from-file=') for arg in run))
+
     def test_running_simulator_is_reused_and_boot_timeout_is_reported(self):
-        result = self.run_script('run_ios.sh', MOCK_SIM_STATE='Booted')
+        result = self.run_script('debug_ios.sh', MOCK_SIM_STATE='Booted')
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertNotIn(['xcrun','simctl','boot','SIM-123'], self.calls())
-        result = self.run_script('run_ios.sh', '--boot-timeout', '1', MOCK_SLOW_BOOT='1')
+        result = self.run_script('debug_ios.sh', '--boot-timeout', '1', MOCK_SLOW_BOOT='1')
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('timed out', result.stdout)
 
@@ -191,15 +225,15 @@ class MacScriptTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('HTTPS', result.stdout)
         self.assertFalse(any(call[:2] == ['flutter','build'] for call in self.calls()))
-        result = self.run_script('run_ios.sh', MOCK_FLUTTER_VERSION='3.0.0', MOCK_DART_VERSION='3.4.0')
+        result = self.run_script('debug_ios.sh', MOCK_FLUTTER_VERSION='3.0.0', MOCK_DART_VERSION='3.4.0')
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('3.47.8', result.stdout)
 
     def test_local_debug_tolerates_a_compatible_sdk_but_packaging_does_not(self):
-        result = self.run_script('run_ios.sh', MOCK_FLUTTER_VERSION='3.41.9', MOCK_DART_VERSION='3.10.4')
+        result = self.run_script('debug_ios.sh', MOCK_FLUTTER_VERSION='3.41.9', MOCK_DART_VERSION='3.10.4')
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn('CI and release builds use 3.47.8', result.stdout)
-        result = self.run_script('run_ios.sh', MOCK_FLUTTER_VERSION='3.41.9', MOCK_DART_VERSION='3.10.4',
+        result = self.run_script('debug_ios.sh', MOCK_FLUTTER_VERSION='3.41.9', MOCK_DART_VERSION='3.10.4',
                                  BELOG_STRICT_FLUTTER_VERSION='1')
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn('3.47.8', result.stdout)

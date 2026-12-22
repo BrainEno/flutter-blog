@@ -21,7 +21,7 @@
 
 - **`flutter pub get` 提示 `Downloaded archive ... had wrong content-hash`**：这是 Pub
   镜像返回的归档内容与 `pubspec.lock` 的 SHA-256 不符，不是 Flutter 版本问题。不要改锁文件
-  哈希或关闭校验；`run_android.cmd` 会在明确的哈希不符时向官方 `https://pub.dev`
+  哈希或关闭校验；`debug_android.cmd` 会在明确的哈希不符时向官方 `https://pub.dev`
   重试一次，继续使用 Pub 的锁文件完整性校验，随后以 `flutter run --no-pub` 启动，
   避免再次访问坏镜像。若机器无法访问 `pub.dev`，需要恢复官方源连通性，或换用能返回
   锁定原始归档的可信镜像：`PUB_HOSTED_URL`（包下载镜像）与 `FLUTTER_STORAGE_BASE_URL`
@@ -32,7 +32,7 @@
   `structural-goldens`、`android-release`）全部直连官方源。也就是说 PR 的红/绿与你本地用哪个镜像无关，
   反过来也一样——不要把自己机器上的 `PUB_HOSTED_URL` 顺手写进 PR 的 workflow，
   那会让「CI 绿」不再等价于「官方源可用」。真正会替你校验「镜像覆盖是否生效」的
-  是 `scripts/run_android.cmd`：它在哈希不符时向官方源重试一次。
+  是 `scripts/debug_android.cmd`：它在哈希不符时向官方源重试一次。
 - **`flutter pub get` 版本求解失败（`sqlite3` / `hooks` / `record_use` / `meta`）**：
   `sqlite3 >=3.6.0` 经 `hooks` → `record_use` 要求 `meta ^1.19.0`。dev-only 的
   `sqlite3` 下限现在就是 `^3.9.3`，与 `pubspec.lock` 锁定的那一个版本相同——这是 2026-12

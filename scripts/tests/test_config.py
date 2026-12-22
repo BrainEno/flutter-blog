@@ -10,9 +10,6 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('validate_config', SCRIPTS / 'validate_config.py')
 config = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(config)
-selector_spec = importlib.util.spec_from_file_location('select_ios_simulator', SCRIPTS / 'select_ios_simulator.py')
-selector = importlib.util.module_from_spec(selector_spec)
-selector_spec.loader.exec_module(selector)
 
 
 class ConfigTests(unittest.TestCase):
@@ -92,33 +89,3 @@ class ConfigTests(unittest.TestCase):
         self.path.write_text('{"API_BASE_URL":"https://a.dev","API_BASE_URL":"https://b.dev"}')
         with self.assertRaises(ValueError):
             config.validate(self.path, platform='ios', release=False)
-
-
-class SimulatorTests(unittest.TestCase):
-    def setUp(self):
-        self.devices = {
-            'com.apple.CoreSimulator.SimRuntime.iOS-17-5': [
-                {'name': 'iPhone 15', 'udid': 'OLD', 'state': 'Booted', 'isAvailable': True},
-            ],
-            'com.apple.CoreSimulator.SimRuntime.iOS-18-1': [
-                {'name': 'iPhone 16', 'udid': 'NEW', 'state': 'Shutdown', 'isAvailable': True},
-                {'name': 'iPad Air', 'udid': 'IPAD', 'state': 'Shutdown', 'isAvailable': True},
-            ],
-        }
-
-    def test_prefers_running_then_newest_runtime(self):
-        self.assertEqual(selector.choose(self.devices, '')['udid'], 'OLD')
-        self.devices['com.apple.CoreSimulator.SimRuntime.iOS-17-5'][0]['state'] = 'Shutdown'
-        self.assertEqual(selector.choose(self.devices, '')['udid'], 'NEW')
-
-    def test_explicit_udid_ipad_and_ambiguous_name(self):
-        self.assertEqual(selector.choose(self.devices, 'IPAD')['udid'], 'IPAD')
-        self.devices['com.apple.CoreSimulator.SimRuntime.iOS-17-5'][0]['name'] = 'iPhone 16'
-        with self.assertRaises(ValueError):
-            selector.choose(self.devices, 'iPhone 16')
-        with self.assertRaises(ValueError):
-            selector.choose(self.devices, 'DOES-NOT-EXIST')
-
-    def test_no_available_phone_fails(self):
-        with self.assertRaises(ValueError):
-            selector.choose({'com.apple.CoreSimulator.SimRuntime.iOS-18-1': []}, '')
