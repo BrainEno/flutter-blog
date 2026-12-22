@@ -82,9 +82,9 @@ REST `/api/v1`，SQLite/Postgres）。支持离线缓存阅读、本地草稿、
 ./scripts/debug_ios.sh
 ```
 
-脚本会自动检测当前已连接的 **iOS 真机** 与可用的 **iOS Simulator**，弹出交互式设备列表：使用 `↑`/`↓` 移动、`空格` 选中、`Enter` 确认，随即在该设备上启动 `flutter run --debug`（选中未启动的模拟器时会自动开机并等待就绪）。
+脚本会自动检测当前已连接的 **iOS 真机** 与可用的 **iOS Simulator**，弹出交互式设备列表：使用 `↑`/`↓` 移动、`空格` 选中、`Enter` 确认，随即在该设备上启动 `flutter run --debug`（选中未启动的模拟器时会自动开机并等待就绪）。仓库根目录不存在 `env.json` 时，会直接以**无后端（本地文章库 + Notion 工作区）模式**启动，无需强制配置 no-wave 后端地址。
 
-- 尚未配置后端或只想离线体验本地文章库，直接运行：
+- 即使本地存在 `env.json`，也强制跳过 no-wave 后端、直接体验本地文章库与 Notion 工作区：
 
   ```bash
   ./scripts/debug_ios.sh --local-only

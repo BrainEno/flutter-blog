@@ -58,7 +58,8 @@ void openNotionScope({
       'a time',
     );
   }
-  if (locator.currentScopeName != kRemoteScopeName) {
+  if (locator.hasScope(kRemoteScopeName) &&
+      locator.currentScopeName != kRemoteScopeName) {
     throw StateError(
       'the Notion scope has to sit on top of the remote scope, and the '
       'remote scope is not the current one',

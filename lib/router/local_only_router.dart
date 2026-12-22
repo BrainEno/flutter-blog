@@ -3,15 +3,17 @@ import 'package:belog/features/local_library/domain/local_article_export.dart';
 import 'package:belog/features/local_library/domain/local_article_import.dart';
 import 'package:belog/features/local_library/domain/local_article_markdown_import.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
+import 'package:belog/features/user/presentation/pages/notion_source_page.dart';
 import 'package:belog/router/local_library_routes.dart';
 import 'package:belog/router/route_paths.dart';
 import 'package:go_router/go_router.dart';
 
-/// The router for a Local-only launch (no `API_BASE_URL`).
+/// The router for a launch with no active remote source (no `API_BASE_URL`,
+/// or switched back to the device library).
 ///
-/// It knows only the Local routes. Any other location, including a stale
-/// no-wave deep link, lands on the Local library, because the no-wave screens
-/// have no backend to talk to in this mode.
+/// It serves the Local library routes and the Notion workspace settings page
+/// so readers can configure and switch to a Notion workspace without needing
+/// a no-wave backend. Any other location lands on the Local library.
 GoRouter createLocalOnlyRouter({
   required LocalArticleRepository Function() repository,
   required LocalArticleExporter Function() exporter,
@@ -19,15 +21,27 @@ GoRouter createLocalOnlyRouter({
   required LocalArticleMarkdownImporter Function() markdownImporter,
 }) => GoRouter(
   initialLocation: RoutePaths.localLibrary,
-  routes: localLibraryRoutes(
-    repository: repository,
-    exporter: exporter,
-    importer: importer,
-    markdownImporter: markdownImporter,
-    // Total, not a fallback: this router is only built when no API origin was
-    // compiled in, so there is genuinely no remote source to name here.
-    sourceStatus: () => ContentSourceStatus.deviceOnly,
-  ),
-  redirect: (context, state) =>
-      RoutePaths.isLocal(state.uri.path) ? null : RoutePaths.localLibrary,
+  routes: [
+    ...localLibraryRoutes(
+      repository: repository,
+      exporter: exporter,
+      importer: importer,
+      markdownImporter: markdownImporter,
+      // Total, not a fallback: this router is only built when no no-wave
+      // origin is active, so there is genuinely no backend origin to name.
+      sourceStatus: () => ContentSourceStatus.deviceOnly,
+      onOpenNotionSource: (context) => context.push(RoutePaths.notionSource),
+    ),
+    GoRoute(
+      path: RoutePaths.notionSource,
+      builder: (context, state) => const NotionSourcePage(),
+    ),
+  ],
+  redirect: (context, state) {
+    final path = state.uri.path;
+    if (RoutePaths.isLocal(path) || path == RoutePaths.notionSource) {
+      return null;
+    }
+    return RoutePaths.localLibrary;
+  },
 );

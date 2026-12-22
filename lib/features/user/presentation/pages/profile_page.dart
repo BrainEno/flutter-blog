@@ -150,6 +150,233 @@ class _ProfileView extends StatelessWidget {
     // What the source behind this account can do. The rows below are the
     // account's own, so a source without one offers none of them (ADR 0003).
     final capabilities = context.sourceCapabilities;
+    final content = BlocBuilder<AppUserCubit, AppUserState>(
+      builder: (context, state) {
+        if (state is! AppUserLoggedIn) {
+          // A source with no account has nothing to sign in to, so the
+          // page says what the source is instead of offering a sign-in
+          // that cannot succeed (ADR 0003).
+          if (!capabilities.profile) {
+            return _accountless(context, l10n);
+          }
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(l10n.notSignedIn),
+                const SizedBox(height: NoWaveSpacing.medium),
+                NoWaveButton(
+                  label: l10n.signIn,
+                  onPressed: () => context.push(RoutePaths.login),
+                ),
+              ],
+            ),
+          );
+        }
+        final user = state.user;
+        final name = authorDisplayName(l10n, user.name);
+        final scheme = Theme.of(context).colorScheme;
+        // A single scrollable keeps the header and every action available
+        // at large system text sizes.
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(
+            NoWaveSpacing.page,
+            NoWaveSpacing.large,
+            NoWaveSpacing.page,
+            NoWaveSpacing.section,
+          ),
+          children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: NoWaveSizes.contentColumn,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        NoWaveAvatar(name: name, imageUrl: user.avatarUrl),
+                        const SizedBox(width: NoWaveSpacing.large),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Semantics(
+                                header: true,
+                                child: Text(
+                                  name,
+                                  style: NoWaveTypography.title(
+                                    context,
+                                    size: NoWaveTypeScale.pageTitle,
+                                  ),
+                                ),
+                              ),
+                              if (user.website.trim().isNotEmpty) ...[
+                                const SizedBox(height: NoWaveSpacing.xs),
+                                Text(
+                                  user.website.trim(),
+                                  style: Theme.of(context).textTheme.bodyMedium
+                                      ?.copyWith(
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: NoWaveSpacing.small),
+                    // On the column edge, like the name: a text button's
+                    // own inset would set the link a step in from
+                    // everything it belongs to.
+                    NoWaveLinkButton(
+                      label: l10n.viewMyAuthorProfile,
+                      forward: true,
+                      onPressed: () =>
+                          context.push(RoutePaths.profileAuthor(user.id)),
+                    ),
+                    const SizedBox(height: NoWaveSpacing.medium),
+                    // Writing is what an account is for here, so it is
+                    // the page's one primary action rather than a row
+                    // buried among the settings.
+                    if (capabilities.publish)
+                      NoWaveButton(
+                        key: const Key('profile-write-article'),
+                        label: l10n.editorNewTitle,
+                        icon: Icons.edit_outlined,
+                        expand: true,
+                        onPressed: () => _openEditor(context),
+                      ),
+                    // Fourteen destinations in four groups, the ones
+                    // with news first: a flat list made the reader scan
+                    // every row to find the inbox.
+                    // The inbox group exists only for a source that has
+                    // an inbox. A group with a title and nothing under
+                    // it is worse than no group: it says the reader has
+                    // an inbox and has nothing in it.
+                    if (capabilities.notifications || capabilities.messages)
+                      NoWaveMenuGroup(
+                        title: l10n.profileGroupInbox,
+                        children: [
+                          if (capabilities.notifications)
+                            BlocBuilder<NotificationBadgeCubit, int>(
+                              builder: (context, unread) => NoWaveActionRow(
+                                icon: Icons.notifications_none,
+                                label: l10n.notificationsTitle,
+                                description: l10n.notificationsMenuHint,
+                                onTap: () => _openInbox(context),
+                                trailing: unread > 0
+                                    ? _UnreadBadge(
+                                        count: unread,
+                                        semanticLabel: l10n
+                                            .notificationsUnreadCount(unread),
+                                      )
+                                    : null,
+                              ),
+                            ),
+                          if (capabilities.messages)
+                            BlocBuilder<MessageUnreadBadgeCubit, int>(
+                              builder: (context, unread) => NoWaveActionRow(
+                                icon: Icons.mail_outline,
+                                label: l10n.messagesTitle,
+                                description: l10n.messagesMenuHint,
+                                onTap: () => _openMessages(context),
+                                trailing: unread > 0
+                                    ? _UnreadBadge(
+                                        count: unread,
+                                        semanticLabel: l10n
+                                            .messagesUnreadRecentCount(unread),
+                                        // The message count sums only the
+                                        // newest conversations, so it is a
+                                        // lower bound and says so (#429).
+                                        isLowerBound: true,
+                                      )
+                                    : null,
+                              ),
+                            ),
+                        ],
+                      ),
+                    NoWaveMenuGroup(
+                      title: l10n.profileGroupLibrary,
+                      children: [
+                        if (capabilities.publish) ...[
+                          NoWaveActionRow(
+                            icon: Icons.article_outlined,
+                            label: l10n.menuMyArticles,
+                            onTap: () => context.push(RoutePaths.myArticles),
+                          ),
+                          NoWaveActionRow(
+                            icon: Icons.cloud_upload_outlined,
+                            label: l10n.publishQueueTitle,
+                            description: l10n.publishQueueMenuHint,
+                            onTap: () => context.push(RoutePaths.publishQueue),
+                          ),
+                        ],
+                        if (capabilities.readingHistory)
+                          NoWaveActionRow(
+                            icon: Icons.history,
+                            label: l10n.menuReadingHistory,
+                            onTap: () => context.push(RoutePaths.history),
+                          ),
+                        _EditorialShelfRow(l10n: l10n),
+                        _EditorialCatalogueRow(l10n: l10n),
+                      ],
+                    ),
+                    if (capabilities.profile)
+                      NoWaveMenuGroup(
+                        title: l10n.profileGroupAccount,
+                        children: [
+                          NoWaveActionRow(
+                            icon: Icons.edit_outlined,
+                            label: l10n.menuEditProfile,
+                            onTap: () => context.push(RoutePaths.editProfile),
+                          ),
+                          NoWaveActionRow(
+                            icon: Icons.alternate_email,
+                            label: l10n.accountEmailTitle,
+                            description: user.email.isEmpty ? null : user.email,
+                            onTap: () => context.push(RoutePaths.changeEmail),
+                          ),
+                          NoWaveActionRow(
+                            icon: Icons.mark_email_unread_outlined,
+                            label: l10n.emailVerifyTitle,
+                            onTap: () =>
+                                context.push(RoutePaths.emailVerification),
+                          ),
+                          NoWaveActionRow(
+                            icon: Icons.lock_outline,
+                            label: l10n.menuChangePassword,
+                            onTap: () =>
+                                context.push(RoutePaths.changePassword),
+                          ),
+                          NoWaveActionRow(
+                            icon: Icons.devices_outlined,
+                            label: l10n.accountSessionsTitle,
+                            onTap: () => context.push(RoutePaths.sessions),
+                          ),
+                          NoWaveActionRow(
+                            icon: Icons.file_download_outlined,
+                            label: l10n.exportMyData,
+                            description: l10n.exportMyDataHint,
+                            onTap: () => _exportData(context, user),
+                          ),
+                        ],
+                      ),
+                    // The last group has no title: the app itself, and
+                    // the way out of it.
+                    NoWaveMenuGroup(
+                      children: _appRows(context, l10n, signedIn: true),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.profileTitle),
@@ -159,252 +386,16 @@ class _ProfileView extends StatelessWidget {
           SizedBox(width: NoWaveSpacing.medium),
         ],
       ),
-      body: BlocListener<AuthBloc, AuthState>(
-        listener: (context, state) {
-          if (state is AuthLogoutFailure) {
-            showSnackBar(context, localizedFailure(l10n, state.failure));
-          }
-        },
-        child: BlocBuilder<AppUserCubit, AppUserState>(
-          builder: (context, state) {
-            if (state is! AppUserLoggedIn) {
-              // A source with no account has nothing to sign in to, so the
-              // page says what the source is instead of offering a sign-in
-              // that cannot succeed (ADR 0003).
-              if (!capabilities.profile) {
-                return _accountless(context, l10n);
-              }
-              return Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(l10n.notSignedIn),
-                    const SizedBox(height: NoWaveSpacing.medium),
-                    NoWaveButton(
-                      label: l10n.signIn,
-                      onPressed: () => context.push(RoutePaths.login),
-                    ),
-                  ],
-                ),
-              );
-            }
-            final user = state.user;
-            final name = authorDisplayName(l10n, user.name);
-            final scheme = Theme.of(context).colorScheme;
-            // A single scrollable keeps the header and every action available
-            // at large system text sizes.
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(
-                NoWaveSpacing.page,
-                NoWaveSpacing.large,
-                NoWaveSpacing.page,
-                NoWaveSpacing.section,
-              ),
-              children: [
-                Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxWidth: NoWaveSizes.contentColumn,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            NoWaveAvatar(name: name, imageUrl: user.avatarUrl),
-                            const SizedBox(width: NoWaveSpacing.large),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Semantics(
-                                    header: true,
-                                    child: Text(
-                                      name,
-                                      style: NoWaveTypography.title(
-                                        context,
-                                        size: NoWaveTypeScale.pageTitle,
-                                      ),
-                                    ),
-                                  ),
-                                  if (user.website.trim().isNotEmpty) ...[
-                                    const SizedBox(height: NoWaveSpacing.xs),
-                                    Text(
-                                      user.website.trim(),
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodyMedium
-                                          ?.copyWith(
-                                            color: scheme.onSurfaceVariant,
-                                          ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: NoWaveSpacing.small),
-                        // On the column edge, like the name: a text button's
-                        // own inset would set the link a step in from
-                        // everything it belongs to.
-                        NoWaveLinkButton(
-                          label: l10n.viewMyAuthorProfile,
-                          forward: true,
-                          onPressed: () =>
-                              context.push(RoutePaths.profileAuthor(user.id)),
-                        ),
-                        const SizedBox(height: NoWaveSpacing.medium),
-                        // Writing is what an account is for here, so it is
-                        // the page's one primary action rather than a row
-                        // buried among the settings.
-                        if (capabilities.publish)
-                          NoWaveButton(
-                            key: const Key('profile-write-article'),
-                            label: l10n.editorNewTitle,
-                            icon: Icons.edit_outlined,
-                            expand: true,
-                            onPressed: () => _openEditor(context),
-                          ),
-                        // Fourteen destinations in four groups, the ones
-                        // with news first: a flat list made the reader scan
-                        // every row to find the inbox.
-                        // The inbox group exists only for a source that has
-                        // an inbox. A group with a title and nothing under
-                        // it is worse than no group: it says the reader has
-                        // an inbox and has nothing in it.
-                        if (capabilities.notifications || capabilities.messages)
-                          NoWaveMenuGroup(
-                            title: l10n.profileGroupInbox,
-                            children: [
-                              if (capabilities.notifications)
-                                BlocBuilder<NotificationBadgeCubit, int>(
-                                  builder: (context, unread) => NoWaveActionRow(
-                                    icon: Icons.notifications_none,
-                                    label: l10n.notificationsTitle,
-                                    description: l10n.notificationsMenuHint,
-                                    onTap: () => _openInbox(context),
-                                    trailing: unread > 0
-                                        ? _UnreadBadge(
-                                            count: unread,
-                                            semanticLabel: l10n
-                                                .notificationsUnreadCount(
-                                                  unread,
-                                                ),
-                                          )
-                                        : null,
-                                  ),
-                                ),
-                              if (capabilities.messages)
-                                BlocBuilder<MessageUnreadBadgeCubit, int>(
-                                  builder: (context, unread) => NoWaveActionRow(
-                                    icon: Icons.mail_outline,
-                                    label: l10n.messagesTitle,
-                                    description: l10n.messagesMenuHint,
-                                    onTap: () => _openMessages(context),
-                                    trailing: unread > 0
-                                        ? _UnreadBadge(
-                                            count: unread,
-                                            semanticLabel: l10n
-                                                .messagesUnreadRecentCount(
-                                                  unread,
-                                                ),
-                                            // The message count sums only the
-                                            // newest conversations, so it is a
-                                            // lower bound and says so (#429).
-                                            isLowerBound: true,
-                                          )
-                                        : null,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        NoWaveMenuGroup(
-                          title: l10n.profileGroupLibrary,
-                          children: [
-                            if (capabilities.publish) ...[
-                              NoWaveActionRow(
-                                icon: Icons.article_outlined,
-                                label: l10n.menuMyArticles,
-                                onTap: () =>
-                                    context.push(RoutePaths.myArticles),
-                              ),
-                              NoWaveActionRow(
-                                icon: Icons.cloud_upload_outlined,
-                                label: l10n.publishQueueTitle,
-                                description: l10n.publishQueueMenuHint,
-                                onTap: () =>
-                                    context.push(RoutePaths.publishQueue),
-                              ),
-                            ],
-                            if (capabilities.readingHistory)
-                              NoWaveActionRow(
-                                icon: Icons.history,
-                                label: l10n.menuReadingHistory,
-                                onTap: () => context.push(RoutePaths.history),
-                              ),
-                            _EditorialShelfRow(l10n: l10n),
-                            _EditorialCatalogueRow(l10n: l10n),
-                          ],
-                        ),
-                        if (capabilities.profile)
-                          NoWaveMenuGroup(
-                            title: l10n.profileGroupAccount,
-                            children: [
-                              NoWaveActionRow(
-                                icon: Icons.edit_outlined,
-                                label: l10n.menuEditProfile,
-                                onTap: () =>
-                                    context.push(RoutePaths.editProfile),
-                              ),
-                              NoWaveActionRow(
-                                icon: Icons.alternate_email,
-                                label: l10n.accountEmailTitle,
-                                description: user.email.isEmpty
-                                    ? null
-                                    : user.email,
-                                onTap: () =>
-                                    context.push(RoutePaths.changeEmail),
-                              ),
-                              NoWaveActionRow(
-                                icon: Icons.mark_email_unread_outlined,
-                                label: l10n.emailVerifyTitle,
-                                onTap: () =>
-                                    context.push(RoutePaths.emailVerification),
-                              ),
-                              NoWaveActionRow(
-                                icon: Icons.lock_outline,
-                                label: l10n.menuChangePassword,
-                                onTap: () =>
-                                    context.push(RoutePaths.changePassword),
-                              ),
-                              NoWaveActionRow(
-                                icon: Icons.devices_outlined,
-                                label: l10n.accountSessionsTitle,
-                                onTap: () => context.push(RoutePaths.sessions),
-                              ),
-                              NoWaveActionRow(
-                                icon: Icons.file_download_outlined,
-                                label: l10n.exportMyData,
-                                description: l10n.exportMyDataHint,
-                                onTap: () => _exportData(context, user),
-                              ),
-                            ],
-                          ),
-                        // The last group has no title: the app itself, and
-                        // the way out of it.
-                        NoWaveMenuGroup(
-                          children: _appRows(context, l10n, signedIn: true),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
-      ),
+      body: capabilities.profile
+          ? BlocListener<AuthBloc, AuthState>(
+              listener: (context, state) {
+                if (state is AuthLogoutFailure) {
+                  showSnackBar(context, localizedFailure(l10n, state.failure));
+                }
+              },
+              child: content,
+            )
+          : content,
     );
   }
 

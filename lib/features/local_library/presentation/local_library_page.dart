@@ -36,6 +36,7 @@ class LocalLibraryPage extends StatelessWidget {
     required this.importer,
     required this.markdownImporter,
     this.sourceStatus = ContentSourceStatus.deviceOnly,
+    this.onOpenNotionSource,
   });
 
   /// Supplied by the router: the page itself never looks anything up.
@@ -71,6 +72,10 @@ class LocalLibraryPage extends StatelessWidget {
   /// does have a remote source gets the real status from `createAppRouter`.
   final ContentSourceStatus sourceStatus;
 
+  /// Optional callback to open Notion workspace settings directly from the
+  /// Local library when running without a no-wave backend.
+  final VoidCallback? onOpenNotionSource;
+
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
@@ -81,6 +86,7 @@ class LocalLibraryPage extends StatelessWidget {
         importer: importer,
         markdownImporter: markdownImporter,
         sourceStatus: sourceStatus,
+        onOpenNotionSource: onOpenNotionSource,
       ),
     );
   }
@@ -93,6 +99,7 @@ class _LocalLibraryView extends StatefulWidget {
     required this.importer,
     required this.markdownImporter,
     required this.sourceStatus,
+    this.onOpenNotionSource,
   });
 
   /// Handed to the import flow directly, the way the view already holds
@@ -103,6 +110,7 @@ class _LocalLibraryView extends StatefulWidget {
   final LocalArticleImporter importer;
   final LocalArticleMarkdownImporter markdownImporter;
   final ContentSourceStatus sourceStatus;
+  final VoidCallback? onOpenNotionSource;
 
   @override
   State<_LocalLibraryView> createState() => _LocalLibraryViewState();
@@ -433,6 +441,13 @@ class _LocalLibraryViewState extends State<_LocalLibraryView> {
       appBar: AppBar(
         title: Text(l10n.localLibraryTitle),
         actions: [
+          if (widget.onOpenNotionSource != null)
+            IconButton(
+              key: const ValueKey('local-library-notion-source'),
+              tooltip: l10n.notionSourceTitle,
+              icon: const Icon(Icons.description_outlined),
+              onPressed: widget.onOpenNotionSource,
+            ),
           IconButton(
             key: const ValueKey('local-library-import'),
             tooltip: l10n.localLibraryImportAction,

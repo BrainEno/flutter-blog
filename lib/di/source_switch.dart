@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:belog/core/config/app_durations.dart';
 import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/content_source/content_source_registry.dart';
 import 'package:belog/core/content_source/content_source_target_store.dart';
@@ -171,14 +174,6 @@ Future<void> _openNotionFor(
   ContentSourceRegistry registry,
   ContentSourceTarget target,
 ) async {
-  // The app's own shell - the account, the tabs, the profile - is the
-  // backend's shell, and it is what the remote tree is built from. A launch
-  // without a backend has no such tree, so a workspace cannot be the source
-  // it reads from: the reader is told the build has no backend rather than
-  // being shown a source that cannot be reached.
-  if (registry.source(ContentSourceId.nowave) == null) {
-    throw const SourceSwitchRefusal(SourceSwitchRefusal.codeSourceUnavailable);
-  }
   final credentialStore = locator<NotionCredentialStore>();
   final token = await credentialStore.readToken();
   if (token == null || token.isEmpty) {
@@ -211,23 +206,28 @@ Future<void> _openNotionFor(
 /// that cannot serve anything.
 ///
 /// A workspace is different: nothing else in the build knows about it, so
-/// without this the reader would come back to the backend every morning and
-/// have to point the app at their workspace again.
+/// without this the reader would come back to the backend (or Local library)
+/// every morning and have to point the app at their workspace again.
 ///
 /// A workspace this device cannot read - no token, or the token was revoked
-/// - is not restored, and the launch falls back to the backend. That is not
-/// an error the reader has to be shown at startup: the settings screen says
-/// what is missing, and the app still works.
+/// - is not restored, and the launch falls back to the default source. That is
+/// not an error the reader has to be shown at startup: the settings screen
+/// says what is missing, and the app still works.
 ///
 /// The tree is not rebuilt here: this runs during the boot, before the first
 /// route exists, so there is nothing to tear down.
 Future<void> restoreConfiguredSource(GetIt locator) async {
   final registry = locator<ContentSourceRegistry>();
-  if (registry.source(ContentSourceId.nowave) == null) return;
-  final target = await locator<ContentSourceTargetStore>().read();
-  if (target == null || target.sourceId != ContentSourceId.notion) return;
   try {
-    await _openNotionFor(locator, registry, target);
+    final target = await locator<ContentSourceTargetStore>().read().timeout(
+      AppDurations.bootLanguageRestore,
+    );
+    if (target == null || target.sourceId != ContentSourceId.notion) return;
+    await _openNotionFor(
+      locator,
+      registry,
+      target,
+    ).timeout(AppDurations.bootLanguageRestore);
     registry.activate(target);
   } on Object catch (error, stackTrace) {
     AppLogger.error(

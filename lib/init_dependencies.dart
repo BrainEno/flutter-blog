@@ -98,6 +98,7 @@ Future<void> _wireLaunch(LaunchStorage storage, Uri? uri) async {
   );
   if (uri == null) {
     registerLocalOnlyModules(serviceLocator, database, sources);
+    await restoreConfiguredSource(serviceLocator);
     return;
   }
   // The device half: the rows that belong to this device and not to an

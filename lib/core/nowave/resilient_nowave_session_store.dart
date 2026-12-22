@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:belog/core/config/app_durations.dart';
 import 'package:belog/core/error/exceptions.dart';
 import 'package:belog/core/nowave/nowave_session.dart';
 import 'package:belog/core/storage/app_database.dart';
@@ -136,8 +138,9 @@ class ResilientNowaveSessionStore
     required NowaveSessionStore sqlite,
     required SessionAuthorityStore authority,
     required NowaveSessionStore canary,
+    Duration probeTimeout = AppDurations.bootLanguageRestore,
   }) async {
-    final secureWritesAllowed = await _probe(canary);
+    final secureWritesAllowed = await _probe(canary, timeout: probeTimeout);
     if (!secureWritesAllowed) {
       AppLogger.error(
         'platform secure storage is unavailable; session writes fall back to '
@@ -157,7 +160,14 @@ class ResilientNowaveSessionStore
   /// The canary is a session with empty fields: it exercises the real
   /// encoding path while carrying nothing that could be personal. It is
   /// always removed, and a failure to remove it is itself a probe failure.
-  static Future<bool> _probe(NowaveSessionStore canary) async {
+  ///
+  /// Bounded by [timeout] so a stalled platform keychain (e.g. locked iOS
+  /// keychain during cold start) degrades cleanly to the SQLite fallback
+  /// instead of freezing boot on the `000` curtain.
+  static Future<bool> _probe(
+    NowaveSessionStore canary, {
+    required Duration timeout,
+  }) async {
     final probe = NowaveSessionData(
       userId: '',
       email: '',
@@ -167,10 +177,20 @@ class ResilientNowaveSessionStore
       refreshExpiresAt: DateTime.fromMillisecondsSinceEpoch(0),
     );
     try {
-      await canary.write(probe);
-      final readBack = await canary.read();
-      await canary.clear();
-      return readBack != null;
+      await () async {
+        await canary.write(probe);
+        final readBack = await canary.read();
+        await canary.clear();
+        if (readBack == null) {
+          throw StateError('secure storage probe did not read back');
+        }
+      }().timeout(timeout);
+      return true;
+    } on TimeoutException {
+      AppLogger.error(
+        'probing platform secure storage timed out; falling back to SQLite',
+      );
+      return false;
     } catch (error, stackTrace) {
       AppLogger.debug('secure storage probe failed: ${error.runtimeType}');
       AppLogger.error(

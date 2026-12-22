@@ -225,7 +225,6 @@ class _NoWaveSplashScreenState extends State<NoWaveSplashScreen>
         child: Stack(
           fit: StackFit.expand,
           children: [
-            const ColoredBox(color: AppPalette.ink),
             _curtainColumns(),
             _centre(),
             _foot(l10n.splashBrandSubline),

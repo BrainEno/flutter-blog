@@ -43,6 +43,7 @@ List<RouteBase> localLibraryRoutes({
   required LocalArticleMarkdownImporter Function() markdownImporter,
   required ContentSourceStatus Function() sourceStatus,
   LocalArticleWriteBack? Function()? writeBack,
+  void Function(BuildContext)? onOpenNotionSource,
   GlobalKey<NavigatorState>? parentNavigatorKey,
 }) => [
   GoRoute(
@@ -54,6 +55,9 @@ List<RouteBase> localLibraryRoutes({
       importer: importer(),
       markdownImporter: markdownImporter(),
       sourceStatus: sourceStatus(),
+      onOpenNotionSource: onOpenNotionSource == null
+          ? null
+          : () => onOpenNotionSource(context),
     ),
   ),
   GoRoute(

@@ -173,6 +173,28 @@ class MacScriptTests(unittest.TestCase):
         self.assertEqual(run[2:5], ['--debug', '-d', 'PHYS-001'])
         self.assertFalse(any(arg.startswith('--dart-define-from-file=') for arg in run))
 
+    def test_debug_defaults_to_backendless_mode_when_env_json_missing(self):
+        result = subprocess.run(
+            ['bash', str(self.root / 'scripts/debug_ios.sh'), '--device', 'SIM-123'],
+            env=self.env,
+            text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=20,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn('Local + Notion mode', result.stdout)
+        run = next(call for call in self.calls() if call[:2] == ['flutter', 'run'])
+        self.assertFalse(any(arg.startswith('--dart-define-from-file=') for arg in run))
+
+    def test_debug_warns_when_physical_device_uses_localhost_backend(self):
+        local_cfg = self.root / 'env_local.json'
+        local_cfg.write_text(json.dumps({'API_BASE_URL': 'http://localhost:4000', 'WEB_BASE_URL': ''}))
+        result = subprocess.run(
+            ['bash', str(self.root / 'scripts/debug_ios.sh'), '--config', str(local_cfg), '--device', 'PHYS-001'],
+            env=dict(self.env, MOCK_PHYSICAL_DEVICE='1'),
+            text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=20,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn('localhost/127.0.0.1', result.stdout)
+
     def test_running_simulator_is_reused_and_boot_timeout_is_reported(self):
         result = self.run_script('debug_ios.sh', MOCK_SIM_STATE='Booted')
         self.assertEqual(result.returncode, 0, result.stdout)

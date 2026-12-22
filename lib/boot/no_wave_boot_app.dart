@@ -162,9 +162,9 @@ class _NoWaveBootAppState extends State<NoWaveBootApp> {
     // screen has to know which source it is talking to (ADR 0003).
     final registry = serviceLocator<ContentSourceRegistry>();
     final source = registry.activeSource;
-    if (!registry.providesRemoteRoutes) {
-      // No account and no session exist in this launch, so the providers that
-      // read them are not created at all.
+    if (!source.capabilities.remoteRoutes) {
+      // No account and no remote reading routes are active, so the providers
+      // that read them are not created at all.
       return ContentSourceScope(
         source: source,
         child: MultiBlocProvider(
@@ -185,7 +185,8 @@ class _NoWaveBootAppState extends State<NoWaveBootApp> {
           // then a later root rebuild receives a permanently closed singleton.
           BlocProvider<ThemeBloc>.value(value: serviceLocator<ThemeBloc>()),
           BlocProvider<LocaleBloc>.value(value: serviceLocator<LocaleBloc>()),
-          BlocProvider<AuthBloc>.value(value: serviceLocator<AuthBloc>()),
+          if (serviceLocator.isRegistered<AuthBloc>())
+            BlocProvider<AuthBloc>.value(value: serviceLocator<AuthBloc>()),
           BlocProvider<AppUserCubit>.value(
             value: serviceLocator<AppUserCubit>(),
           ),

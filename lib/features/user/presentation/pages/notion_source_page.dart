@@ -553,24 +553,27 @@ class _NotionSourcePageState extends State<NotionSourcePage> {
     });
   }
 
-  /// Points the app back at the backend.
+  /// Points the app back at the backend (or the Local library when this build
+  /// has no no-wave backend).
   ///
   /// The no-wave session is still there: the reader was never signed out of
   /// it, and going back is a source switch rather than a sign-in.
   Future<void> _useBackend() async {
     final switcher = _switcher;
-    final backend = _registry?.source(ContentSourceId.nowave);
-    if (switcher == null || backend == null) {
+    if (switcher == null) {
       _say(context.l10n.notionSourceBackendUnavailable, isError: true);
       return;
     }
+    final fallbackTarget =
+        _registry?.source(ContentSourceId.nowave)?.target ??
+        ContentSourceTarget.local;
     // What the screen said before the switch. A switch that did not happen
     // leaves the app exactly where it was, and the screen has to say so too:
     // a screen that claimed the backend was in use while the workspace still
     // was would offer the wrong button.
     final wasActive = _workspaceIsActive;
     setState(() => _busy = true);
-    final outcome = await switcher.switchTo(backend.target);
+    final outcome = await switcher.switchTo(fallbackTarget);
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -883,7 +886,9 @@ class _NotionSourcePageState extends State<NotionSourcePage> {
                       const SizedBox(height: NoWaveSpacing.small),
                       NoWaveButton(
                         key: const Key('notion-source-use-backend'),
-                        label: l10n.notionSourceUseBackend,
+                        label: _registry?.source(ContentSourceId.nowave) != null
+                            ? l10n.notionSourceUseBackend
+                            : l10n.feedSourceSheetOpenLocal,
                         variant: NoWaveButtonVariant.secondary,
                         onPressed: _busy || !_workspaceIsActive
                             ? null

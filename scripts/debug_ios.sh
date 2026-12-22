@@ -241,28 +241,11 @@ if ((local_only == 0)); then
   config_candidate="$config"
   [[ "$config_candidate" = /* ]] || config_candidate="$PROJECT_ROOT/$config_candidate"
   if [[ ! -f "$config_candidate" ]]; then
-    if ((config_explicit == 0 && is_interactive == 1)); then
-      printf 'No %s found.\n' "$config"
-      printf 'Enter API_BASE_URL (e.g. http://localhost:3000) to create %s, or press Enter for offline local-only mode: ' "$config"
-      IFS= read -r entered_url </dev/tty || entered_url=''
-      entered_url="$(printf '%s' "$entered_url" | xargs)"
-      if [[ -z "$entered_url" ]]; then
-        local_only=1
-        printf 'Starting in offline local-only mode (no backend configured).\n'
-      else
-        API_URL="$entered_url" TARGET_CFG="$config_candidate" python3 - <<'PY'
-import json, os
-from pathlib import Path
-Path(os.environ['TARGET_CFG']).write_text(
-    json.dumps({'API_BASE_URL': os.environ['API_URL'], 'WEB_BASE_URL': ''}, indent=2) + '\n',
-    encoding='utf-8',
-)
-PY
-        resolve_config "$config"
-        validate_config ios debug
-      fi
+    if ((config_explicit == 0)); then
+      local_only=1
+      printf 'No %s found: starting without a no-wave backend (Local + Notion mode).\n' "$config"
     else
-      fail "Config not found: $config. Copy env.example.json to env.json, or pass --local-only for offline mode."
+      fail "Config not found: $config. Pass a valid JSON file or omit --config to run in Local + Notion mode."
     fi
   else
     resolve_config "$config"
@@ -283,6 +266,22 @@ IFS=$'\t' read -r target_kind udid target_name target_sdk target_state <<< "$sel
 
 if [[ "$target_kind" == physical ]]; then
   printf 'Using physical iOS device: %s (%s, %s).\n' "$target_name" "$udid" "$target_sdk"
+  if ((local_only == 0)); then
+    if python3 - "$CONFIG_PATH" <<'PY'
+import json, sys
+from urllib.parse import urlparse
+try:
+    url = json.load(open(sys.argv[1], encoding='utf-8')).get('API_BASE_URL', '')
+    host = (urlparse(url).hostname or '').lower()
+    sys.exit(0 if host in ('localhost', '127.0.0.1', '::1') else 1)
+except Exception:
+    sys.exit(1)
+PY
+    then
+      printf 'Warning: API_BASE_URL points to localhost/127.0.0.1, which on a physical iPhone refers to the iPhone itself, not this Mac.\n'
+      printf 'Tip: Use your Mac LAN IP in %s, or run with --local-only for Local + Notion mode.\n' "$config"
+    fi
+  fi
 else
   printf 'Using iOS simulator: %s (%s, %s, %s).\n' "$target_name" "$udid" "$target_sdk" "$target_state"
   if [[ "$target_state" != Booted ]]; then

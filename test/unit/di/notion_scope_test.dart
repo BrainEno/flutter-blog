@@ -1,3 +1,4 @@
+import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/content_source/content_source_registry.dart';
 import 'package:belog/core/notion/notion_credential_store.dart';
@@ -145,13 +146,34 @@ void main() {
     expect(openWorkspace, throwsA(isA<StateError>()));
   });
 
-  test('the scope has to sit on top of the remote scope', () async {
-    // The order is a contract, not a detail: a workspace scope underneath
-    // the remote scope would be shadowed by the backend's registrations.
-    await locator.dropScope(kRemoteScopeName);
+  test(
+    'the scope can open directly on root when no remote scope exists',
+    () async {
+      // A launch without API_BASE_URL has no remote scope, and Notion must still
+      // open cleanly with its own accountless AppUserCubit.
+      await locator.dropScope(kRemoteScopeName);
 
-    expect(openWorkspace, throwsA(isA<StateError>()));
-  });
+      openWorkspace();
+
+      expect(locator.hasScope(kNotionScopeName), isTrue);
+      expect(locator<BlogRepository>(), isA<NotionBlogRepository>());
+      expect(locator.isRegistered<AppUserCubit>(), isTrue);
+
+      await dropNotionScope(locator);
+      expect(locator.isRegistered<AppUserCubit>(), isFalse);
+    },
+  );
+
+  test(
+    'the scope refuses to open underneath another scope above remote',
+    () async {
+      // When a remote scope exists, the workspace scope must sit directly on top
+      // of it rather than above some unrelated intermediate scope.
+      locator.pushNewScope(scopeName: 'other');
+
+      expect(openWorkspace, throwsA(isA<StateError>()));
+    },
+  );
 
   test('closing a scope that is not there is not an error', () async {
     await expectLater(dropNotionScope(locator), completes);
