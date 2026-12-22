@@ -36,7 +36,7 @@ dependencies:
   # Markdown parser (Dart-team maintained). Rendering to widgets is our
   # own (lib/features/blog/presentation/widgets/markdown_body.dart), so no
   # HTML is ever built or executed (issue #17).
-  markdown: ^7.2.1
+  markdown: ^7.4.0
   flutter_secure_storage: ^11.2.0
   flutter_bloc: ^9.1.2
   get_it: ^9.3.0
