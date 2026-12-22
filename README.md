@@ -9,12 +9,12 @@ REST `/api/v1`，SQLite/Postgres）。支持离线缓存阅读、本地草稿、
 到后端，用户主动导出或分享则交由系统分享面板处理。外部图片和系统语音引擎
 也可能访问网络，详见 [隐私政策草案](docs/privacy-policy-draft.md)。
 
-> **命名说明**：产品名统一为 **No Wave**（中文「无浪潮」），Android/iOS/macOS/Windows
+> **命名说明**：产品名统一为 **No Wave**（中文「无浪潮」），Android 与 iOS
 > 的应用名、应用内文案与文档都已按此改名，发布身份统一为 `com.nodeman24.nowave`
 > （0.2.0 起，见 [发布策略](docs/releasing.md)）。仓库内仍保留 `belog` 的地方都是
 > 兼容性标识，改动会破坏构建或让本地数据变成孤儿：Dart 包名 `belog` 与
 > `package:belog/...` 导入、`BELOG_*` 构建变量、`belog.sqlite` 数据文件、
-> `belog.exe`、原生通道名 `belog/read_aloud` 与发布流水线的产物文件名。
+> 原生通道名 `belog/read_aloud` 与发布流水线的产物文件名。
 
 后端迁移背景与逐接口核对结论见
 [docs/supabase-to-nowave-migration.md](docs/supabase-to-nowave-migration.md)
@@ -72,24 +72,55 @@ REST `/api/v1`，SQLite/Postgres）。支持离线缓存阅读、本地草稿、
 
 ## 快速开始
 
-本项目固定使用 **Flutter 3.47.8**（`tool/flutter_version.txt`，CI 与发布构建严格校验）。
+本项目定位为 **Android / iOS 移动端应用**，固定使用 **Flutter 3.47.8**（`tool/flutter_version.txt`，CI 与发布构建严格校验；本地调试兼容满足 `pubspec.yaml` Dart 约束的 SDK，不会强制升级本机 Flutter）。
 
-1. 复制配置：`cp env.example.json env.json`（Windows：`copy env.example.json env.json`），
-   把 `API_BASE_URL` 改成**设备 / 模拟器能访问的** no-wave API origin（不要带
-   `/api/v1`、路径、查询或凭据；Android 模拟器访问宿主机用 `http://10.0.2.2:端口`）。
-   `WEB_BASE_URL` 可留空。`env.json` 会编译进应用，**不要放任何秘密**。
-   只想试本地文章库（离线）就跳过这一步：不带任何 define 启动就是 local-only 模式，
-   没有网络客户端也没有会话，本地库照常读写。
-2. 运行：
+### macOS：iOS 真机 / 模拟器一键调试
 
-   ```bash
-   flutter pub get
-   flutter run --debug --dart-define-from-file=env.json
-   flutter test
-   ```
+在仓库根目录直接复制并运行（GitHub 代码块右上角可直接一键复制）：
 
-3. 或者用一键脚本：Windows 双击 `scripts\run_android.cmd`（首次会提示输入 API origin
-   并生成 `env.json`），macOS 运行 `./scripts/run_ios.sh`。
+```bash
+./scripts/debug_ios.sh
+```
+
+脚本会自动检测当前已连接的 **iOS 真机** 与可用的 **iOS Simulator**，弹出交互式设备列表：使用 `↑`/`↓` 移动、`空格` 选中、`Enter` 确认，随即在该设备上启动 `flutter run --debug`（选中未启动的模拟器时会自动开机并等待就绪）。
+
+- 尚未配置后端或只想离线体验本地文章库，直接运行：
+
+  ```bash
+  ./scripts/debug_ios.sh --local-only
+  ```
+
+- 仅查看当前可用的 iOS 真机与模拟器列表：
+
+  ```bash
+  ./scripts/debug_ios.sh --list-devices
+  ```
+
+### Windows：Android 模拟器一键调试
+
+在仓库根目录的 PowerShell 或命令提示符中直接复制并运行：
+
+```powershell
+.\scripts\debug_android.cmd
+```
+
+脚本会自动启动 ADB 服务、复用已运行的 Android 模拟器或列出本地 AVD 供 `↑`/`↓` + `空格` + `Enter` 选择、自动启动模拟器并等待开机完成后运行 `flutter run --debug`。首次缺少 `env.json` 时，会提示输入 `API_BASE_URL`（如 `http://10.0.2.2:3000`）并生成配置文件，直接回车可进入离线模式。
+
+- 跳过后端配置、直接离线调试：
+
+  ```powershell
+  .\scripts\debug_android.cmd -LocalOnly
+  ```
+
+### 手动配置与命令
+
+如需连接自托管 no-wave 后端，复制 `env.example.json` 为 `env.json`（Windows：`copy env.example.json env.json`，macOS：`cp env.example.json env.json`），把 `API_BASE_URL` 改成设备 / 模拟器可访问的 origin（不要带 `/api/v1`、路径、查询或凭据；Android 模拟器访问宿主机用 `http://10.0.2.2:端口`）。`env.json` 会编译进应用，**不要放任何秘密**。
+
+```bash
+flutter pub get
+flutter run --debug --dart-define-from-file=env.json
+flutter test
+```
 
 脚本参数、Android / iOS 前置条件、明文 HTTP 策略、IPA 打包与依赖升级见
 [本地开发](docs/local-development.md)；版本不符、Pub 哈希错误、白屏、「无法连接到网络」
@@ -133,7 +164,7 @@ lib/
    `tool/ci/coverage_threshold.json` 的最低行覆盖率门禁（只升不降）。
 4. **android-release**：QA debug 签名的 release APK 与网络策略检查（不是正式签名）。
 
-其余工作流（本地脚本 mock、iOS 模拟器编译、桌面 runner）与覆盖范围见
+其余工作流（本地脚本 mock、iOS 模拟器编译与 ad-hoc IPA 检查）与覆盖范围见
 [CI 可观测性](docs/ci-observability.md)。工程约束与 PR 证据要求见 [AGENTS.md](AGENTS.md)。
 
 ## 安装包与发布

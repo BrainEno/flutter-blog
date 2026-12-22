@@ -60,13 +60,13 @@ The production release validator (`tool/release/validate_release.py`) and its te
 
 ## Cancellation and job ceilings
 
-Three workflows verify a commit that has landed on `main`: `ci.yml`,
-`read-aloud-desktop.yml` and `local-scripts.yml`. Each of them cancelled
-in-progress runs unconditionally within the ref, so a second merge into `main`
-cancelled the run the first merge had just earned: the commit that CI exists to
-judge was never judged. A check that cancels its own evidence is not a green or
-red signal, it is the absence of one, which is how a healthy merge started
-looking like a red `main`.
+The workflows that verify a commit that has landed on `main` (`ci.yml` and
+`local-scripts.yml`, plus the previously tracked desktop compile workflow)
+formerly cancelled in-progress runs unconditionally within the ref, so a second
+merge into `main` cancelled the run the first merge had just earned: the commit
+that CI exists to judge was never judged. A check that cancels its own evidence
+is not a green or red signal, it is the absence of one, which is how a healthy
+merge started looking like a red `main`.
 
 Those workflows now cancel only `pull_request` runs, where a newer commit really
 does supersede an older one:
@@ -174,25 +174,14 @@ if (xcodeProject.usesSwiftPackageManager &&
 ```
 
 Swift Package Manager is on by default in the pinned 3.47.8, and the job's own
-log records the tool's verdict on the plugins — "All plugins found for macos
-are Swift Packages" — so `usesSwiftPackageManager` is true. The third condition
-was not: `macos/Podfile` was tracked. It arrived in `3d6fa5aa` from a template of
-an older Flutter, and it had never integrated anything — `macos/Runner.xcworkspace` references only `Runner.xcodeproj`,
-`macos/Runner.xcodeproj/project.pbxproj` contains 0 `Pods` references where the
-iOS one contains 42, and no `Podfile.lock` was ever committed. So the file's
-only effect was to send every cold runner to clone a spec repository that the
-build then linked nothing from. The tool had already recommended the opposite
-of what it was doing, in the same log: "…but your project still has CocoaPods
-integration… Removing CocoaPods integration will improve the project's build
-time."
-
-**The current template agrees.** `templates/app/macos.tmpl` in 3.47.8 ships no
-`Podfile`, and its `Flutter/Flutter-Debug.xcconfig` and
-`Flutter-Release.xcconfig` contain one line each:
-`#include "ephemeral/Flutter-Generated.xcconfig"`. Deleting the leftover
-`macos/Podfile` and the two `#include? "Pods/Target Support Files/…"` lines
-brings the directory back to that shape; `macos/.gitignore` keeps `**/Pods/`
-because the template's own still does.
+log recorded the tool's verdict on the plugins — "All plugins found for macos
+are Swift Packages" — so `usesSwiftPackageManager` was true. The third condition
+was not: a macOS `Podfile` was tracked from an older Flutter template, and it
+had never integrated anything (no `Pods` references in the Xcode project and no
+`Podfile.lock`). So the file's only effect was to send every cold runner to
+clone a spec repository that the build then linked nothing from. The macOS and
+Windows desktop runner directories and desktop compile workflow were later
+removed as the project focuses on mobile (iOS and Android).
 
 This is not a one-way door: if a plugin that only supports CocoaPods is ever
 added, the tool writes a Podfile for it again on its own (`useCocoapods` in
@@ -202,16 +191,13 @@ actually needs. iOS is untouched for the same reason — its integration is comm
 `ios/Podfile.lock`, the `group:Pods/Pods.xcodeproj` workspace reference), so its
 `pod install` fetches dependencies it really links.
 
-**Two couplings, both now removed.** `tool/ci/check_cocoapods_integration.py`
-refuses a tracked `Podfile` that is not committed with the integration it
-implies, and refuses a `Pods/Target Support Files` include with no Podfile to
-generate it — a `Podfile` is not a comment, it is what makes a build reach the
-network. The upload step in `.github/workflows/read-aloud-desktop.yml` moved
-from `if: always()` to `if: failure()`, because nothing downloads that artifact:
-it is failure evidence, so on a green compile it was a step that carried no
-verdict and could still write one. `continue-on-error: true` is forbidden by
-`tool/ci/validate_agent_contract.sh` and would have been the wrong instrument
-anyway — it keeps a red cross from ever appearing, including for a real failure.
+`tool/ci/check_cocoapods_integration.py` refuses any tracked `Podfile` that is
+not committed with the integration it implies, and refuses a
+`Pods/Target Support Files` include with no Podfile to generate it — a `Podfile`
+is not a comment, it is what makes a build reach the network.
+`continue-on-error: true` is forbidden by `tool/ci/validate_agent_contract.sh`
+and would have been the wrong instrument anyway — it keeps a red cross from ever
+appearing, including for a real failure.
 
 ## Interpreting failures
 

@@ -49,7 +49,7 @@ void main() {
     );
   });
 
-  test('Apple projects use the same bundle id', () {
+  test('iOS project uses the same bundle id', () {
     final iosIds = _bundleIds('ios/Runner.xcodeproj/project.pbxproj');
     expect(iosIds, isNotEmpty);
     expect(iosIds, contains(expectedId));
@@ -60,28 +60,12 @@ void main() {
         reason: 'unexpected iOS bundle id: $id',
       );
     }
-
-    final macosConfig = File(
-      'macos/Runner/Configs/AppInfo.xcconfig',
-    ).readAsStringSync();
-    expect(_assigned(macosConfig, 'PRODUCT_BUNDLE_IDENTIFIER'), expectedId);
-
-    for (final id in _bundleIds('macos/Runner.xcodeproj/project.pbxproj')) {
-      expect(
-        id == expectedId || id == '$expectedId.RunnerTests',
-        isTrue,
-        reason: 'unexpected macOS bundle id: $id',
-      );
-    }
   });
 
   test('no placeholder identifier survives in the platform projects', () {
     for (final path in [
       'android/app/build.gradle',
       'ios/Runner.xcodeproj/project.pbxproj',
-      'macos/Runner/Configs/AppInfo.xcconfig',
-      'macos/Runner.xcodeproj/project.pbxproj',
-      'windows/runner/Runner.rc',
     ]) {
       expect(
         File(path).readAsStringSync(),

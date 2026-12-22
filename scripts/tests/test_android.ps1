@@ -1,5 +1,5 @@
 # Windows control-flow tests with fake flutter/adb/emulator; not a real AVD test.
-# Runs under the Windows PowerShell 5.1 used by run_android.cmd.
+# Runs under the Windows PowerShell 5.1 used by debug_android.cmd.
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $temp = Join-Path ([IO.Path]::GetTempPath()) ('belog script test ' + [Guid]::NewGuid().ToString('N'))
@@ -29,7 +29,7 @@ function Run-Subject([string[]]$ExtraArguments, [string]$ConfigPath = $config, [
         # compiled fake emulator can take seconds on a machine whose security
         # software scans a new executable; 4 seconds made this scenario fail
         # before the emulator had a chance to write its start marker.
-        $output = (& $engine -NoLogo -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'scripts/run_android.ps1') -Config $ConfigPath -BootTimeoutSeconds $BootTimeoutSeconds @ExtraArguments 2>&1 | Out-String -Width 4096)
+        $output = (& $engine -NoLogo -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'scripts/debug_android.ps1') -Config $ConfigPath -BootTimeoutSeconds $BootTimeoutSeconds @ExtraArguments 2>&1 | Out-String -Width 4096)
         return @{ ExitCode = $LASTEXITCODE; Output = $output }
     } finally { $ErrorActionPreference = $oldPreference }
 }
@@ -60,6 +60,7 @@ exit /b 2
 echo adb %*>>"%BELOG_TEST_LOG%"
 if "%MOCK_NATIVE_STDERR%"=="1" echo adb daemon notice 1>&2
 if "%MOCK_FAIL_ADB%"=="1" exit /b 9
+if "%~1"=="start-server" exit /b 0
 if "%~1"=="devices" (
   echo List of devices attached
   if "%MOCK_NO_EMULATOR%"=="1" if not exist "%BELOG_TEST_STARTED%" exit /b 0
@@ -302,6 +303,15 @@ public static class FakeEmulator {
     $refused = Run-Subject @('-ApiBaseUrl', 'http://10.0.2.2:3000') -ConfigPath $existing
     Assert-True ($refused.ExitCode -ne 0 -and $refused.Output -match 'already exists') 'The flag overwrote or ignored an existing config.'
     Assert-True ((Get-Content -LiteralPath $existing -Raw) -match 'api\.real-site\.dev') 'The existing config was modified.'
+
+    # -LocalOnly launches without requiring env.json or backend defines.
+    Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
+    $localOnly = Run-Subject @('-LocalOnly') -ConfigPath $missing
+    Assert-True ($localOnly.ExitCode -eq 0) "LocalOnly scenario failed: $($localOnly.Output)"
+    $localCalls = Get-Content -LiteralPath $log -Raw
+    Assert-True ($localCalls -match 'adb start-server') 'ADB server was not started.'
+    Assert-True ($localCalls -match 'flutter run --debug --no-pub -d emulator-5554') 'LocalOnly did not launch flutter run.'
+    Assert-True ($localCalls -notmatch '--dart-define-from-file=') 'LocalOnly should not pass --dart-define-from-file.'
 
     Write-Host 'Windows PowerShell mock scenarios passed (no Android SDK/device exercised).'
     # Negative test cases intentionally leave a child process exit code of 1.

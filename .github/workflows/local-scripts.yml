@@ -37,7 +37,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check shell syntax
-        run: bash -n scripts/lib/common.sh scripts/run_ios.sh scripts/build_ios_ipa.sh scripts/run_ios.command scripts/build_ios_ipa.command
+        run: bash -n scripts/lib/common.sh scripts/debug_ios.sh scripts/build_ios_ipa.sh
       - name: Test mocked simulator, packaging and configuration paths
         run: python3 -m unittest discover -s scripts/tests -p 'test_*.py' -v
 
