@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:belog/core/error/exceptions.dart';
@@ -7,11 +8,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// A session medium whose failures can be switched on per test.
 class _FakeStore implements NowaveSessionStore {
-  _FakeStore({this.failWrite = false});
+  _FakeStore({this.failWrite = false, this.hangWrite = false});
 
   NowaveSessionData? stored;
   bool failRead = false;
   bool failWrite;
+  bool hangWrite;
   bool failClear = false;
   int writes = 0;
   int clears = 0;
@@ -24,6 +26,7 @@ class _FakeStore implements NowaveSessionStore {
 
   @override
   Future<void> write(NowaveSessionData session) async {
+    if (hangWrite) return Completer<void>().future;
     if (failWrite) throw StateError('write unavailable');
     writes++;
     stored = session;
@@ -319,6 +322,24 @@ void main() {
         sqlite: media.sqlite,
         authority: media.authority,
         canary: canary,
+      );
+
+      expect(store.isDegraded, isTrue);
+      await store.write(_session());
+      expect(media.sqlite.stored?.refreshToken, 'refresh-1');
+      expect(media.authority.decoded?['medium'], 'sqlite');
+    });
+
+    test('a hanging canary times out and degrades to SQLite', () async {
+      final media = _build();
+      final canary = _FakeStore(hangWrite: true);
+
+      final store = await ResilientNowaveSessionStore.open(
+        secure: media.secure,
+        sqlite: media.sqlite,
+        authority: media.authority,
+        canary: canary,
+        probeTimeout: const Duration(milliseconds: 20),
       );
 
       expect(store.isDegraded, isTrue);

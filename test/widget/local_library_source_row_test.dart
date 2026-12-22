@@ -159,6 +159,10 @@ void main() {
     );
     expect(row.data, isNot(contains('://')));
     expect(row.data!.toLowerCase(), isNot(contains('http')));
+    expect(
+      find.byKey(const ValueKey('local-library-notion-source')),
+      findsOneWidget,
+    );
   });
 }
 

@@ -1,4 +1,7 @@
+import 'package:belog/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:belog/core/notion/notion_client.dart';
+import 'package:belog/di/device_identity_bridge.dart';
+import 'package:belog/di/safe_dispose.dart';
 import 'package:belog/features/blog/data/repositories/notion_blog_repository.dart';
 import 'package:belog/features/blog/data/notion/notion_article_writer_impl.dart';
 import 'package:belog/features/blog/data/notion/notion_block_mapper_impl.dart';
@@ -75,6 +78,20 @@ class NotionScopeContext {
 /// the scope's client and its credential, and a second owner of either would
 /// be a second place for a token to outlive the workspace.
 void registerNotionModule(GetIt locator, NotionScopeContext context) {
+  // When no no-wave backend is configured, there is no remote scope underneath
+  // providing AppUserCubit. Register an accountless cubit in this scope so the
+  // shared feed/reader/profile shell works cleanly with Notion alone.
+  if (!locator.isRegistered<AppUserCubit>()) {
+    locator.registerLazySingleton(
+      () => AppUserCubit(
+        listener: locator.isRegistered<DeviceIdentityBridge>()
+            ? locator<DeviceIdentityBridge>()
+            : null,
+      ),
+      dispose: (cubit) =>
+          disposeSafely('the workspace user cubit', cubit.close),
+    );
+  }
   locator
     // The repository the app reads from while this scope is open. A factory,
     // like the no-wave one: the repository is a thin wrapper and holds no
