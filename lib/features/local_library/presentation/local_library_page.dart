@@ -17,6 +17,7 @@ import 'package:belog/features/local_library/domain/local_article_markdown_impor
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
 import 'package:belog/features/local_library/presentation/local_library_cubit.dart';
 import 'package:belog/features/local_library/presentation/local_library_export_sheet.dart';
+import 'package:belog/features/local_library/presentation/local_library_filter_bar.dart';
 import 'package:belog/features/local_library/presentation/local_library_import_sheet.dart';
 import 'package:belog/features/local_library/presentation/local_library_markdown_import_sheet.dart';
 import 'package:belog/features/local_library/presentation/local_library_source_line.dart';
@@ -127,6 +128,16 @@ class _LocalLibraryViewState extends State<_LocalLibraryView> {
 
   void _reload(String query) =>
       unawaited(context.read<LocalLibraryCubit>().load(query: query));
+
+  void _clearSearch() {
+    _search.clear();
+    _reload('');
+  }
+
+  void _resetFilters() {
+    _search.clear();
+    unawaited(context.read<LocalLibraryCubit>().resetFilters());
+  }
 
   /// Opens the editor and refreshes the list when the author comes back, so
   /// a new or edited article shows up without leaving the screen.
@@ -480,7 +491,10 @@ class _LocalLibraryViewState extends State<_LocalLibraryView> {
             children: [
               Text(l10n.localLibraryAccountNote),
               const SizedBox(height: NoWaveSpacing.small),
-              LocalLibrarySourceLine(status: widget.sourceStatus),
+              LocalLibrarySourceLine(
+                status: widget.sourceStatus,
+                onTap: widget.onOpenNotionSource,
+              ),
               const SizedBox(height: NoWaveSpacing.medium),
               if (_exportNotes.isNotEmpty) ...[
                 NoWaveNotice(
@@ -511,9 +525,33 @@ class _LocalLibraryViewState extends State<_LocalLibraryView> {
                 decoration: InputDecoration(
                   hintText: l10n.localLibrarySearchHint,
                   prefixIcon: const Icon(Icons.search),
+                  suffixIcon: state.query.isEmpty
+                      ? null
+                      : IconButton(
+                          key: const ValueKey('local-library-search-clear'),
+                          tooltip: l10n.localLibraryClearSearch,
+                          icon: const Icon(Icons.close),
+                          onPressed: _clearSearch,
+                        ),
                 ),
                 onChanged: _reload,
               ),
+              if (state.articles.isNotEmpty ||
+                  state.availableFolders.isNotEmpty ||
+                  state.hasActiveFilter) ...[
+                const SizedBox(height: NoWaveSpacing.small),
+                LocalLibraryFilterBar(
+                  folders: state.availableFolders,
+                  selectedFolder: state.selectedFolder,
+                  sortOrder: state.sortOrder,
+                  articleCount: state.articles.length,
+                  onSelectFolder: (folder) => unawaited(
+                    context.read<LocalLibraryCubit>().selectFolder(folder),
+                  ),
+                  onSelectSortOrder: (order) =>
+                      context.read<LocalLibraryCubit>().setSortOrder(order),
+                ),
+              ],
               const SizedBox(height: NoWaveSpacing.medium),
               // A failed action is not an empty library: the rows below are what
               // is actually on disk, and hiding them made a refused delete look
@@ -530,7 +568,20 @@ class _LocalLibraryViewState extends State<_LocalLibraryView> {
               ],
               if (state.status != LocalLibraryStatus.failed &&
                   state.articles.isEmpty)
-                Text(l10n.localLibraryEmpty),
+                if (state.hasActiveFilter) ...[
+                  Text(l10n.localLibraryFilteredEmpty),
+                  const SizedBox(height: NoWaveSpacing.small),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: NoWaveButton(
+                      key: const ValueKey('local-library-reset-filters'),
+                      label: l10n.localLibraryResetFilters,
+                      variant: NoWaveButtonVariant.secondary,
+                      onPressed: _resetFilters,
+                    ),
+                  ),
+                ] else
+                  Text(l10n.localLibraryEmpty),
               for (final article in state.articles)
                 _ArticleTile(
                   article: article,
@@ -567,10 +618,14 @@ class _ArticleTile extends StatelessWidget {
     final title = article.title.trim().isEmpty
         ? l10n.localEditorUntitled
         : article.title;
+    final folder = article.folder?.trim();
+    final metaLine = (folder != null && folder.isNotEmpty)
+        ? '$subtitle · $folder'
+        : subtitle;
     return ListTile(
       contentPadding: EdgeInsets.zero,
       title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(subtitle),
+      subtitle: Text(metaLine, maxLines: 1, overflow: TextOverflow.ellipsis),
       onTap: onOpen,
       trailing: IconButton(
         tooltip: l10n.actionDelete,

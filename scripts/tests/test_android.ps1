@@ -313,6 +313,23 @@ public static class FakeEmulator {
     Assert-True ($localCalls -match 'flutter run --debug --no-pub -d emulator-5554') 'LocalOnly did not launch flutter run.'
     Assert-True ($localCalls -notmatch '--dart-define-from-file=') 'LocalOnly should not pass --dart-define-from-file.'
 
+    # Without an explicit -Config or -ApiBaseUrl, a missing default env.json
+    # starts cleanly in backendless Local + Notion mode.
+    if (!(Test-Path -LiteralPath (Join-Path $root 'env.json'))) {
+        Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
+        $oldPref = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try {
+            $defaultBackendlessOut = (& $engine -NoLogo -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'scripts/debug_android.ps1') -BootTimeoutSeconds 15 2>&1 | Out-String -Width 4096)
+            $defaultBackendlessExit = $LASTEXITCODE
+        } finally { $ErrorActionPreference = $oldPref }
+        Assert-True ($defaultBackendlessExit -eq 0) "Default backendless scenario failed: $defaultBackendlessOut"
+        Assert-True ($defaultBackendlessOut -match 'Local \+ Notion mode') "Default backendless launch did not announce Local + Notion mode: $defaultBackendlessOut"
+        $defaultCalls = Get-Content -LiteralPath $log -Raw
+        Assert-True ($defaultCalls -match 'flutter run --debug --no-pub -d emulator-5554') 'Default backendless launch did not start flutter run.'
+        Assert-True ($defaultCalls -notmatch '--dart-define-from-file=') 'Default backendless launch should not pass --dart-define-from-file.'
+    }
+
     Write-Host 'Windows PowerShell mock scenarios passed (no Android SDK/device exercised).'
     # Negative test cases intentionally leave a child process exit code of 1.
     # Do not leak it into the caller/Actions shell after all assertions pass.

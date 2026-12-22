@@ -2672,5 +2672,36 @@
     }
   },
   "feedSourceSheetOpenLocal": "Open this device's library",
-  "feedSourceSheetLocalNote": "The device library is not a source switch: those are the articles this device holds, and opening them changes nothing about what the app reads."
+  "feedSourceSheetLocalNote": "The device library is not a source switch: those are the articles this device holds, and opening them changes nothing about what the app reads.",
+  "feedSourceSheetManageNotion": "Configure Notion workspace",
+  "feedSourceSheetManageNotionNote": "Connect a Notion database or update its token and column names.",
+  "feedSourceSheetSwitchToLocal": "Switch back to this device only",
+  "feedSourceSheetSwitchToLocalNote": "Stops reading the Notion workspace and keeps all local articles on this device.",
+  "localLibrarySourceLineNotion": "Source: this device, plus Notion workspace ({workspace}). Local articles stay on this device unless you write them back.",
+  "@localLibrarySourceLineNotion": {
+    "placeholders": {
+      "workspace": {
+        "type": "String"
+      }
+    }
+  },
+  "localLibraryFolderAll": "All",
+  "localLibrarySortTooltip": "Sort articles",
+  "localLibrarySortUpdated": "Recently updated",
+  "localLibrarySortCreated": "Recently created",
+  "localLibrarySortTitle": "Title (A–Z)",
+  "localLibraryClearSearch": "Clear search",
+  "localLibraryCountSummary": "{count, plural, =0{0 articles} =1{1 article} other{{count} articles}}",
+  "@localLibraryCountSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "localLibraryFilteredEmpty": "No local articles match the current filter.",
+  "localLibraryResetFilters": "Reset filters",
+  "notionSourceDataSourceExtracted": "Extracted Notion data source ID from pasted link.",
+  "notionSourceDataSourceInvalid": "Could not find a valid 32-character Notion ID in that input.",
+  "notionSourceDataSourceInputHint": "Paste a Notion database URL or 32-character ID"
 }

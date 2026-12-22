@@ -43,6 +43,7 @@ Future<void> showFeedSourceSheet(
   BuildContext context, {
   ContentSourceRegistry? registry,
   SourceSwitchService? switcher,
+  VoidCallback? onManageNotion,
 }) => showModalBottomSheet<void>(
   context: context,
   useSafeArea: true,
@@ -52,6 +53,7 @@ Future<void> showFeedSourceSheet(
     hostContext: context,
     registry: registry ?? _registryOrNull(),
     switcher: switcher ?? _switcherOrNull(),
+    onManageNotion: onManageNotion,
   ),
 );
 
@@ -78,6 +80,7 @@ class _FeedSourceSheet extends StatelessWidget {
     required this.hostContext,
     required this.registry,
     required this.switcher,
+    this.onManageNotion,
   });
 
   /// The sheet's own element: the only one that can pop the sheet.
@@ -92,12 +95,18 @@ class _FeedSourceSheet extends StatelessWidget {
 
   final ContentSourceRegistry? registry;
   final SourceSwitchService? switcher;
+  final VoidCallback? onManageNotion;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final active = registry?.activeTarget;
     final switcher = this.switcher;
+    final hasNowave = registry?.source(ContentSourceId.nowave) != null;
+    final canSwitchBackToLocal =
+        !hasNowave &&
+        active?.sourceId == ContentSourceId.notion &&
+        switcher != null;
     final targets = [
       // `isRemote` is the whole test for "can be pointed at": a source with an
       // origin has somewhere its requests go, and the device library has none.
@@ -148,6 +157,26 @@ class _FeedSourceSheet extends StatelessWidget {
                 onSelect: switcher == null
                     ? null
                     : () => unawaited(_switch(switcher, source.target)),
+              ),
+            if (canSwitchBackToLocal)
+              NoWaveActionRow(
+                key: const ValueKey('feed-source-switch-local'),
+                icon: sourceDisplayIcon(ContentSourceId.local),
+                label: l10n.feedSourceSheetSwitchToLocal,
+                description: l10n.feedSourceSheetSwitchToLocalNote,
+                onTap: () =>
+                    unawaited(_switch(switcher, ContentSourceTarget.local)),
+              ),
+            if (onManageNotion != null)
+              NoWaveActionRow(
+                key: const ValueKey('feed-source-manage-notion'),
+                icon: Icons.tune_outlined,
+                label: l10n.feedSourceSheetManageNotion,
+                description: l10n.feedSourceSheetManageNotionNote,
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  onManageNotion!.call();
+                },
               ),
             // Not a switch: the device library is not an activatable reading
             // source, so this row navigates instead of calling the service.
