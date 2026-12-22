@@ -1,9 +1,31 @@
-# No Wave
+<div align="center">
 
-Flutter 编写的移动博客客户端，正逐步向 no-wave 移动端体验靠拢；后端使用自托管
+# No Wave Mobile
+
+**本地优先的跨平台阅读与写作客户端（iOS / Android）**  
+配套后端：[BrainEno/no-wave](https://github.com/BrainEno/no-wave)（Web / REST API）
+
+<p>
+  <img src="https://img.shields.io/badge/Flutter-3.47.8-02569B?style=flat-square&logo=flutter&logoColor=white" alt="Flutter 3.47.8" />
+  <img src="https://img.shields.io/badge/Platform-iOS%20%7C%20Android-4B5563?style=flat-square" alt="iOS & Android" />
+  <img src="https://img.shields.io/badge/Storage-SQLite%20Offline--First-003B57?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite Offline-First" />
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/BrainEno/nowave-mobile?style=flat-square&color=181717" alt="License" /></a>
+</p>
+
+<p>
+  <a href="#功能">功能一览</a> ·
+  <a href="#快速开始">快速开始</a> ·
+  <a href="#架构">架构</a> ·
+  <a href="#安装包与发布">安装包与发布</a> ·
+  <a href="docs/README.md">完整文档</a>
+</p>
+
+</div>
+
+Flutter 编写的 **No Wave（无浪潮）** 移动客户端，后端对接自托管
 [no-wave](https://github.com/BrainEno/no-wave) `apps/api`（Node + TypeScript，
-REST `/api/v1`，SQLite/Postgres）。支持离线缓存阅读、本地草稿、点赞收藏、
-按标签浏览与文章搜索、Markdown 正文、阅读历史与数据导出。
+REST `/api/v1`，SQLite/Postgres）。支持无后端独立本机写作库、SQLite 离线缓存阅读、
+Markdown 正文编辑与无损互转、离线发布队列、Notion bundle 导入导出、阅读历史与数据导出。
 
 阅读历史、本地草稿和缓存不会自动同步；主动发布文章会将当时编辑的内容发送
 到后端，用户主动导出或分享则交由系统分享面板处理。外部图片和系统语音引擎
@@ -181,7 +203,7 @@ lib/
 举报与屏蔽、通用链接 / App Links 等）见 [后端差距摘要](docs/backend-gaps.md) 与
 [API 差距审计](docs/nowave-api-gap-audit.md)。已落地阶段与重点修复见
 [路线图](docs/roadmap.md)；开放工作以
-[GitHub issue 列表](https://github.com/BrainEno/flutter-blog/issues) 的优先级为准。
+[GitHub issue 列表](https://github.com/BrainEno/nowave-mobile/issues) 的优先级为准。
 
 ## 状态
 
