@@ -12,6 +12,7 @@ import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/notion/notion_api_error.dart';
 import 'package:belog/core/notion/notion_client.dart';
 import 'package:belog/core/notion/notion_credential_store.dart';
+import 'package:belog/core/notion/notion_data_source_id_parser.dart';
 import 'package:belog/core/notion/notion_source_settings.dart';
 import 'package:belog/core/utils/app_logger.dart';
 import 'package:belog/features/blog/domain/notion/notion_property_mapping.dart';
@@ -357,12 +358,70 @@ class _NotionSourcePageState extends State<NotionSourcePage> {
     }
   }
 
+  /// Resolves the typed data source field, extracting and normalizing a Notion
+  /// database URL into its canonical UUID when pasted.
+  ///
+  /// Returns `null` when the field is blank or contains a URL that does not
+  /// carry a valid 32-hex Notion ID (already surfaced via [_say]). Short
+  /// non-URL identifiers are returned trimmed so existing custom/test IDs keep
+  /// working without friction.
+  String? _resolveTypedDataSourceId() {
+    final raw = _dataSource.text.trim();
+    if (raw.isEmpty) {
+      _say(context.l10n.notionSourceDataSourceMissing, isError: true);
+      return null;
+    }
+    final parsed = parseNotionDataSourceId(raw);
+    if (parsed.isValid) {
+      final normalized = parsed.normalizedId!;
+      if (normalized != raw) {
+        _dataSource.value = TextEditingValue(
+          text: normalized,
+          selection: TextSelection.collapsed(offset: normalized.length),
+        );
+      }
+      return normalized;
+    }
+    final lower = raw.toLowerCase();
+    final looksLikeUrl =
+        lower.startsWith('http://') ||
+        lower.startsWith('https://') ||
+        lower.contains('notion.so') ||
+        lower.contains('notion.site');
+    if (looksLikeUrl) {
+      _say(context.l10n.notionSourceDataSourceInvalid, isError: true);
+      return null;
+    }
+    return raw;
+  }
+
+  /// Auto-extracts a canonical Notion UUID the moment a user pastes a full
+  /// Notion database link into the data source field.
+  void _onDataSourceChanged(String value) {
+    final trimmed = value.trim();
+    final lower = trimmed.toLowerCase();
+    if (!lower.contains('notion.so') && !lower.contains('notion.site')) {
+      return;
+    }
+    final parsed = parseNotionDataSourceId(trimmed);
+    if (!parsed.isValid || !parsed.extractedFromUrl) return;
+    final normalized = parsed.normalizedId!;
+    if (normalized == trimmed) return;
+    _dataSource.value = TextEditingValue(
+      text: normalized,
+      selection: TextSelection.collapsed(offset: normalized.length),
+    );
+    _say(context.l10n.notionSourceDataSourceExtracted, isError: false);
+  }
+
   /// Files the typed data source id in the app's own metadata.
   Future<void> _saveDataSource() async {
     final settings = _settings;
-    final id = _dataSource.text.trim();
-    if (settings == null || id.isEmpty) {
-      _say(context.l10n.notionSourceDataSourceMissing, isError: true);
+    final id = _resolveTypedDataSourceId();
+    if (settings == null || id == null) {
+      if (settings == null && id != null) {
+        _say(context.l10n.notionSourceDataSourceMissing, isError: true);
+      }
       return;
     }
     setState(() => _busy = true);
@@ -741,8 +800,10 @@ class _NotionSourcePageState extends State<NotionSourcePage> {
                         controller: _dataSource,
                         autocorrect: false,
                         enableSuggestions: false,
+                        onChanged: _onDataSourceChanged,
                         decoration: InputDecoration(
                           labelText: l10n.notionSourceDataSourceLabel,
+                          hintText: l10n.notionSourceDataSourceInputHint,
                         ),
                       ),
                       const SizedBox(height: NoWaveSpacing.medium),

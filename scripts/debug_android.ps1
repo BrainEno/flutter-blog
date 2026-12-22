@@ -362,8 +362,9 @@ try {
     $interactive = !$env:CI -and !$env:BELOG_NO_PROMPT -and !$inputRedirected
 
     $api = $null
+    $configExplicit = $PSBoundParameters.ContainsKey('Config')
     if ($LocalOnly) {
-        Write-Host 'Running in offline/local-only mode (no env.json).'
+        Write-Host 'Running in offline/local-only mode (Local + Notion, no env.json).'
     } else {
         if (![IO.Path]::IsPathRooted($Config)) { $Config = Join-Path $ProjectRoot $Config }
         if ($ApiBaseUrl) { $ApiBaseUrl = $ApiBaseUrl.Trim() }
@@ -374,40 +375,46 @@ try {
             throw "-ApiBaseUrl/-WebBaseUrl/-ApiOrigins only create a missing config; $([IO.Path]::GetFileName($Config)) already exists. Edit it, or pass -Config to use another file."
         }
         if (!$configExists) {
-            # First run: ask once instead of sending the user to copy a file by hand.
-            $origin = $ApiBaseUrl
-            if (!$origin -and $interactive) {
-                Write-Host "No $([IO.Path]::GetFileName($Config)) yet."
-                Write-Host 'Enter API_BASE_URL (e.g. http://10.0.2.2:3000) or press Enter to run offline/local-only:'
-                for ($attempt = 1; $attempt -le 3 -and !$origin; $attempt++) {
-                    $answer = Read-Host 'API_BASE_URL (empty = local-only)'
-                    if (!$answer) {
-                        $LocalOnly = $true
-                        Write-Host 'Running in offline/local-only mode (no env.json).'
-                        break
+            if (!$ApiBaseUrl -and !$WebBaseUrl -and !$ApiOrigins -and !$configExplicit) {
+                $LocalOnly = $true
+                Write-Host "No $([IO.Path]::GetFileName($Config)) found; starting in Local + Notion mode without a no-wave backend."
+                Write-Host 'Create env.json (from env.example.json) or pass -ApiBaseUrl only when you want to connect a no-wave backend.'
+            } else {
+                # Explicit -Config or -ApiBaseUrl flow: validate and write config.
+                $origin = $ApiBaseUrl
+                if (!$origin -and $interactive) {
+                    Write-Host "No $([IO.Path]::GetFileName($Config)) yet."
+                    Write-Host 'Enter API_BASE_URL (e.g. http://10.0.2.2:3000) or press Enter to run offline/local-only:'
+                    for ($attempt = 1; $attempt -le 3 -and !$origin; $attempt++) {
+                        $answer = Read-Host 'API_BASE_URL (empty = local-only)'
+                        if (!$answer) {
+                            $LocalOnly = $true
+                            Write-Host 'Running in offline/local-only mode (Local + Notion, no env.json).'
+                            break
+                        }
+                        $answer = $answer.Trim()
+                        try { $null = Validate-Origin $answer 'API_BASE_URL'; $origin = $answer }
+                        catch { Write-Host 'Not a plain HTTP(S) origin (no credentials, path, query or fragment). Example: http://10.0.2.2:3000' }
                     }
-                    $answer = $answer.Trim()
-                    try { $null = Validate-Origin $answer 'API_BASE_URL'; $origin = $answer }
-                    catch { Write-Host 'Not a plain HTTP(S) origin (no credentials, path, query or fragment). Example: http://10.0.2.2:3000' }
                 }
-            }
-            if (!$LocalOnly) {
-                if (!$origin) { throw (Get-ConfigBootstrapHint $Config) }
-                try { $null = Validate-Origin $origin 'API_BASE_URL' }
-                catch { throw 'API_BASE_URL must be a plain HTTP(S) origin: no credentials, path, query or fragment.' }
-                if ($WebBaseUrl) {
-                    try { $null = Validate-Origin $WebBaseUrl 'WEB_BASE_URL' }
-                    catch { throw 'WEB_BASE_URL must be a plain HTTP(S) origin: no credentials, path, query or fragment.' }
+                if (!$LocalOnly) {
+                    if (!$origin) { throw (Get-ConfigBootstrapHint $Config) }
+                    try { $null = Validate-Origin $origin 'API_BASE_URL' }
+                    catch { throw 'API_BASE_URL must be a plain HTTP(S) origin: no credentials, path, query or fragment.' }
+                    if ($WebBaseUrl) {
+                        try { $null = Validate-Origin $WebBaseUrl 'WEB_BASE_URL' }
+                        catch { throw 'WEB_BASE_URL must be a plain HTTP(S) origin: no credentials, path, query or fragment.' }
+                    }
+                    if ($ApiOrigins) {
+                        $origins = $null
+                        try { $origins = Validate-Origins $ApiOrigins 'API_ORIGINS' }
+                        catch { throw 'API_ORIGINS must be a comma-separated list of plain HTTP(S) origins: no credentials, path, query or fragment.' }
+                        Assert-StartupOriginAllowed (Validate-Origin $origin 'API_BASE_URL') $origins
+                    }
+                    Write-ConfigFile $Config $origin $WebBaseUrl $ApiOrigins
+                    # The file is Git-ignored and holds only these public origins.
+                    Write-Host "Wrote $([IO.Path]::GetFileName($Config)) with API_BASE_URL $origin (public config only, Git-ignored). Edit it to point at another backend."
                 }
-                if ($ApiOrigins) {
-                    $origins = $null
-                    try { $origins = Validate-Origins $ApiOrigins 'API_ORIGINS' }
-                    catch { throw 'API_ORIGINS must be a comma-separated list of plain HTTP(S) origins: no credentials, path, query or fragment.' }
-                    Assert-StartupOriginAllowed (Validate-Origin $origin 'API_BASE_URL') $origins
-                }
-                Write-ConfigFile $Config $origin $WebBaseUrl $ApiOrigins
-                # The file is Git-ignored and holds only these public origins.
-                Write-Host "Wrote $([IO.Path]::GetFileName($Config)) with API_BASE_URL $origin (public config only, Git-ignored). Edit it to point at another backend."
             }
         }
         if (!$LocalOnly) {

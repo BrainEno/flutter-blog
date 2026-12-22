@@ -1923,5 +1923,22 @@
   "feedSourceSheetCurrent": "正在读",
   "feedSourceSheetSwitchTo": "改读：{name}",
   "feedSourceSheetOpenLocal": "打开这台设备的库",
-  "feedSourceSheetLocalNote": "这台设备的库不是换源：那些是设备自己存的稿子，打开它们不改动应用正在读的来源。"
+  "feedSourceSheetLocalNote": "这台设备的库不是换源：那些是设备自己存的稿子，打开它们不改动应用正在读的来源。",
+  "feedSourceSheetManageNotion": "配置 Notion 工作区",
+  "feedSourceSheetManageNotionNote": "连接 Notion 数据库，或修改令牌与列名映射。",
+  "feedSourceSheetSwitchToLocal": "切回仅使用本机文章库",
+  "feedSourceSheetSwitchToLocalNote": "停止读取 Notion 工作区，本机文章不受影响。",
+  "localLibrarySourceLineNotion": "来源：这台设备；已连接 Notion 工作区（{workspace}）。本机文章不会自动上传。",
+  "localLibraryFolderAll": "全部",
+  "localLibrarySortTooltip": "排序方式",
+  "localLibrarySortUpdated": "最近更新",
+  "localLibrarySortCreated": "最近创建",
+  "localLibrarySortTitle": "标题（A–Z）",
+  "localLibraryClearSearch": "清除搜索",
+  "localLibraryCountSummary": "共 {count} 篇",
+  "localLibraryFilteredEmpty": "当前筛选条件下没有匹配的本地文章。",
+  "localLibraryResetFilters": "重置筛选",
+  "notionSourceDataSourceExtracted": "已从粘贴的 Notion 链接中自动提取数据源 ID。",
+  "notionSourceDataSourceInvalid": "未能从输入中识别出有效的 32 位 Notion 数据源 ID。",
+  "notionSourceDataSourceInputHint": "可直接粘贴 Notion 数据库链接或 32 位 ID"
 }

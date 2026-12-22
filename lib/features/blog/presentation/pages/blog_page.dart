@@ -184,7 +184,12 @@ class _BlogPageState extends State<BlogPage> with WidgetsBindingObserver {
               // Said before the list, not under it: the question "where are
               // these from" is asked before the first card is read, and the
               // sheet it opens changes what the tabs above will fetch.
-              _contentWidth(FeedSourceLine(status: widget.sourceStatus)),
+              _contentWidth(
+                FeedSourceLine(
+                  status: widget.sourceStatus,
+                  onManageNotion: () => context.push(RoutePaths.notionSource),
+                ),
+              ),
               _feedSelector(state),
               Expanded(
                 child: NoWaveRefresh(

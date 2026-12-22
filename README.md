@@ -104,9 +104,9 @@ REST `/api/v1`，SQLite/Postgres）。支持离线缓存阅读、本地草稿、
 .\scripts\debug_android.cmd
 ```
 
-脚本会自动启动 ADB 服务、复用已运行的 Android 模拟器或列出本地 AVD 供 `↑`/`↓` + `空格` + `Enter` 选择、自动启动模拟器并等待开机完成后运行 `flutter run --debug`。首次缺少 `env.json` 时，会提示输入 `API_BASE_URL`（如 `http://10.0.2.2:3000`）并生成配置文件，直接回车可进入离线模式。
+脚本会自动启动 ADB 服务、复用已运行的 Android 模拟器或列出本地 AVD 供 `↑`/`↓` + `空格` + `Enter` 选择、自动启动模拟器并等待开机完成后运行 `flutter run --debug`。仓库根目录不存在 `env.json` 时，会直接以**无后端（本地文章库 + Notion 工作区）模式**启动，无需强制配置 no-wave 后端地址（与 macOS 脚本行为一致）。
 
-- 跳过后端配置、直接离线调试：
+- 即使本地存在 `env.json`，也强制跳过 no-wave 后端、直接体验本地文章库与 Notion 工作区：
 
   ```powershell
   .\scripts\debug_android.cmd -LocalOnly

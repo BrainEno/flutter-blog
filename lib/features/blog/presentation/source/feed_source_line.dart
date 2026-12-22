@@ -35,6 +35,7 @@ class FeedSourceLine extends StatelessWidget {
     required this.status,
     this.registry,
     this.switcher,
+    this.onManageNotion,
   });
 
   /// Where this launch's content lives. Injected by the router, exactly as the
@@ -48,6 +49,9 @@ class FeedSourceLine extends StatelessWidget {
   /// Injected by tests; production reads it from the container.
   final SourceSwitchService? switcher;
 
+  /// Optional callback to open Notion workspace configuration from the sheet.
+  final VoidCallback? onManageNotion;
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -56,8 +60,12 @@ class FeedSourceLine extends StatelessWidget {
     return NoWavePressable(
       key: const ValueKey('feed-source-line'),
       sink: false,
-      onTap: () =>
-          showFeedSourceSheet(context, registry: registry, switcher: switcher),
+      onTap: () => showFeedSourceSheet(
+        context,
+        registry: registry,
+        switcher: switcher,
+        onManageNotion: onManageNotion,
+      ),
       child: Container(
         constraints: const BoxConstraints(minHeight: NoWaveSizes.tapTarget),
         padding: const EdgeInsets.only(top: NoWaveSpacing.small),
