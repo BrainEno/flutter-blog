@@ -127,7 +127,22 @@ void main() {
       );
 
       expect(mapped!.article.updatedAt, DateTime.utc(2026, 5, 4));
+      expect(mapped.authoredAt, DateTime.utc(2026, 5, 4));
+      expect(mapped.article.authoredAt, DateTime.utc(2026, 5, 4));
       expect(mapped.unmappedProperties, isNot(contains('Published')));
+    });
+
+    test('preserves explicit timezone offsets in UTC', () {
+      const mapper = NotionArticleMapper();
+      final mapped = mapper.map(
+        page: _page(
+          properties: {'Published': _date('2026-05-04T01:30:00+08:00')},
+        ),
+      );
+
+      expect(mapped!.authoredAt, DateTime.utc(2026, 5, 3, 17, 30));
+      expect(mapped.article.authoredAt, DateTime.utc(2026, 5, 3, 17, 30));
+      expect(mapped.article.updatedAt, DateTime.utc(2026, 5, 3, 17, 30));
     });
 
     test('falls back to the last edit when the property is missing', () {
@@ -136,10 +151,32 @@ void main() {
 
       expect(mapped!.article.updatedAt, DateTime.utc(2026, 12, 1));
       expect(
+        mapped.authoredAt,
+        isNull,
+        reason: '缺少日期栏时绝不能把 last_edited_time 当成作者日期',
+      );
+      expect(mapped.article.authoredAt, isNull);
+      expect(
         mapped.unmappedProperties,
         contains('Published'),
         reason: '配了却没有的列要说出来，而不是悄悄用别的值',
       );
+    });
+
+    test('leaves authoredAt null when the date cell is empty', () {
+      const mapper = NotionArticleMapper();
+      final mapped = mapper.map(
+        page: _page(
+          properties: {
+            'Published': {'id': 'published', 'type': 'date', 'date': null},
+          },
+        ),
+      );
+
+      expect(mapped!.article.updatedAt, DateTime.utc(2026, 12, 1));
+      expect(mapped.authoredAt, isNull);
+      expect(mapped.article.authoredAt, isNull);
+      expect(mapped.unmappedProperties, isNot(contains('Published')));
     });
 
     test('is not made up from the title', () {
@@ -147,6 +184,8 @@ void main() {
       final mapped = mapper.map(page: _page(title: '2026年5月4日的一篇'));
 
       expect(mapped!.article.updatedAt, DateTime.utc(2026, 12, 1));
+      expect(mapped.authoredAt, isNull);
+      expect(mapped.article.authoredAt, isNull);
     });
   });
 

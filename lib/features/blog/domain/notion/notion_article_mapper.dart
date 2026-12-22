@@ -184,6 +184,7 @@ class NotionMappedArticle {
     this.unmappedProperties = const [],
     this.propertyIssues = const [],
     this.slug,
+    this.authoredAt,
   });
 
   /// The article the page became.
@@ -209,6 +210,14 @@ class NotionMappedArticle {
   /// workspace has no such property, and never a slug made up from the
   /// title.
   final String? slug;
+
+  /// The value of the workspace's own date column, when that column existed
+  /// and held a parseable date.
+  ///
+  /// Null when the column was absent, wrong-typed, or empty - never filled
+  /// from `last_edited_time`, so a copy into the local library can carry a
+  /// real authoring date without laundering an edit timestamp.
+  final DateTime? authoredAt;
 }
 
 /// Turns a Notion page into an article.
@@ -301,6 +310,7 @@ class NotionArticleMapper {
       issues: issues,
     );
 
+    final authoredDate = _dateOf(dateProperty);
     final article = Blog(
       id: id.trim(),
       title: title,
@@ -312,7 +322,8 @@ class NotionArticleMapper {
       // an hour later is worse than no cover.
       imageUrl: '',
       tags: _tagsOf(tagsProperty),
-      updatedAt: _dateOf(dateProperty) ?? _lastEditedOf(page),
+      updatedAt: authoredDate ?? _lastEditedOf(page),
+      authoredAt: authoredDate,
       source: ContentSourceId.notion,
       isDraft: _isDraft(statusProperty),
     );
@@ -321,6 +332,7 @@ class NotionArticleMapper {
       unmappedProperties: List.unmodifiable(unmapped),
       propertyIssues: List.unmodifiable(issues),
       slug: _slugOf(slugProperty),
+      authoredAt: authoredDate,
     );
   }
 
@@ -440,14 +452,27 @@ class NotionArticleMapper {
   /// up disagreeing about what a field can be read from.
 
   /// The date a date property holds.
+  ///
+  /// Notion sends a date-only cell as `YYYY-MM-DD` with no time zone. In Dart
+  /// `DateTime.tryParse('2026-05-04')` constructs a *local* midnight, so
+  /// calling `.toUtc()` on a UTC+8 device shifts it to the previous UTC day
+  /// (`2026-05-03T16:00:00Z`). Anchor date-only values at UTC midnight so the
+  /// calendar day survives round-trips across every time zone.
   DateTime? _dateOf(Map<String, dynamic>? property) {
     if (property == null) return null;
     final date = property['date'];
     if (date is! Map<String, dynamic>) return null;
     final start = date['start'];
-    if (start is! String || start.isEmpty) return null;
-    return DateTime.tryParse(start)?.toUtc();
+    if (start is! String) return null;
+    final trimmed = start.trim();
+    if (trimmed.isEmpty) return null;
+    if (_dateOnlyPattern.hasMatch(trimmed)) {
+      return DateTime.tryParse('${trimmed}T00:00:00Z');
+    }
+    return DateTime.tryParse(trimmed)?.toUtc();
   }
+
+  static final RegExp _dateOnlyPattern = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 
   /// The tags a tag property holds.
   ///

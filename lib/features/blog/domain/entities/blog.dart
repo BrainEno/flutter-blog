@@ -83,6 +83,16 @@ class Blog {
   final List<String> tags;
   final DateTime updatedAt;
 
+  /// The explicit authoring or publication date carried by the source's own
+  /// date field (for example, a Notion `Date` column), or null when the source
+  /// had none.
+  ///
+  /// Kept apart from [updatedAt], which falls back to server or page
+  /// modification timestamps when no date column is set. Copying or writing
+  /// back an article reads this field so a modification stamp is never
+  /// laundered into an authoring date.
+  final DateTime? authoredAt;
+
   /// Author display fields, resolved from the joined profile when available.
   final String? posterName;
   final String? posterAvatar;
@@ -138,6 +148,7 @@ class Blog {
     required this.imageUrl,
     required this.tags,
     required this.updatedAt,
+    this.authoredAt,
     this.document,
     this.posterName,
     this.posterAvatar,

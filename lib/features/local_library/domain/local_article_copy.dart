@@ -24,6 +24,7 @@ class ArticleCopyDraft {
     required this.title,
     required this.body,
     required this.originUpdatedAt,
+    this.authoredAt,
     this.summary = '',
     this.tags = const [],
     this.placeholderCount = 0,
@@ -46,6 +47,10 @@ class ArticleCopyDraft {
 
   /// The source's stamp, for the report's "上游最后编辑于" line.
   final DateTime originUpdatedAt;
+
+  /// The explicit authoring date from the source's own date field, or null
+  /// when the source had none. Never filled from [originUpdatedAt].
+  final DateTime? authoredAt;
 
   /// Spots in [body] the source could not express (ADR 0014's loss list).
   final int placeholderCount;
@@ -289,6 +294,7 @@ LocalArticle _rowFor(
     folder: folder,
     createdAt: createdAt ?? now,
     updatedAt: now,
+    authoredAt: draft.authoredAt?.toUtc(),
     revision: revision,
   );
 }
@@ -298,7 +304,8 @@ bool _textDiffers(ArticleCopyDraft draft, LocalArticle existing) =>
     draft.title != existing.title ||
     draft.body != existing.body ||
     draft.summary != existing.summary ||
-    !_sameTags(draft.tags, existing.tags);
+    !_sameTags(draft.tags, existing.tags) ||
+    draft.authoredAt?.toUtc() != existing.authoredAt?.toUtc();
 
 bool _sameTags(List<String> a, List<String> b) {
   if (a.length != b.length) return false;
