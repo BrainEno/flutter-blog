@@ -2,6 +2,8 @@ import 'package:belog/core/content_source/article_provenance.dart';
 import 'package:belog/core/content_source/article_ref.dart';
 import 'package:belog/core/content_source/content_source.dart';
 import 'package:belog/core/error/failures.dart';
+import 'package:belog/features/blog/domain/notion/notion_article_mapper.dart';
+import 'package:belog/features/blog/presentation/viewer/article_copy_draft.dart';
 import 'package:belog/features/local_library/domain/article_provenance_store.dart';
 import 'package:belog/features/local_library/domain/local_article.dart';
 import 'package:belog/features/local_library/domain/local_article_copy.dart';
@@ -31,6 +33,7 @@ void main() {
     String body = '正文一',
     String summary = '',
     List<String> tags = const [],
+    DateTime? authoredAt,
     int placeholderCount = 0,
     bool hasCover = false,
     bool hasAuthor = false,
@@ -45,6 +48,7 @@ void main() {
       summary: summary,
       tags: tags,
       originUpdatedAt: sourceStamp,
+      authoredAt: authoredAt,
       placeholderCount: placeholderCount,
       hasCover: hasCover,
       hasAuthor: hasAuthor,
@@ -60,6 +64,7 @@ void main() {
     String summary = '',
     List<String> tags = const [],
     String? folder,
+    DateTime? authoredAt,
     int revision = 0,
   }) {
     return LocalArticle(
@@ -71,6 +76,7 @@ void main() {
       folder: folder,
       createdAt: earlier,
       updatedAt: earlier,
+      authoredAt: authoredAt,
       revision: revision,
     );
   }
@@ -134,12 +140,14 @@ void main() {
     });
 
     test('the text comes across whole', () {
+      final authored = DateTime.utc(2024, 3, 1);
       final plan = planFor(
         draft: draftOf(
           title: '标题',
           body: '正文二',
           summary: '摘要',
           tags: const ['散文', '2026'],
+          authoredAt: authored,
         ),
       );
 
@@ -147,6 +155,92 @@ void main() {
       expect(plan.proposed?.body, '正文二');
       expect(plan.proposed?.summary, '摘要');
       expect(plan.proposed?.tags, ['散文', '2026']);
+      expect(plan.proposed?.authoredAt, authored);
+    });
+
+    test('a source with no authoring date leaves authoredAt null', () {
+      final plan = planFor(draft: draftOf());
+
+      expect(plan.proposed?.authoredAt, isNull);
+    });
+
+    test('upstream authoring date change refreshes an unedited copy', () {
+      final updatedDate = DateTime.utc(2024, 4, 10);
+      final plan = planFor(
+        draft: draftOf(authoredAt: updatedDate),
+        provenance: recordOf(localRevision: 1),
+        existing: rowOf(revision: 1, authoredAt: DateTime.utc(2024, 3, 1)),
+      );
+
+      expect(plan.kind, LocalArticleCopyKind.refresh);
+      expect(plan.proposed?.authoredAt, updatedDate);
+    });
+
+    test('upstream authoring date change conflicts with an edited copy', () {
+      final plan = planFor(
+        draft: draftOf(authoredAt: DateTime.utc(2024, 4, 10)),
+        provenance: recordOf(localRevision: 1),
+        existing: rowOf(revision: 2, authoredAt: DateTime.utc(2024, 3, 1)),
+      );
+
+      expect(plan.kind, LocalArticleCopyKind.conflict);
+      expect(plan.proposed, isNull);
+    });
+
+    test('Notion mapper -> articleCopyDraft preserves explicit Date only', () {
+      const mapper = NotionArticleMapper();
+      final source = notionContentSource(dataSourceId: 'ds-1');
+
+      final withDate = mapper.map(
+        page: <String, dynamic>{
+          'id': 'page-with-date',
+          'object': 'page',
+          'last_edited_time': '2026-12-01T00:00:00.000Z',
+          'properties': <String, dynamic>{
+            'Name': {
+              'id': 'title',
+              'type': 'title',
+              'title': [
+                {'plain_text': '有日期的文章', 'href': null},
+              ],
+            },
+            'Published': {
+              'id': 'published',
+              'type': 'date',
+              'date': {'start': '2024-03-01', 'end': null},
+            },
+          },
+        },
+      )!;
+      final draftWithDate = articleCopyDraft(
+        blog: withDate.article,
+        source: source,
+      );
+      final planWithDate = planFor(draft: draftWithDate);
+      expect(planWithDate.proposed?.authoredAt, DateTime.utc(2024, 3, 1));
+
+      final withoutDate = mapper.map(
+        page: <String, dynamic>{
+          'id': 'page-without-date',
+          'object': 'page',
+          'last_edited_time': '2026-12-01T00:00:00.000Z',
+          'properties': <String, dynamic>{
+            'Name': {
+              'id': 'title',
+              'type': 'title',
+              'title': [
+                {'plain_text': '没有日期的文章', 'href': null},
+              ],
+            },
+          },
+        },
+      )!;
+      final draftWithoutDate = articleCopyDraft(
+        blog: withoutDate.article,
+        source: source,
+      );
+      final planWithoutDate = planFor(draft: draftWithoutDate);
+      expect(planWithoutDate.proposed?.authoredAt, isNull);
     });
 
     test('a copy that carries nothing away says so', () {

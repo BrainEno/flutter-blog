@@ -29,6 +29,7 @@ ArticleCopyDraft articleCopyDraft({
   summary: blog.summary,
   tags: blog.tags,
   originUpdatedAt: blog.updatedAt,
+  authoredAt: blog.authoredAt,
   placeholderCount: notionPlaceholderCount(blog.content),
   hasCover: blog.imageUrl.trim().isNotEmpty,
   hasAuthor:
