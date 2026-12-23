@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-
 /// Severity of a Markdown lint diagnostic.
 enum MarkdownLintSeverity { info, warning, error }
 
@@ -20,7 +18,6 @@ enum MarkdownLintRule {
 }
 
 /// A single diagnostic emitted by [LocalMarkdownLinter].
-@immutable
 class MarkdownLintIssue {
   const MarkdownLintIssue({
     required this.rule,
@@ -70,7 +67,6 @@ class MarkdownLintIssue {
 }
 
 /// Configuration for [LocalMarkdownLinter].
-@immutable
 class MarkdownLintOptions {
   const MarkdownLintOptions({
     this.normalizeCjkLatinSpacing = true,
@@ -102,7 +98,6 @@ class MarkdownLintOptions {
 }
 
 /// Combined diagnostic and auto-formatted output of [LocalMarkdownLinter].
-@immutable
 class MarkdownLintReport {
   const MarkdownLintReport({
     required this.issues,

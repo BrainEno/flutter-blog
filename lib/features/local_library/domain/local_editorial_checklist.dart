@@ -4,7 +4,6 @@ import 'package:belog/core/config/app_limits.dart';
 import 'package:belog/features/local_library/domain/local_article.dart';
 import 'package:belog/features/local_library/domain/local_document_analyzer.dart';
 import 'package:belog/features/local_library/domain/local_markdown_linter.dart';
-import 'package:flutter/foundation.dart';
 
 /// Thematic area of an editorial pre-publication check.
 enum EditorialCheckCategory { structure, typography, links, metadata, safety }
@@ -13,7 +12,6 @@ enum EditorialCheckCategory { structure, typography, links, metadata, safety }
 enum EditorialCheckStatus { pass, advisory, blocking }
 
 /// A single evaluated pre-publication check item.
-@immutable
 class EditorialCheckItem {
   const EditorialCheckItem({
     required this.id,
@@ -39,7 +37,6 @@ class EditorialCheckItem {
 /// Unified pre-publication editorial readiness evaluation combining structural
 /// analysis ([LocalDocumentAnalyzer]), Markdown linting ([LocalMarkdownLinter]),
 /// and metadata completeness checks.
-@immutable
 class EditorialReadinessReport {
   const EditorialReadinessReport({
     required this.score,

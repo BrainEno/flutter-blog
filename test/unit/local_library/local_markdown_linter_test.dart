@@ -31,19 +31,9 @@ void main() {
     });
 
     test('never mutates content inside fenced code blocks', () {
-      const input = '''
-#标题
-
-```dart
-// 中文Flutter代码   
-* not a list
-
-
-final x = 1;
-```
-
-正文Flutter测试
-''';
+      const input =
+          '#标题\n\n```dart\n// 中文Flutter代码   \n* not a list\n\n\n'
+          'final x = 1;\n```\n\n正文Flutter测试\n';
 
       final report = LocalMarkdownLinter.lint(input);
 
@@ -56,14 +46,8 @@ final x = 1;
     test(
       'normalizes ATX headings, list markers, trailing spaces, and blank lines',
       () {
-        const input = '''
-##Chapter 1   
-
-
-* First item  
-+ Second item
-- Third item
-''';
+        const input =
+            '##Chapter 1   \n\n\n* First item  \n+ Second item\n- Third item\n';
 
         final report = LocalMarkdownLinter.lint(input);
 
@@ -92,13 +76,7 @@ final x = 1;
     );
 
     test('is idempotent on auto-formatted output', () {
-      const messy = '''
-###引言   
-
-
-* 使用Flutter构建NoWave应用   
-+ 支持Markdown编辑
-''';
+      const messy = '###引言   \n\n\n* 使用Flutter构建NoWave应用   \n+ 支持Markdown编辑\n';
 
       final first = LocalMarkdownLinter.lint(messy);
       final second = LocalMarkdownLinter.lint(first.fixedMarkdown);

@@ -2,10 +2,8 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:belog/features/local_library/domain/local_conflict_resolver.dart';
-import 'package:flutter/foundation.dart';
 
 /// Quantitative summary of edits between two revisions of a manuscript.
-@immutable
 class ManuscriptChurnMetrics {
   const ManuscriptChurnMetrics({
     required this.addedLines,
@@ -40,7 +38,6 @@ class ManuscriptChurnMetrics {
 }
 
 /// Options controlling how [LocalManuscriptDiffExporter] renders diffs.
-@immutable
 class ManuscriptDiffExportOptions {
   const ManuscriptDiffExportOptions({
     this.persistedLabel = 'saved',
@@ -59,7 +56,6 @@ class ManuscriptDiffExportOptions {
 
 /// Result of attempting to verify or apply a [DocumentDiff] against a candidate
 /// base text.
-@immutable
 class PatchVerificationResult {
   const PatchVerificationResult({
     required this.canApplyCleanly,

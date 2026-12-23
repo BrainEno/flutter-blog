@@ -1,13 +1,10 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
-
 /// Classification of a reader's local annotation on a manuscript.
 enum ReadingAnnotationKind { highlight, bookmark, marginNote }
 
 /// Durable scroll/section position inside a local article.
-@immutable
 class ReadingAnchor {
   const ReadingAnchor({
     required this.scrollFraction,
@@ -59,7 +56,6 @@ class ReadingAnchor {
 }
 
 /// A local highlight, bookmark, or margin note anchored to character offsets.
-@immutable
 class ReadingAnnotation {
   const ReadingAnnotation({
     required this.id,
@@ -171,7 +167,6 @@ class ReadingAnnotation {
 }
 
 /// One bounded reading session recorded on the device.
-@immutable
 class ReadingSessionRecord {
   const ReadingSessionRecord({
     required this.id,
@@ -256,7 +251,6 @@ class ReadingSessionRecord {
 }
 
 /// Aggregated reading progress for a single local article.
-@immutable
 class ArticleReadingProgress {
   const ArticleReadingProgress({
     required this.articleId,
@@ -280,7 +274,6 @@ class ArticleReadingProgress {
 }
 
 /// Multi-day reading consistency and volume metrics.
-@immutable
 class ReadingStreakSummary {
   const ReadingStreakSummary({
     required this.currentStreakDays,
@@ -304,7 +297,6 @@ class ReadingStreakSummary {
 }
 
 /// Serializable snapshot of local reading sessions and annotations.
-@immutable
 class ReadingTrackerSnapshot {
   const ReadingTrackerSnapshot({
     required this.version,
