@@ -319,6 +319,34 @@ if flutter_pin_file.exists():
                     f"tool/flutter_version.txt pins {flutter_pin}"
                 )
 
+# Same discipline for the JDK / Java major version pinned in `.github/workflows/ci.yml`:
+# if CI builds Android with Java 17 and a guide still claims Java 11 or JDK 21,
+# contributors hit Gradle toolchain mismatches before their first build (#440).
+ci_workflow_file = root / ".github" / "workflows" / "ci.yml"
+if ci_workflow_file.exists():
+    jdk_pin_match = re.search(
+        r"java-version:\s*[\"']?(\d+)[\"']?",
+        ci_workflow_file.read_text(encoding="utf-8"),
+    )
+    if jdk_pin_match:
+        jdk_pin = jdk_pin_match.group(1)
+        jdk_mention = re.compile(
+            r"\b(?:JDK|Java)\s+`?(\d{1,2})`?\b",
+        )
+        for document in live_documents + [root / "AGENTS.md", root / "README.md"]:
+            if not document.exists():
+                continue
+            relative = document.relative_to(root).as_posix()
+            source = document.read_text(encoding="utf-8")
+            for line_number, line in enumerate(source.splitlines(), 1):
+                for match in jdk_mention.finditer(line):
+                    if match.group(1) != jdk_pin:
+                        problems.append(
+                            f"{relative}:{line_number}: says Java/JDK "
+                            f"{match.group(1)}, but .github/workflows/ci.yml "
+                            f"pins java-version {jdk_pin}"
+                        )
+
 # Only backticked repository paths are checked. URLs and prose that happen to
 # contain a slash are deliberately outside this small contract. A glob or an
 # angle-bracket placeholder is documentation notation rather than one concrete
@@ -329,7 +357,8 @@ if flutter_pin_file.exists():
 # an asset that had never existed and nothing would say so. `docs/
 # troubleshooting.md` sent readers to `.github/workflows/flutter-test.yml`, a
 # file this repository has never had, and the check that exists to keep
-# documentation honest could not see it.
+# documentation honest could not see it. Native platform directories
+# (`android/`, `ios/`, `macos/`, `windows/`) are included as well (#437).
 PATH_PREFIXES = (
     "lib",
     "docs",
@@ -338,11 +367,16 @@ PATH_PREFIXES = (
     "test",
     "assets",
     ".github",
+    "android",
+    "ios",
+    "macos",
+    "windows",
 )
 
-# Paths a document names in order to say they are gone. The sentence is the
-# record, not a link, so the path has to stay missing - and if one of these
-# ever comes back, the document is what has to change, not this list.
+# Paths a document names in order to say they are gone or not yet created. The
+# sentence is the record, not a link, so the path has to stay missing - and if
+# one of these ever appears in the tree, the document and this exemption must
+# be updated (#437).
 REMOVED_PATHS = {
     "tool/legacy_isar_fixture/": (
         "docs/sqlite-storage.md",
@@ -357,6 +391,16 @@ REMOVED_PATHS = {
     "assets/flutter_assets/assets/": (
         "docs/releasing.md",
         "a path inside the built APK, which exists only after a build",
+    ),
+    # Removed when the unused macOS desktop target was deleted (#467, #494).
+    "macos/Podfile": (
+        "docs/ci-observability.md",
+        "macos/Podfile was removed with the unused desktop target (#467, #494)",
+    ),
+    # Pending until canonical HTTPS Universal Links / AASA are deployed (#367).
+    "ios/Runner/Runner.entitlements": (
+        "docs/deep-links.md",
+        "Runner.entitlements is not created until associated domains are approved (#367)",
     ),
 }
 

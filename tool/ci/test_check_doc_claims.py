@@ -827,5 +827,118 @@ class PublicModuleIndexCheckTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
 
+class NativePathsAndJdkVersionTest(unittest.TestCase):
+    """Native platform directory paths (#437) and JDK version pin (#440)."""
+
+    def setUp(self) -> None:
+        self._tmp = TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        self.write("README.md", "# Fixture\n\nUses JDK 17.\n")
+        self.write("lib/example.dart", "// fixture\n")
+        self.write("android/app/build.gradle", "// fixture\n")
+        self.write("ios/Podfile", "# fixture\n")
+        self.write("macos/Runner/Info.plist", "<plist/>\n")
+        self.write("windows/runner/main.cpp", "// fixture\n")
+        self.write(
+            ".github/workflows/ci.yml",
+            "name: CI\njobs:\n  android:\n    steps:\n"
+            "      - name: Set up Java 17\n"
+            "        with:\n"
+            "          java-version: '17'\n",
+        )
+        self.write("docs/README.md", f"# Docs\n\n{STATUS}\n[Guide](guide.md)\n")
+        self.write(
+            "docs/guide.md",
+            f"# Guide\n\n{STATUS}\n"
+            "Uses `android/app/build.gradle`, `ios/Podfile`, "
+            "`macos/Runner/Info.plist`, and `windows/runner/main.cpp` with JDK 17.\n",
+        )
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def write(self, relative: str, content: str) -> None:
+        path = self.root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+
+    def run_check(self) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["bash", str(SCRIPT), "--root", str(self.root)],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+
+    def test_existing_native_paths_and_matching_jdk_pass(self) -> None:
+        result = self.run_check()
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_missing_android_path_is_reported(self) -> None:
+        self.write(
+            "docs/guide.md",
+            f"# Guide\n\n{STATUS}\nMissing `android/app/nonexistent.gradle`.\n",
+        )
+        result = self.run_check()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("android/app/nonexistent.gradle", result.stderr)
+
+    def test_missing_ios_path_is_reported(self) -> None:
+        self.write(
+            "docs/guide.md",
+            f"# Guide\n\n{STATUS}\nMissing `ios/Runner/NonExistent.plist`.\n",
+        )
+        result = self.run_check()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("ios/Runner/NonExistent.plist", result.stderr)
+
+    def test_missing_macos_path_is_reported(self) -> None:
+        self.write(
+            "docs/guide.md",
+            f"# Guide\n\n{STATUS}\nMissing `macos/Runner/NonExistent.plist`.\n",
+        )
+        result = self.run_check()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("macos/Runner/NonExistent.plist", result.stderr)
+
+    def test_missing_windows_path_is_reported(self) -> None:
+        self.write(
+            "docs/guide.md",
+            f"# Guide\n\n{STATUS}\nMissing `windows/runner/missing.cpp`.\n",
+        )
+        result = self.run_check()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("windows/runner/missing.cpp", result.stderr)
+
+    def test_recreated_exempt_native_path_is_reported(self) -> None:
+        self.write(
+            "docs/README.md",
+            f"# Docs\n\n{STATUS}\n[Guide](guide.md)\n[DL](deep-links.md)\n",
+        )
+        self.write(
+            "docs/deep-links.md",
+            f"# Deep Links\n\n{STATUS}\nPending `ios/Runner/Runner.entitlements`.\n",
+        )
+        # Missing -> passes because exempted for docs/deep-links.md
+        ok_result = self.run_check()
+        self.assertEqual(ok_result.returncode, 0, ok_result.stderr)
+
+        # Recreated -> fails so maintainer updates exemption
+        self.write("ios/Runner/Runner.entitlements", "<plist/>\n")
+        fail_result = self.run_check()
+        self.assertEqual(fail_result.returncode, 1)
+        self.assertIn("ios/Runner/Runner.entitlements is listed as removed", fail_result.stderr)
+
+    def test_mismatched_jdk_version_is_reported(self) -> None:
+        self.write(
+            "docs/guide.md",
+            f"# Guide\n\n{STATUS}\nBuild requires Java 21.\n",
+        )
+        result = self.run_check()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("says Java/JDK 21", result.stderr)
+        self.assertIn("pins java-version 17", result.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
