@@ -23,6 +23,9 @@ class RecordingLocalArticleExporter implements LocalArticleExporter {
   /// One entry per export the author triggered, in order.
   final List<LocalExportRequest> calls = [];
 
+  /// One entry per direct file export (such as compiled Markdown anthologies).
+  final List<LocalFileExportRequest> fileCalls = [];
+
   @override
   Future<LocalExportFile> exportLibrary({
     required List<LocalArticle> articles,
@@ -44,6 +47,25 @@ class RecordingLocalArticleExporter implements LocalArticleExporter {
           contents: Uint8List.fromList(utf8.encode('{}')),
         );
   }
+
+  @override
+  Future<LocalExportFile> exportFile({
+    required LocalExportFile file,
+    required String shareTitle,
+  }) async {
+    fileCalls.add(LocalFileExportRequest(file: file, shareTitle: shareTitle));
+    final error = failure;
+    if (error != null) throw error;
+    return file;
+  }
+}
+
+/// What the page asked one direct file export to do.
+class LocalFileExportRequest {
+  const LocalFileExportRequest({required this.file, required this.shareTitle});
+
+  final LocalExportFile file;
+  final String shareTitle;
 }
 
 /// What the page asked one export to do.

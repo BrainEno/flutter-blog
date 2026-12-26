@@ -70,6 +70,29 @@ abstract interface class LocalArticleExporter {
     required LocalLibraryExportFormat format,
     required String shareTitle,
   });
+
+  /// Writes a pre-built [LocalExportFile] (such as a compiled Markdown
+  /// anthology) and hands it to the platform share sheet.
+  Future<LocalExportFile> exportFile({
+    required LocalExportFile file,
+    required String shareTitle,
+  });
+}
+
+/// Prefix stem used for compiled Markdown anthology exports so stale-file
+/// cleanup recognizes them alongside whole-library exports.
+const String localAnthologyExportStem = 'anthology-';
+
+/// Builds a named [LocalExportFile] for a compiled Markdown anthology.
+LocalExportFile buildAnthologyExportFile({
+  required String markdown,
+  required DateTime now,
+}) {
+  final stamp = localExportStamp(now);
+  return LocalExportFile(
+    fileName: '$localExportFilePrefix$localAnthologyExportStem$stamp.md',
+    contents: _bytes(markdown),
+  );
 }
 
 /// Every file this feature writes starts with this prefix. It is also how a

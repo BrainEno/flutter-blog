@@ -12,7 +12,13 @@ import 'package:belog/core/l10n/l10n.dart';
 import 'package:belog/core/utils/show_snackbar.dart';
 import 'package:belog/features/local_library/domain/local_article.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
+import 'package:belog/features/local_library/domain/local_document_analyzer.dart';
+import 'package:belog/features/local_library/domain/local_editorial_checklist.dart';
+import 'package:belog/features/local_library/presentation/document_outline_sheet.dart';
+import 'package:belog/features/local_library/presentation/document_stats_sheet.dart';
+import 'package:belog/features/local_library/presentation/editorial_readiness_sheet.dart';
 import 'package:belog/features/local_library/presentation/local_editor_cubit.dart';
+import 'package:belog/features/local_library/presentation/local_intelligence_l10n.dart';
 import 'package:belog/features/local_library/presentation/local_library_source_line.dart';
 import 'package:belog/router/route_paths.dart';
 import 'package:flutter/material.dart';
@@ -111,6 +117,7 @@ class _LocalEditorViewState extends State<_LocalEditorView>
     with WidgetsBindingObserver {
   final _title = TextEditingController();
   final _body = TextEditingController();
+  final _bodyFocus = FocusNode();
   bool _filled = false;
   bool _leaving = false;
 
@@ -158,6 +165,7 @@ class _LocalEditorViewState extends State<_LocalEditorView>
     WidgetsBinding.instance.removeObserver(this);
     _title.dispose();
     _body.dispose();
+    _bodyFocus.dispose();
     super.dispose();
   }
 
@@ -271,6 +279,81 @@ class _LocalEditorViewState extends State<_LocalEditorView>
     }
   }
 
+  LocalArticle _liveSnapshot(LocalEditorState state) {
+    final now = DateTime.now();
+    return LocalArticle(
+      id: state.articleId ?? LocalArticleIds.newDraftSlot,
+      title: _title.text,
+      body: _body.text,
+      createdAt: now,
+      updatedAt: now,
+    );
+  }
+
+  Future<void> _openOutline() async {
+    final l10n = context.l10n;
+    final outline = LocalDocumentAnalyzer.extractOutline(_body.text);
+    final selected = await showLocalDocumentOutlineSheet(
+      context,
+      outline: outline,
+      labels: documentOutlineLabels(l10n),
+    );
+    if (selected == null || !mounted) return;
+    final offset = offsetForLineNumber(_body.text, selected.lineNumber);
+    _body.selection = TextSelection.collapsed(offset: offset);
+    _bodyFocus.requestFocus();
+    showSnackBar(context, l10n.localEditorOutlineJumped(selected.lineNumber));
+  }
+
+  Future<void> _openStats(LocalEditorState state) async {
+    final l10n = context.l10n;
+    final analysis = LocalDocumentAnalyzer.analyzeArticle(_liveSnapshot(state));
+    await showLocalDocumentStatsSheet(
+      context,
+      analysis: analysis,
+      labels: documentStatsLabels(l10n),
+    );
+  }
+
+  Future<void> _openReadiness(LocalEditorState state) async {
+    final l10n = context.l10n;
+    final report = LocalEditorialChecklist.evaluate(_liveSnapshot(state));
+    await showEditorialReadinessSheet(
+      context,
+      report: report,
+      labels: editorialReadinessLabels(l10n),
+      onApplyAutoFixes: (formattedBody) {
+        if (!mounted) return;
+        _applyFormattedBody(formattedBody);
+        Navigator.of(context).pop();
+        showSnackBar(context, l10n.localEditorTypographyApplied);
+      },
+    );
+  }
+
+  void _applyFormattedBody(String formattedBody) {
+    final previousOffset = _body.selection.baseOffset;
+    final clampedOffset = previousOffset < 0
+        ? formattedBody.length
+        : previousOffset.clamp(0, formattedBody.length);
+    _body.value = TextEditingValue(
+      text: formattedBody,
+      selection: TextSelection.collapsed(offset: clampedOffset),
+    );
+    _onEdit();
+  }
+
+  void _handleEditorTool(_EditorToolAction action, LocalEditorState state) {
+    switch (action) {
+      case _EditorToolAction.outline:
+        unawaited(_openOutline());
+      case _EditorToolAction.stats:
+        unawaited(_openStats(state));
+      case _EditorToolAction.readiness:
+        unawaited(_openReadiness(state));
+    }
+  }
+
   Future<void> _delete() async {
     final l10n = context.l10n;
     final confirmed = await showNoWaveConfirmDialog(
@@ -337,6 +420,30 @@ class _LocalEditorViewState extends State<_LocalEditorView>
                     onPressed: _writeBackBusy ? null : _writeBack,
                   ),
                 ],
+                if (!state.loading && !state.missing)
+                  PopupMenuButton<_EditorToolAction>(
+                    key: const ValueKey('local-editor-tools-menu'),
+                    tooltip: l10n.localEditorToolsTooltip,
+                    icon: const Icon(Icons.auto_stories_outlined),
+                    onSelected: (action) => _handleEditorTool(action, state),
+                    itemBuilder: (menuContext) => [
+                      PopupMenuItem(
+                        key: const ValueKey('local-editor-tool-outline'),
+                        value: _EditorToolAction.outline,
+                        child: Text(l10n.localEditorOutlineAction),
+                      ),
+                      PopupMenuItem(
+                        key: const ValueKey('local-editor-tool-stats'),
+                        value: _EditorToolAction.stats,
+                        child: Text(l10n.localEditorStatsAction),
+                      ),
+                      PopupMenuItem(
+                        key: const ValueKey('local-editor-tool-readiness'),
+                        value: _EditorToolAction.readiness,
+                        child: Text(l10n.localEditorReadinessAction),
+                      ),
+                    ],
+                  ),
                 if (!state.loading && !state.missing)
                   IconButton(
                     tooltip: l10n.actionDelete,
@@ -405,6 +512,7 @@ class _LocalEditorViewState extends State<_LocalEditorView>
           Expanded(
             child: TextField(
               controller: _body,
+              focusNode: _bodyFocus,
               onChanged: (_) => _onEdit(),
               maxLines: null,
               expands: true,
@@ -420,6 +528,8 @@ class _LocalEditorViewState extends State<_LocalEditorView>
     );
   }
 }
+
+enum _EditorToolAction { outline, stats, readiness }
 
 /// The honest save indicator: `saved` appears only after the repository
 /// confirmed the write, and a failure is shown as a failure.
