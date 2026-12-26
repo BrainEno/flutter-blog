@@ -1,5 +1,6 @@
 import 'package:belog/features/local_library/domain/local_article.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
+import 'package:belog/features/local_library/domain/local_library_query_engine.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -16,6 +17,7 @@ class LocalLibraryState extends Equatable {
     this.selectedFolder,
     this.availableFolders = const [],
     this.sortOrder = LocalLibrarySortOrder.updatedDesc,
+    this.snippets = const {},
   });
 
   final LocalLibraryStatus status;
@@ -33,6 +35,10 @@ class LocalLibraryState extends Equatable {
 
   final LocalLibrarySortOrder sortOrder;
 
+  /// Optional search excerpt keyed by [LocalArticle.id] when a query matched
+  /// body or summary text.
+  final Map<String, String> snippets;
+
   bool get hasActiveFilter => query.trim().isNotEmpty || selectedFolder != null;
 
   LocalLibraryState copyWith({
@@ -43,6 +49,7 @@ class LocalLibraryState extends Equatable {
     bool clearSelectedFolder = false,
     List<String>? availableFolders,
     LocalLibrarySortOrder? sortOrder,
+    Map<String, String>? snippets,
   }) => LocalLibraryState(
     status: status ?? this.status,
     articles: articles ?? this.articles,
@@ -52,6 +59,7 @@ class LocalLibraryState extends Equatable {
         : (selectedFolder ?? this.selectedFolder),
     availableFolders: availableFolders ?? this.availableFolders,
     sortOrder: sortOrder ?? this.sortOrder,
+    snippets: snippets ?? this.snippets,
   );
 
   @override
@@ -62,6 +70,7 @@ class LocalLibraryState extends Equatable {
     selectedFolder,
     availableFolders,
     sortOrder,
+    snippets,
   ];
 }
 
@@ -88,10 +97,7 @@ class LocalLibraryCubit extends Cubit<LocalLibraryState> {
     final request = ++_request;
 
     final trimmedQuery = nextQuery.trim();
-    final result = await _repository.list(
-      folder: nextFolder,
-      query: trimmedQuery.isEmpty ? null : trimmedQuery,
-    );
+    final result = await _repository.list(folder: nextFolder);
     if (isClosed || request != _request) return;
 
     final loaded = result.fold<List<LocalArticle>?>((_) => null, (a) => a);
@@ -114,18 +120,31 @@ class LocalLibraryCubit extends Cubit<LocalLibraryState> {
         ? _extractFolders(loaded)
         : _mergeFolders(state.availableFolders, loaded);
 
-    // If the currently selected folder no longer exists on an unfiltered load,
-    // keep the selection explicit only when it is still valid.
-    final sorted = _sortArticles(loaded, nextSort);
+    final List<LocalArticle> visible;
+    final Map<String, String> snippets;
+    if (trimmedQuery.isEmpty) {
+      visible = _sortArticles(loaded, nextSort);
+      snippets = const {};
+    } else {
+      final hits = LocalLibraryQueryEngine.search(loaded, trimmedQuery);
+      visible = _sortArticles([for (final hit in hits) hit.article], nextSort);
+      snippets = Map<String, String>.unmodifiable({
+        for (final hit in hits)
+          if (hit.snippet != null && hit.snippet!.text.trim().isNotEmpty)
+            hit.article.id: hit.snippet!.text,
+      });
+    }
+
     emit(
       state.copyWith(
         status: LocalLibraryStatus.ready,
-        articles: sorted,
+        articles: visible,
         query: nextQuery,
         selectedFolder: nextFolder,
         clearSelectedFolder: nextFolder == null,
         availableFolders: nextFolders,
         sortOrder: nextSort,
+        snippets: snippets,
       ),
     );
   }

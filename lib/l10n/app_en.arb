@@ -2703,5 +2703,138 @@
   "localLibraryResetFilters": "Reset filters",
   "notionSourceDataSourceExtracted": "Extracted Notion data source ID from pasted link.",
   "notionSourceDataSourceInvalid": "Could not find a valid 32-character Notion ID in that input.",
-  "notionSourceDataSourceInputHint": "Paste a Notion database URL or 32-character ID"
+  "notionSourceDataSourceInputHint": "Paste a Notion database URL or 32-character ID",
+  "localEditorToolsTooltip": "Manuscript tools",
+  "localEditorOutlineAction": "Document outline",
+  "localEditorStatsAction": "Document statistics",
+  "localEditorReadinessAction": "Editorial readiness check",
+  "localEditorTypographyApplied": "Applied typography fixes.",
+  "localEditorOutlineJumped": "Jumped to line {line}.",
+  "@localEditorOutlineJumped": {
+    "placeholders": {
+      "line": {
+        "type": "int"
+      }
+    }
+  },
+  "localLibraryToolsTooltip": "Library tools",
+  "localLibraryAnthologyAction": "Compile Markdown anthology",
+  "localLibraryDuplicatesAction": "Review duplicate drafts",
+  "localLibrarySmartImportAction": "Backup diff preview import",
+  "localLibraryAnthologyDone": "{count, plural, =1{Exported anthology (1 article).} other{Exported anthology ({count} articles).}}",
+  "@localLibraryAnthologyDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "localLibraryConflictResolved": "Applied conflict resolution.",
+  "localLibraryConflictCopied": "Saved the other version as a separate copy.",
+  "localLibrarySmartImportDone": "Backup preview import complete: {added} added, {updated} updated.",
+  "@localLibrarySmartImportDone": {
+    "placeholders": {
+      "added": {
+        "type": "int"
+      },
+      "updated": {
+        "type": "int"
+      }
+    }
+  },
+  "localLibrarySmartImportPendingReview": "{count, plural, =1{1 article still requires manual review and was left untouched.} other{{count} articles still require manual review and were left untouched.}}",
+  "@localLibrarySmartImportPendingReview": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "localIntelOutlineTitle": "Document outline",
+  "localIntelOutlineEmpty": "No headings found in this article yet.",
+  "localIntelOutlineLinePrefix": "L",
+  "localIntelStatsTitle": "Document statistics & readiness",
+  "localIntelStatsMetricsSection": "Composition metrics",
+  "localIntelStatsReadinessSection": "Publishing readiness",
+  "localIntelStatsReadyBadge": "Ready to publish",
+  "localIntelStatsNeedsAttentionBadge": "Needs attention",
+  "localIntelStatsNoIssues": "No structural or publishing issues detected.",
+  "localIntelStatsWordUnits": "Word units",
+  "localIntelStatsCjkChars": "CJK characters",
+  "localIntelStatsLatinWords": "Latin words",
+  "localIntelStatsReadingTime": "Estimated reading time",
+  "localIntelStatsParagraphs": "Paragraphs",
+  "localIntelStatsHeadings": "Headings",
+  "localIntelStatsCodeBlocks": "Code blocks",
+  "localIntelStatsQuotes": "Quotes",
+  "localIntelStatsImages": "Images",
+  "localIntelStatsLinks": "Links",
+  "localIntelMinutesUnit": "min",
+  "localIntelReadinessTitle": "Editorial readiness check",
+  "localIntelReadinessSubtitle": "Review structure, typography, link integrity, and safety before publishing.",
+  "localIntelReadinessReadyBadge": "Ready to publish",
+  "localIntelReadinessBlockedBadge": "Action required",
+  "localIntelReadinessCategoryAll": "All",
+  "localIntelReadinessCategoryStructure": "Structure",
+  "localIntelReadinessCategoryTypography": "Typography",
+  "localIntelReadinessCategoryLinks": "Links",
+  "localIntelReadinessCategoryMetadata": "Metadata",
+  "localIntelReadinessCategorySafety": "Safety",
+  "localIntelReadinessStatusPass": "Pass",
+  "localIntelReadinessStatusAdvisory": "Advisory",
+  "localIntelReadinessStatusBlocking": "Blocking",
+  "localIntelReadinessApplyFixes": "Apply typography fixes",
+  "localIntelReadinessEmptyCategory": "No checks in this category.",
+  "localIntelAnthologyTitle": "Compile Markdown anthology",
+  "localIntelAnthologySubtitle": "Configure ordering and metadata options before exporting a single manuscript.",
+  "localIntelAnthologyOrderSection": "Article order",
+  "localIntelAnthologyOptionsSection": "Export options",
+  "localIntelAnthologyPreviewSection": "Table of contents preview",
+  "localIntelAnthologyOrderUpdated": "Recently updated",
+  "localIntelAnthologyOrderChronological": "Chronological",
+  "localIntelAnthologyOrderAlphabetical": "Alphabetical",
+  "localIntelAnthologyIncludeToc": "Include table of contents",
+  "localIntelAnthologyIncludeMetadata": "Include date & tag metadata",
+  "localIntelAnthologyIncludeStats": "Include word & reading stats",
+  "localIntelAnthologyGroupByFolder": "Group by folder",
+  "localIntelAnthologyArticlesCount": "Articles",
+  "localIntelAnthologyExportAction": "Export anthology",
+  "localIntelAnthologyEmpty": "Select at least one article to compile.",
+  "localIntelBackupPreviewTitle": "Preview backup import",
+  "localIntelBackupPreviewSubtitle": "Inspect how each archived article will be merged before writing to your library.",
+  "localIntelBackupChecksumVerified": "Checksum verified",
+  "localIntelBackupChecksumUnverified": "Unverified checksum",
+  "localIntelBackupPolicySection": "Collision policy",
+  "localIntelBackupSummarySection": "Planned changes",
+  "localIntelBackupItemsSection": "Articles in backup",
+  "localIntelBackupPolicySkip": "Skip existing",
+  "localIntelBackupPolicyOverwriteNewer": "Overwrite older only",
+  "localIntelBackupPolicyKeepBoth": "Keep both as copy",
+  "localIntelBackupPolicyManual": "Require manual review",
+  "localIntelBackupActionNew": "New",
+  "localIntelBackupActionOverwrite": "Overwrite",
+  "localIntelBackupActionCopy": "Copy",
+  "localIntelBackupActionSkip": "Skip",
+  "localIntelBackupActionUnchanged": "Unchanged",
+  "localIntelBackupActionReview": "Needs review",
+  "localIntelBackupConfirmAction": "Apply import plan",
+  "localIntelBackupEmpty": "This backup contains no articles.",
+  "localIntelConflictTitle": "Resolve revision conflict",
+  "localIntelConflictSubtitle": "Review differences between the saved article and incoming edits. No text is discarded until you choose.",
+  "localIntelConflictMetadataSection": "Metadata changes",
+  "localIntelConflictBodySection": "Body differences",
+  "localIntelConflictNoDiff": "Both versions are identical.",
+  "localIntelConflictPersisted": "Saved",
+  "localIntelConflictIncoming": "Incoming",
+  "localIntelConflictBoth": "Keep both",
+  "localIntelConflictKeepPersisted": "Keep saved version",
+  "localIntelConflictKeepIncoming": "Use incoming version",
+  "localIntelConflictKeepBothCopy": "Save both as separate copy",
+  "localIntelConflictApplyMerge": "Apply hunk merge",
+  "localIntelDuplicateTitle": "Duplicate & near-duplicate review",
+  "localIntelDuplicateSubtitle": "Review manuscripts with overlapping text. Nothing is merged or deleted automatically.",
+  "localIntelDuplicateEmpty": "No duplicate or near-duplicate drafts found.",
+  "localIntelDuplicateExactBadge": "Exact match",
+  "localIntelDuplicateNearBadge": "Near match",
+  "localIntelDuplicateInspectPair": "Compare top pair"
 }

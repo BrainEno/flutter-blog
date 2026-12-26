@@ -60,6 +60,9 @@ class LocalLibraryExporter implements LocalArticleExporter {
   static bool isExportFileName(String name) {
     if (!name.startsWith(localExportFilePrefix)) return false;
     final stem = name.substring(localExportFilePrefix.length);
+    if (stem.startsWith(localAnthologyExportStem) && stem.endsWith('.md')) {
+      return true;
+    }
     // One enum decides both halves, so a format added to the sheet cannot become
     // a file this class writes without also becoming one it cleans up. The pair
     // has to be exact rather than "any name, any extension": a file that mixes
@@ -82,6 +85,14 @@ class LocalLibraryExporter implements LocalArticleExporter {
       format: format,
       now: _clock(),
     );
+    return exportFile(file: file, shareTitle: shareTitle);
+  }
+
+  @override
+  Future<LocalExportFile> exportFile({
+    required LocalExportFile file,
+    required String shareTitle,
+  }) async {
     final directory = await _temporaryDirectory();
     if (!await directory.exists()) {
       await directory.create(recursive: true);

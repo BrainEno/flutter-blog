@@ -5,7 +5,9 @@ import 'package:belog/core/design/components/no_wave_button.dart';
 import 'package:belog/core/design/components/no_wave_confirm_dialog.dart';
 import 'package:belog/core/design/components/no_wave_notice.dart';
 import 'package:belog/core/design/design_tokens.dart';
+import 'package:belog/core/l10n/failure_l10n.dart';
 import 'package:belog/core/l10n/l10n.dart';
+import 'package:belog/core/theme/no_wave_typography.dart';
 import 'package:belog/core/utils/app_logger.dart';
 import 'package:belog/core/utils/format_date.dart';
 import 'package:belog/core/utils/show_snackbar.dart';
@@ -15,6 +17,14 @@ import 'package:belog/features/local_library/domain/local_article_export.dart';
 import 'package:belog/features/local_library/domain/local_article_import.dart';
 import 'package:belog/features/local_library/domain/local_article_markdown_import.dart';
 import 'package:belog/features/local_library/domain/local_article_repository.dart';
+import 'package:belog/features/local_library/domain/local_backup_plan_applier.dart';
+import 'package:belog/features/local_library/domain/local_collection_organizer.dart';
+import 'package:belog/features/local_library/domain/local_conflict_resolver.dart';
+import 'package:belog/features/local_library/presentation/anthology_export_sheet.dart';
+import 'package:belog/features/local_library/presentation/backup_import_preview_sheet.dart';
+import 'package:belog/features/local_library/presentation/conflict_resolution_sheet.dart';
+import 'package:belog/features/local_library/presentation/duplicate_review_sheet.dart';
+import 'package:belog/features/local_library/presentation/local_intelligence_l10n.dart';
 import 'package:belog/features/local_library/presentation/local_library_cubit.dart';
 import 'package:belog/features/local_library/presentation/local_library_export_sheet.dart';
 import 'package:belog/features/local_library/presentation/local_library_filter_bar.dart';
@@ -431,6 +441,202 @@ class _LocalLibraryViewState extends State<_LocalLibraryView> {
     }
   }
 
+  Future<void> _compileAnthology() async {
+    if (_exporting) return;
+    final l10n = context.l10n;
+    final state = context.read<LocalLibraryCubit>().state;
+    if (state.status == LocalLibraryStatus.failed) {
+      showSnackBar(context, l10n.localLibraryLoadFailed);
+      return;
+    }
+    if (state.articles.isEmpty) {
+      showSnackBar(context, l10n.localExportEmpty);
+      return;
+    }
+    final compiled = await showAnthologyExportSheet(
+      context,
+      articles: state.articles,
+      anthologyTitle: state.selectedFolder ?? l10n.localLibraryTitle,
+      labels: anthologyExportLabels(l10n),
+    );
+    if (compiled == null || !mounted) return;
+    setState(() {
+      _exporting = true;
+      _exportNotes = const [];
+    });
+    try {
+      final file = buildAnthologyExportFile(
+        markdown: compiled.markdown,
+        now: DateTime.now(),
+      );
+      await widget.exporter.exportFile(
+        file: file,
+        shareTitle: l10n.localExportShareTitle,
+      );
+      if (!mounted) return;
+      showSnackBar(
+        context,
+        l10n.localLibraryAnthologyDone(compiled.articleCount),
+      );
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'the Local anthology export failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (mounted) showSnackBar(context, l10n.localExportFailed);
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  Future<void> _reviewDuplicates() async {
+    final l10n = context.l10n;
+    final state = context.read<LocalLibraryCubit>().state;
+    if (state.status == LocalLibraryStatus.failed) {
+      showSnackBar(context, l10n.localLibraryLoadFailed);
+      return;
+    }
+    final articles = state.articles;
+    final report = LocalCollectionOrganizer.detectDuplicates(articles);
+    final byId = {for (final article in articles) article.id: article};
+    await showDuplicateReviewSheet(
+      context,
+      report: report,
+      articlesById: byId,
+      labels: duplicateReviewLabels(l10n),
+      onInspectPair: (firstId, secondId) {
+        Navigator.of(context).pop();
+        unawaited(_inspectDuplicatePair(firstId, secondId));
+      },
+    );
+  }
+
+  Future<void> _inspectDuplicatePair(String firstId, String secondId) async {
+    final l10n = context.l10n;
+    final firstResult = await widget.repository.get(firstId);
+    final secondResult = await widget.repository.get(secondId);
+    if (!mounted) return;
+
+    final first = firstResult.fold<LocalArticle?>((_) => null, (row) => row);
+    final second = secondResult.fold<LocalArticle?>((_) => null, (row) => row);
+    if (first == null || second == null) {
+      showSnackBar(context, l10n.localEditorErrorNotFound);
+      return;
+    }
+
+    final conflict = LocalConflictResolver.analyze(
+      persisted: first,
+      incoming: second,
+    );
+    final selection = await showLocalConflictResolutionSheet(
+      context,
+      conflict: conflict,
+      labels: conflictResolutionLabels(l10n),
+    );
+    if (selection == null || !mounted) return;
+
+    final now = DateTime.now();
+    final plan = LocalConflictResolver.resolve(
+      conflict: conflict,
+      choice: selection.choice,
+      now: now,
+      copyId: LocalArticleIds.fromDigest(
+        '${first.id}|conflict-copy|${now.toUtc().microsecondsSinceEpoch}|${second.body}',
+      ),
+      hunkSelections: selection.hunkSelections,
+      takeIncomingField: selection.takeIncomingField,
+    );
+    final failure = await applyConflictResolutionPlan(
+      conflict: conflict,
+      plan: plan,
+      repository: widget.repository,
+    );
+    if (!mounted) return;
+    if (failure != null) {
+      showSnackBar(context, localizedFailure(l10n, failure));
+      return;
+    }
+    if (plan.choice == ConflictResolutionChoice.keepBothAsCopy) {
+      showSnackBar(context, l10n.localLibraryConflictCopied);
+    } else if (plan.choice != ConflictResolutionChoice.keepPersisted) {
+      showSnackBar(context, l10n.localLibraryConflictResolved);
+    }
+    await context.read<LocalLibraryCubit>().load();
+  }
+
+  Future<void> _smartBackupImport() async {
+    if (_importing) return;
+    final l10n = context.l10n;
+    final state = context.read<LocalLibraryCubit>().state;
+    if (state.status == LocalLibraryStatus.failed) {
+      showSnackBar(context, l10n.localLibraryLoadFailed);
+      return;
+    }
+    setState(() {
+      _importing = true;
+      _importNotes = const [];
+    });
+    try {
+      final backup = await _readBackup(l10n);
+      if (backup == null || !mounted) return;
+      if (backup.articles.isEmpty) {
+        showSnackBar(context, l10n.localImportEmptyFile);
+        return;
+      }
+      final current = context.read<LocalLibraryCubit>().state;
+      final plan = await showBackupImportPreviewSheet(
+        context,
+        backup: backup,
+        existingArticles: current.articles,
+        labels: backupImportPreviewLabels(l10n),
+      );
+      if (plan == null || !mounted) return;
+      final report = await applyBackupImportPlan(
+        plan: plan,
+        repository: widget.repository,
+      );
+      if (!mounted) return;
+      setState(() {
+        _importNotes = [
+          if (backup.checksumState == LocalArticleBackupChecksum.absent)
+            l10n.localImportUnproven,
+          if (report.pendingReview > 0)
+            l10n.localLibrarySmartImportPendingReview(report.pendingReview),
+          if (!report.clean) ...[
+            l10n.localImportRefusedHeader,
+            for (final refusal in report.failures) refusal.article.title,
+          ],
+        ];
+      });
+      showSnackBar(
+        context,
+        l10n.localLibrarySmartImportDone(report.added, report.updated),
+      );
+      await context.read<LocalLibraryCubit>().load(query: current.query);
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'the Local smart backup import failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (mounted) showSnackBar(context, l10n.localImportFailed);
+    } finally {
+      if (mounted) setState(() => _importing = false);
+    }
+  }
+
+  void _handleLibraryTool(_LibraryToolAction action) {
+    switch (action) {
+      case _LibraryToolAction.anthology:
+        unawaited(_compileAnthology());
+      case _LibraryToolAction.duplicates:
+        unawaited(_reviewDuplicates());
+      case _LibraryToolAction.smartImport:
+        unawaited(_smartBackupImport());
+    }
+  }
+
   Future<void> _confirmDelete(LocalArticle article) async {
     final l10n = context.l10n;
     final confirmed = await showNoWaveConfirmDialog(
@@ -476,6 +682,31 @@ class _LocalLibraryViewState extends State<_LocalLibraryView> {
             tooltip: l10n.localLibraryExportAction,
             icon: const Icon(Icons.ios_share),
             onPressed: _exporting ? null : () => unawaited(_export()),
+          ),
+          PopupMenuButton<_LibraryToolAction>(
+            key: const ValueKey('local-library-tools-menu'),
+            tooltip: l10n.localLibraryToolsTooltip,
+            icon: const Icon(Icons.more_vert),
+            onSelected: _handleLibraryTool,
+            itemBuilder: (menuContext) => [
+              PopupMenuItem(
+                key: const ValueKey('local-library-tool-anthology'),
+                value: _LibraryToolAction.anthology,
+                enabled: !_exporting,
+                child: Text(l10n.localLibraryAnthologyAction),
+              ),
+              PopupMenuItem(
+                key: const ValueKey('local-library-tool-duplicates'),
+                value: _LibraryToolAction.duplicates,
+                child: Text(l10n.localLibraryDuplicatesAction),
+              ),
+              PopupMenuItem(
+                key: const ValueKey('local-library-tool-smart-import'),
+                value: _LibraryToolAction.smartImport,
+                enabled: !_importing,
+                child: Text(l10n.localLibrarySmartImportAction),
+              ),
+            ],
           ),
         ],
       ),
@@ -586,6 +817,7 @@ class _LocalLibraryViewState extends State<_LocalLibraryView> {
                 _ArticleTile(
                   article: article,
                   subtitle: formatDate(locale, article.updatedAt),
+                  snippet: state.snippets[article.id],
                   onOpen: () => unawaited(
                     _openEditor(RoutePaths.localArticle(article.id)),
                   ),
@@ -599,22 +831,27 @@ class _LocalLibraryViewState extends State<_LocalLibraryView> {
   }
 }
 
+enum _LibraryToolAction { anthology, duplicates, smartImport }
+
 class _ArticleTile extends StatelessWidget {
   const _ArticleTile({
     required this.article,
     required this.subtitle,
+    this.snippet,
     required this.onOpen,
     required this.onDelete,
   });
 
   final LocalArticle article;
   final String subtitle;
+  final String? snippet;
   final VoidCallback onOpen;
   final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
     final title = article.title.trim().isEmpty
         ? l10n.localEditorUntitled
         : article.title;
@@ -622,10 +859,28 @@ class _ArticleTile extends StatelessWidget {
     final metaLine = (folder != null && folder.isNotEmpty)
         ? '$subtitle · $folder'
         : subtitle;
+    final trimmedSnippet = snippet?.trim();
     return ListTile(
       contentPadding: EdgeInsets.zero,
       title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(metaLine, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: (trimmedSnippet != null && trimmedSnippet.isNotEmpty)
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(metaLine, maxLines: 1, overflow: TextOverflow.ellipsis),
+                const SizedBox(height: NoWaveSpacing.xs),
+                Text(
+                  trimmedSnippet,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: NoWaveTypography.meta(
+                    context,
+                  ).copyWith(color: scheme.onSurfaceVariant),
+                ),
+              ],
+            )
+          : Text(metaLine, maxLines: 1, overflow: TextOverflow.ellipsis),
       onTap: onOpen,
       trailing: IconButton(
         tooltip: l10n.actionDelete,
