@@ -18,7 +18,8 @@ Map<String, dynamic> _loadGoldenFixtures() {
 void main() {
   group('Content Contract v1 golden fixtures', () {
     final corpus = _loadGoldenFixtures();
-    final validFixtures = (corpus['valid'] as List).cast<Map<String, dynamic>>();
+    final validFixtures = (corpus['valid'] as List)
+        .cast<Map<String, dynamic>>();
     final invalidFixtures = (corpus['invalid'] as List)
         .cast<Map<String, dynamic>>();
 
@@ -60,72 +61,78 @@ void main() {
       }
     });
 
-    test('attributed quote fixture is diagnosed with quoteAttribution issue', () {
-      final quoteFixture = validFixtures.firstWhere(
-        (item) => item['name'] == 'v1-quote-with-attribution',
-      );
-      final document = decodeArticleDocument(
-        version: quoteFixture['contentBlocksVersion'],
-        blocks: quoteFixture['contentBlocks'],
-      )!;
-      final diagnosis = diagnoseEditableBody(document);
-      expect(diagnosis.isEditable, isFalse);
-      expect(editableBodyOf(document), isNull);
-      expect(diagnosis.issues, hasLength(1));
-      expect(
-        diagnosis.issues.first.reason,
-        EditableBodyIssueReason.quoteAttribution,
-      );
-      expect(diagnosis.issues.first.blockIndex, 0);
-      expect(diagnosis.issues.first.blockType, 'quote');
-      expect(diagnosis.issues.first.blockId, 'blk-attributed-quote');
-    });
+    test(
+      'attributed quote fixture is diagnosed with quoteAttribution issue',
+      () {
+        final quoteFixture = validFixtures.firstWhere(
+          (item) => item['name'] == 'v1-quote-with-attribution',
+        );
+        final document = decodeArticleDocument(
+          version: quoteFixture['contentBlocksVersion'],
+          blocks: quoteFixture['contentBlocks'],
+        )!;
+        final diagnosis = diagnoseEditableBody(document);
+        expect(diagnosis.isEditable, isFalse);
+        expect(editableBodyOf(document), isNull);
+        expect(diagnosis.issues, hasLength(1));
+        expect(
+          diagnosis.issues.first.reason,
+          EditableBodyIssueReason.quoteAttribution,
+        );
+        expect(diagnosis.issues.first.blockIndex, 0);
+        expect(diagnosis.issues.first.blockType, 'quote');
+        expect(diagnosis.issues.first.blockId, 'blk-attributed-quote');
+      },
+    );
   });
 
   group('preserveStableBlockIds and articleBodyPayload', () {
-    test('preserves stored block IDs for unchanged blocks in v0 and v1 payloads', () {
-      final previousV0 = <Map<String, dynamic>>[
-        {'id': 'srv-p1', 'type': 'paragraph', 'text': '第一段原文。'},
-        {'id': 'srv-p2', 'type': 'paragraph', 'text': '第二段未改。'},
-      ];
-      final updatedV0 = articleBodyPayload(
-        content: '第一段修改后。\n\n第二段未改。',
-        previousBlocks: previousV0,
-      );
-      expect(updatedV0.version, 0);
-      expect(updatedV0.blocks, hasLength(2));
-      expect(updatedV0.blocks[0]['id'], isNot('srv-p1'));
-      expect(updatedV0.blocks[1]['id'], 'srv-p2');
+    test(
+      'preserves stored block IDs for unchanged blocks in v0 and v1 payloads',
+      () {
+        final previousV0 = <Map<String, dynamic>>[
+          {'id': 'srv-p1', 'type': 'paragraph', 'text': '第一段原文。'},
+          {'id': 'srv-p2', 'type': 'paragraph', 'text': '第二段未改。'},
+        ];
+        final updatedV0 = articleBodyPayload(
+          content: '第一段修改后。\n\n第二段未改。',
+          previousBlocks: previousV0,
+        );
+        expect(updatedV0.version, 0);
+        expect(updatedV0.blocks, hasLength(2));
+        expect(updatedV0.blocks[0]['id'], isNot('srv-p1'));
+        expect(updatedV0.blocks[1]['id'], 'srv-p2');
 
-      final previousV1 = <Map<String, dynamic>>[
-        {'id': 'srv-h1', 'type': 'heading', 'level': 2, 'text': '序章'},
-        {'id': 'srv-q1', 'type': 'quote', 'text': '风从海面吹来。'},
-      ];
-      final updatedV1 = articleBodyPayload(
-        content: '## 序章\n\n> 风从海面吹来。\n\n新加的一段正文。',
-        previousBlocks: previousV1,
-      );
-      expect(updatedV1.version, 1);
-      expect(updatedV1.blocks, hasLength(3));
-      expect(updatedV1.blocks[0]['id'], 'srv-h1');
-      expect(updatedV1.blocks[1]['id'], 'srv-q1');
-      expect(updatedV1.blocks[2]['id'], isNot(isIn(['srv-h1', 'srv-q1'])));
-    });
+        final previousV1 = <Map<String, dynamic>>[
+          {'id': 'srv-h1', 'type': 'heading', 'level': 2, 'text': '序章'},
+          {'id': 'srv-q1', 'type': 'quote', 'text': '风从海面吹来。'},
+        ];
+        final updatedV1 = articleBodyPayload(
+          content: '## 序章\n\n> 风从海面吹来。\n\n新加的一段正文。',
+          previousBlocks: previousV1,
+        );
+        expect(updatedV1.version, 1);
+        expect(updatedV1.blocks, hasLength(3));
+        expect(updatedV1.blocks[0]['id'], 'srv-h1');
+        expect(updatedV1.blocks[1]['id'], 'srv-q1');
+        expect(updatedV1.blocks[2]['id'], isNot(isIn(['srv-h1', 'srv-q1'])));
+      },
+    );
 
-    test('honors explicit client-preserved IDs and avoids duplicate collisions', () {
-      final previous = <Map<String, dynamic>>[
-        {'id': 'blk-1', 'type': 'paragraph', 'text': '旧内容'},
-        {'id': 'blk-2', 'type': 'paragraph', 'text': '保持不变'},
-      ];
-      final reconciled = preserveStableBlockIds(
-        [
+    test(
+      'honors explicit client-preserved IDs and avoids duplicate collisions',
+      () {
+        final previous = <Map<String, dynamic>>[
+          {'id': 'blk-1', 'type': 'paragraph', 'text': '旧内容'},
+          {'id': 'blk-2', 'type': 'paragraph', 'text': '保持不变'},
+        ];
+        final reconciled = preserveStableBlockIds([
           {'id': 'blk-1', 'type': 'paragraph', 'text': '已小修的新内容'},
           {'id': 'fresh-uuid', 'type': 'paragraph', 'text': '保持不变'},
-        ],
-        previous,
-      );
-      expect(reconciled.map((b) => b['id']).toList(), ['blk-1', 'blk-2']);
-    });
+        ], previous);
+        expect(reconciled.map((b) => b['id']).toList(), ['blk-1', 'blk-2']);
+      },
+    );
   });
 
   group('diagnoseEditableBody', () {
@@ -141,31 +148,39 @@ void main() {
       );
     });
 
-    test('reports multilineHeading with accurate index after leading cover image', () {
-      final document = decodeArticleDocument(
-        version: 1,
-        blocks: const [
-          {'id': 'cover-1', 'type': 'image', 'src': '/api/media/cover', 'alt': ''},
-          {
-            'id': 'h-multi',
-            'type': 'heading',
-            'level': 2,
-            'text': '第一行标题\n第二行标题',
-          },
-        ],
-      )!;
-      final diagnosis = diagnoseEditableBody(document);
-      expect(diagnosis.isEditable, isFalse);
-      expect(editableBodyOf(document), isNull);
-      expect(diagnosis.issues, hasLength(1));
-      expect(
-        diagnosis.issues.first.reason,
-        EditableBodyIssueReason.multilineHeading,
-      );
-      expect(diagnosis.issues.first.blockIndex, 1);
-      expect(diagnosis.issues.first.blockType, 'heading');
-      expect(diagnosis.issues.first.blockId, 'h-multi');
-    });
+    test(
+      'reports multilineHeading with accurate index after leading cover image',
+      () {
+        final document = decodeArticleDocument(
+          version: 1,
+          blocks: const [
+            {
+              'id': 'cover-1',
+              'type': 'image',
+              'src': '/api/media/cover',
+              'alt': '',
+            },
+            {
+              'id': 'h-multi',
+              'type': 'heading',
+              'level': 2,
+              'text': '第一行标题\n第二行标题',
+            },
+          ],
+        )!;
+        final diagnosis = diagnoseEditableBody(document);
+        expect(diagnosis.isEditable, isFalse);
+        expect(editableBodyOf(document), isNull);
+        expect(diagnosis.issues, hasLength(1));
+        expect(
+          diagnosis.issues.first.reason,
+          EditableBodyIssueReason.multilineHeading,
+        );
+        expect(diagnosis.issues.first.blockIndex, 1);
+        expect(diagnosis.issues.first.blockType, 'heading');
+        expect(diagnosis.issues.first.blockId, 'h-multi');
+      },
+    );
 
     test('returns editableBody and no issues for clean literary documents', () {
       final document = decodeArticleDocument(

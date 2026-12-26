@@ -206,7 +206,9 @@ List<Map<String, dynamic>> preserveStableBlockIds(
     }
     previousIdSet.add(previousId);
     final signature = _blockSignature(previous);
-    previousBySignature.putIfAbsent(signature, () => <String>[]).add(previousId);
+    previousBySignature
+        .putIfAbsent(signature, () => <String>[])
+        .add(previousId);
   }
   if (previousIdSet.isEmpty) return blocks;
 
