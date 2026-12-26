@@ -86,8 +86,6 @@ const _externalReferences = <String, List<String>>{
   ],
   // A file that was removed; the sentence says so.
   'docs/architecture.md': ['presentation/utils/cover_url.dart'],
-  // A file in the `flutter_native_splash` package.
-  'docs/assets-source/README.md': ['flutter_native_splash.yaml'],
   // Names of files the packaging step writes next to the artifacts.
   'docs/mobile-packages.md': ['BUILD-INFO.txt', 'SHA256SUMS.txt'],
   // A path the document is correcting; the real one is named next to it.
