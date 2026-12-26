@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:belog/core/config/app_limits.dart';
 import 'package:belog/core/error/exceptions.dart';
 import 'package:belog/core/error/failures.dart';
@@ -157,6 +159,110 @@ List<Map<String, dynamic>> blogToContentBlocks({
 }
 
 /// The `contentBlocks` and `contentBlocksVersion` an article write sends.
+Object? _canonicalizeBlockValue(Object? value) {
+  if (value is List) {
+    return value.map(_canonicalizeBlockValue).toList(growable: false);
+  }
+  if (value is Map) {
+    final keys = value.keys.map((k) => k.toString()).toList()..sort();
+    return <String, Object?>{
+      for (final key in keys) key: _canonicalizeBlockValue(value[key]),
+    };
+  }
+  return value;
+}
+
+String _blockSignature(Map<String, dynamic> block) {
+  final content = <String, Object?>{
+    for (final entry in block.entries)
+      if (entry.key != 'id') entry.key: entry.value,
+  };
+  return jsonEncode(_canonicalizeBlockValue(content));
+}
+
+/// Reconciles outgoing `contentBlocks` IDs against [previousBlocks] so mobile
+/// updates preserve server-assigned block IDs for unchanged blocks.
+///
+/// Mirrors the API's `preserveStableBlockIds` contract:
+/// 1. Honors any outgoing block ID that already exists in [previousBlocks].
+/// 2. Reuses an unclaimed stored block ID when an outgoing block has an
+///    identical content signature.
+/// 3. Keeps the outgoing ID for new/edited blocks, avoiding collisions with
+///    claimed stored IDs.
+List<Map<String, dynamic>> preserveStableBlockIds(
+  List<Map<String, dynamic>> blocks,
+  List<Map<String, dynamic>> previousBlocks,
+) {
+  if (previousBlocks.isEmpty || blocks.isEmpty) return blocks;
+
+  final previousIdSet = <String>{};
+  final previousBySignature = <String, List<String>>{};
+  for (final previous in previousBlocks) {
+    final previousId = previous['id'];
+    if (previousId is! String ||
+        previousId.trim().isEmpty ||
+        previousId.length > 100) {
+      continue;
+    }
+    previousIdSet.add(previousId);
+    final signature = _blockSignature(previous);
+    previousBySignature
+        .putIfAbsent(signature, () => <String>[])
+        .add(previousId);
+  }
+  if (previousIdSet.isEmpty) return blocks;
+
+  final claimedFromPrevious = <String>{};
+  final resolvedIds = <int, String>{};
+
+  for (var index = 0; index < blocks.length; index++) {
+    final id = blocks[index]['id'];
+    if (id is String &&
+        previousIdSet.contains(id) &&
+        claimedFromPrevious.add(id)) {
+      resolvedIds[index] = id;
+    }
+  }
+
+  for (var index = 0; index < blocks.length; index++) {
+    if (resolvedIds.containsKey(index)) continue;
+    final matches = previousBySignature[_blockSignature(blocks[index])];
+    if (matches == null) continue;
+    while (matches.isNotEmpty) {
+      final candidate = matches.removeAt(0);
+      if (claimedFromPrevious.add(candidate)) {
+        resolvedIds[index] = candidate;
+        break;
+      }
+    }
+  }
+
+  final allClaimed = Set<String>.from(claimedFromPrevious);
+  return List<Map<String, dynamic>>.generate(blocks.length, (index) {
+    final block = blocks[index];
+    final preservedId = resolvedIds[index];
+    if (preservedId != null) {
+      return block['id'] == preservedId
+          ? block
+          : <String, dynamic>{...block, 'id': preservedId};
+    }
+    final incomingId = block['id'];
+    if (incomingId is String && claimedFromPrevious.contains(incomingId)) {
+      var suffix = 2;
+      final prefix = incomingId.length > 94
+          ? incomingId.substring(0, 94)
+          : incomingId;
+      var deduped = '$prefix-${suffix++}';
+      while (allClaimed.contains(deduped)) {
+        deduped = '$prefix-${suffix++}';
+      }
+      allClaimed.add(deduped);
+      return <String, dynamic>{...block, 'id': deduped};
+    }
+    return block;
+  });
+}
+
 class ArticleBodyPayload {
   const ArticleBodyPayload({required this.version, required this.blocks});
 
@@ -176,6 +282,7 @@ class ArticleBodyPayload {
 ArticleBodyPayload articleBodyPayload({
   required String content,
   String? coverUrl,
+  List<Map<String, dynamic>>? previousBlocks,
 }) {
   final blocks = parseArticleMarkdown(content);
   final plain = splitContentParagraphs(content);
@@ -186,25 +293,28 @@ ArticleBodyPayload articleBodyPayload({
         for (var index = 0; index < blocks.length; index++)
           (blocks[index] as ArticleTextBlock).text == plain[index],
       ].every((same) => same);
+  final previous = previousBlocks ?? const <Map<String, dynamic>>[];
   if (unchanged || blocks.isEmpty) {
+    final raw = blogToContentBlocks(content: content, coverUrl: coverUrl);
     return ArticleBodyPayload(
       version: 0,
-      blocks: blogToContentBlocks(content: content, coverUrl: coverUrl),
+      blocks: previous.isEmpty ? raw : preserveStableBlockIds(raw, previous),
     );
   }
   final uuid = const Uuid();
+  final raw = <Map<String, dynamic>>[
+    if (coverUrl != null && coverUrl.isNotEmpty)
+      <String, dynamic>{
+        'id': uuid.v4(),
+        'type': 'image',
+        'src': coverUrl,
+        'alt': '',
+      },
+    for (final block in blocks) _blockJson(block, uuid.v4()),
+  ];
   return ArticleBodyPayload(
     version: 1,
-    blocks: [
-      if (coverUrl != null && coverUrl.isNotEmpty)
-        <String, dynamic>{
-          'id': uuid.v4(),
-          'type': 'image',
-          'src': coverUrl,
-          'alt': '',
-        },
-      for (final block in blocks) _blockJson(block, uuid.v4()),
-    ],
+    blocks: previous.isEmpty ? raw : preserveStableBlockIds(raw, previous),
   );
 }
 

@@ -42,26 +42,147 @@ const String articleDefaultCodeLanguage = 'text';
 /// must give the same blocks (ids aside). Anything else - a quote with an
 /// attribution, a heading with a line break, an unknown document - fails
 /// closed, so saving from the editor can never flatten an article.
-EditableArticleBody? editableBodyOf(ArticleDocument document) {
-  if (!document.supported) return null;
+/// Why a stored article document cannot be losslessly edited in the Markdown
+/// editor.
+enum EditableBodyIssueReason {
+  unsupportedDocument,
+  quoteAttribution,
+  multilineHeading,
+  roundTripMismatch,
+}
+
+/// A concrete block-level reason why [diagnoseEditableBody] declined lossless
+/// Markdown editing.
+class EditableBodyBlockIssue {
+  const EditableBodyBlockIssue({
+    required this.reason,
+    this.blockIndex,
+    this.blockType,
+    this.blockId,
+  });
+
+  final EditableBodyIssueReason reason;
+  final int? blockIndex;
+  final String? blockType;
+  final String? blockId;
+}
+
+/// Structured diagnosis of whether an [ArticleDocument] can be edited
+/// losslessly in the mobile Markdown editor.
+class EditableBodyDiagnosis {
+  const EditableBodyDiagnosis({this.editableBody, this.issues = const []});
+
+  final EditableArticleBody? editableBody;
+  final List<EditableBodyBlockIssue> issues;
+
+  bool get isEditable => editableBody != null;
+}
+
+String _blockTypeName(ArticleBlock block) {
+  switch (block) {
+    case ArticleTextBlock():
+      return switch (block.kind) {
+        ArticleTextKind.paragraph => 'paragraph',
+        ArticleTextKind.heading => 'heading',
+        ArticleTextKind.quote => 'quote',
+      };
+    case ArticleListBlock():
+      return 'list';
+    case ArticleImageBlock():
+      return 'image';
+    case ArticleCodeBlock():
+      return 'code';
+  }
+}
+
+/// Diagnoses whether [document] can be represented as lossless editable
+/// Markdown, returning the exact blocking block index, type, and reason when
+/// editing must fail closed.
+EditableBodyDiagnosis diagnoseEditableBody(ArticleDocument document) {
+  if (!document.supported) {
+    return const EditableBodyDiagnosis(
+      issues: [
+        EditableBodyBlockIssue(
+          reason: EditableBodyIssueReason.unsupportedDocument,
+        ),
+      ],
+    );
+  }
   var blocks = document.blocks;
   var coverUrl = '';
+  var indexOffset = 0;
   final first = blocks.isEmpty ? null : blocks.first;
   if (first is ArticleImageBlock &&
       first.alt.isEmpty &&
       (first.caption ?? '').isEmpty) {
     coverUrl = first.src;
     blocks = blocks.sublist(1);
+    indexOffset = 1;
   }
-  for (final block in blocks) {
+  final issues = <EditableBodyBlockIssue>[];
+  for (var i = 0; i < blocks.length; i++) {
+    final block = blocks[i];
     if (block is ArticleTextBlock && (block.attribution ?? '').isNotEmpty) {
-      return null;
+      issues.add(
+        EditableBodyBlockIssue(
+          reason: EditableBodyIssueReason.quoteAttribution,
+          blockIndex: i + indexOffset,
+          blockType: _blockTypeName(block),
+          blockId: block.id,
+        ),
+      );
+    } else if (block is ArticleTextBlock &&
+        block.kind == ArticleTextKind.heading &&
+        block.text.contains('\n')) {
+      issues.add(
+        EditableBodyBlockIssue(
+          reason: EditableBodyIssueReason.multilineHeading,
+          blockIndex: i + indexOffset,
+          blockType: 'heading',
+          blockId: block.id,
+        ),
+      );
     }
   }
+  if (issues.isNotEmpty) {
+    return EditableBodyDiagnosis(issues: List.unmodifiable(issues));
+  }
   final markdown = renderArticleMarkdown(blocks);
-  if (!sameArticleBlocks(blocks, parseArticleMarkdown(markdown))) return null;
-  return EditableArticleBody(markdown: markdown, coverUrl: coverUrl);
+  final reparsed = parseArticleMarkdown(markdown);
+  if (!sameArticleBlocks(blocks, reparsed)) {
+    var mismatchIndex = 0;
+    final sharedLength = blocks.length < reparsed.length
+        ? blocks.length
+        : reparsed.length;
+    while (mismatchIndex < sharedLength &&
+        sameArticleBlocks([blocks[mismatchIndex]], [reparsed[mismatchIndex]])) {
+      mismatchIndex++;
+    }
+    final offendingBlock = mismatchIndex < blocks.length
+        ? blocks[mismatchIndex]
+        : null;
+    return EditableBodyDiagnosis(
+      issues: [
+        EditableBodyBlockIssue(
+          reason: EditableBodyIssueReason.roundTripMismatch,
+          blockIndex: offendingBlock == null
+              ? null
+              : mismatchIndex + indexOffset,
+          blockType: offendingBlock == null
+              ? null
+              : _blockTypeName(offendingBlock),
+          blockId: offendingBlock?.id,
+        ),
+      ],
+    );
+  }
+  return EditableBodyDiagnosis(
+    editableBody: EditableArticleBody(markdown: markdown, coverUrl: coverUrl),
+  );
 }
+
+EditableArticleBody? editableBodyOf(ArticleDocument document) =>
+    diagnoseEditableBody(document).editableBody;
 
 // ---------------------------------------------------------------------------
 // Parsing
